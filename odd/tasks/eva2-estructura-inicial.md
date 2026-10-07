@@ -21,8 +21,8 @@ La rama inicial será publicada como base del equipo; no se fusionarán cambios 
 
 ## Tareas
 
-- [ ] T1 — Documentar alcance, datos, permisos propuestos, reparto pendiente y pruebas; preparar plantilla de tarea y PR.
-- [ ] T2 — Preparar configuración sin clave incrustada, dependencias, rutas, avisos de maqueta y `.gitignore`; agregar pruebas deterministas del esqueleto.
+- [x] T1 — Documentar alcance, datos, permisos propuestos, reparto pendiente y pruebas; preparar plantilla de tarea y PR. Incluido en `7f87cce`.
+- [x] T2 — Preparar configuración sin clave incrustada, dependencias, rutas, avisos de maqueta y `.gitignore`; agregar pruebas deterministas del esqueleto. Incluido en `7f87cce`; RED y GREEN observados.
 - [ ] T3 — Verificar exclusiones, configuración y pruebas; revisar candidato y publicar la base autorizada.
 
 ## Verificación
@@ -40,15 +40,19 @@ La rama inicial será publicada como base del equipo; no se fusionarán cambios 
 - Cuenta GitHub observada: `Jano03op`; destino privado y vacío confirmado.
 - Git inicializado; remoto autorizado configurado. Revisión nativa activada por preferencia global.
 - Copia Engram pendiente: el servicio no pudo confirmar el registro de sesión.
-- Documentación y ajustes de T1/T2 preparados; cierre de unidades pendiente del commit.
+- Documentación y ajustes de T1/T2 cerrados en la unidad inicial `7f87cce4e83c9f2b9f161bb6e571c5f15d3e04a0` (`chore: prepare initial EVA2 team scaffold`).
 - RED observado por el ejecutor: cinco pruebas, cuatro fallos y un error en las rutas y contrato de maqueta.
 - GREEN observado por el ejecutor: cinco pruebas aprobadas; `python manage.py check` sin incidencias.
 - Comprobación del padre: `python manage.py test --verbosity 1`, cinco pruebas aprobadas y comprobación de sistema sin incidencias.
 - Verificación independiente: 97 archivos de texto elegibles, sin claves privadas, tokens reales ni credenciales en URLs detectados. `.env.example` y prueba contienen valores ficticios identificados. Escaneo heurístico, no garantía absoluta.
 - Corrección estructural: exclusiones `/media/` y `/staticfiles/` agregadas tras detectar su ausencia. La comprobación inicial del padre de secretos falló por expresión regular inválida; el escaneo independiente posterior sí se completó.
 - Evaluación nativa: `high/unassessable` por inventario sin versionar; no se infiere aprobación. Declaración del inventario y ciclo nativo pendientes.
-- Publicación y commits: pendientes; no se ha enviado contenido a GitHub.
+- Revisión nativa: consentimiento concedido; START agotó el tiempo de espera sin devolver resultado. Estado desconocido, sin aprobación ni repetición. T3 queda parcialmente pendiente por esa comprobación.
+- Publicación autorizada expresamente por el usuario: paquete inicial enviado a `origin/main` en `Jano03op/Sistema-SGR`. Identidad remota confirmada igual al commit inicial; repositorio privado y rama predeterminada `main` confirmados. La entrega no representa aprobación de revisión.
+- El árbol del commit inicial coincide con el candidato congelado: `e91406f5a1193fe6ccf5f7ebdbd1187bbd80c651`.
+- `git diff --cached --check` señaló finales CRLF del esqueleto heredado; al reconocer CRLF permaneció una advertencia de espacios en `templates/includes/_hero.html`. No se modificaron esos bytes después de congelar el candidato.
+- Este registro de entrega se conserva como documentación posterior independiente; no cambia el código inicial.
 
 ## Siguiente paso
 
-Registrar el paquete inicial en un commit, atender la revisión nativa y publicar únicamente el inventario confirmado. Las exclusiones ya fueron verificadas.
+Confirmar el estado de la revisión nativa sin repetir START ni inferir aprobación. El equipo puede repartir los CRUD documentados; su implementación todavía no está realizada.
