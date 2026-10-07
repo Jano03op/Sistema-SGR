@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{# Pantallas sin sesión: fuerza el navbar público y centra la tarjeta. #}
+{% block nav %}{% include "includes/nav_publico.html" %}{% endblock %}
+
+{% block content %}
+  <div class="card login">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+      <h2>{% block auth_titulo %}{% endblock %}</h2>
+      {% block auth_faro %}{% include "includes/_faro.html" %}{% endblock %}
+    </div>
+    {% block auth_contenido %}{% endblock %}
+  </div>
+{% endblock %}

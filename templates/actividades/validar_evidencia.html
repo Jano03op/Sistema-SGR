@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Revisar evidencia · SGR{% endblock %}
+
+{% block content %}
+  <div class="hero"><div><span class="tag">Delegado</span><h2>Revisar evidencia</h2></div></div>
+  <div class="grid g2">
+    <div class="card">
+      <h3 style="margin-bottom:8px">Actividad <span class="mono">EV-0000-0000</span></h3>
+      <table><tbody>
+        <tr><td class="muted">Funcionario</td><td>—</td></tr>
+        <tr><td class="muted">Ítem</td><td>—</td></tr>
+        <tr><td class="muted">Fecha</td><td>—</td></tr>
+        <tr><td class="muted">Descripción</td><td>—</td></tr>
+      </tbody></table>
+    </div>
+    <div class="card">
+      <div class="evbox">Foto de evidencia</div>
+    </div>
+  </div>
+  <div class="card">
+    <form method="post">
+      {% csrf_token %}
+      <label>Observación<textarea rows="3"></textarea></label>
+      <div class="acts" style="margin-top:12px">
+        <button class="btn ok" name="accion" value="aprobar">Aprobar</button>
+        <button class="btn bad" name="accion" value="rechazar">Rechazar</button>
+        <button class="btn sec" name="accion" value="correccion">Pedir corrección</button>
+      </div>
+    </form>
+  </div>
+{% endblock %}

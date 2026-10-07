@@ -1,0 +1,8 @@
+{# Bloque derecho del navbar: avatar, cargo y cerrar sesión. #}
+<span class="sp"></span>
+<div class="me">
+  <span class="av">{{ request.session.persona_actual|slice:":2"|upper }}</span>
+  <span>{{ request.session.persona_actual }}</span>
+  <span class="rolepill">{{ request.session.rol }}</span>
+  <a class="out" href="#">Salir</a>{# TODO: url de logout #}
+</div>
