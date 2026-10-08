@@ -30,7 +30,7 @@ Base de la unidad: `49537a4`. Cada unidad funcional conserva pruebas y documenta
 ## Tareas
 
 - [x] T1 — Implementar identidad y relaciones, aislar la base existente, generar migraciones nuevas y verificar contrato mediante pruebas. Cierre funcional en `bd82e49`; revisión nativa pendiente, sin aprobación.
-- [ ] T2 — Implementar acceso básico por correo, inicio autenticado por rol, cierre de sesión POST y revocación de sesiones al desactivar, incluso tras reactivar. El usuario eligió dejar pendientes los límites de tiempo e intentos; no presentar el resultado como listo para producción.
+- [x] T2 — Implementar acceso básico por correo, inicio autenticado por rol, cierre de sesión POST y revocación de sesiones al desactivar, incluso tras reactivar. El usuario eligió dejar pendientes los límites de tiempo e intentos; no presentar el resultado como listo para producción. Cierre funcional en `617a64a`; revisión pendiente.
 - [ ] T3 — Implementar CRUD y autorización por operación con referencias protegidas y pruebas; pendiente de planificación detallada.
 
 ## Verificación de T1
@@ -69,7 +69,11 @@ Base de la unidad: `49537a4`. Cada unidad funcional conserva pruebas y documenta
 - Recuento antes del registro final de progreso: 17 archivos de unidad, 839 inserciones y 76 eliminaciones propias, más 18 líneas generadas. Se conservaron 53 casos de identidad; cinco públicos revisados y 45 nuevos de acceso/revocación.
 - Hash MD5 rápido únicamente en las dos clases nuevas de pruebas; los hashers de la aplicación no fueron debilitados. Esas pruebas no prueban fortaleza criptográfica del algoritmo de producción ni concurrencia multiproceso.
 - Límites de tiempo e intentos, política de sesiones recordadas, CRUD y autorización operativa permanecen pendientes. No está listo para producción. La revisión nativa anterior queda abierta, no sustituida por esta verificación.
-- Comprobación del padre, evaluación de riesgo y commit de T2: pendientes. No se autoriza push.
+- Padre: `python manage.py check` sin incidencias, sobre conexión en memoria; comprobación de formato del índice sin errores reconociendo CRLF.
+- Evaluación aislada de T2 antes del commit: `medium`, `executable_change`, revisión debida por presupuesto; 18 archivos y 964 líneas modificadas contando el registro de progreso en ese momento.
+- Commit funcional T2: `617a64a` (`feat(cuentas): enable email login and session revocation`), sin push.
+- Evaluación acumulada tras el commit, desde la última frontera `49537a4`: `medium`, `review_due=true`, `slice_budget_reached`; 25 archivos y 2171 líneas modificadas. La frontera revisada no avanza, porque no existe aprobación nativa.
+- El usuario pidió continuar dejando la revisión pendiente. Se conserva esa decisión sin desactivar el modo ni arrancar otra transacción o reemplazar el revisor pendiente. La verificación funcional independiente no sustituye la revisión.
 
 ### Evidencia de T1
 
@@ -85,7 +89,7 @@ Base de la unidad: `49537a4`. Cada unidad funcional conserva pruebas y documenta
 - Migraciones nuevas: `organizacion.0001_initial` independiente y `cuentas.0001_initial` dependiente de organización y `auth.0012_alter_user_first_name_max_length`; 84 líneas generadas.
 - El escritor estimó aproximadamente 839 líneas propias netas; el recuento posterior de Git corrigió esa estimación: 1170 inserciones y 81 eliminaciones en 14 archivos, incluidas 84 líneas generadas de migración y este registro. Son 1089 líneas netas, 1005 excluyendo migraciones y 939 excluyendo también este registro, antes de la actualización final del propio registro. Se mantiene la excepción de unidad coherente autorizada; no se redujeron pruebas para ajustarse a la previsión.
 - Base anterior conservada sin lectura ni migraciones; todos los comandos sensibles usaron SQLite en memoria. La nueva base local aún no fue migrada.
-- Autenticación de usuarios inactivos por HTTP, revocación de sesiones, CRUD, autorización de negocio e historial: pendientes de unidades siguientes; no se atribuye prueba de esos resultados a T1.
+- Al cierre de T1, autenticación de usuarios inactivos por HTTP, revocación de sesiones, CRUD, autorización de negocio e historial seguían pendientes; no se atribuye prueba de esos resultados a T1. El acceso básico y la revocación se verificaron posteriormente en T2.
 - Padre: `python manage.py test --verbosity 1` sobre conexión y base de pruebas en memoria, 58 pruebas aprobadas y comprobación de sistema sin incidencias.
 - Evaluación nativa con exclusión explícita de `.atl/`: riesgo `medium`, motivo `configuration_change`; revisión debida por presupuesto de la unidad. El preflight solicitó `external.select_intended_untracked`; esa captura no está disponible por esta vía. No se ejecutó START para esta unidad ni se concedió consentimiento ni aprobación; revisión nativa pendiente.
 - Verificación técnica independiente: 58 pruebas aprobadas y sin discrepancias bloqueantes del contrato implementado. Confirmó campos, normalización, restricciones, guardado parcial, gestores, hash, grafo de migraciones y aislamiento. No es un dictamen nativo de revisión.
@@ -94,8 +98,9 @@ Base de la unidad: `49537a4`. Cada unidad funcional conserva pruebas y documenta
 - Commit funcional: `bd82e49` (`feat(cuentas): add validated user identity and relationships`), en `feature/cuentas`, sin push.
 - Evaluación posterior al commit, base `49537a4`, solo cambios confirmados y exclusión explícita de `.atl/`: `medium`, `review_due=true`, `slice_budget_reached`; 14 archivos y 1256 líneas modificadas en ese momento.
 - Se ejecutó el STATUS exacto devuelto por esa evaluación. Solicitó nuevamente la captura `external.select_intended_untracked`, no disponible. Se preservó el resultado tipado y no se invocó START ni se inventó una selección o una aprobación.
+- Reanudación posterior de la revisión de T1: la exclusión declarada del inventario permitió obtener START; el usuario concedió consentimiento. Se creó `review-b9b0160386cfa976` sobre el candidato confirmado hasta `55912b6`. El revisor no produjo un resultado admitido: primero `binding_mismatch`, luego `output_refused` tras reoferta del mismo slot. La revisión quedó en `reviewing`, sin aprobación ni reconocimiento final. No se repite ni sustituye su actor durante T2.
 - `git diff --cached --check` detectó finales CRLF de migraciones generadas. La comprobación con `core.whitespace=cr-at-eol` pasó sin errores; no se reescribieron archivos tras las pruebas.
 
 ## Siguiente paso
 
-Comprobar y registrar T2 localmente sin cerrar ni reiniciar la revisión de identidad que el usuario pidió dejar pendiente. Planificar T3: CRUD de usuarios, autorización por operación y bajas protegidas. No publicar cambios sin autorización adicional.
+Planificar T3: CRUD de usuarios, autorización por operación y bajas protegidas. Conservar pendiente la revisión de identidad y el conjunto acumulado sin atribuirles aprobación. No publicar cambios sin autorización adicional.
