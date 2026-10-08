@@ -36,7 +36,7 @@ La propuesta distingue configuración organizativa y de usuarios, y administraci
 
 La administración de Item por Superadmin/Coordinador es la propuesta actual y **reemplaza la suposición conflictiva de que Delegado administra ítems**. No tratar esta sustitución como decisión ya aprobada por el profesor.
 
-El rol obligatorio y único, la delegación obligatoria en los roles operativos y el alcance global condicionado al rol ya están aprobados; no se reabren como decisiones pendientes. Quedan por confirmar las operaciones concretas, los límites de consulta y los efectos de cambiar rol, delegación o cargo, incluida auditoría y revocación de sesiones.
+El rol obligatorio y único, la delegación obligatoria en los roles operativos y el alcance global condicionado al rol ya están aprobados. Quedan por confirmar las operaciones concretas, los límites de consulta y los efectos de cambiar rol, delegación o cargo, incluida auditoría. La revocación por desactivación ya pertenece al acceso básico; no se extiende a cambios de asignación sin una política aprobada.
 
 ### Política técnica propuesta, no aprobada ni implementada
 
@@ -44,6 +44,8 @@ Se propone que las marcas técnicas `is_staff` e `is_superuser` no otorguen perm
 
 ## Verificación futura
 
-Para cada permiso aprobado, probar acceso autorizado, anónimo y de otro rol o delegación en servidor. La interfaz puede reflejar permisos, pero la autorización debe verificarse en la operación. La maqueta de login no constituye autenticación y no debe aceptar credenciales.
+Para cada permiso aprobado, probar acceso autorizado, anónimo y de otro rol o delegación en servidor. La interfaz puede reflejar permisos, pero la autorización debe verificarse en la operación. El inicio protegido no demuestra autorización de negocio.
 
-El rol guardado en sesión para el menú del prototipo no es una fuente de autorización. La autenticación por correo y el rechazo del usuario inactivo pertenecen al contrato aprobado, pero todavía no están implementados. Los casos previstos y su nivel de prueba están en el [plan de pruebas](plan-pruebas.md).
+El acceso básico autentica por correo, deniega cuentas inactivas y revoca sus sesiones incluso tras reactivarlas. La navegación utiliza `request.user.rol` con los cuatro valores capitalizados persistidos; un rol falsificado en sesión no cambia el menú ni la identidad. Las banderas técnicas tampoco seleccionan otra pantalla. Esto no concede permisos operativos ni implementa ámbitos de consulta.
+
+La salida exige POST y CSRF. Los cuatro inicios indican que los datos y las acciones de negocio no están implementados. Expiración, límites de intentos y recordar sesión siguen sin adoptar; no es un acceso listo para producción. La revisión nativa permanece pendiente. Los casos y sus límites están en el [plan de pruebas](plan-pruebas.md).

@@ -1,6 +1,6 @@
 # Sistema de Gestión de Resultados — base EVA 2
 
-Base de estructura preparada por Joaquín para el trabajo del equipo. La identidad y sus catálogos mínimos tienen modelos, validación y migraciones iniciales; las pantallas siguen siendo maquetas: no hay CRUD de negocio, login funcional ni permisos por operación. El alcance EVA 2 es una **propuesta del equipo pendiente de validación del profesor**.
+Base de estructura preparada por Joaquín para el trabajo del equipo. La identidad y sus catálogos mínimos tienen modelos y validación. Existe acceso básico por correo, inicio autenticado por rol y cierre de sesión; los tableros siguen siendo maquetas, sin CRUD ni permisos por operación. **No está preparada para producción.** El alcance EVA 2 es una propuesta pendiente de validación del profesor.
 
 ## Lectura inicial
 
@@ -58,18 +58,30 @@ No usar `--keepdb` ni ejecutar `migrate` sobre datos locales. Las migraciones nu
 - La base comprueba el rol permitido y la presencia de las FK condicionadas; también protege correo exacto y `Lower(email)` en el SQLite probado. SQLite `lower` no reproduce todo el comportamiento Unicode de Python: no se promete canonicalización ni unicidad Unicode completa para escrituras que omiten la validación.
 - Las FK de Usuario a catálogos usan `PROTECT`. Un usuario sin referencias protegidas puede eliminarse; no existen tablas nuevas de historial ni garantía universal de protección de futuras referencias.
 
-`is_active=False` puede persistirse, pero esta unidad no demuestra denegación de acceso HTTP ni revocación de sesiones. Las banderas `is_staff` y `is_superuser` son mecanismos técnicos de Django, no pruebas de autorización de negocio. Login, sesiones, CRUD y permisos por operación quedan pendientes.
+Las banderas `is_staff` y `is_superuser` son mecanismos técnicos de Django, no pruebas de autorización de negocio. CRUD, permisos por operación e historial siguen pendientes.
+
+### Acceso básico y revocación
+
+- `/login/` (`cuentas:login`) utiliza `LoginView` y `FormularioDeAcceso`, basado en `AuthenticationForm`. Normaliza el correo completo; no recorta la contraseña. Credenciales incorrectas, cuentas desconocidas e inactivas reciben el mismo error genérico.
+- `/cuentas/inicio/` (`cuentas:inicio`) exige autenticación. Selecciona una de cuatro plantillas por `request.user.rol`; la navegación y el nombre provienen de esa identidad, no de valores arbitrarios en la sesión. Los datos y las acciones de negocio no están implementados.
+- `/cuentas/salir/` (`cuentas:salir`) solo cierra mediante POST con CSRF y vacía la sesión. El login también exige CSRF, rota la sesión incluso al reingresar con la misma cuenta y utiliza las reglas de redirección segura de Django para `next`.
+- El hash de sesión incorpora el hash de contraseña y `version_sesion`, también para `SECRET_KEY_FALLBACKS`. Cada cambio persistido de `is_active` incrementa la versión: reactivar no revive cookies anteriores. La revocación actúa en la siguiente resolución de identidad; no cancela solicitudes en curso.
+- `save` conserva la versión autoritativa y rechaza sobrescribir implícitamente un estado activo cambiado desde la lectura. Una escritura condicional CAS comprueba versión y estado dentro de una transacción; no se atribuyen bloqueos de fila a SQLite. `update` y `bulk_update` públicos rechazan `is_active` y `version_sesion`. SQL directo y accesos internos no constituyen una frontera de permisos.
+
+Solo se adoptó acceso básico. Quedan pendientes políticas de expiración, límites de intentos y recordar sesión; no se adoptaron 30 minutos de inactividad, 8 horas absolutas ni límites de 5 intentos por cuenta/50 por IP en 15 minutos. Django no incorpora por ello un limitador de intentos. La revisión nativa permanece pendiente.
 
 ## Versiones y navegación
 
 - Línea base observada por la sesión principal: Python 3.12.8 y Django 6.1; no se instalaron paquetes durante la preparación.
 - El manifiesto conserva `Django>=6.1,<6.2`. La documentación oficial 6.1 declara Python 3.12–3.14; recomienda la última revisión de cada serie. La reproducción exacta y disponibilidad del paquete deben comprobarse en cada entorno; no se afirma compatibilidad probada con otras revisiones.
-- Contrato conectado del esqueleto: portada pública `/` y maqueta `/login/`, nombre `cuentas:login`. El formulario está deshabilitado y la vista solo acepta GET/HEAD; un POST con CSRF válido devuelve 405, y el middleware puede rechazar antes con 403 si falta CSRF.
+- Rutas conectadas: portada pública `/`, acceso `/login/`, inicio protegido `/cuentas/inicio/` y salida POST `/cuentas/salir/`. El administrador de Django no sustituye un CRUD de negocio.
 - Los demás menús son marcadores pendientes; no prueban módulos operativos. El administrador de Django no sustituye un CRUD de negocio.
 - SQLite se conserva exclusivamente como base local de desarrollo. No se define una base de producción. `MAILERS` conserva el backend de consola de Django 6.1; no envía correo real.
 
 ## Límites de seguridad
 
-No publicar claves, `.env`, SQLite, entornos ni cachés. Usar una clave local nueva y nunca copiar la clave del código original. Se retiró la clave incrustada; no desplegar esta maqueta en producción ni introducir credenciales reales. Desactivar DEBUG y definir una clave no convierte esta base en un despliegue seguro: faltan configuración de producción y revisión de seguridad.
+No publicar claves, `.env`, SQLite, entornos ni cachés. Usar una clave local nueva y nunca copiar la clave del código original. No desplegar esta base en producción ni utilizar cuentas reales de producción para probarla. Desactivar DEBUG y definir una clave no convierte esta base en un despliegue seguro: faltan políticas de autenticación, configuración de producción y revisión de seguridad.
+
+Las clases nuevas de pruebas de acceso y revocación utilizan MD5 exclusivamente bajo `override_settings` para reducir tiempo de ejecución. La configuración de hash de contraseñas de la aplicación no se modifica; las pruebas originales conservan los hashers de Django. Las pruebas rápidas verifican el comportamiento, no la resistencia criptográfica del algoritmo de producción.
 
 Referencia: [documentación oficial Django 6.1](https://docs.djangoproject.com/en/6.1/), consultada para pruebas, configuración y compatibilidad; el manifiesto no constituye evidencia de instalación.

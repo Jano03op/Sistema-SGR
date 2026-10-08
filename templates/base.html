@@ -97,15 +97,15 @@ footer.foot{text-align:center;color:var(--muted);font-size:12px;padding:24px 0 3
 </head>
 <body>
 
-{# Navbar según el cargo del usuario. Si no hay sesión, se muestra la pública. #}
+{# La navegación refleja la identidad autenticada, no valores arbitrarios de sesión. #}
 {% block nav %}
-  {% if request.session.rol == 'superadmin' %}
+  {% if request.user.is_authenticated and request.user.rol == 'Superadmin' %}
     {% include "includes/nav_superadmin.html" %}
-  {% elif request.session.rol == 'coordinador' %}
+  {% elif request.user.is_authenticated and request.user.rol == 'Coordinador' %}
     {% include "includes/nav_coordinador.html" %}
-  {% elif request.session.rol == 'delegado' %}
+  {% elif request.user.is_authenticated and request.user.rol == 'Delegado' %}
     {% include "includes/nav_delegado.html" %}
-  {% elif request.session.rol == 'funcionario' %}
+  {% elif request.user.is_authenticated and request.user.rol == 'Funcionario' %}
     {% include "includes/nav_funcionario.html" %}
   {% else %}
     {% include "includes/nav_publico.html" %}
@@ -113,6 +113,9 @@ footer.foot{text-align:center;color:var(--muted);font-size:12px;padding:24px 0 3
 {% endblock %}
 
 <main class="page">
+  {% if request.user.is_authenticated %}
+    <p class="banner" role="status">Acceso básico de desarrollo: datos y acciones de negocio no implementados. No está preparado para producción.</p>
+  {% endif %}
   {% if messages %}
     {% for message in messages %}
       <div class="banner {% if message.tags == 'success' %}ok{% elif message.tags == 'error' %}bad{% endif %}">{{ message }}</div>

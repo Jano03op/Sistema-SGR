@@ -1,20 +1,20 @@
 # Plan de pruebas y evidencia
 
-Separar pruebas públicas, reglas puras e integración ORM/SQLite de autenticación y CRUD pendientes. No se declara porcentaje de cobertura ni seguridad HTTP sin ejecución verificable.
+Separar reglas puras, integración ORM/SQLite y acceso HTTP básico de CRUD y autorización pendientes. No se declara porcentaje de cobertura ni preparación para producción.
 
 ## Esqueleto: contrato inmediato
 
-`EsqueletoPublicoTests` en `cuentas/tests.py` conserva sus cinco pruebas `SimpleTestCase`: prohíben consultas a base de datos por defecto. El cliente Django comprueba integración de rutas, vistas y plantillas, no un navegador ni autenticación de negocio. Otras clases del mismo archivo sí utilizan `TestCase` y una base efímera.
+`EsqueletoPublicoTests` en `cuentas/tests.py` conserva cinco métodos públicos, actualizados intencionalmente al acceso funcional. Ahora utiliza `TestCase`: el rechazo de credenciales puede consultar identidad. El cliente Django comprueba rutas, vistas y plantillas, no un navegador ni permisos de negocio.
 
 | Caso | Contrato del esqueleto |
 |---|---|
 | Reversión `cuentas:login` | `/login/` |
 | Portada pública | HTTP 200, plantilla y enlace `/login/` |
 | Página de login | HTTP 200, plantilla y navegación pública conectada |
-| Aviso de maqueta | Texto “Autenticación no implementada” y formulario deshabilitado |
-| Envío de credenciales ficticias | HTTP 405, sin redirección ni cookie de sesión autenticada |
+| Formulario funcional | Campos habilitados y token CSRF; sin aviso de autenticación inexistente |
+| Envío de credenciales ficticias | HTTP 200, errores de formulario y ausencia de sesión autenticada |
 
-El cliente de pruebas omite comprobación CSRF por defecto: el 405 prueba la restricción de métodos de la vista. En una petición real sin token CSRF, el middleware puede responder 403 antes de llegar a la vista; ninguno de esos resultados autentica al usuario.
+El cliente omite CSRF por defecto. Las pruebas nuevas utilizan también `Client(enforce_csrf_checks=True)`: login y salida rechazan POST sin token y aceptan el token obtenido de su formulario.
 
 ## Secuencia de evidencia
 
@@ -33,12 +33,16 @@ Un error del ejecutor no equivale a RED; si no se pueden ejecutar comandos, regi
 
 | Clase | Casos | Nivel y garantía |
 |---|---|---|
-| `EsqueletoPublicoTests` | 5 | Integración HTTP pública sin consultas; login deshabilitado |
+| `EsqueletoPublicoTests` | 5 | Integración HTTP pública y rechazo funcional de credenciales |
 | `ValidadoresIdentidadTests` | 7 | Unitarias puras con `SimpleTestCase`; sin persistencia |
 | `IdentidadTests` | 39 | Metadatos, gestor y ORM/SQLite en memoria; no autorización HTTP |
 | `CatalogosIdentidadTests` | 7 | Modelos y persistencia de Cargo/Delegacion; no CRUD HTTP |
+| `AccesoBasicoTests` | 20 | Integración HTTP, formularios, CSRF, identidad, navegación y redirecciones |
+| `RevocacionSesionTests` | 25 | ORM/transacciones y sesiones HTTP; hash, cookies, CAS y escrituras obsoletas |
 
-Total dirigido observado: **58 pruebas**, sin omisiones ni saltos. Los subcasos no se cuentan como métodos adicionales. La clase pública conserva el mismo AST respecto de la base `49537a4`.
+Identidad T1: **58 pruebas** observadas al cerrar esa unidad; su clase pública conservaba entonces el AST de `49537a4`. T2 cambia ese contrato público intencionalmente, sin modificar el AST de las 53 pruebas de identidad respecto de `55912b6`. La selección actual `cuentas` descubre 96 métodos; la suite completa incluye además siete de organización. Los subcasos no cuentan como métodos adicionales.
+
+Las dos clases nuevas usan `override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])` únicamente durante sus pruebas. No se cambia la configuración de producción ni las pruebas originales. Se ejecutan autenticación, sesiones y validadores reales, sin simular `authenticate`; estos casos rápidos no acreditan resistencia criptográfica del algoritmo de producción.
 
 ## Matriz de unidades
 
@@ -90,10 +94,10 @@ Estos casos utilizan el usuario personalizado y persistencia efímera real. Se p
 
 | ID | Caso | Resultado esperado | Estado |
 |---|---|---|---|
-| USR-A01 | Correo y contraseña válidos de un usuario activo | Autenticar por correo cuando se implemente el login | Planificado |
-| USR-A02 | Credenciales válidas de un usuario inactivo | Denegar autenticación; no crear una sesión autenticada | Planificado |
-| USR-A03 | Contraseña incorrecta o correo desconocido | Denegar autenticación | Planificado |
-| USR-A04 | Desactivar o cambiar asignaciones con una sesión abierta | Resultado pendiente de política de revocación de sesiones | Planificado; decisión pendiente |
+| USR-A01 | Correo y contraseña válidos de un usuario activo | Autenticar con correo normalizado y contraseña exacta | Ejecutado: acceso básico |
+| USR-A02 | Credenciales válidas de un usuario inactivo | Denegar sin crear sesión autenticada | Ejecutado: error genérico |
+| USR-A03 | Contraseña incorrecta o correo desconocido | Denegar con el mismo error, sin enumerar cuentas | Ejecutado |
+| USR-A04 | Desactivar y reactivar con dos sesiones abiertas | Denegar cookies antiguas sin petición intermedia; permitir un nuevo login activo | Ejecutado: revocación por estado; cambios de asignación pendientes |
 
 ### Autorización: casos negativos y límites
 
@@ -105,7 +109,7 @@ La política podrá probarse con unidades puras si se separa de HTTP; el acceso 
 | USR-P02 | Usuario anónimo intenta una operación protegida | Impedir acceso; respuesta concreta según contrato HTTP futuro | Integración HTTP | Planificado |
 | USR-P03 | Superadmin/Coordinador sin delegación intenta una operación no permitida a su rol | Denegar; el valor vacío y el alcance global no conceden la operación | Política unitaria e integración HTTP | Planificado; matriz pendiente |
 | USR-P04 | Usuario intenta una operación permitida a su rol y ámbito | Permitir solo tras confirmar el permiso concreto | Política unitaria e integración HTTP | Planificado; matriz pendiente |
-| USR-P05 | Cambiar el rol de menú en sesión sin cambiar la identidad autorizada | No ampliar permisos en servidor | Integración HTTP | Planificado |
+| USR-P05 | Cambiar el rol de menú en sesión sin cambiar la identidad autorizada | No cambiar inicio, menú ni nombre persistidos | Integración HTTP | Ejecutado para navegación; permisos operativos pendientes |
 | USR-P06 | Identidad con `is_staff` o `is_superuser`, sin permiso de producto | Denegar según política técnica propuesta, si se aprueba | Política unitaria e integración HTTP | Planificado; política no aprobada |
 
 ### Controles de transición pendientes
@@ -137,8 +141,36 @@ python manage.py makemigrations --check --dry-run
 python manage.py test --verbosity 1
 ```
 
-Comprobar también `git diff --check` exclusivamente sobre los trece archivos de la unidad. Registrar las salidas finales en la entrega y en el documento de tarea gestionado por la sesión principal; esta tabla no anticipa resultados que aún no se han observado al editarla. No modificar fuentes ni documentos después de esas comprobaciones.
+Comprobar también `git -c core.whitespace=cr-at-eol diff --check` exclusivamente sobre los archivos modificados de la unidad. Registrar las salidas finales en la entrega y en el documento de tarea gestionado por la sesión principal; esta tabla no anticipa resultados que aún no se han observado al editarla. No modificar fuentes ni documentos después de esas comprobaciones.
+
+## Evidencia dirigida del acceso básico T2
+
+Cada comando Django define primero `$env:DJANGO_DB_NAME=':memory:'; $env:DJANGO_DEBUG='1'`; no se usa `--keepdb`, servidor ni migración sobre bases locales.
+
+| Etapa | Comando o selección | Resultado observado |
+|---|---|---|
+| RED inicial completo | `python manage.py test cuentas --verbosity 1` | 92 métodos; 57 entradas de fallo en 43 métodos; 49 aprobados, 0 errores; 120.851 s; salida 1 |
+| RED adicional | Tres métodos de estado obsoleto, CAS sin coincidencia y rollback posterior | 3 pruebas, 3 fallos informativos; salida 1 |
+| Generación | `python manage.py makemigrations cuentas --name usuario_version_sesion` | Solo `cuentas.0002_usuario_version_sesion`; salida 0; conexión en memoria |
+| Primer intento GREEN | `python manage.py test cuentas --verbosity 1` | 95 métodos; 1 fallo y 54 errores de integración por falta del argumento `fetch_mode` de Django 6.1; salida 1 |
+| Segundo intento GREEN | Mismo comando dirigido | 95 métodos; 1 fallo, 0 errores: sesión inactiva denegada pero con claves residuales; salida 1 |
+| Corrección HTTP | `python manage.py test cuentas.test_acceso cuentas.test_revocacion --verbosity 1` | Primer intento bloqueado por importación de `wraps` posterior a su uso; corregido. Ejecución posterior: 44 pruebas, OK, 0.575 s |
+| GREEN dirigido | `python manage.py test cuentas --verbosity 1` | 96 métodos, OK, 90.057 s; sin saltos; salida 0; comprobación de sistema sin incidencias |
+
+El primer comando RED superó inicialmente 120 segundos sin resumen; ese intento no se contabiliza como evidencia completa. Los errores de diagnóstico de pruebas se corrigieron antes del RED final sin implementar autenticación.
+
+La prueba adicional de una instancia nueva con PK existente confirma que la validación impide reemplazar identidad y reiniciar la versión; no se presenta como un RED adicional. La revisión de refactorización tras GREEN no exige cambios cosméticos.
+
+### Garantías y límites de T2
+
+- Sesión anónima y reingreso del mismo usuario rotan; salida GET no cierra y POST vacía la sesión. CSRF real se verifica en ambos formularios.
+- Los cuatro roles muestran su plantilla y menú persistidos, con aviso de datos y acciones no implementados. Ni una sesión falsificada ni banderas técnicas sustituyen el rol.
+- `next` admite una ruta local y rechaza origen externo, URL relativa a protocolo de otro origen, esquemas inseguros y descenso HTTPS a HTTP; se usan las reglas incorporadas de Django.
+- La versión y el hash de contraseña invalidan cookies antiguas; las claves de respaldo siguen esas mismas reglas. La desactivación se resuelve como anónima y el inicio protegido vacía los residuos de autenticación.
+- Se prueban transiciones y guardados obsoletos, versión manipulada, guardados parciales efectivos, rechazo de `update`/`bulk_update` protegidos y continuidad de actualizaciones ordinarias. Un CAS real con versión no coincidente devuelve cero filas; otro caso verifica el rechazo de ese resultado en `save`.
+- Rollback externo, validación fallida y fallo de escritura posterior a CAS no dejan estado ni versión persistidos parcialmente. No se demuestra concurrencia multiproceso ni cancelación de solicitudes en curso.
+- Expiración, límites de intentos y recordar sesión no están adoptados. No se prueban los antiguos límites de 30 minutos/8 horas/5 por cuenta/50 por IP en 15 minutos. CRUD, ámbitos, permisos operativos e historial siguen pendientes; la revisión nativa no está aprobada.
 
 ## Registro de cada ejecución
 
-Anotar comando, entorno, fecha, salida resumida exacta, código de salida y casos pendientes. “Planificado”, “bloqueado” y “ejecutado” no son intercambiables. La identidad tiene evidencia dirigida; autenticación, revocación de sesiones, autorización HTTP y CRUD siguen planificados. No se ejecutó servidor ni prueba de navegador.
+Anotar comando, entorno, fecha, salida resumida exacta, código de salida y casos pendientes. “Planificado”, “bloqueado” y “ejecutado” no son intercambiables. Identidad y acceso básico tienen evidencia dirigida; CRUD y autorización de operaciones siguen planificados. No se ejecutó servidor ni prueba de navegador; el acceso no se declara listo para producción.

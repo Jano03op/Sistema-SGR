@@ -30,7 +30,7 @@ Base de la unidad: `49537a4`. Cada unidad funcional conserva pruebas y documenta
 ## Tareas
 
 - [x] T1 — Implementar identidad y relaciones, aislar la base existente, generar migraciones nuevas y verificar contrato mediante pruebas. Cierre funcional en `bd82e49`; revisión nativa pendiente, sin aprobación.
-- [ ] T2 — Adaptar autenticación por correo y revocación de sesiones al nuevo esquema; pendiente de planificación detallada.
+- [ ] T2 — Implementar acceso básico por correo, inicio autenticado por rol, cierre de sesión POST y revocación de sesiones al desactivar, incluso tras reactivar. El usuario eligió dejar pendientes los límites de tiempo e intentos; no presentar el resultado como listo para producción.
 - [ ] T3 — Implementar CRUD y autorización por operación con referencias protegidas y pruebas; pendiente de planificación detallada.
 
 ## Verificación de T1
@@ -45,6 +45,33 @@ Base de la unidad: `49537a4`. Cada unidad funcional conserva pruebas y documenta
 - Comprobación del padre de al menos un comando reportado; marcar honestamente toda prueba pendiente o no aplicable.
 
 ## Progreso y recuperación
+
+### Preparación de T2
+
+- El usuario pidió continuar dejando pendiente la revisión de identidad. Se conserva la transacción de revisión congelada `review-b9b0160386cfa976`, sin aprobarla, abandonarla, sustituir actores ni repetir START.
+- Decisión de producto para T2: «Solo acceso básico por ahora». No adoptar todavía la política anterior de 30 minutos de inactividad, 8 horas absolutas o bloqueo por intentos. No afirmar que Django incorpora un limitador de intentos.
+- T2 incluye formularios y mensajes en español, CSRF, redirecciones locales seguras, protección del inicio y navegación derivada del usuario autenticado, no de un rol escrito en la sesión.
+- Revocación: versión autoritativa persistida que participa en el hash de autenticación, con incrementos atómicos y rechazo de cambios masivos que eludan la regla. No depender de bloqueos de fila que SQLite no garantiza.
+- Pruebas nuevas observarán RED antes del cambio funcional. Los casos del login deshabilitado se actualizarán intencionalmente al nuevo contrato; no se afirmará que su AST sigue igual.
+- Base T2: `55912b6`. Ruta delegada directa por escritura multiarquivo y preparación de código. Unidad coherente de autenticación con pruebas, conservando la estrategia de entrega por unidades del equipo; previsión orientativa de 600–900 líneas propias, sin comprimir u omitir pruebas.
+- Verificación: comandos focalizado y completo de pruebas, `check`, generación de una migración nueva sobre conexión en memoria, comprobación de migraciones pendientes y formato. No ejecutar `migrate` sobre la base local ni instalar paquetes.
+- No publicar cambios ni modificar `.atl/`. La política de borrado/CRUD y autorización de operaciones sigue para T3.
+
+### Evidencia funcional de T2
+
+- RED final: 92 pruebas de cuentas, 57 fallos de subcasos en 43 métodos y cero errores; 49 métodos aprobados. Se corrigieron errores diagnósticos de las pruebas antes de registrar ese RED. Los 53 casos anteriores de identidad se conservaron; los cinco públicos cambiaron intencionalmente al contrato de acceso real.
+- Implementación: formulario de acceso por correo, LoginView y LogoutView, inicio autenticado según rol persistido, CSRF, redirecciones locales seguras y cierre POST. Navegación e identidad proceden del usuario autenticado, no de un rol escrito en la sesión.
+- Revocación: versión no editable incorporada al hash con la contraseña y las claves de respaldo; escritura condicional atómica y protección de cambios masivos de vigencia/versión. Se rechaza la reactivación implícita de instancias antiguas. La revocación aplica en la siguiente resolución de identidad, no cancela solicitudes ya ejecutándose.
+- Migración nueva: `cuentas.0002_usuario_version_sesion`, 18 líneas generadas. No se aplicaron migraciones ni se leyó la SQLite local.
+- Intentos previos de GREEN detectaron errores de integración `fetch_mode`, residuos de sesión inactiva y orden de importación en tests. Se corrigieron dentro de la unidad, sin debilitar aserciones ni presentar esos intentos como aprobados.
+- GREEN final del escritor: 96 pruebas focalizadas de cuentas y 103 en la suite completa, sin fallos ni errores; `check` sin incidencias y comprobación de migraciones sin cambios. Formato acotado sin errores al reconocer CRLF.
+- Verificación independiente: 103 pruebas aprobadas en 74,443 segundos; pruebas adicionales en memoria confirmaron que el rol persistido afecta la siguiente petición y que una cookie anterior al logout no recupera acceso ni la fila de sesión eliminada.
+- Recuento antes del registro final de progreso: 17 archivos de unidad, 839 inserciones y 76 eliminaciones propias, más 18 líneas generadas. Se conservaron 53 casos de identidad; cinco públicos revisados y 45 nuevos de acceso/revocación.
+- Hash MD5 rápido únicamente en las dos clases nuevas de pruebas; los hashers de la aplicación no fueron debilitados. Esas pruebas no prueban fortaleza criptográfica del algoritmo de producción ni concurrencia multiproceso.
+- Límites de tiempo e intentos, política de sesiones recordadas, CRUD y autorización operativa permanecen pendientes. No está listo para producción. La revisión nativa anterior queda abierta, no sustituida por esta verificación.
+- Comprobación del padre, evaluación de riesgo y commit de T2: pendientes. No se autoriza push.
+
+### Evidencia de T1
 
 - Se conserva `.atl/` sin seguimiento, ajena a esta unidad.
 - Python observado 3.12.8; Django instalado 6.1. No se instalan paquetes.
@@ -71,4 +98,4 @@ Base de la unidad: `49537a4`. Cada unidad funcional conserva pruebas y documenta
 
 ## Siguiente paso
 
-Recuperar la captura nativa de selección antes de dar por cerrada la revisión. No repetir el START de la estructura anterior ni inventar una continuación. Preparar la unidad de autenticación por correo y revocación de sesiones según T2; el CRUD sigue pendiente. No publicar cambios sin autorización adicional.
+Comprobar y registrar T2 localmente sin cerrar ni reiniciar la revisión de identidad que el usuario pidió dejar pendiente. Planificar T3: CRUD de usuarios, autorización por operación y bajas protegidas. No publicar cambios sin autorización adicional.

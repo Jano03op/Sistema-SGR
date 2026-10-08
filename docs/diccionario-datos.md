@@ -8,7 +8,7 @@ Usuario, Delegacion y Cargo tienen modelos y migraciones iniciales nuevas. Esta 
 |---|---|---|
 | Delegacion | Identificador, nombre | Implementado: nombre obligatorio de hasta 150 caracteres, sin unicidad de nombre |
 | Cargo | Identificador, nombre | Implementado: nombre obligatorio de hasta 150 caracteres; no concede permisos |
-| Usuario | Correo, contraseña, nombres, apellidos, rol, delegación, cargo, estado activo | Implementado: contrato aprobado y garantías detalladas abajo |
+| Usuario | Correo, contraseña, nombres, apellidos, rol, delegación, cargo, estado activo, versión de sesión | Implementado: identidad y acceso básico, sin CRUD ni autorización de operaciones |
 | Item | Identificador, nombre, cargo | Propuesto: pertenece a un Cargo; nombre requerido |
 | Periodo | Identificador, nombre, inicio, fin | Propuesto: inicio no posterior a fin; solapamientos por acordar |
 | Meta | Identificador, ítem, periodo, objetivo, peso | Propuesto: par ítem/periodo único; objetivo > 0; peso entre 0 y 100 |
@@ -28,12 +28,13 @@ Usuario, Delegacion y Cargo tienen modelos y migraciones iniciales nuevas. Esta 
 | Dato | Decisión aprobada | Límite o asunto pendiente |
 |---|---|---|
 | Correo (`email`) | Obligatorio, único e identificador de acceso; máximo 254 caracteres | Dirección completa con `strip().lower()` antes de validar; límites de escrituras directas abajo |
-| Contraseña (`password`) | Los gestores validan con Django y almacenan el hash mediante `set_password` | No asignar contraseñas en texto plano al campo; login propio pendiente |
+| Contraseña (`password`) | Los gestores validan con Django y almacenan el hash mediante `set_password` | No asignar texto plano al campo; el acceso conserva los espacios de la contraseña |
 | Nombres y apellidos (`first_name`, `last_name`) | Obligatorios, hasta 150 caracteres cada uno; espacios externos eliminados | Se rechazan valores vacíos o compuestos solo por espacios |
 | Rol (`rol`) | Exactamente uno, obligatorio: Superadmin, Coordinador, Delegado o Funcionario | `TextChoices`, sin valor predeterminado; restricción SQL del conjunto permitido |
 | Delegación | Exactamente una para Delegado y Funcionario; opcional para Superadmin y Coordinador | Cambios de asignación y conservación de historial por acordar |
 | Cargo | Exactamente uno para Funcionario; opcional para los demás roles | Cambios de cargo y conservación de historial por acordar |
-| Estado activo (`is_active`) | Admite `True` o `False` explícitos en los gestores | Persistencia probada; denegación HTTP y revocación de sesiones pendientes |
+| Estado activo (`is_active`) | Admite `True` o `False` explícitos; el backend estándar deniega cuentas inactivas | Cada transición persistida incrementa la versión; una reactivación no revive cookies anteriores |
+| Versión de sesión (`version_sesion`) | `PositiveBigIntegerField`, inicial 0, persistida y no editable | Participa en el hash de sesión junto con la contraseña; el llamador no controla su valor |
 
 El rol es una clasificación fija del producto, no un catálogo editable ni una asignación temporal. Cargo representa el puesto laboral y no concede permisos por sí mismo.
 
@@ -65,11 +66,14 @@ Los identificadores `email`, `password`, `first_name`, `last_name`, `is_active`,
 - SQL exige rol válido, delegación no nula para Delegado/Funcionario y cargo no nulo para Funcionario. Los demás roles admiten relaciones opcionales; un valor nulo nunca es una autorización.
 - `email.unique` protege duplicados exactos y `UniqueConstraint(Lower('email'))` protege diferencias de mayúsculas ASCII en el SQLite probado. No se utiliza SQL ni colación MySQL copiada.
 - `bulk_create`, `QuerySet.update` y SQL directo omiten `save` y los validadores Python. Solo se garantizan allí las restricciones efectivamente definidas en la base; no se promete recorte de espacios, formato de correo ni validación de contraseñas.
+- Para revocación, `ConsultaUsuario.update` y `bulk_update` rechazan públicamente `is_active` y `version_sesion`. Otros campos conservan su comportamiento masivo anterior. Los métodos internos y SQL directo pueden eludir la política de aplicación: no son una frontera de autorización.
 - Python `lower` normaliza Unicode en las direcciones admitidas por Django. SQLite `lower` no ofrece la misma cobertura: las escrituras directas no tienen una garantía universal de unicidad Unicode. Django acepta dominios Unicode, pero rechaza partes locales como `ána`; no se añade soporte SMTPUTF8.
 
 ### Migraciones y datos locales
 
 `organizacion.0001_initial` crea Cargo y Delegacion sin dependencias. `cuentas.0001_initial` crea Usuario y depende de esa migración y de `auth.0012_alter_user_first_name_max_length`. El gestor y las cuatro restricciones de Usuario quedan registrados en la migración inicial.
+
+`cuentas.0002_usuario_version_sesion` agrega únicamente la versión no editable, con valor inicial 0. No modifica ni copia la migración inicial.
 
 La base nueva predeterminada es `db_identidad.sqlite3`; se acepta `DJANGO_DB_NAME=:memory:`. La configuración rechaza la ruta del `db.sqlite3` anterior. Las migraciones se generan de nuevo y las pruebas las aplican únicamente en memoria; no se inspeccionan, reinician ni migran datos anteriores.
 
@@ -77,13 +81,19 @@ La base nueva predeterminada es `db_identidad.sqlite3`; se acepta `DJANGO_DB_NAM
 
 | Tema | Pendiente |
 |---|---|
-| Autenticación | Login por correo, denegación HTTP de cuentas inactivas y revocación de sesiones |
+| Autenticación para producción | Expiración, límites de intentos, recordar sesión y revisión de seguridad; no adoptados en el acceso básico |
 | Cambios de asignación | Historial, auditoría y efectos sobre sesiones y permisos |
 | Primer administrador | Procedimiento operativo de alta; no se asigna rol implícito en el gestor |
 | Datos existentes | Cualquier transición futura exige diseño y autorización separados |
 | Operaciones | CRUD y controles de ámbito/permiso en servidor |
 
 El alcance EVA 2 conserva las seis entidades; solo las tres de identidad se implementan aquí. Esta documentación no autoriza operaciones sobre datos locales.
+
+### Garantía acotada de revocación
+
+`_get_session_auth_hash(secret=None)` incorpora contraseña y versión y conserva la integración con claves de respaldo de Django. `save` lee el estado persistido, valida los campos efectivos y realiza una escritura CAS condicionada por versión y estado. La actualización restante ocurre en la misma transacción: un fallo posterior revierte ambas escrituras. Los valores de versión manipulados se sustituyen por el autoritativo; un estado obsoleto no se reactiva implícitamente mediante un guardado completo.
+
+Un conflicto sin fila coincidente se rechaza con `ValidationError`; un error de bloqueo de SQLite también aborta, sin reintento automático. Las pruebas deterministas no acreditan concurrencia multiproceso ni cancelación de peticiones en curso. Tras un rollback externo hay que recargar la instancia antes de reutilizarla, porque Django no revierte automáticamente sus atributos en memoria.
 
 ## Bajas y protección
 

@@ -16,8 +16,8 @@ from .validadores import (
 )
 
 
-class EsqueletoPublicoTests(SimpleTestCase):
-    """Contrato HTTP de la maqueta; no verifica CRUD ni utiliza la base de datos."""
+class EsqueletoPublicoTests(TestCase):
+    """Contrato público del acceso básico, sin permisos operativos ni CRUD."""
 
     def test_nombre_login_resuelve_ruta_publica(self):
         self.assertEqual(reverse("cuentas:login"), "/login/")
@@ -36,20 +36,25 @@ class EsqueletoPublicoTests(SimpleTestCase):
         self.assertTemplateUsed(respuesta, "includes/nav_publico.html")
         self.assertContains(respuesta, 'href="/login/"')
 
-    def test_login_advierte_autenticacion_no_implementada(self):
+    def test_login_ofrece_formulario_funcional_con_csrf(self):
         respuesta = self.client.get("/login/")
-        self.assertContains(respuesta, "Autenticación no implementada")
-        self.assertContains(respuesta, 'disabled aria-describedby="aviso-autenticacion"')
-        self.assertContains(respuesta, 'type="submit" disabled')
+        self.assertContains(respuesta, 'name="csrfmiddlewaretoken"')
+        self.assertContains(respuesta, 'name="username"')
+        self.assertContains(respuesta, 'name="password"')
+        self.assertNotContains(respuesta, "Autenticación no implementada")
+        self.assertNotContains(respuesta, "disabled")
 
     def test_login_rechaza_credenciales_sin_crear_sesion(self):
         respuesta = self.client.post(
             "/login/",
             {"username": "usuario_ficticio", "password": "dato_ficticio"},
         )
-        self.assertEqual(respuesta.status_code, 405)
+        self.assertEqual(respuesta.status_code, 200)
         self.assertNotIn("Location", respuesta.headers)
-        self.assertNotIn("sessionid", respuesta.cookies)
+        self.assertNotIn("_auth_user_id", self.client.session)
+        self.assertIsNotNone(respuesta.context)
+        self.assertIn("form", respuesta.context)
+        self.assertTrue(respuesta.context["form"].errors)
 
 
 class IdentidadTests(TestCase):
