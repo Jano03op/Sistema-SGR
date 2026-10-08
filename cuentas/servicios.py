@@ -11,7 +11,7 @@ from django.db.models import F, Q
 
 from .formularios import CAMPOS_USUARIO, estado_usuario
 from .models import Usuario
-from .permisos import exigir_superadmin
+from .permisos import exigir_administrador
 from .validadores import Rol
 
 
@@ -36,7 +36,7 @@ def administracion_serializada(actor):
         vigente = Usuario.objects.filter(pk=actor.pk).first()
         if vigente is None:
             raise PermissionDenied("La cuenta no está autorizada.")
-        exigir_superadmin(vigente)
+        exigir_administrador(vigente)
         yield vigente
 
 
@@ -53,11 +53,11 @@ def validar_datos(datos):
 
 def proteger_disponibilidad(actor, objetivo, *, activo=False, rol=None, eliminar=False):
     if actor.pk == objetivo.pk and (eliminar or not activo):
-        raise ValidationError("No puede desactivar ni eliminar su propia cuenta de Superadmin.")
-    reduccion = eliminar or not activo or rol != Rol.SUPERADMIN
-    if objetivo.is_active and objetivo.rol == Rol.SUPERADMIN and reduccion:
-        if not Usuario.objects.filter(is_active=True, rol=Rol.SUPERADMIN).exclude(pk=objetivo.pk).exists():
-            raise ValidationError("Debe conservar al menos un Superadmin activo.")
+        raise ValidationError("No puede desactivar ni eliminar su propia cuenta de Administrador.")
+    reduccion = eliminar or not activo or rol != Rol.ADMINISTRADOR
+    if objetivo.is_active and objetivo.rol == Rol.ADMINISTRADOR and reduccion:
+        if not Usuario.objects.filter(is_active=True, rol=Rol.ADMINISTRADOR).exclude(pk=objetivo.pk).exists():
+            raise ValidationError("Debe conservar al menos un Administrador activo.")
 
 
 def crear_usuario(actor, datos):

@@ -120,7 +120,7 @@ class AccesoBasicoTests(TestCase):
     def test_cuatro_roles_renderizan_solo_su_inicio_y_navegacion(self):
         delegacion = apps.get_model("organizacion", "Delegacion").objects.create(nombre="Norte")
         cargo = apps.get_model("organizacion", "Cargo").objects.create(nombre="Analista")
-        for rol in ("Superadmin", "Coordinador", "Delegado", "Funcionario"):
+        for rol in ("Administrador", "Coordinador", "Delegado", "Funcionario"):
             with self.subTest(rol=rol):
                 usuario = get_user_model().objects.create_user(
                     email=f"{rol.lower()}@example.com", password=self.clave,
@@ -140,13 +140,13 @@ class AccesoBasicoTests(TestCase):
     def test_rol_falsificado_en_sesion_no_cambia_menu_ni_persona(self):
         self.client.force_login(self.usuario)
         sesion = self.client.session
-        sesion["rol"] = "superadmin"
+        sesion["rol"] = "administrador"
         sesion["persona_actual"] = "Persona falsificada"
         sesion.save()
         respuesta = self.client.get(self.inicio)
         self.assertEqual(respuesta.status_code, 200)
         self.assertTemplateUsed(respuesta, "includes/nav_coordinador.html")
-        self.assertTemplateNotUsed(respuesta, "includes/nav_superadmin.html")
+        self.assertTemplateNotUsed(respuesta, "includes/nav_administrador.html")
         self.assertContains(respuesta, "Ana")
         self.assertNotContains(respuesta, "Persona falsificada")
 
@@ -159,7 +159,7 @@ class AccesoBasicoTests(TestCase):
         respuesta = self.client.get(self.inicio)
         self.assertEqual(respuesta.status_code, 200)
         self.assertTemplateUsed(respuesta, "cuentas/home_coordinador.html")
-        self.assertTemplateNotUsed(respuesta, "includes/nav_superadmin.html")
+        self.assertTemplateNotUsed(respuesta, "includes/nav_administrador.html")
 
     def test_next_local_permitido(self):
         respuesta = self.ingresar(next="/cuentas/inicio/?vista=resumen")

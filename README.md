@@ -1,6 +1,6 @@
 # Sistema de Gestión de Resultados — base EVA 2
 
-Base de estructura preparada por Joaquín para el trabajo del equipo. La identidad y sus catálogos mínimos tienen modelos y validación. Existe acceso básico por correo y CRUD de usuarios exclusivo de Superadmin activo. Los demás tableros y operaciones siguen pendientes. **No está preparada para producción.** El alcance EVA 2 es una propuesta pendiente de validación del profesor.
+Base de estructura preparada por Joaquín para el trabajo del equipo. La identidad y sus catálogos mínimos tienen modelos y validación. Existe acceso básico por correo y CRUD de usuarios exclusivo de Administrador activo. Los demás tableros y operaciones siguen pendientes. **No está preparada para producción.** El alcance EVA 2 es una propuesta pendiente de validación del profesor.
 
 ## Lectura inicial
 
@@ -47,12 +47,14 @@ python manage.py test cuentas organizacion --verbosity 1
 
 No usar `--keepdb` ni ejecutar `migrate` sobre datos locales. Las migraciones nuevas se generan con conexión en memoria; el ejecutor de pruebas las aplica únicamente a su base efímera. No se ha aplicado la nueva identidad a ninguna base local.
 
+El renombre de Superadmin a Administrador está implementado en código y en la migración reversible `cuentas.0003_renombrar_superadmin_administrador`, disponible pero no aplicada a bases locales. El código vigente solo acepta `Administrador`; el valor anterior se transforma exclusivamente mediante esa migración. En un despliegue posterior autorizado se deben detener todos los procesos y escrituras durante la transición: los procesos antiguos no son compatibles con el nuevo valor. La reversión requiere igualmente detener escrituras y desplegar código compatible con el esquema restaurado. La prueba de ida y vuelta se limita a SQLite en memoria; no acredita MySQL.
+
 ### Identidad implementada y límites
 
 - `AUTH_USER_MODEL = 'cuentas.Usuario'`: `AbstractUser` sin `username`, con correo obligatorio y único como `USERNAME_FIELD`; nombres y apellidos obligatorios de hasta 150 caracteres.
 - Correo: `strip().lower()` sobre la dirección completa antes de validarla, hasta 254 caracteres. Se usa la sintaxis aceptada por `EmailValidator` de Django; no se incorpora soporte SMTPUTF8 para partes locales como `ána`.
-- Rol explícito y único: Superadmin, Coordinador, Delegado o Funcionario. Delegado requiere delegación; Funcionario requiere delegación y cargo. Cargo y delegación son catálogos compartidos con nombre obligatorio, sin unicidad de nombre presumida.
-- `create_user` rechaza banderas privilegiadas y booleanos ambiguos. `create_superuser` exige banderas técnicas verdaderas y un rol válido explícito: no lo convierte automáticamente en Superadmin. Ambos validan la contraseña con Django antes de almacenar su hash.
+- Rol explícito y único: Administrador, Coordinador, Delegado o Funcionario. Delegado requiere delegación; Funcionario requiere delegación y cargo. Cargo y delegación son catálogos compartidos con nombre obligatorio, sin unicidad de nombre presumida.
+- `create_user` rechaza banderas privilegiadas y booleanos ambiguos. `create_superuser` exige banderas técnicas verdaderas y un rol válido explícito: no lo convierte automáticamente en Administrador. Ambos validan la contraseña con Django antes de almacenar su hash.
 - `REQUIRED_FIELDS` solicita nombres, apellidos y rol para la integración técnica. Las FK siguen siendo condicionales: un alta técnica de Delegado o Funcionario también debe proporcionarlas; el asistente estándar no las solicita automáticamente.
 - `save` y `full_clean` comparten las reglas; los guardados parciales validan el estado que realmente se persistiría. `bulk_create`, `QuerySet.update` y SQL directo no ejecutan estos métodos.
 - La base comprueba el rol permitido y la presencia de las FK condicionadas; también protege correo exacto y `Lower(email)` en el SQLite probado. SQLite `lower` no reproduce todo el comportamiento Unicode de Python: no se promete canonicalización ni unicidad Unicode completa para escrituras que omiten la validación.
@@ -63,7 +65,7 @@ Las banderas `is_staff` y `is_superuser` son mecanismos técnicos de Django, no 
 ### Acceso básico y revocación
 
 - `/login/` (`cuentas:login`) utiliza `LoginView` y `FormularioDeAcceso`, basado en `AuthenticationForm`. Normaliza el correo completo; no recorta la contraseña. Credenciales incorrectas, cuentas desconocidas e inactivas reciben el mismo error genérico.
-- `/cuentas/inicio/` (`cuentas:inicio`) exige autenticación. Selecciona una de cuatro plantillas por `request.user.rol`; la navegación y el nombre provienen de esa identidad, no de valores arbitrarios en la sesión. Superadmin tiene acceso a usuarios; agenda, indicadores y demás operaciones no están implementados.
+- `/cuentas/inicio/` (`cuentas:inicio`) exige autenticación. Selecciona una de cuatro plantillas por `request.user.rol`; la navegación y el nombre provienen de esa identidad, no de valores arbitrarios en la sesión. Administrador tiene acceso a usuarios; agenda, indicadores y demás operaciones no están implementados.
 - `/cuentas/salir/` (`cuentas:salir`) solo cierra mediante POST con CSRF y vacía la sesión. El login también exige CSRF, rota la sesión incluso al reingresar con la misma cuenta y utiliza las reglas de redirección segura de Django para `next`.
 - El hash de sesión incorpora el hash de contraseña y `version_sesion`, también para `SECRET_KEY_FALLBACKS`. Cada cambio persistido de `is_active` incrementa la versión: reactivar no revive cookies anteriores. La revocación actúa en la siguiente resolución de identidad; no cancela solicitudes en curso.
 - `save` conserva la versión autoritativa y rechaza sobrescribir implícitamente un estado activo cambiado desde la lectura. Una escritura condicional CAS comprueba versión y estado dentro de una transacción; no se atribuyen bloqueos de fila a SQLite. `update` y `bulk_update` públicos rechazan `is_active` y `version_sesion`. SQL directo y accesos internos no constituyen una frontera de permisos.
@@ -77,7 +79,7 @@ Solo se adoptó acceso básico. Quedan pendientes políticas de expiración, lí
 - Todas las vistas autorizan antes de buscar el objetivo. Los anónimos y las sesiones revocadas van al acceso; los demás roles reciben 403 incluso ante un identificador inexistente. Coordinador no administra usuarios.
 - El servicio vuelve a leer el actor persistido. Los formularios y servicios rechazan campos ajenos al contrato, incluidos hash, privilegios técnicos y versión de sesión. La edición conserva las banderas técnicas existentes.
 - Alta exige contraseña y confirmación; edición permite dejar ambas vacías para conservar el hash. Se conservan espacios, se valida contra la identidad normalizada y se almacena mediante los mecanismos de Django.
-- No se puede desactivar ni eliminar la propia cuenta administrativa. Tampoco reducir el último Superadmin activo. Cambiar el rol propio requiere otro Superadmin activo y redirige al inicio del nuevo rol.
+- No se puede desactivar ni eliminar la propia cuenta administrativa. Tampoco reducir el último Administrador activo. Cambiar el rol propio requiere otro Administrador activo y redirige al inicio del nuevo rol.
 - Cambiar la contraseña propia rota la cookie y conserva únicamente la sesión actual legítima; invalida cookies capturadas y otras sesiones. La desactivación/reactivación reutiliza la revocación T2.
 - El borrado físico bloquea referencias protegidas y registros administrativos de Django tanto del autor como del objetivo. Las FK salientes a catálogos no impiden borrar usuarios; las membresías técnicas no son historial de negocio. Este CRUD no genera auditoría nueva.
 - En SQLite, una escritura neutra adquiere el bloqueo de escritor antes de leer los guardas y mutar, en una misma transacción. Bloqueos y estados cambiados se rechazan con HTTP 409 y rollback, sin reintento ni detalles SQL. La carrera probada usa dos conexiones compartiendo memoria, no procesos independientes ni una base de producción.
@@ -89,7 +91,7 @@ Una persona autorizada debe preparar primero una **base nueva aislada**, aplicar
 Con ese entorno ya preparado, sustituir los datos ficticios y ejecutar manualmente:
 
 ```powershell
-python manage.py createsuperuser --email administrador@example.com --first_name "Nombre" --last_name "Apellido" --rol Superadmin
+python manage.py createsuperuser --email administrador@example.com --first_name "Nombre" --last_name "Apellido" --rol Administrador
 ```
 
 El asistente solicita la contraseña sin incorporarla al comando; no aceptar una contraseña débil. El gestor exige rol explícito: las banderas técnicas por sí solas no conceden autoridad del producto. El administrador de Django no se registra como un CRUD alternativo.

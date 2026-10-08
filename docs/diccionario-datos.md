@@ -8,7 +8,7 @@ Usuario, Delegacion y Cargo tienen modelos y migraciones iniciales nuevas. Esta 
 |---|---|---|
 | Delegacion | Identificador, nombre | Implementado: nombre obligatorio de hasta 150 caracteres, sin unicidad de nombre |
 | Cargo | Identificador, nombre | Implementado: nombre obligatorio de hasta 150 caracteres; no concede permisos |
-| Usuario | Correo, contraseña, nombres, apellidos, rol, delegación, cargo, estado activo, versión de sesión | Implementado: identidad, acceso básico y CRUD exclusivo de Superadmin activo |
+| Usuario | Correo, contraseña, nombres, apellidos, rol, delegación, cargo, estado activo, versión de sesión | Implementado: identidad, acceso básico y CRUD exclusivo de Administrador activo |
 | Item | Identificador, nombre, cargo | Propuesto: pertenece a un Cargo; nombre requerido |
 | Periodo | Identificador, nombre, inicio, fin | Propuesto: inicio no posterior a fin; solapamientos por acordar |
 | Meta | Identificador, ítem, periodo, objetivo, peso | Propuesto: par ítem/periodo único; objetivo > 0; peso entre 0 y 100 |
@@ -30,8 +30,8 @@ Usuario, Delegacion y Cargo tienen modelos y migraciones iniciales nuevas. Esta 
 | Correo (`email`) | Obligatorio, único e identificador de acceso; máximo 254 caracteres | Dirección completa con `strip().lower()` antes de validar; límites de escrituras directas abajo |
 | Contraseña (`password`) | Los gestores validan con Django y almacenan el hash mediante `set_password` | No asignar texto plano al campo; el acceso conserva los espacios de la contraseña |
 | Nombres y apellidos (`first_name`, `last_name`) | Obligatorios, hasta 150 caracteres cada uno; espacios externos eliminados | Se rechazan valores vacíos o compuestos solo por espacios |
-| Rol (`rol`) | Exactamente uno, obligatorio: Superadmin, Coordinador, Delegado o Funcionario | `TextChoices`, sin valor predeterminado; restricción SQL del conjunto permitido |
-| Delegación | Exactamente una para Delegado y Funcionario; opcional para Superadmin y Coordinador | Cambios de asignación y conservación de historial por acordar |
+| Rol (`rol`) | Exactamente uno, obligatorio: Administrador, Coordinador, Delegado o Funcionario | `TextChoices`, máximo 13 caracteres, sin valor predeterminado; restricción SQL del conjunto permitido |
+| Delegación | Exactamente una para Delegado y Funcionario; opcional para Administrador y Coordinador | Cambios de asignación y conservación de historial por acordar |
 | Cargo | Exactamente uno para Funcionario; opcional para los demás roles | Cambios de cargo y conservación de historial por acordar |
 | Estado activo (`is_active`) | Admite `True` o `False` explícitos; el backend estándar deniega cuentas inactivas | Cada transición persistida incrementa la versión; una reactivación no revive cookies anteriores |
 | Versión de sesión (`version_sesion`) | `PositiveBigIntegerField`, inicial 0, persistida y no editable | Participa en el hash de sesión junto con la contraseña; el llamador no controla su valor |
@@ -42,7 +42,7 @@ El rol es una clasificación fija del producto, no un catálogo editable ni una 
 
 | Rol | Delegación | Cargo | Alcance de negocio |
 |---|---|---|---|
-| Superadmin | Opcional, 0..1 | Opcional, 0..1 | Global únicamente para operaciones permitidas a su rol |
+| Administrador | Opcional, 0..1 | Opcional, 0..1 | Global únicamente para operaciones permitidas a su rol |
 | Coordinador | Opcional, 0..1 | Opcional, 0..1 | Global únicamente para operaciones permitidas a su rol |
 | Delegado | Obligatoria, exactamente 1 | Opcional, 0..1 | Su delegación, según permisos de la operación |
 | Funcionario | Obligatoria, exactamente 1 | Obligatorio, exactamente 1 | Su delegación, según permisos de la operación |
@@ -75,6 +75,10 @@ Los identificadores `email`, `password`, `first_name`, `last_name`, `is_active`,
 
 `cuentas.0002_usuario_version_sesion` agrega únicamente la versión no editable, con valor inicial 0. No modifica ni copia la migración inicial.
 
+`cuentas.0003_renombrar_superadmin_administrador` retira `usuario_rol_valido`, amplía `rol` de 11 a 13 caracteres, transforma únicamente `Superadmin` en `Administrador` y restablece el check con los cuatro valores vigentes. Usa modelos históricos y la conexión seleccionada; la actualización no ejecuta el guardado vivo ni modifica contraseñas, banderas, referencias o versiones. La reversión retira el nuevo check antes de restaurar datos, longitud y check anterior. Las demás restricciones y las migraciones anteriores se conservan.
+
+Esta migración está disponible, no aplicada a datos locales. Para una transición posterior autorizada se deben detener procesos y escrituras: el código antiguo y el vigente no aceptan ambos valores simultáneamente. La prueba de conservación y reversión utiliza SQLite en memoria, no MySQL.
+
 La base nueva predeterminada es `db_identidad.sqlite3`; se acepta `DJANGO_DB_NAME=:memory:`. La configuración rechaza la ruta del `db.sqlite3` anterior. Las migraciones se generan de nuevo y las pruebas las aplican únicamente en memoria; no se inspeccionan, reinician ni migran datos anteriores.
 
 ### Decisiones pendientes fuera de esta unidad
@@ -105,7 +109,7 @@ Un usuario sin referencias protegidas o históricas puede borrarse físicamente;
 
 Los formularios solo exponen correo, nombres, apellidos, rol, delegación, cargo, estado activo y dos entradas de contraseña. No aceptan hash, identificador, versión de sesión ni privilegios técnicos. La edición conserva los indicadores técnicos existentes y valida las referencias condicionales T1. Ambos campos de contraseña vacíos conservan el hash; una contraseña nueva se valida frente a la identidad actualizada y normalizada.
 
-El servicio lee nuevamente el actor persistido antes de mutar. Protege la baja propia y la disponibilidad de al menos un Superadmin activo. En SQLite toma el bloqueo de escritor antes de leer estos guardas dentro de una transacción. Un estado original diferente entre la lectura del POST y la escritura produce conflicto y rollback; no se incorpora una versión de formulario entre GET y POST ni se promete detectar toda edición de navegador obsoleta. El CAS de estado y versión T2 permanece intacto.
+El servicio lee nuevamente el actor persistido antes de mutar. Protege la baja propia y la disponibilidad de al menos un Administrador activo. En SQLite toma el bloqueo de escritor antes de leer estos guardas dentro de una transacción. Un estado original diferente entre la lectura del POST y la escritura produce conflicto y rollback; no se incorpora una versión de formulario entre GET y POST ni se promete detectar toda edición de navegador obsoleta. El CAS de estado y versión T2 permanece intacto.
 
 Eliminar invalida la identidad en la siguiente petición autenticada. Desactivar y reactivar incrementa la versión con las reglas T2. Cambiar la contraseña propia mantiene la sesión actual mediante `update_session_auth_hash`, que rota la clave de sesión; cookies previas y otras sesiones pierden acceso.
 

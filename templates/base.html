@@ -99,8 +99,8 @@ footer.foot{text-align:center;color:var(--muted);font-size:12px;padding:24px 0 3
 
 {# La navegación refleja la identidad autenticada, no valores arbitrarios de sesión. #}
 {% block nav %}
-  {% if request.user.is_authenticated and request.user.rol == 'Superadmin' %}
-    {% include "includes/nav_superadmin.html" %}
+  {% if request.user.is_authenticated and request.user.rol == 'Administrador' %}
+    {% include "includes/nav_administrador.html" %}
   {% elif request.user.is_authenticated and request.user.rol == 'Coordinador' %}
     {% include "includes/nav_coordinador.html" %}
   {% elif request.user.is_authenticated and request.user.rol == 'Delegado' %}
@@ -114,7 +114,7 @@ footer.foot{text-align:center;color:var(--muted);font-size:12px;padding:24px 0 3
 
 <main class="page">
   {% if request.user.is_authenticated %}
-    <p class="banner" role="status">Desarrollo: administración de usuarios disponible para Superadmin; agenda, indicadores y demás acciones de negocio no implementados. No está preparado para producción.</p>
+    <p class="banner" role="status">Desarrollo: administración de usuarios disponible para Administrador; agenda, indicadores y demás acciones de negocio no implementados. No está preparado para producción.</p>
   {% endif %}
   {% if messages %}
     {% for message in messages %}

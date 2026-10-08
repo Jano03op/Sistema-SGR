@@ -15,7 +15,7 @@ class Usuario(AbstractUser):
     email = models.EmailField("correo", max_length=254, unique=True)
     first_name = models.CharField("nombres", max_length=150)
     last_name = models.CharField("apellidos", max_length=150)
-    rol = models.CharField("rol", max_length=11, choices=Rol.choices)
+    rol = models.CharField("rol", max_length=13, choices=Rol.choices)
     version_sesion = models.PositiveBigIntegerField(default=0, editable=False)
     delegacion = models.ForeignKey(
         "organizacion.Delegacion", on_delete=models.PROTECT,

@@ -6,7 +6,7 @@ from django.db.models import TextChoices
 
 
 class Rol(TextChoices):
-    SUPERADMIN = "Superadmin", "Superadmin"
+    ADMINISTRADOR = "Administrador", "Administrador"
     COORDINADOR = "Coordinador", "Coordinador"
     DELEGADO = "Delegado", "Delegado"
     FUNCIONARIO = "Funcionario", "Funcionario"

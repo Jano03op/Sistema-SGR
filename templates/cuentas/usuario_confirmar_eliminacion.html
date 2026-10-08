@@ -4,7 +4,7 @@
 <h1>Eliminar usuario</h1>
 <div class="card">
   <p>¿Desea eliminar de forma permanente la cuenta {{ objetivo.email }}?</p>
-  <p class="note">Si tiene referencias históricas o protegidas, debe desactivarla mediante la edición. No puede eliminar su propia cuenta ni el último Superadmin activo.</p>
+  <p class="note">Si tiene referencias históricas o protegidas, debe desactivarla mediante la edición. No puede eliminar su propia cuenta ni el último Administrador activo.</p>
   {% if error %}<div class="banner bad" role="alert">{{ error }}</div>{% endif %}
   <form method="post" class="acts" style="margin-top:16px">
     {% csrf_token %}

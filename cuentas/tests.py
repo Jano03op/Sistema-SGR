@@ -61,7 +61,7 @@ class IdentidadTests(TestCase):
     """Contrato del modelo y del gestor, sin anticipar autenticación HTTP."""
 
     clave_prueba = "Faro!Bruma-73_Cauce"
-    roles = ("Superadmin", "Coordinador", "Delegado", "Funcionario")
+    roles = ("Administrador", "Coordinador", "Delegado", "Funcionario")
 
     def obtener_modelo(self, aplicacion, nombre):
         # Resolver durante la prueba: un modelo ausente debe fallar, no impedir descubrirla.
@@ -198,7 +198,7 @@ class IdentidadTests(TestCase):
 
     def test_gestor_rechaza_roles_ajenos_al_contrato(self):
         usuario = self.obtener_modelo("cuentas", "Usuario")
-        for rol in (None, "", "   ", "Administrador", "coordinador", "Delegado,Funcionario"):
+        for rol in (None, "", "   ", "Superadmin", "coordinador", "Delegado,Funcionario"):
             with self.subTest(rol=rol), self.assertRaises((ValidationError, ValueError)):
                 usuario.objects.create_user(
                     password=self.clave_prueba, **self.datos_usuario(rol=rol)
@@ -209,7 +209,7 @@ class IdentidadTests(TestCase):
         usuario = self.obtener_modelo("cuentas", "Usuario")
         delegacion = self.obtener_modelo("organizacion", "Delegacion").objects.create(nombre="Norte")
         cargo = self.obtener_modelo("organizacion", "Cargo").objects.create(nombre="Analista")
-        for rol in ("Superadmin", "Coordinador"):
+        for rol in ("Administrador", "Coordinador"):
             for indice, relaciones in enumerate(({}, {"delegacion": delegacion, "cargo": cargo})):
                 with self.subTest(rol=rol, relaciones=indice):
                     cuenta = usuario.objects.create_user(
@@ -531,7 +531,7 @@ class ValidadoresIdentidadTests(SimpleTestCase):
                 normalizar_nombre(valor)
 
     def test_roles_globales_no_exigen_relaciones(self):
-        for rol in ("Superadmin", "Coordinador"):
+        for rol in ("Administrador", "Coordinador"):
             for delegacion in (None, 1):
                 for cargo in (None, 2):
                     with self.subTest(rol=rol, delegacion=delegacion, cargo=cargo):

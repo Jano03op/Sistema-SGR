@@ -1,4 +1,4 @@
-"""Contrato HTTP y persistencia del CRUD exclusivo de Superadmin activo."""
+"""Contrato HTTP y persistencia del CRUD exclusivo de Administrador activo."""
 
 from importlib import import_module
 from queue import Queue
@@ -26,7 +26,7 @@ class PruebasCrudUsuarios(TestCase):
     def setUpTestData(cls):
         cls.delegacion = Delegacion.objects.create(nombre="Delegación de pruebas")
         cls.cargo = Cargo.objects.create(nombre="Cargo de pruebas")
-        cls.actor = cls.crear_cuenta("admin", Rol.SUPERADMIN)
+        cls.actor = cls.crear_cuenta("admin", Rol.ADMINISTRADOR)
         cls.objetivo = cls.crear_cuenta("objetivo", Rol.COORDINADOR)
 
     @classmethod
@@ -83,7 +83,7 @@ class PruebasCrudUsuarios(TestCase):
             usuario = self.crear_cuenta(rol.lower(), rol)
             self.acceder(usuario)
             sesion = self.client.session
-            sesion["rol"] = Rol.SUPERADMIN
+            sesion["rol"] = Rol.ADMINISTRADOR
             sesion.save()
             for operacion in ("lista", "crear", "editar", "eliminar"):
                 for metodo in ("get", "post"):
@@ -99,7 +99,7 @@ class PruebasCrudUsuarios(TestCase):
         self.acceder(tecnico)
         self.assertEqual(self.client.get(self.ruta("lista")).status_code, 403)
 
-    def test_superadmin_activo_accede_a_todas_las_pantallas(self):
+    def test_administrador_activo_accede_a_todas_las_pantallas(self):
         self.acceder()
         for operacion in ("lista", "crear", "editar", "eliminar"):
             with self.subTest(operacion=operacion):
@@ -188,7 +188,7 @@ class PruebasCrudUsuarios(TestCase):
         self.assertEqual(Usuario.objects.count(), antes)
 
     def test_baja_propia_rechazada_sin_cambios_parciales(self):
-        self.crear_cuenta("segundo", Rol.SUPERADMIN)
+        self.crear_cuenta("segundo", Rol.ADMINISTRADOR)
         self.acceder()
         for operacion in ("editar", "eliminar"):
             with self.subTest(operacion=operacion):
@@ -198,7 +198,7 @@ class PruebasCrudUsuarios(TestCase):
                 self.assertIn(respuesta.status_code, (200, 403))
                 self.assertEqual(Usuario.objects.filter(pk=self.actor.pk).values().get(), antes)
 
-    def test_ultimo_superadmin_no_puede_cambiar_su_rol(self):
+    def test_ultimo_administrador_no_puede_cambiar_su_rol(self):
         self.acceder()
         antes = Usuario.objects.filter(pk=self.actor.pk).values().get()
         respuesta = self.client.post(self.ruta("editar", self.actor),
@@ -206,17 +206,17 @@ class PruebasCrudUsuarios(TestCase):
         self.assertIn(respuesta.status_code, (200, 403))
         self.assertEqual(Usuario.objects.filter(pk=self.actor.pk).values().get(), antes)
 
-    def test_superadmin_inactivo_no_cuenta_como_reemplazo(self):
-        self.crear_cuenta("inactivo", Rol.SUPERADMIN, is_active=False)
+    def test_administrador_inactivo_no_cuenta_como_reemplazo(self):
+        self.crear_cuenta("inactivo", Rol.ADMINISTRADOR, is_active=False)
         self.acceder()
         respuesta = self.client.post(self.ruta("editar", self.actor),
                                     self.datos(self.actor, rol=Rol.COORDINADOR))
         self.assertIn(respuesta.status_code, (200, 403))
         self.actor.refresh_from_db()
-        self.assertEqual(self.actor.rol, Rol.SUPERADMIN)
+        self.assertEqual(self.actor.rol, Rol.ADMINISTRADOR)
 
     def test_cambio_de_rol_propio_con_reemplazo_redirige_al_inicio(self):
-        self.crear_cuenta("segundo", Rol.SUPERADMIN)
+        self.crear_cuenta("segundo", Rol.ADMINISTRADOR)
         self.acceder()
         respuesta = self.client.post(self.ruta("editar", self.actor),
                                     self.datos(self.actor, rol=Rol.COORDINADOR))
@@ -225,15 +225,15 @@ class PruebasCrudUsuarios(TestCase):
         self.assertEqual(self.actor.rol, Rol.COORDINADOR)
         self.assertEqual(self.client.get(self.ruta("lista")).status_code, 403)
 
-    def test_otro_superadmin_puede_reducirse_si_queda_actor_activo(self):
+    def test_otro_administrador_puede_reducirse_si_queda_actor_activo(self):
         self.acceder()
         for operacion, cambios in (("editar", {"is_active": ""}),
                                     ("editar", {"rol": Rol.COORDINADOR}), ("eliminar", {})):
             with self.subTest(operacion=operacion, cambios=cambios):
-                otro = self.crear_cuenta(f"otro{Usuario.objects.count()}", Rol.SUPERADMIN)
+                otro = self.crear_cuenta(f"otro{Usuario.objects.count()}", Rol.ADMINISTRADOR)
                 self.assertEqual(self.client.post(self.ruta(operacion, otro),
                                                  self.datos(otro, **cambios)).status_code, 302)
-                self.assertEqual(Usuario.objects.filter(rol=Rol.SUPERADMIN, is_active=True).count(), 1)
+                self.assertEqual(Usuario.objects.filter(rol=Rol.ADMINISTRADOR, is_active=True).count(), 1)
 
     def test_actor_con_rol_revocado_no_escribe_con_sesion_anterior(self):
         self.acceder()
@@ -343,7 +343,7 @@ class PruebasCrudUsuarios(TestCase):
         if respuesta.status_code == 200:
             self.assertLessEqual(len(respuesta.context["q"]), 100)
 
-    def test_objeto_inexistente_devuelve_404_a_superadmin(self):
+    def test_objeto_inexistente_devuelve_404_a_administrador(self):
         self.acceder()
         for operacion in ("editar", "eliminar"):
             with self.subTest(operacion=operacion):
@@ -377,7 +377,7 @@ class PruebasCrudUsuarios(TestCase):
     def test_servicio_no_confia_en_actor_con_rol_falsificado(self):
         servicios = self.servicios()
         impostor = Usuario.objects.get(pk=self.objetivo.pk)
-        impostor.rol = Rol.SUPERADMIN
+        impostor.rol = Rol.ADMINISTRADOR
         datos, estado = self.datos_servicio(first_name="No persistir")
         with self.assertRaises(PermissionDenied):
             servicios.editar_usuario(impostor, self.objetivo.pk, datos, estado)
@@ -403,7 +403,7 @@ class PruebasCrudUsuarios(TestCase):
                     with self.assertRaises(PermissionDenied):
                         operacion()
                     self.assertEqual(list(Usuario.objects.order_by("pk").values()), antes)
-                self.actor.rol = Rol.SUPERADMIN
+                self.actor.rol = Rol.ADMINISTRADOR
                 self.actor.is_active = True
                 self.actor.save()
 
@@ -491,13 +491,13 @@ class PruebasCrudUsuarios(TestCase):
         self.assertTrue(Usuario.objects.filter(pk=self.objetivo.pk).exists())
         self.assertTrue(LogEntry.objects.filter(pk=registro.pk).exists())
 
-    def test_editar_superadmin_inactivo_no_lo_confunde_con_ultimo_activo(self):
-        inactivo = self.crear_cuenta("inactivo", Rol.SUPERADMIN, is_active=False)
+    def test_editar_administrador_inactivo_no_lo_confunde_con_ultimo_activo(self):
+        inactivo = self.crear_cuenta("inactivo", Rol.ADMINISTRADOR, is_active=False)
         self.acceder()
         self.assertEqual(self.client.post(self.ruta("editar", inactivo),
             self.datos(inactivo, rol=Rol.COORDINADOR)).status_code, 302)
         self.assertEqual(self.client.post(self.ruta("eliminar", inactivo)).status_code, 302)
-        self.assertEqual(Usuario.objects.filter(is_active=True, rol=Rol.SUPERADMIN).count(), 1)
+        self.assertEqual(Usuario.objects.filter(is_active=True, rol=Rol.ADMINISTRADOR).count(), 1)
 
     def test_clave_propia_conserva_cliente_y_revoca_cookie_capturada_y_otras_sesiones(self):
         self.acceder()
@@ -539,13 +539,13 @@ class PruebasConcurrenciaAdministrativa(TransactionTestCase):
 
         actores = [Usuario.objects.create_user(
             email=f"admin{numero}@example.com", password="Clave-fixture!7824",
-            first_name="Administrador", last_name="Pruebas", rol=Rol.SUPERADMIN,
+            first_name="Administrador", last_name="Pruebas", rol=Rol.ADMINISTRADOR,
         ) for numero in range(2)]
         for reduccion in ("desactivar", "cambiar_rol"):
             with self.subTest(reduccion=reduccion):
                 for actor in actores:
                     actor.refresh_from_db()
-                    actor.rol = Rol.SUPERADMIN
+                    actor.rol = Rol.ADMINISTRADOR
                     actor.is_active = True
                     actor.save()
                 barrera = Barrier(2, timeout=5)
@@ -587,4 +587,4 @@ class PruebasConcurrenciaAdministrativa(TransactionTestCase):
                 self.assertEqual(resultados.qsize(), 2, "Una conexión falló fuera del conflicto previsto.")
                 salidas = [resultados.get_nowait()[0] for _ in range(2)]
                 self.assertLessEqual(salidas.count("guardada"), 1)
-                self.assertGreaterEqual(Usuario.objects.filter(is_active=True, rol=Rol.SUPERADMIN).count(), 1)
+                self.assertGreaterEqual(Usuario.objects.filter(is_active=True, rol=Rol.ADMINISTRADOR).count(), 1)

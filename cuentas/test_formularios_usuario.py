@@ -118,7 +118,7 @@ class PruebasFormulariosUsuario(TestCase):
         self.assertTrue(formulario.is_valid(), formulario.errors)
 
     def test_rol_y_referencias_inexistentes_rechazados(self):
-        for campo, valor in (("rol", "Administrador"), ("delegacion", 999999), ("cargo", 999999)):
+        for campo, valor in (("rol", "Superadmin"), ("delegacion", 999999), ("cargo", 999999)):
             with self.subTest(campo=campo):
                 formulario = self.formulario(**{campo: valor})
                 self.assertFalse(formulario.is_valid())

@@ -71,8 +71,8 @@ Los estados distinguen ejecución del contrato de identidad de casos pendientes.
 | USR-U03 | Delegado sin delegación / con una delegación | Rechazar / aceptar la asignación | Ejecutado: validadores |
 | USR-U04 | Funcionario sin delegación / con una delegación | Rechazar / aceptar si tiene cargo | Ejecutado: validadores |
 | USR-U05 | Funcionario sin cargo / con un cargo | Rechazar / aceptar si tiene delegación | Ejecutado: validadores |
-| USR-U06 | Superadmin, Coordinador o Delegado sin cargo | Aceptar; el cargo es opcional | Ejecutado: validadores |
-| USR-U07 | Superadmin o Coordinador con o sin delegación | Aceptar; no deducir permisos de ese valor | Ejecutado: validadores, sin prueba de permisos |
+| USR-U06 | Administrador, Coordinador o Delegado sin cargo | Aceptar; el cargo es opcional | Ejecutado: validadores |
+| USR-U07 | Administrador o Coordinador con o sin delegación | Aceptar; no deducir permisos de ese valor | Ejecutado: validadores, sin prueba de permisos |
 | USR-U08 | Intento de asignar varias delegaciones o cargos a un usuario | Rechazar colecciones; cardinalidad máxima 1 | Ejecutado: validadores, no formularios |
 
 ### Integración ORM y base de datos
@@ -108,7 +108,7 @@ La política podrá probarse con unidades puras si se separa de HTTP; el acceso 
 | USR-P01 | Delegado/Funcionario intenta operar sobre otra delegación | Denegar, incluso con identificadores manipulados | Política unitaria e integración HTTP | Planificado |
 | USR-P02 | Usuario anónimo intenta una operación protegida | Redirigir al acceso antes de buscar el objetivo | Integración HTTP | Ejecutado para usuarios |
 | USR-P03 | Coordinador sin delegación intenta administrar usuarios | Denegar; el alcance global no concede esta operación | Política unitaria e integración HTTP | Ejecutado para usuarios; otros recursos pendientes |
-| USR-P04 | Superadmin activo administra usuarios | Permitir con los guardas de disponibilidad y referencias | Política unitaria e integración HTTP | Ejecutado para usuarios |
+| USR-P04 | Administrador activo administra usuarios | Permitir con los guardas de disponibilidad y referencias | Política unitaria e integración HTTP | Ejecutado para usuarios |
 | USR-P05 | Cambiar el rol de menú en sesión sin cambiar la identidad autorizada | No cambiar identidad ni obtener acceso al CRUD | Integración HTTP | Ejecutado para navegación y usuarios |
 | USR-P06 | Identidad con `is_staff` o `is_superuser`, sin permiso de producto | Denegar administración de usuarios | Política unitaria e integración HTTP | Ejecutado para usuarios |
 
@@ -203,3 +203,20 @@ La selección añade 67 métodos a los 103 anteriores. El AST anterior se conser
 - La captura de estado cubre conflictos entre lectura del POST y escritura; no introduce control de versiones entre GET y POST. Las operaciones fuera de los servicios y SQL directo no están cubiertos por esta frontera.
 - GET no muta; POST y CSRF real son obligatorios. La contraseña propia mantiene el cliente actual y revoca cookies capturadas y otras sesiones. Se verifica autorización antes de buscar objetos y revalidación del actor en las tres mutaciones.
 - Expiración, límites de intentos, CRUD de los demás módulos y revisión nativa siguen pendientes.
+
+## Renombre de Administrador R1
+
+El valor vigente es `Administrador`; el valor heredado `Superadmin` solo corresponde a la migración y a pruebas negativas. Se conservan los 170 métodos históricos con cambios de nombre, sin atribuirles nuevos resultados hasta ejecutar la regresión completa.
+
+| Prueba nueva | Métodos | Garantía acotada |
+|---|---:|---|
+| `ContratoNombreAdministrador` | 5 | Enum de cuatro roles, campo de 13 caracteres y check, opciones de creación/edición, rechazo del valor heredado y política vigente |
+| `MigracionRolTests` | 1 | Ida y vuelta de 0002 a 0003 con modelos históricos y restauración de las hojas actuales incluso ante un fallo |
+
+La migración compara todos los campos de seis cuentas de roles y estados mixtos, incluidos hash de contraseña, fechas, banderas técnicas y versiones de sesión. Compara también FK, membresías M2M, catálogos, grupos, permisos y registros `LogEntry` cuyo autor es cada cuenta. Solo `rol` cambia en la ida; la vuelta restaura la instantánea completa. Comprueba longitud, opciones, check SQL de ambos esquemas y conservación de las demás restricciones.
+
+- RED observado: `python manage.py test cuentas.test_permisos --verbosity 1`, con entorno en memoria; 10 métodos en 0,611 s, cinco fallos de aserción y cero errores. Dos fallos son subcasos de formularios. No se usa una importación fallida como evidencia.
+- GREEN inicial: `python manage.py test cuentas.test_migracion_rol cuentas.test_permisos --verbosity 1`; 12 métodos en 1,556 s, OK. Se añadió un caso negativo de modelo después del RED.
+- Las comprobaciones finales se registran en la entrega y en la tarea de la sesión principal. No se modifican documentos después de verificarlas.
+- Ninguna base local fue inspeccionada o migrada; la prueba se limita a SQLite en memoria. MySQL y despliegue no están verificados. Un despliegue posterior requiere detener procesos y escrituras, pues no existe compatibilidad simultánea con ambos valores.
+- No se amplían permisos ni se implementan operaciones de Coordinador, Delegado o Funcionario. Las pruebas funcionales no constituyen aprobación de revisión nativa.

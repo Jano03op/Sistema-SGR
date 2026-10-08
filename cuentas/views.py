@@ -16,7 +16,7 @@ from django.views.decorators.http import require_http_methods
 
 from .formularios import FormularioCrearUsuario, FormularioDeAcceso, FormularioEditarUsuario
 from .models import Usuario
-from .permisos import exigir_superadmin
+from .permisos import exigir_administrador
 from .servicios import ConflictoUsuario, crear_usuario, editar_usuario, eliminar_usuario
 from .validadores import Rol
 
@@ -52,7 +52,7 @@ def limpiar_sesion_invalida(vista):
 def inicio(request):
     """Mostrar el inicio del rol persistido, sin conceder permisos operativos."""
     plantillas = {
-        Rol.SUPERADMIN: "cuentas/home_superadmin.html",
+        Rol.ADMINISTRADOR: "cuentas/home_administrador.html",
         Rol.COORDINADOR: "cuentas/home_coordinador.html",
         Rol.DELEGADO: "cuentas/home_delegado.html",
         Rol.FUNCIONARIO: "cuentas/home_funcionario.html",
@@ -63,12 +63,12 @@ def inicio(request):
     return render(request, plantilla)
 
 
-def solo_superadmin(vista):
+def solo_administrador(vista):
     @limpiar_sesion_invalida
     @login_required(login_url="cuentas:login")
     @wraps(vista)
     def autorizada(request, *args, **kwargs):
-        exigir_superadmin(request.user)
+        exigir_administrador(request.user)
         return vista(request, *args, **kwargs)
     return autorizada
 
@@ -101,7 +101,7 @@ def error_de_escritura(error, formulario=None):
 ERRORES_ESCRITURA = (ValidationError, IntegrityError, OperationalError, ConflictoUsuario)
 
 
-@solo_superadmin
+@solo_administrador
 @require_http_methods(["GET"])
 def usuarios_list(request):
     consulta = request.GET.get("q", "").strip()[:100]
@@ -115,7 +115,7 @@ def usuarios_list(request):
     return render(request, "cuentas/usuarios_list.html", {"page_obj": pagina, "q": consulta})
 
 
-@solo_superadmin
+@solo_administrador
 @require_http_methods(["GET", "POST"])
 def usuario_crear(request):
     formulario = FormularioCrearUsuario(data=request.POST if request.method == "POST" else None)
@@ -134,7 +134,7 @@ def usuario_crear(request):
     )
 
 
-@solo_superadmin
+@solo_administrador
 @require_http_methods(["GET", "POST"])
 def usuario_editar(request, pk):
     usuario = get_object_or_404(Usuario, pk=pk)
@@ -163,7 +163,7 @@ def usuario_editar(request, pk):
     )
 
 
-@solo_superadmin
+@solo_administrador
 @require_http_methods(["GET", "POST"])
 def usuario_eliminar(request, pk):
     usuario = get_object_or_404(Usuario, pk=pk)
