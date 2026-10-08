@@ -1,11 +1,11 @@
 # Sistema de Gestión de Resultados — base EVA 2
 
-Base de estructura preparada por Joaquín para el trabajo del equipo. Las pantallas son maquetas no funcionales: no hay CRUD de negocio, autenticación propia ni permisos implementados. El alcance es una **propuesta del equipo pendiente de validación del profesor**.
+Base de estructura preparada por Joaquín para el trabajo del equipo. La identidad y sus catálogos mínimos tienen modelos, validación y migraciones iniciales; las pantallas siguen siendo maquetas: no hay CRUD de negocio, login funcional ni permisos por operación. El alcance EVA 2 es una **propuesta del equipo pendiente de validación del profesor**.
 
 ## Lectura inicial
 
 1. Revisar [alcance EVA 2](docs/alcance-eva2.md) y [diccionario de datos](docs/diccionario-datos.md).
-2. Acordar [roles y permisos](docs/roles-permisos.md) y el contrato de identidad antes de migrar.
+2. Revisar el contrato de identidad implementado y acordar [roles y permisos](docs/roles-permisos.md) por operación.
 3. Asignar responsables en [trabajo del equipo](docs/trabajo-equipo.md).
 4. Registrar evidencia con el [plan de pruebas](docs/plan-pruebas.md).
 
@@ -22,9 +22,9 @@ python -m pip install -r requirements.txt
 $env:DJANGO_SECRET_KEY = (python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())")
 $env:DJANGO_DEBUG = "1"
 $env:DJANGO_ALLOWED_HOSTS = "localhost,127.0.0.1"
+$env:DJANGO_DB_NAME = ':memory:'
 python manage.py check
 python manage.py test --verbosity 1
-python manage.py runserver
 ```
 
 Si PowerShell bloquea la activación, utilizar `.\.venv\Scripts\python.exe` en lugar de `python`. No es necesario cambiar políticas globales.
@@ -32,6 +32,33 @@ Si PowerShell bloquea la activación, utilizar `.\.venv\Scripts\python.exe` en l
 `.env.example` describe variables leídas desde el entorno; **no se carga automáticamente**. No se incorpora `python-dotenv`.
 
 `DJANGO_DEBUG` vale `1` por defecto y solo ese valor activa DEBUG. Sin `DJANGO_SECRET_KEY` y con DEBUG activo se genera una clave efímera por proceso; cambia al reiniciar y no sirve para sesiones persistentes. Con DEBUG desactivado, una clave ausente o vacía impide iniciar. `DJANGO_ALLOWED_HOSTS` acepta nombres separados por comas y omite entradas vacías; por defecto permite `localhost,127.0.0.1`.
+
+### Aislamiento de la base de identidad
+
+`DJANGO_DB_NAME` selecciona una base nueva; por defecto es `db_identidad.sqlite3` en la raíz del proyecto. Las rutas relativas se resuelven desde esa raíz. La configuración rechaza la ruta de `db.sqlite3` anterior: no inspeccionarla ni ejecutar migraciones sobre ella.
+
+Las pruebas usan SQLite en memoria mediante `DATABASES['default']['TEST']['NAME']`. Para aislar también la conexión de desarrollo durante cualquier comando de verificación, definir explícitamente el entorno en cada ejecución:
+
+```powershell
+$env:DJANGO_DB_NAME = ':memory:'
+$env:DJANGO_DEBUG = '1'
+python manage.py test cuentas organizacion --verbosity 1
+```
+
+No usar `--keepdb` ni ejecutar `migrate` sobre datos locales. Las migraciones nuevas se generan con conexión en memoria; el ejecutor de pruebas las aplica únicamente a su base efímera. No se ha aplicado la nueva identidad a ninguna base local.
+
+### Identidad implementada y límites
+
+- `AUTH_USER_MODEL = 'cuentas.Usuario'`: `AbstractUser` sin `username`, con correo obligatorio y único como `USERNAME_FIELD`; nombres y apellidos obligatorios de hasta 150 caracteres.
+- Correo: `strip().lower()` sobre la dirección completa antes de validarla, hasta 254 caracteres. Se usa la sintaxis aceptada por `EmailValidator` de Django; no se incorpora soporte SMTPUTF8 para partes locales como `ána`.
+- Rol explícito y único: Superadmin, Coordinador, Delegado o Funcionario. Delegado requiere delegación; Funcionario requiere delegación y cargo. Cargo y delegación son catálogos compartidos con nombre obligatorio, sin unicidad de nombre presumida.
+- `create_user` rechaza banderas privilegiadas y booleanos ambiguos. `create_superuser` exige banderas técnicas verdaderas y un rol válido explícito: no lo convierte automáticamente en Superadmin. Ambos validan la contraseña con Django antes de almacenar su hash.
+- `REQUIRED_FIELDS` solicita nombres, apellidos y rol para la integración técnica. Las FK siguen siendo condicionales: un alta técnica de Delegado o Funcionario también debe proporcionarlas; el asistente estándar no las solicita automáticamente.
+- `save` y `full_clean` comparten las reglas; los guardados parciales validan el estado que realmente se persistiría. `bulk_create`, `QuerySet.update` y SQL directo no ejecutan estos métodos.
+- La base comprueba el rol permitido y la presencia de las FK condicionadas; también protege correo exacto y `Lower(email)` en el SQLite probado. SQLite `lower` no reproduce todo el comportamiento Unicode de Python: no se promete canonicalización ni unicidad Unicode completa para escrituras que omiten la validación.
+- Las FK de Usuario a catálogos usan `PROTECT`. Un usuario sin referencias protegidas puede eliminarse; no existen tablas nuevas de historial ni garantía universal de protección de futuras referencias.
+
+`is_active=False` puede persistirse, pero esta unidad no demuestra denegación de acceso HTTP ni revocación de sesiones. Las banderas `is_staff` y `is_superuser` son mecanismos técnicos de Django, no pruebas de autorización de negocio. Login, sesiones, CRUD y permisos por operación quedan pendientes.
 
 ## Versiones y navegación
 

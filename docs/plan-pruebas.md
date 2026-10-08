@@ -1,10 +1,10 @@
 # Plan de pruebas y evidencia
 
-Separar pruebas del esqueleto de pruebas de negocio pendientes. No se declara porcentaje de cobertura ni resultados CRUD sin ejecución verificable.
+Separar pruebas públicas, reglas puras e integración ORM/SQLite de autenticación y CRUD pendientes. No se declara porcentaje de cobertura ni seguridad HTTP sin ejecución verificable.
 
 ## Esqueleto: contrato inmediato
 
-`cuentas/tests.py` utiliza `SimpleTestCase`: no crea base de pruebas y prohíbe consultas a base de datos por defecto. El cliente Django comprueba integración de rutas, vistas y plantillas, no un navegador ni reglas de modelos.
+`EsqueletoPublicoTests` en `cuentas/tests.py` conserva sus cinco pruebas `SimpleTestCase`: prohíben consultas a base de datos por defecto. El cliente Django comprueba integración de rutas, vistas y plantillas, no un navegador ni autenticación de negocio. Otras clases del mismo archivo sí utilizan `TestCase` y una base efímera.
 
 | Caso | Contrato del esqueleto |
 |---|---|
@@ -18,61 +18,73 @@ El cliente de pruebas omite comprobación CSRF por defecto: el 405 prueba la res
 
 ## Secuencia de evidencia
 
-Esta secuencia corresponde al trabajo ejecutable del esqueleto; no exige ejecutar pruebas para una edición documental pasiva.
+La unidad de identidad sigue RED → GREEN → revisión de refactorización, conservando el contrato público. La excepción de tamaño fue aprobada: no se comprimen ni eliminan casos para alcanzar una cifra orientativa.
 
-1. Agregar pruebas sin modificar archivos de ejecución (etapa 1).
-2. Ejecutar `python manage.py test cuentas --verbosity 1` y conservar el RED real.
-3. La sesión principal observa RED antes de autorizar las correcciones de ejecución.
-4. Corregir únicamente el esqueleto autorizado en etapa 2.
-5. Ejecutar `python manage.py check` y `python manage.py test --verbosity 1` y registrar resultados exactos.
+1. Aislar SQLite y agregar pruebas sin implementar modelos (etapa 1).
+2. Ejecutar `python manage.py test cuentas organizacion --verbosity 1` y conservar el RED real.
+3. La sesión principal observa RED antes de autorizar la implementación.
+4. Implementar modelos y gestor; generar migraciones iniciales nuevas con conexión en memoria para que Django pueda construir la base de pruebas del usuario personalizado.
+5. Ejecutar el mismo comando dirigido y observar GREEN; revisar refactorización sin cambios cosméticos innecesarios.
+6. Congelar fuentes y documentos; ejecutar las comprobaciones finales y registrar resultados, sin normalización posterior.
 
 Un error del ejecutor no equivale a RED; si no se pueden ejecutar comandos, registrar el bloqueo. No normalizar archivos después del candidato verificado.
 
-## Matriz de reglas por desarrollar
+## Niveles de prueba y alcance
+
+| Clase | Casos | Nivel y garantía |
+|---|---|---|
+| `EsqueletoPublicoTests` | 5 | Integración HTTP pública sin consultas; login deshabilitado |
+| `ValidadoresIdentidadTests` | 7 | Unitarias puras con `SimpleTestCase`; sin persistencia |
+| `IdentidadTests` | 39 | Metadatos, gestor y ORM/SQLite en memoria; no autorización HTTP |
+| `CatalogosIdentidadTests` | 7 | Modelos y persistencia de Cargo/Delegacion; no CRUD HTTP |
+
+Total dirigido observado: **58 pruebas**, sin omisiones ni saltos. Los subcasos no se cuentan como métodos adicionales. La clase pública conserva el mismo AST respecto de la base `49537a4`.
+
+## Matriz de unidades
 
 | Unidad propuesta | Pruebas unitarias de reglas previstas |
 |---|---|
-| Delegacion y Cargo | Campos requeridos y unicidad que se acuerde |
-| Usuario | Coherencia de rol único, delegación y cargo según contrato aprobado; casos detallados abajo |
+| Delegacion y Cargo | Implementado y probado: nombre requerido, máximo 150 y nombres repetidos permitidos |
+| Usuario | Implementado y probado: rol, relaciones, normalización, contraseñas, gestor y restricciones; límites abajo |
 | Item | Campos requeridos y pertenencia a cargo |
 | Periodo | Orden de fechas y política de solapamiento acordada |
 | Meta | Objetivo positivo, límites de peso y suma 100 solo al completar |
 
-Las pruebas puras de validación se separarán de integración ORM/DB: unicidad ítem/periodo, referencias y `PROTECT` necesitan evidencia de persistencia. HTTP debe probar formularios, errores, operaciones y permisos aprobados; no se simulará un CRUD para aparentar cobertura.
+Las pruebas puras de validación están separadas de integración ORM/DB. Unicidad, referencias y `PROTECT` necesitan persistencia; las pruebas SQL negativas aíslan `IntegrityError` mediante `transaction.atomic`. HTTP deberá probar formularios, errores, operaciones y permisos; no se simula un CRUD para aparentar cobertura.
 
-## Usuario: matriz estable de casos previstos
+## Usuario: matriz estable de casos
 
-Todos los casos siguientes están **planificados, no implementados ni ejecutados**. Los identificadores permiten registrar evidencia futura sin confundir aprobación del negocio con cobertura existente.
+Los estados distinguen ejecución del contrato de identidad de casos pendientes. GREEN de modelos no demuestra que exista login, revocación de sesiones ni autorización por operación.
 
 ### Validación unitaria: coherencia de las asignaciones
 
-Estas pruebas ejercitarán reglas sin consultas a base de datos cuando exista un validador separado. No demostrarán restricciones de persistencia ni autorización HTTP.
+`cuentas.validadores` separa normalización, roles, cardinalidad y booleanos sin consultas. Las pruebas puras no demuestran restricciones de persistencia ni autorización HTTP.
 
 | ID | Caso | Resultado esperado | Estado |
 |---|---|---|---|
-| USR-U01 | Uno de los cuatro roles fijos | Aceptar un único rol válido | Planificado |
-| USR-U02 | Rol vacío, desconocido o intento de asignar varios | Rechazar; no sustituir por un rol privilegiado | Planificado |
-| USR-U03 | Delegado sin delegación / con una delegación | Rechazar / aceptar la asignación | Planificado |
-| USR-U04 | Funcionario sin delegación / con una delegación | Rechazar / aceptar si tiene cargo | Planificado |
-| USR-U05 | Funcionario sin cargo / con un cargo | Rechazar / aceptar si tiene delegación | Planificado |
-| USR-U06 | Superadmin, Coordinador o Delegado sin cargo | Aceptar; el cargo es opcional | Planificado |
-| USR-U07 | Superadmin o Coordinador con o sin delegación | Aceptar; no deducir permisos de ese valor | Planificado |
-| USR-U08 | Intento de asignar varias delegaciones o cargos a un usuario | Rechazar en el contrato de entrada; cardinalidad máxima 1 | Planificado |
+| USR-U01 | Uno de los cuatro roles fijos | Aceptar un único rol válido | Ejecutado: validadores y metadatos |
+| USR-U02 | Rol vacío, desconocido o intento de asignar varios | Rechazar; no sustituir por un rol privilegiado | Ejecutado: validadores |
+| USR-U03 | Delegado sin delegación / con una delegación | Rechazar / aceptar la asignación | Ejecutado: validadores |
+| USR-U04 | Funcionario sin delegación / con una delegación | Rechazar / aceptar si tiene cargo | Ejecutado: validadores |
+| USR-U05 | Funcionario sin cargo / con un cargo | Rechazar / aceptar si tiene delegación | Ejecutado: validadores |
+| USR-U06 | Superadmin, Coordinador o Delegado sin cargo | Aceptar; el cargo es opcional | Ejecutado: validadores |
+| USR-U07 | Superadmin o Coordinador con o sin delegación | Aceptar; no deducir permisos de ese valor | Ejecutado: validadores, sin prueba de permisos |
+| USR-U08 | Intento de asignar varias delegaciones o cargos a un usuario | Rechazar colecciones; cardinalidad máxima 1 | Ejecutado: validadores, no formularios |
 
 ### Integración ORM y base de datos
 
-Estos casos requieren la identidad definitiva y persistencia real. La obligatoriedad condicionada debe verificarse en la capa que finalmente la aplique; no se supone que toda regla tendrá una restricción SQL.
+Estos casos utilizan el usuario personalizado y persistencia efímera real. Se prueban `clean`, `save`, el gestor y las restricciones SQL. Las escrituras masivas no ejecutan los validadores Python: formato de correo, recorte y reglas de contraseña no se garantizan por SQL.
 
 | ID | Caso | Resultado esperado | Estado |
 |---|---|---|---|
-| USR-D01 | Guardar correo ausente o duplicado exacto | Rechazar según el contrato; comprobar unicidad persistida | Planificado |
-| USR-D02 | Correos que solo difieren en mayúsculas/minúsculas | Resultado pendiente de política de normalización y duplicados | Planificado; decisión pendiente |
-| USR-D03 | Persistir rol ausente o incoherencia de delegación/cargo | Rechazar por la capa de validación definida; comprobar obligatoriedad y límites de sus garantías | Planificado |
-| USR-D04 | Guardar referencias válidas e inexistentes a Cargo/Delegacion | Conservar las válidas; impedir referencias inexistentes mediante FK | Planificado |
-| USR-D05 | Varios usuarios comparten un Cargo o una Delegacion | Permitir muchos usuarios por referencia sin convertirla en relación uno a uno | Planificado |
-| USR-D06 | Establecer contraseña y recuperar la identidad persistida | No guardar texto plano; hash verificable con el mecanismo de Django | Planificado |
-| USR-D07 | Guardar nombres y apellidos vacíos o en límites de longitud | Resultado pendiente de longitudes y obligatoriedad acordadas | Planificado; decisión pendiente |
-| USR-D08 | Borrar Cargo/Delegacion referenciados o desactivar Usuario | Resultado pendiente de protección, historial y reglas de baja | Planificado; decisión pendiente |
+| USR-D01 | Guardar correo ausente o duplicado exacto | Rechazar por validación; duplicado también por SQL | Ejecutado |
+| USR-D02 | Correos que solo difieren en mayúsculas/minúsculas | Canonicalizar en Python; rechazar duplicados ASCII aun omitiendo `save` | Ejecutado; sin garantía Unicode completa para SQL directo |
+| USR-D03 | Rol ausente o incoherencia de delegación/cargo | Rechazar en validación y SQL; validar estado efectivo con `update_fields` | Ejecutado |
+| USR-D04 | Referencias válidas e inexistentes a Cargo/Delegacion | Conservar válidas; rechazar inexistentes | Ejecutado por validación ORM; caso SQL negativo de FK pendiente |
+| USR-D05 | Varios usuarios comparten Cargo/Delegacion | Permitir múltiples usuarios por referencia | Ejecutado |
+| USR-D06 | Contraseña y recuperación de identidad | Hash verificable; gestores rechazan contraseñas débiles o ausentes | Ejecutado; asignación directa del campo fuera del contrato seguro |
+| USR-D07 | Nombres y apellidos vacíos o excesivos | Rechazar vacíos y más de 150; normalizar espacios | Ejecutado: exceso y vacíos en ORM; límite 150 en regla pura/metadatos |
+| USR-D08 | Borrar catálogos referenciados, borrar usuario sin referencias o desactivarlo | `PROTECT` para catálogos; borrado de usuario sin referencias; persistir inactividad | Ejecutado; sin historial ni efectos HTTP probados |
 
 ### Integración de autenticación y HTTP
 
@@ -98,14 +110,35 @@ La política podrá probarse con unidades puras si se separa de HTTP; el acceso 
 
 ### Controles de transición pendientes
 
-Antes de implementar se debe definir el alta del primer administrador, la conservación de referencias históricas al cambiar asignaciones y el tratamiento de los datos actuales de SQLite sin asumir un reinicio. Los controles de migración y sus resultados esperados se añadirán cuando exista un diseño confirmado; no se reutilizan migraciones del proyecto hermano como evidencia.
+La base anterior queda fuera de esta unidad: no se inspecciona, migra ni reinicia. `DJANGO_DB_NAME` selecciona `db_identidad.sqlite3` por defecto y rechaza la ruta del `db.sqlite3` anterior; las pruebas y comprobaciones usan `:memory:`. El procedimiento operativo del primer administrador y el historial al cambiar asignaciones siguen pendientes. No se reutilizan migraciones del proyecto hermano.
 
-## Verificación documental de esta unidad
+## Evidencia observada de identidad
 
-La actualización del contrato es una excepción TDD documental pasiva: no introduce comportamiento ejecutable ni tiene un RED significativo. Corresponden lectura de coherencia y `git diff --check -- docs/diccionario-datos.md docs/roles-permisos.md docs/plan-pruebas.md`, no pruebas ni compilación.
+Entorno observado: Python 3.12.8, Django 6.1 y SQLite en memoria, sin instalar paquetes. Cada comando sensible define `$env:DJANGO_DB_NAME=':memory:'; $env:DJANGO_DEBUG='1'`. Los siguientes resultados corresponden al 7 de octubre de 2026:
 
-Las cinco pruebas del esqueleto tienen un resultado aprobado histórico; esta unidad no las vuelve a ejecutar. Ese antecedente solo cubre el esqueleto con login deshabilitado, no la identidad personalizada, las reglas de Usuario ni los permisos de negocio.
+| Etapa | Comando o selección | Resultado observado |
+|---|---|---|
+| RED inicial | `python manage.py test cuentas organizacion --verbosity 1` | 43 pruebas; 38 fallos esperados por modelos ausentes; 5 públicas pasan; salida 1 |
+| RED adicional | Selección explícita de los 8 nuevos métodos de `IdentidadTests`, con `--verbosity 1` | 8 pruebas; 8 fallos por Usuario ausente; salida 1 |
+| Generación | `python manage.py makemigrations organizacion cuentas` | Dos `0001_initial.py` nuevas; salida 0; sin aplicación local |
+| Primer intento GREEN | `python manage.py test cuentas organizacion --verbosity 1` | 58 pruebas; 4 errores por fixture de correo con parte local Unicode; salida 1 |
+| Corrección acotada | Comprobación de `EmailValidator` instalado y documentación oficial | `ána@example.com` rechazado; `ana@éxample.com` aceptado; se conserva prueba de normalización Unicode con dominio válido y se añade rechazo de la parte local no admitida |
+| GREEN dirigido | `python manage.py test cuentas organizacion --verbosity 1` | 58 pruebas en 20.837 s; OK, sin saltos; salida 0; comprobación de sistema sin incidencias |
+
+La revisión de refactorización no requiere cambios adicionales: no se reescribe código solo para reducir tamaño. La corrección del fixture no desactiva validadores ni retira cobertura. La API de restricciones `Q`/`Lower`, `full_clean`, gestor e identidad personalizada se contrastó con documentación oficial obtenida mediante Context7 y con el ejecutor instalado.
+
+## Comprobaciones finales tras congelar fuentes
+
+Ejecutar una vez cada comando aplicable, con el entorno en memoria indicado arriba:
+
+```powershell
+python manage.py check
+python manage.py makemigrations --check --dry-run
+python manage.py test --verbosity 1
+```
+
+Comprobar también `git diff --check` exclusivamente sobre los trece archivos de la unidad. Registrar las salidas finales en la entrega y en el documento de tarea gestionado por la sesión principal; esta tabla no anticipa resultados que aún no se han observado al editarla. No modificar fuentes ni documentos después de esas comprobaciones.
 
 ## Registro de cada ejecución
 
-Anotar comando, entorno, fecha, salida resumida exacta, código de salida y casos pendientes. “Planificado”, “bloqueado” y “ejecutado” no son intercambiables. Las pruebas de negocio siguen planificadas.
+Anotar comando, entorno, fecha, salida resumida exacta, código de salida y casos pendientes. “Planificado”, “bloqueado” y “ejecutado” no son intercambiables. La identidad tiene evidencia dirigida; autenticación, revocación de sesiones, autorización HTTP y CRUD siguen planificados. No se ejecutó servidor ni prueba de navegador.
