@@ -16,7 +16,7 @@ No implementar operaciones de Coordinador, Delegado o Funcionario, migrar bases 
 
 ## Tareas y aceptación
 
-- [ ] R1 — Renombrar rol, auxiliares y plantillas, agregar migración reversible y pruebas; conservar permisos, cuentas, referencias y protecciones administrativas.
+- [x] R1 — Renombrar rol, auxiliares y plantillas, agregar migración reversible y pruebas; conservar permisos, cuentas, referencias y protecciones administrativas. Cierre funcional en `dc8d5cb`; revisión pendiente, sin aprobación.
 
 R1 exige que Administrador sea el valor vigente, que Superadmin se transforme exclusivamente en la migración de datos, y que las cuatro opciones de rol sigan siendo únicas y fijas. Ampliar el campo a 13 caracteres. Conservar `is_superuser`, `is_staff`, `create_superuser` y demás identificadores de Django.
 
@@ -44,4 +44,8 @@ Mapeo de solo lectura completado: Administrador requiere 13 caracteres y los for
 - Recuento del escritor, sin la definición de roles previa: 496 líneas propias brutas (375 inserciones y 121 eliminaciones), aproximadamente 436 con detección de renombrados. La migración escrita a mano se incluye; no es salida generada.
 - Límites: comprobaciones sobre SQLite en memoria; MySQL, despliegue y otros motores no verificados. No se aplicaron migraciones locales ni se publicaron cambios. La futura aplicación requiere detener escrituras y procesos antiguos durante el cambio.
 - Evaluación nativa del candidato preparado: `medium`, `executable_change` en la migración; `review_due=true`, `slice_budget_reached`, 25 rutas y 594 líneas contabilizadas por la herramienta. No existe aprobación de revisión.
-- El usuario eligió cadena en `feature/cuentas`; no concedió publicación ni integración. Registro funcional y continuación nativa pendientes.
+- El usuario eligió cadena en `feature/cuentas`; no concedió publicación ni integración. Commit funcional `dc8d5cb` (`refactor(cuentas): rename product role to administrador`), sin push. Una unidad coherente; futuras entregas y sus límites no están publicadas.
+- Evaluación posterior al commit desde la frontera no revisada `49537a4`: `medium`, revisión debida por presupuesto, 43 rutas y 3995 líneas. La frontera no avanza porque no hay aprobación.
+- Se ejecutó literalmente el STATUS devuelto. Previsión parcial: paso 1, tipo `collect`, motivo `intended_untracked_selection_required`; requiere seleccionar los no versionados previstos. El resultado solicita `external.select_intended_untracked` para los dos archivos de `.atl/`, operación no disponible entre las herramientas activas. No se inventó selección ni START y no se inició otra transacción.
+- Identidad del candidato de ese preflight: `sha256:2cbe7113bd44354cc6166059df06412a9a9db99cdd358873b22da64285534c2a`; árbol candidato `f8d5c2bfefa69847c0e3f7eef575e69333da2583`. La revisión antigua se conserva pendiente e intacta.
+- Siguiente paso: resolver la selección nativa antes de afirmar aprobación. La aplicación de la migración a una base local y cualquier publicación necesitan autorización adicional. Las operaciones nuevas de los otros roles no se implementaron en esta unidad.
