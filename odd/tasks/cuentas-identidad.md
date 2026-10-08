@@ -31,7 +31,7 @@ Base de la unidad: `49537a4`. Cada unidad funcional conserva pruebas y documenta
 
 - [x] T1 — Implementar identidad y relaciones, aislar la base existente, generar migraciones nuevas y verificar contrato mediante pruebas. Cierre funcional en `bd82e49`; revisión nativa pendiente, sin aprobación.
 - [x] T2 — Implementar acceso básico por correo, inicio autenticado por rol, cierre de sesión POST y revocación de sesiones al desactivar, incluso tras reactivar. El usuario eligió dejar pendientes los límites de tiempo e intentos; no presentar el resultado como listo para producción. Cierre funcional en `617a64a`; revisión pendiente.
-- [ ] T3 — Implementar CRUD de usuarios exclusivo para Superadmin activo, con referencias protegidas, protección de baja propia y del último Superadmin activo, y pruebas. No ampliar a CRUD de los demás módulos.
+- [x] T3 — Implementar CRUD de usuarios exclusivo para Superadmin activo, con referencias protegidas, protección de baja propia y del último Superadmin activo, y pruebas. Cierre funcional en `ae80971`; no ampliar a CRUD de los demás módulos. Revisión pendiente.
 
 ## Verificación de T1
 
@@ -74,8 +74,11 @@ Base de la unidad: `49537a4`. Cada unidad funcional conserva pruebas y documenta
 - Los 103 métodos anteriores conservan AST idéntico respecto de `5557eeb`; la suite completa también comprobó su ejecución. Se agregaron 6 casos de política, 18 de formularios, 42 de CRUD/servicios y uno de concurrencia con dos subcasos.
 - Carrera con dos conexiones SQLite compartiendo memoria: queda al menos un administrador activo y no se aceptan ambas reducciones. Puede rechazarse ambas; no prueba progreso, multiproceso, todos los entrelazados ni otros motores. Conflictos de edición cubren POST hasta escritura, no versiones entre GET y POST.
 - Recuento del escritor: 19 archivos de unidad, 1347 inserciones y 68 eliminaciones, cero migraciones. La verificación contabilizó además el registro del padre: 20 archivos, 1364 inserciones y 69 eliminaciones antes de esta actualización.
-- Padre: lectura estructural del servicio y repetición de `python manage.py check` en memoria, sin incidencias. Evaluación y commit funcional pendientes.
-- Primera cuenta administrativa documentada, no creada. No se aplicaron migraciones, leyó una base local, creó un servidor ni hizo push. Producción, límites de tiempo/intentos y revisión nativa siguen pendientes.
+- Padre: lectura estructural del servicio y repetición de `python manage.py check` en memoria, sin incidencias. Índice sin errores de formato al reconocer CRLF.
+- Evaluación aislada T3 antes del commit: `medium`, `executable_change`, revisión debida por presupuesto; 20 archivos y 1451 líneas modificadas contando el registro en ese momento.
+- Commit funcional: `ae80971` (`feat(cuentas): add protected user administration`), en `feature/cuentas`, sin push.
+- Evaluación acumulada desde la frontera no avanzada `49537a4`: `medium`, `review_due=true`, `slice_budget_reached`, 36 archivos y 3583 líneas modificadas. Se mantiene pendiente por petición del usuario; no se inicia otra transacción ni se sustituye el resultado nativo por esta verificación.
+- Primera cuenta administrativa documentada, no creada. No se aplicaron migraciones ni se leyó una base local; no se inició un servidor ni se hizo push. Producción, límites de tiempo/intentos y revisión nativa siguen pendientes.
 
 
 ### Preparación de T2
@@ -135,4 +138,4 @@ Base de la unidad: `49537a4`. Cada unidad funcional conserva pruebas y documenta
 
 ## Siguiente paso
 
-Registrar el cierre funcional de T3 y sus pruebas, conservando la revisión pendiente sin atribuir aprobación. Para validación manual posterior, aplicar las migraciones de la base nueva y crear el primer Superadmin únicamente con autorización explícita; no publicar cambios sin autorización adicional.
+Las tres unidades de cuentas están cerradas funcionalmente con pruebas; la revisión nativa sigue pendiente, sin aprobación. Para validación manual posterior, aplicar las migraciones de la base nueva y crear el primer Superadmin únicamente con autorización explícita; no publicar cambios sin autorización adicional.
