@@ -9,7 +9,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import connection, transaction
 from django.db.models import F, Q
 
-from .formularios import CAMPOS_USUARIO, estado_usuario
+from .contratos import CAMPOS_USUARIO, estado_usuario
 from .models import Usuario
 from .permisos import exigir_administrador
 from .validadores import Rol

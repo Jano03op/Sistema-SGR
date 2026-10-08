@@ -5,6 +5,7 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.password_validation import password_validators_help_texts, validate_password
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 
+from .contratos import CAMPOS_ESTADO, CAMPOS_USUARIO, estado_usuario
 from .models import Usuario
 from .validadores import normalizar_correo, normalizar_nombre
 
@@ -27,15 +28,6 @@ class FormularioDeAcceso(AuthenticationForm):
 
     def clean_username(self):
         return self.cleaned_data["username"].strip().lower()
-
-
-CAMPOS_USUARIO = ("email", "first_name", "last_name", "rol", "delegacion", "cargo", "is_active")
-CAMPOS_ESTADO = CAMPOS_USUARIO + ("password", "version_sesion", "is_staff", "is_superuser")
-
-
-def estado_usuario(usuario):
-    """Capturar el estado editable antes de que ModelForm modifique su instancia."""
-    return tuple(getattr(usuario, Usuario._meta.get_field(campo).attname) for campo in CAMPOS_ESTADO)
 
 
 class FormularioUsuario(forms.ModelForm):
