@@ -1,7 +1,12 @@
-"""Formulario de acceso compatible con la autenticación estándar de Django."""
+"""Acceso estándar y validación de datos para servicios autorizados de usuarios."""
 
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm
+from django.contrib.auth.password_validation import password_validators_help_texts, validate_password
+from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
+
+from .models import Usuario
+from .validadores import normalizar_correo, normalizar_nombre
 
 
 class FormularioDeAcceso(AuthenticationForm):
@@ -22,3 +27,108 @@ class FormularioDeAcceso(AuthenticationForm):
 
     def clean_username(self):
         return self.cleaned_data["username"].strip().lower()
+
+
+CAMPOS_USUARIO = ("email", "first_name", "last_name", "rol", "delegacion", "cargo", "is_active")
+CAMPOS_ESTADO = CAMPOS_USUARIO + ("password", "version_sesion", "is_staff", "is_superuser")
+
+
+def estado_usuario(usuario):
+    """Capturar el estado editable antes de que ModelForm modifique su instancia."""
+    return tuple(getattr(usuario, Usuario._meta.get_field(campo).attname) for campo in CAMPOS_ESTADO)
+
+
+class FormularioUsuario(forms.ModelForm):
+    email = forms.CharField(
+        label="Correo electrónico", max_length=254,
+        widget=forms.EmailInput(attrs={"autocomplete": "email"}),
+    )
+    contrasena1 = forms.CharField(
+        label="Contraseña", required=False, strip=False,
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+    )
+    contrasena2 = forms.CharField(
+        label="Confirmar contraseña", required=False, strip=False,
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+    )
+
+    class Meta:
+        model = Usuario
+        fields = CAMPOS_USUARIO
+        labels = {
+            "first_name": "Nombres", "last_name": "Apellidos", "rol": "Rol",
+            "delegacion": "Delegación", "cargo": "Cargo", "is_active": "Cuenta activa",
+        }
+        widgets = {
+            "first_name": forms.TextInput(attrs={"autocomplete": "given-name"}),
+            "last_name": forms.TextInput(attrs={"autocomplete": "family-name"}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.estado_original = estado_usuario(self.instance) if self.instance.pk else None
+        self.fields["contrasena1"].help_text = " ".join(password_validators_help_texts())
+        self.fields["contrasena2"].help_text = "Repita exactamente la contraseña, incluidos sus espacios."
+        for campo in self.fields.values():
+            campo.error_messages["required"] = "Este campo es obligatorio."
+
+    def clean_email(self):
+        return self.normalizar_campo("email", normalizar_correo)
+
+    def clean_first_name(self):
+        return self.normalizar_campo("first_name", normalizar_nombre)
+
+    def clean_last_name(self):
+        return self.normalizar_campo("last_name", normalizar_nombre)
+
+    def normalizar_campo(self, campo, normalizador):
+        try:
+            return normalizador(self.cleaned_data[campo])
+        except ValidationError as error:
+            # clean_<campo> debe producir una lista, no un diccionario de campos.
+            raise ValidationError(error.messages) from None
+
+    def clean(self):
+        datos = super().clean()
+        permitidos = set(self.fields) | {"csrfmiddlewaretoken"}
+        if set(self.data) - permitidos:
+            self.add_error(None, "Se enviaron campos no permitidos. Recargue el formulario.")
+        primera, segunda = datos.get("contrasena1", ""), datos.get("contrasena2", "")
+        if primera != segunda:
+            self.add_error("contrasena2", "Las contraseñas deben coincidir.")
+        return datos
+
+    def _post_clean(self):
+        super()._post_clean()
+        clave = self.cleaned_data.get("contrasena1")
+        if clave and not self.errors:
+            try:
+                validate_password(clave, self.instance)
+            except ValidationError as error:
+                self.add_error("contrasena1", error)
+
+    def _update_errors(self, errors):
+        # Los modelos pueden señalar campos excluidos: no trasladarlos a add_error.
+        if hasattr(errors, "error_dict"):
+            adaptados = {}
+            for campo, errores in errors.error_dict.items():
+                destino = campo if campo in self.fields else NON_FIELD_ERRORS
+                adaptados.setdefault(destino, []).extend(errores)
+            errors = ValidationError(adaptados)
+        super()._update_errors(errors)
+
+    def save(self, commit=True):
+        raise TypeError("El guardado de usuarios requiere un servicio con actor autorizado.")
+
+
+class FormularioCrearUsuario(FormularioUsuario):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["contrasena1"].required = True
+        self.fields["contrasena2"].required = True
+
+
+class FormularioEditarUsuario(FormularioUsuario):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["contrasena1"].help_text += " Deje ambos campos vacíos para conservar la contraseña."

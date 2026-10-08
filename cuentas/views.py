@@ -1,13 +1,23 @@
 from functools import wraps
 
-from django.contrib.auth import SESSION_KEY
+from django.contrib import messages
+from django.contrib.auth import SESSION_KEY, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView, LogoutView
+from django.core.exceptions import ValidationError
+from django.core.paginator import Paginator
+from django.db import IntegrityError, OperationalError
+from django.db.models import Q
+from django.db.models.deletion import ProtectedError
 from django.http import HttpResponseForbidden
-from django.shortcuts import render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
+from django.views.decorators.http import require_http_methods
 
-from .formularios import FormularioDeAcceso
+from .formularios import FormularioCrearUsuario, FormularioDeAcceso, FormularioEditarUsuario
+from .models import Usuario
+from .permisos import exigir_superadmin
+from .servicios import ConflictoUsuario, crear_usuario, editar_usuario, eliminar_usuario
 from .validadores import Rol
 
 
@@ -51,3 +61,124 @@ def inicio(request):
     if plantilla is None:
         return HttpResponseForbidden("La cuenta no tiene un rol válido.")
     return render(request, plantilla)
+
+
+def solo_superadmin(vista):
+    @limpiar_sesion_invalida
+    @login_required(login_url="cuentas:login")
+    @wraps(vista)
+    def autorizada(request, *args, **kwargs):
+        exigir_superadmin(request.user)
+        return vista(request, *args, **kwargs)
+    return autorizada
+
+
+def error_de_escritura(error, formulario=None):
+    """Traducir solo fallos esperados, siempre fuera de la transacción del servicio."""
+    if isinstance(error, OperationalError):
+        if not any(marca in str(error).lower() for marca in ("locked", "deadlock", "serialization")):
+            raise error
+        mensaje = "La cuenta está siendo modificada. Recargue y vuelva a intentarlo."
+        estado = 409
+    elif isinstance(error, ConflictoUsuario):
+        mensaje = "La cuenta cambió. Recargue antes de reintentar."
+        estado = 409
+    elif isinstance(error, ProtectedError):
+        mensaje = "La cuenta tiene referencias protegidas. Desactívela en lugar de eliminarla."
+        estado = 200
+    elif isinstance(error, IntegrityError):
+        mensaje = "No se pudo guardar la cuenta: revise el correo y las referencias seleccionadas."
+        estado = 200
+    else:
+        mensaje = " ".join(error.messages)
+        estado = 409 if "cambió" in mensaje else 200
+    if formulario is not None:
+        # No reenviar un diccionario de campos del modelo a un formulario reducido.
+        formulario.add_error(None, mensaje)
+    return mensaje, estado
+
+
+ERRORES_ESCRITURA = (ValidationError, IntegrityError, OperationalError, ConflictoUsuario)
+
+
+@solo_superadmin
+@require_http_methods(["GET"])
+def usuarios_list(request):
+    consulta = request.GET.get("q", "").strip()[:100]
+    usuarios = Usuario.objects.select_related("delegacion", "cargo").order_by("email", "pk")
+    if consulta:
+        usuarios = usuarios.filter(
+            Q(email__icontains=consulta) | Q(first_name__icontains=consulta)
+            | Q(last_name__icontains=consulta)
+        )
+    pagina = Paginator(usuarios, 20).get_page(request.GET.get("page"))
+    return render(request, "cuentas/usuarios_list.html", {"page_obj": pagina, "q": consulta})
+
+
+@solo_superadmin
+@require_http_methods(["GET", "POST"])
+def usuario_crear(request):
+    formulario = FormularioCrearUsuario(data=request.POST if request.method == "POST" else None)
+    estado = 200
+    if request.method == "POST" and formulario.is_valid():
+        try:
+            crear_usuario(request.user, formulario.cleaned_data)
+        except ERRORES_ESCRITURA as error:
+            _, estado = error_de_escritura(error, formulario)
+        else:
+            messages.success(request, "La cuenta se creó correctamente.")
+            return redirect("cuentas:usuarios_list")
+    return render(
+        request, "cuentas/usuario_form.html",
+        {"form": formulario, "titulo": "Crear usuario"}, status=estado,
+    )
+
+
+@solo_superadmin
+@require_http_methods(["GET", "POST"])
+def usuario_editar(request, pk):
+    usuario = get_object_or_404(Usuario, pk=pk)
+    formulario = FormularioEditarUsuario(
+        data=request.POST if request.method == "POST" else None, instance=usuario,
+    )
+    estado = 200
+    if request.method == "POST" and formulario.is_valid():
+        try:
+            actualizado = editar_usuario(
+                request.user, pk, formulario.cleaned_data, formulario.estado_original,
+            )
+        except Usuario.DoesNotExist:
+            _, estado = error_de_escritura(ConflictoUsuario(), formulario)
+        except ERRORES_ESCRITURA as error:
+            _, estado = error_de_escritura(error, formulario)
+        else:
+            propio = actualizado.pk == request.user.pk
+            if propio and formulario.cleaned_data.get("contrasena1"):
+                update_session_auth_hash(request, actualizado)
+            messages.success(request, "La cuenta se actualizó correctamente.")
+            return redirect("cuentas:inicio" if propio else "cuentas:usuarios_list")
+    return render(
+        request, "cuentas/usuario_form.html",
+        {"form": formulario, "titulo": "Editar usuario"}, status=estado,
+    )
+
+
+@solo_superadmin
+@require_http_methods(["GET", "POST"])
+def usuario_eliminar(request, pk):
+    usuario = get_object_or_404(Usuario, pk=pk)
+    mensaje, estado = "", 200
+    if request.method == "POST":
+        try:
+            eliminar_usuario(request.user, pk)
+        except Usuario.DoesNotExist:
+            mensaje, estado = error_de_escritura(ConflictoUsuario())
+        except (ProtectedError, *ERRORES_ESCRITURA) as error:
+            mensaje, estado = error_de_escritura(error)
+        else:
+            messages.success(request, "La cuenta se eliminó correctamente.")
+            return redirect("cuentas:usuarios_list")
+    return render(
+        request, "cuentas/usuario_confirmar_eliminacion.html",
+        {"objetivo": usuario, "error": mensaje}, status=estado,
+    )

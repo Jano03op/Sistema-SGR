@@ -1,9 +1,9 @@
-{# Rol propuesto: Superadmin; no es un Cargo laboral. Menús de maqueta, sin permisos ni auditoría de negocio implementados. #}
+{# Usuarios tiene autorización en servidor; los demás menús siguen pendientes. #}
 <nav class="nav">
-  <a class="brand" href="#">SGR <small>Superadmin</small></a>
+  <a class="brand" href="{% url 'cuentas:inicio' %}">SGR <small>Superadmin</small></a>
   <a class="l" href="#">Delegaciones</a>
   <a class="l" href="#">Cargos</a>
-  <a class="l" href="#">Usuarios</a>
+  <a class="l" href="{% url 'cuentas:usuarios_list' %}">Usuarios</a>
   <a class="l" href="#">Cargos y metas</a>
   <a class="l" href="#">Períodos</a>
   <a class="l" href="#">Auditoría</a>

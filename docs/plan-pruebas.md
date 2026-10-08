@@ -1,6 +1,6 @@
 # Plan de pruebas y evidencia
 
-Separar reglas puras, integración ORM/SQLite y acceso HTTP básico de CRUD y autorización pendientes. No se declara porcentaje de cobertura ni preparación para producción.
+Separar reglas puras, integración ORM/SQLite, acceso HTTP y CRUD de usuarios. Las operaciones de los demás módulos siguen pendientes. No se declara porcentaje de cobertura ni preparación para producción.
 
 ## Esqueleto: contrato inmediato
 
@@ -106,15 +106,15 @@ La política podrá probarse con unidades puras si se separa de HTTP; el acceso 
 | ID | Caso | Resultado esperado | Nivel previsto | Estado |
 |---|---|---|---|---|
 | USR-P01 | Delegado/Funcionario intenta operar sobre otra delegación | Denegar, incluso con identificadores manipulados | Política unitaria e integración HTTP | Planificado |
-| USR-P02 | Usuario anónimo intenta una operación protegida | Impedir acceso; respuesta concreta según contrato HTTP futuro | Integración HTTP | Planificado |
-| USR-P03 | Superadmin/Coordinador sin delegación intenta una operación no permitida a su rol | Denegar; el valor vacío y el alcance global no conceden la operación | Política unitaria e integración HTTP | Planificado; matriz pendiente |
-| USR-P04 | Usuario intenta una operación permitida a su rol y ámbito | Permitir solo tras confirmar el permiso concreto | Política unitaria e integración HTTP | Planificado; matriz pendiente |
-| USR-P05 | Cambiar el rol de menú en sesión sin cambiar la identidad autorizada | No cambiar inicio, menú ni nombre persistidos | Integración HTTP | Ejecutado para navegación; permisos operativos pendientes |
-| USR-P06 | Identidad con `is_staff` o `is_superuser`, sin permiso de producto | Denegar según política técnica propuesta, si se aprueba | Política unitaria e integración HTTP | Planificado; política no aprobada |
+| USR-P02 | Usuario anónimo intenta una operación protegida | Redirigir al acceso antes de buscar el objetivo | Integración HTTP | Ejecutado para usuarios |
+| USR-P03 | Coordinador sin delegación intenta administrar usuarios | Denegar; el alcance global no concede esta operación | Política unitaria e integración HTTP | Ejecutado para usuarios; otros recursos pendientes |
+| USR-P04 | Superadmin activo administra usuarios | Permitir con los guardas de disponibilidad y referencias | Política unitaria e integración HTTP | Ejecutado para usuarios |
+| USR-P05 | Cambiar el rol de menú en sesión sin cambiar la identidad autorizada | No cambiar identidad ni obtener acceso al CRUD | Integración HTTP | Ejecutado para navegación y usuarios |
+| USR-P06 | Identidad con `is_staff` o `is_superuser`, sin permiso de producto | Denegar administración de usuarios | Política unitaria e integración HTTP | Ejecutado para usuarios |
 
 ### Controles de transición pendientes
 
-La base anterior queda fuera de esta unidad: no se inspecciona, migra ni reinicia. `DJANGO_DB_NAME` selecciona `db_identidad.sqlite3` por defecto y rechaza la ruta del `db.sqlite3` anterior; las pruebas y comprobaciones usan `:memory:`. El procedimiento operativo del primer administrador y el historial al cambiar asignaciones siguen pendientes. No se reutilizan migraciones del proyecto hermano.
+La base anterior queda fuera de esta unidad: no se inspecciona, migra ni reinicia. `DJANGO_DB_NAME` selecciona `db_identidad.sqlite3` por defecto y rechaza la ruta del `db.sqlite3` anterior; las pruebas y comprobaciones usan `:memory:`. El procedimiento del primer administrador está documentado pero no ejecutado; el historial nuevo al cambiar asignaciones sigue pendiente. No se reutilizan migraciones del proyecto hermano.
 
 ## Evidencia observada de identidad
 
@@ -173,4 +173,33 @@ La prueba adicional de una instancia nueva con PK existente confirma que la vali
 
 ## Registro de cada ejecución
 
-Anotar comando, entorno, fecha, salida resumida exacta, código de salida y casos pendientes. “Planificado”, “bloqueado” y “ejecutado” no son intercambiables. Identidad y acceso básico tienen evidencia dirigida; CRUD y autorización de operaciones siguen planificados. No se ejecutó servidor ni prueba de navegador; el acceso no se declara listo para producción.
+Anotar comando, entorno, fecha, salida resumida exacta, código de salida y casos pendientes. “Planificado”, “bloqueado” y “ejecutado” no son intercambiables. No se ejecutó servidor ni prueba de navegador; el acceso no se declara listo para producción.
+
+## CRUD de usuarios T3
+
+| Clase nueva | Métodos | Alcance |
+|---|---:|---|
+| `PruebasPermisos` | 6 | Política pura, anónimo, vigencia, rol y ausencia de autoridad técnica |
+| `PruebasFormulariosUsuario` | 18 | Campos explícitos, normalización, contraseñas, roles, referencias y errores de campos excluidos |
+| `PruebasCrudUsuarios` | 42 | HTTP/CSRF, persistencia, búsqueda, guardas, sesiones, referencias históricas y servicios |
+| `PruebasConcurrenciaAdministrativa` | 1 | Dos subcasos de reducciones opuestas con conexiones reales SQLite compartiendo memoria |
+
+La selección añade 67 métodos a los 103 anteriores. El AST anterior se conserva; la suite completa debe ejecutarse para probar regresión. MD5 se limita a las clases nuevas que necesitan contraseñas; no cambia los hashers de la aplicación ni acredita resistencia criptográfica.
+
+### Evidencia y fallos de preparación
+
+- RED STAGE1: 50 métodos en 0,495 s, 139 entradas de fallo (109 subcasos y 30 directas), cero errores y cero métodos aprobados. Los diagnósticos indican políticas, formularios y rutas ausentes, sin caída de descubrimiento.
+- Primer GREEN de esos 50 métodos: 1,031 s, sin fallos ni errores.
+- Ampliación a 66 métodos: 1,187 s, sin fallos ni errores. Incluye actor persistido obsoleto o falsificado, conflicto de estado, rollback posterior al CAS, duplicado SQL e historial del objetivo.
+- Se añadió un método de correo malformado y nombres vacíos antes de congelar: los validadores T1 devuelven diccionarios que deben adaptarse a listas en `clean_<campo>`. Las comprobaciones finales se registran en la entrega y en la tarea administrada por la sesión principal, sin anticipar resultados.
+
+### Límites de la prueba
+
+- La carrera usa `TransactionTestCase`, dos conexiones reales SQLite y barrera/uniones con tiempos acotados. Enfrenta desactivaciones y cambios de rol opuestos; admite rechazo de ambas solicitudes ante bloqueo, sin prometer progreso ni reintento. Debe conservar al menos un administrador activo y no aceptar ambas reducciones.
+- No simula bloqueos de fila ni demuestra ejecución multiproceso, otros motores, producción o todas las intercalaciones posibles. La actualización neutra previa a las lecturas es una escritura SQLite real.
+- El duplicado de guardado inyecta una segunda inserción real que causa `IntegrityError`, después de una primera inserción dentro del servicio. Verifica rollback y respuesta segura; no se presenta como una carrera de unicidad real entre procesos.
+- El conflicto HTTP cambia el estado después de validar y antes del servicio. Otro caso inyecta un bloqueo después del CAS para comprobar rollback. Estos casos de fallos controlados no sustituyen la carrera real de disponibilidad.
+- Los registros `LogEntry` de autor y objetivo se crean realmente en la base efímera. `ProtectedError` se inyecta para probar traducción futura, sin inventar relaciones históricas inexistentes. El CRUD no crea auditoría nueva.
+- La captura de estado cubre conflictos entre lectura del POST y escritura; no introduce control de versiones entre GET y POST. Las operaciones fuera de los servicios y SQL directo no están cubiertos por esta frontera.
+- GET no muta; POST y CSRF real son obligatorios. La contraseña propia mantiene el cliente actual y revoca cookies capturadas y otras sesiones. Se verifica autorización antes de buscar objetos y revalidación del actor en las tres mutaciones.
+- Expiración, límites de intentos, CRUD de los demás módulos y revisión nativa siguen pendientes.

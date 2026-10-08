@@ -1,6 +1,6 @@
-# Permisos propuestos, todavía sin aplicación
+# Permisos de usuarios implementados y propuestas restantes
 
-El contrato de rol y alcance de Usuario está **aprobado como decisión de negocio**. La matriz de operaciones sigue siendo una **propuesta pendiente de acuerdo y validación**. No existen controles de permisos de negocio implementados; ocultar un menú no autoriza ni protege una ruta.
+El contrato de identidad y el CRUD de usuarios exclusivo de Superadmin activo están aprobados e implementados. La matriz de los demás recursos sigue siendo una propuesta pendiente de acuerdo y validación. Ocultar un menú no autoriza ni protege una ruta.
 
 ## Rol no es Cargo
 
@@ -22,7 +22,7 @@ Un campo de delegación vacío no concede acceso global. El cargo no sustituye e
 | Recurso u operación | Superadmin | Coordinador | Delegado | Funcionario |
 |---|---|---|---|---|
 | Delegaciones y cargos | Administrar | Consultar | Consultar ámbito acordado | Consultar ámbito acordado |
-| Identidades de usuarios | Administrar según contrato | Consultar según ámbito | Pendiente | Propia, pendiente |
+| Identidades de usuarios | CRUD implementado con protecciones | Sin acceso al CRUD | Sin acceso al CRUD | Sin acceso al CRUD |
 | Ítems | Administrar | Administrar | Consultar ámbito acordado | Consultar ámbito acordado |
 | Periodos y metas | Administrar | Configurar | Consultar ámbito acordado | Consultar ámbito acordado |
 | Administración de auditoría | Administrar según política pendiente | Pendiente | Pendiente | Pendiente |
@@ -38,14 +38,20 @@ La administración de Item por Superadmin/Coordinador es la propuesta actual y *
 
 El rol obligatorio y único, la delegación obligatoria en los roles operativos y el alcance global condicionado al rol ya están aprobados. Quedan por confirmar las operaciones concretas, los límites de consulta y los efectos de cambiar rol, delegación o cargo, incluida auditoría. La revocación por desactivación ya pertenece al acceso básico; no se extiende a cambios de asignación sin una política aprobada.
 
-### Política técnica propuesta, no aprobada ni implementada
+### Política técnica implementada para usuarios
 
-Se propone que las marcas técnicas `is_staff` e `is_superuser` no otorguen permisos del producto por sí solas. Su relación con el rol Superadmin y con el alta del primer administrador debe confirmarse antes de implementar; el nombre del rol no implica el bypass técnico de Django.
+`es_superadmin` y `exigir_superadmin` exigen autenticación, vigencia y rol Superadmin. `is_staff`, `is_superuser`, cargo, delegación y tokens de rol en sesión no conceden autoridad. La primera cuenta se prepara fuera del CRUD mediante el procedimiento del README.
+
+Los guardas HTTP preceden a la consulta del objetivo y a la selección del método permitido. Anónimos y sesiones revocadas se redirigen al acceso; otros roles reciben 403. Cada servicio mutante revalida el actor persistido, sin confiar en una instancia antigua o con rol falsificado.
+
+La propia cuenta de Superadmin no puede desactivarse ni eliminarse. El último Superadmin activo no puede eliminarse, desactivarse ni cambiar de rol. Un Superadmin inactivo no cuenta como reemplazo. El cambio de rol propio con reemplazo conduce al inicio, no al listado exclusivo. La edición no modifica privilegios técnicos.
+
+Guardas y mutaciones comparten transacción. En SQLite, una actualización neutra adquiere el bloqueo de escritor antes de leer las condiciones; `select_for_update` no aporta bloqueos de fila allí. En motores que soportan bloqueos de fila se adquieren en orden común, pero no se declara verificación de esos motores. Un conflicto se rechaza sin reintento y no deja cambios parciales.
 
 ## Verificación futura
 
 Para cada permiso aprobado, probar acceso autorizado, anónimo y de otro rol o delegación en servidor. La interfaz puede reflejar permisos, pero la autorización debe verificarse en la operación. El inicio protegido no demuestra autorización de negocio.
 
-El acceso básico autentica por correo, deniega cuentas inactivas y revoca sus sesiones incluso tras reactivarlas. La navegación utiliza `request.user.rol` con los cuatro valores capitalizados persistidos; un rol falsificado en sesión no cambia el menú ni la identidad. Las banderas técnicas tampoco seleccionan otra pantalla. Esto no concede permisos operativos ni implementa ámbitos de consulta.
+El acceso básico autentica por correo, deniega cuentas inactivas y revoca sus sesiones incluso tras reactivarlas. La navegación utiliza `request.user.rol`; un rol falsificado en sesión no cambia el menú ni la identidad. Las banderas técnicas tampoco seleccionan otra pantalla. Solo usuarios tiene permisos operativos; no se implementan ámbitos de los demás módulos.
 
-La salida exige POST y CSRF. Los cuatro inicios indican que los datos y las acciones de negocio no están implementados. Expiración, límites de intentos y recordar sesión siguen sin adoptar; no es un acceso listo para producción. La revisión nativa permanece pendiente. Los casos y sus límites están en el [plan de pruebas](plan-pruebas.md).
+La salida y las escrituras de usuarios exigen POST y CSRF. Los inicios distinguen usuarios disponible para Superadmin de las demás acciones no implementadas. Expiración, límites de intentos y recordar sesión siguen sin adoptar; no es un acceso listo para producción. La revisión nativa permanece pendiente. Los casos y sus límites están en el [plan de pruebas](plan-pruebas.md).

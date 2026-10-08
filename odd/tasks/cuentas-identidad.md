@@ -31,7 +31,7 @@ Base de la unidad: `49537a4`. Cada unidad funcional conserva pruebas y documenta
 
 - [x] T1 — Implementar identidad y relaciones, aislar la base existente, generar migraciones nuevas y verificar contrato mediante pruebas. Cierre funcional en `bd82e49`; revisión nativa pendiente, sin aprobación.
 - [x] T2 — Implementar acceso básico por correo, inicio autenticado por rol, cierre de sesión POST y revocación de sesiones al desactivar, incluso tras reactivar. El usuario eligió dejar pendientes los límites de tiempo e intentos; no presentar el resultado como listo para producción. Cierre funcional en `617a64a`; revisión pendiente.
-- [ ] T3 — Implementar CRUD y autorización por operación con referencias protegidas y pruebas; pendiente de planificación detallada.
+- [ ] T3 — Implementar CRUD de usuarios exclusivo para Superadmin activo, con referencias protegidas, protección de baja propia y del último Superadmin activo, y pruebas. No ampliar a CRUD de los demás módulos.
 
 ## Verificación de T1
 
@@ -45,6 +45,38 @@ Base de la unidad: `49537a4`. Cada unidad funcional conserva pruebas y documenta
 - Comprobación del padre de al menos un comando reportado; marcar honestamente toda prueba pendiente o no aplicable.
 
 ## Progreso y recuperación
+
+### Preparación de T3
+
+- El usuario autorizó continuar con el CRUD de usuarios y eligió «Activar ambas protecciones»: no desactivar ni eliminar la propia cuenta de Superadmin; no eliminar, desactivar ni cambiar de rol al último Superadmin activo.
+- Operaciones: listado con búsqueda y paginación, alta, edición, desactivación/reactivación y confirmación de eliminación. GET no modifica datos; escrituras y eliminación requieren POST y CSRF.
+- Autorización antes de consultar objetos: usuario autenticado, vigente y con rol de producto Superadmin. Otros roles reciben 403; anónimos y sesiones revocadas se redirigen al acceso. Los indicadores técnicos de Django y el rol escrito en sesión no conceden esta autoridad.
+- Campos editables explícitos: correo, nombres, apellidos, rol, delegación, cargo y vigencia. Contraseña con confirmación obligatoria en alta y opcional en edición; dejarla vacía conserva el hash. No aceptar contraseña cifrada directa, privilegios técnicos, grupos, permisos ni versión de sesión por asignación masiva.
+- Reutilizar gestores, validadores, protección de relaciones y revocación implementados; no copiar el esquema del proyecto anterior.
+- Eliminar solo sin referencias históricas o protegidas: los registros administrativos de Django tienen borrado en cascada y deben impedir explícitamente la eliminación del autor. No introducir una auditoría de negocio ficticia ni nuevas tablas históricas.
+- Los guardas administrativos deben ejecutarse en una transacción y rechazar fallos de concurrencia de forma segura. No afirmar que `select_for_update` protege filas en SQLite ni inventar prueba multiproceso.
+- Formularios, mensajes, vistas, políticas, servicios, pruebas y documentación propios en español profesional. Se conservan identificadores de integración de Django.
+- Base T3: `5557eeb`. Ruta delegada directa por preparación de escritura y varios archivos no triviales. Previsión orientativa 900–1300 líneas propias, conservando comportamiento y pruebas juntos; no comprimir para cumplir un contador.
+- TDD: RED de casos de permiso, formulario, HTTP/CSRF y persistencia antes del CRUD; luego GREEN y refactorización proporcionada. Todas las pruebas sobre SQLite en memoria, sin migrar ni leer bases locales.
+- Verificación focalizada y completa, `check`, migraciones sin cambios, formato y una comprobación del padre. La revisión nativa se conserva pendiente por petición del usuario; no repetir su START ni sustituir el resultado por pruebas funcionales.
+- No hacer push, cambiar `.atl/`, registrar el modelo en admin o implementar CRUD de organización, indicadores, actividades o agenda. La primera cuenta administrativa se prepara fuera del CRUD mediante un procedimiento documentado, sin crearla ni modificar datos locales durante esta unidad.
+
+### Evidencia funcional de T3
+
+- RED: 50 métodos nuevos, 139 entradas de fallo (109 subcasos y 30 directas), cero errores y cero aprobados; políticas, formularios y rutas aún ausentes. No se alteraron los 103 métodos anteriores.
+- Implementación: listado con búsqueda acotada a 100 caracteres y paginación de 20, alta, edición, desactivación/reactivación y confirmación de eliminación. Formularios y servicios rechazan asignación masiva de campos internos o técnicos.
+- Solo Superadmin autenticado y activo administra usuarios; los endpoints autorizan antes de consultar objetivos y cada mutación vuelve a comprobar el actor persistido.
+- Se bloquean baja propia y retirada del último Superadmin activo. En SQLite, una escritura neutra sobre la fila del actor adquiere el bloqueo de escritor antes de leer los guardas, dentro de la misma transacción que modifica o elimina. Otros motores y escenarios multiproceso no se dan por probados.
+- Historial administrativo real de Django, tanto autor como objetivo, impide la eliminación; una cuenta sin referencias puede borrarse físicamente. No se creó una auditoría de negocio ni migraciones nuevas.
+- Edición de contraseña: vacía conserva el hash; una nueva conserva sus espacios, exige confirmación y validadores. El cambio propio mantiene el cliente actual legítimo y revoca cookies capturadas y otras sesiones.
+- GREEN del escritor: 67 pruebas nuevas, 163 de cuentas y 170 completas aprobadas; `check` sin incidencias, migraciones sin cambios y formato sin errores reconociendo CRLF. No hubo ejecuciones fallidas en la implementación T3.
+- Verificación independiente: 67 pruebas nuevas aprobadas en 13,608 segundos, sin defecto bloqueante confirmado. Se contrastaron transacción, serialización anterior a los guardas, permisos, referencias, rollback y escape HTML; no se repitió la suite completa de 170, cuyo resultado pertenece al escritor.
+- Los 103 métodos anteriores conservan AST idéntico respecto de `5557eeb`; la suite completa también comprobó su ejecución. Se agregaron 6 casos de política, 18 de formularios, 42 de CRUD/servicios y uno de concurrencia con dos subcasos.
+- Carrera con dos conexiones SQLite compartiendo memoria: queda al menos un administrador activo y no se aceptan ambas reducciones. Puede rechazarse ambas; no prueba progreso, multiproceso, todos los entrelazados ni otros motores. Conflictos de edición cubren POST hasta escritura, no versiones entre GET y POST.
+- Recuento del escritor: 19 archivos de unidad, 1347 inserciones y 68 eliminaciones, cero migraciones. La verificación contabilizó además el registro del padre: 20 archivos, 1364 inserciones y 69 eliminaciones antes de esta actualización.
+- Padre: lectura estructural del servicio y repetición de `python manage.py check` en memoria, sin incidencias. Evaluación y commit funcional pendientes.
+- Primera cuenta administrativa documentada, no creada. No se aplicaron migraciones, leyó una base local, creó un servidor ni hizo push. Producción, límites de tiempo/intentos y revisión nativa siguen pendientes.
+
 
 ### Preparación de T2
 
@@ -103,4 +135,4 @@ Base de la unidad: `49537a4`. Cada unidad funcional conserva pruebas y documenta
 
 ## Siguiente paso
 
-Planificar T3: CRUD de usuarios, autorización por operación y bajas protegidas. Conservar pendiente la revisión de identidad y el conjunto acumulado sin atribuirles aprobación. No publicar cambios sin autorización adicional.
+Registrar el cierre funcional de T3 y sus pruebas, conservando la revisión pendiente sin atribuir aprobación. Para validación manual posterior, aplicar las migraciones de la base nueva y crear el primer Superadmin únicamente con autorización explícita; no publicar cambios sin autorización adicional.

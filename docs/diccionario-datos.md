@@ -8,7 +8,7 @@ Usuario, Delegacion y Cargo tienen modelos y migraciones iniciales nuevas. Esta 
 |---|---|---|
 | Delegacion | Identificador, nombre | Implementado: nombre obligatorio de hasta 150 caracteres, sin unicidad de nombre |
 | Cargo | Identificador, nombre | Implementado: nombre obligatorio de hasta 150 caracteres; no concede permisos |
-| Usuario | Correo, contraseña, nombres, apellidos, rol, delegación, cargo, estado activo, versión de sesión | Implementado: identidad y acceso básico, sin CRUD ni autorización de operaciones |
+| Usuario | Correo, contraseña, nombres, apellidos, rol, delegación, cargo, estado activo, versión de sesión | Implementado: identidad, acceso básico y CRUD exclusivo de Superadmin activo |
 | Item | Identificador, nombre, cargo | Propuesto: pertenece a un Cargo; nombre requerido |
 | Periodo | Identificador, nombre, inicio, fin | Propuesto: inicio no posterior a fin; solapamientos por acordar |
 | Meta | Identificador, ítem, periodo, objetivo, peso | Propuesto: par ítem/periodo único; objetivo > 0; peso entre 0 y 100 |
@@ -83,9 +83,9 @@ La base nueva predeterminada es `db_identidad.sqlite3`; se acepta `DJANGO_DB_NAM
 |---|---|
 | Autenticación para producción | Expiración, límites de intentos, recordar sesión y revisión de seguridad; no adoptados en el acceso básico |
 | Cambios de asignación | Historial, auditoría y efectos sobre sesiones y permisos |
-| Primer administrador | Procedimiento operativo de alta; no se asigna rol implícito en el gestor |
+| Primer administrador | Procedimiento manual documentado en README, no ejecutado; sin rol implícito |
 | Datos existentes | Cualquier transición futura exige diseño y autorización separados |
-| Operaciones | CRUD y controles de ámbito/permiso en servidor |
+| Operaciones | Solo CRUD de usuarios implementado; CRUD de catálogos y otros módulos pendiente |
 
 El alcance EVA 2 conserva las seis entidades; solo las tres de identidad se implementan aquí. Esta documentación no autoriza operaciones sobre datos locales.
 
@@ -99,4 +99,14 @@ Un conflicto sin fila coincidente se rechaza con `ValidationError`; un error de 
 
 Las FK de Usuario a Cargo y Delegacion usan `PROTECT`: su borrado mediante ORM falla si están referenciados. Los catálogos sin referencias pueden borrarse. La respuesta de formularios y HTTP ante esa protección queda pendiente.
 
-Un usuario sin referencias protegidas puede borrarse físicamente; desactivarlo no equivale a eliminarlo. No se crean tablas ficticias de historial. Las referencias técnicas heredadas de Django no constituyen historial del producto, y esta unidad no promete proteger todas las referencias que se agreguen en el futuro.
+Un usuario sin referencias protegidas o históricas puede borrarse físicamente; desactivarlo no equivale a eliminarlo. El servicio impide borrar cuentas que aparecen como autor (`LogEntry.user`, cuya FK usa CASCADE) o como objetivo administrativo (`content_type` de Usuario y `object_id`). No se crean tablas ficticias ni nuevas filas de auditoría del producto. Las membresías técnicas de grupos y permisos pueden eliminarse en cascada; no son historial de negocio. Un `ProtectedError` futuro se presenta sin detalles internos.
+
+### Escrituras de usuarios mediante servicios
+
+Los formularios solo exponen correo, nombres, apellidos, rol, delegación, cargo, estado activo y dos entradas de contraseña. No aceptan hash, identificador, versión de sesión ni privilegios técnicos. La edición conserva los indicadores técnicos existentes y valida las referencias condicionales T1. Ambos campos de contraseña vacíos conservan el hash; una contraseña nueva se valida frente a la identidad actualizada y normalizada.
+
+El servicio lee nuevamente el actor persistido antes de mutar. Protege la baja propia y la disponibilidad de al menos un Superadmin activo. En SQLite toma el bloqueo de escritor antes de leer estos guardas dentro de una transacción. Un estado original diferente entre la lectura del POST y la escritura produce conflicto y rollback; no se incorpora una versión de formulario entre GET y POST ni se promete detectar toda edición de navegador obsoleta. El CAS de estado y versión T2 permanece intacto.
+
+Eliminar invalida la identidad en la siguiente petición autenticada. Desactivar y reactivar incrementa la versión con las reglas T2. Cambiar la contraseña propia mantiene la sesión actual mediante `update_session_auth_hash`, que rota la clave de sesión; cookies previas y otras sesiones pierden acceso.
+
+No se agregan modelos ni migraciones en T3. La protección no cubre SQL directo ni mutaciones ajenas a estos servicios. La carrera observada en memoria usa conexiones SQLite concurrentes de un proceso; no demuestra concurrencia multiproceso ni una garantía universal para otros motores.

@@ -1,6 +1,6 @@
 # Sistema de Gestión de Resultados — base EVA 2
 
-Base de estructura preparada por Joaquín para el trabajo del equipo. La identidad y sus catálogos mínimos tienen modelos y validación. Existe acceso básico por correo, inicio autenticado por rol y cierre de sesión; los tableros siguen siendo maquetas, sin CRUD ni permisos por operación. **No está preparada para producción.** El alcance EVA 2 es una propuesta pendiente de validación del profesor.
+Base de estructura preparada por Joaquín para el trabajo del equipo. La identidad y sus catálogos mínimos tienen modelos y validación. Existe acceso básico por correo y CRUD de usuarios exclusivo de Superadmin activo. Los demás tableros y operaciones siguen pendientes. **No está preparada para producción.** El alcance EVA 2 es una propuesta pendiente de validación del profesor.
 
 ## Lectura inicial
 
@@ -58,23 +58,47 @@ No usar `--keepdb` ni ejecutar `migrate` sobre datos locales. Las migraciones nu
 - La base comprueba el rol permitido y la presencia de las FK condicionadas; también protege correo exacto y `Lower(email)` en el SQLite probado. SQLite `lower` no reproduce todo el comportamiento Unicode de Python: no se promete canonicalización ni unicidad Unicode completa para escrituras que omiten la validación.
 - Las FK de Usuario a catálogos usan `PROTECT`. Un usuario sin referencias protegidas puede eliminarse; no existen tablas nuevas de historial ni garantía universal de protección de futuras referencias.
 
-Las banderas `is_staff` y `is_superuser` son mecanismos técnicos de Django, no pruebas de autorización de negocio. CRUD, permisos por operación e historial siguen pendientes.
+Las banderas `is_staff` y `is_superuser` son mecanismos técnicos de Django, no pruebas de autorización de negocio. Solo el CRUD de usuarios aplica permisos por operación; no existe auditoría nueva del producto.
 
 ### Acceso básico y revocación
 
 - `/login/` (`cuentas:login`) utiliza `LoginView` y `FormularioDeAcceso`, basado en `AuthenticationForm`. Normaliza el correo completo; no recorta la contraseña. Credenciales incorrectas, cuentas desconocidas e inactivas reciben el mismo error genérico.
-- `/cuentas/inicio/` (`cuentas:inicio`) exige autenticación. Selecciona una de cuatro plantillas por `request.user.rol`; la navegación y el nombre provienen de esa identidad, no de valores arbitrarios en la sesión. Los datos y las acciones de negocio no están implementados.
+- `/cuentas/inicio/` (`cuentas:inicio`) exige autenticación. Selecciona una de cuatro plantillas por `request.user.rol`; la navegación y el nombre provienen de esa identidad, no de valores arbitrarios en la sesión. Superadmin tiene acceso a usuarios; agenda, indicadores y demás operaciones no están implementados.
 - `/cuentas/salir/` (`cuentas:salir`) solo cierra mediante POST con CSRF y vacía la sesión. El login también exige CSRF, rota la sesión incluso al reingresar con la misma cuenta y utiliza las reglas de redirección segura de Django para `next`.
 - El hash de sesión incorpora el hash de contraseña y `version_sesion`, también para `SECRET_KEY_FALLBACKS`. Cada cambio persistido de `is_active` incrementa la versión: reactivar no revive cookies anteriores. La revocación actúa en la siguiente resolución de identidad; no cancela solicitudes en curso.
 - `save` conserva la versión autoritativa y rechaza sobrescribir implícitamente un estado activo cambiado desde la lectura. Una escritura condicional CAS comprueba versión y estado dentro de una transacción; no se atribuyen bloqueos de fila a SQLite. `update` y `bulk_update` públicos rechazan `is_active` y `version_sesion`. SQL directo y accesos internos no constituyen una frontera de permisos.
 
 Solo se adoptó acceso básico. Quedan pendientes políticas de expiración, límites de intentos y recordar sesión; no se adoptaron 30 minutos de inactividad, 8 horas absolutas ni límites de 5 intentos por cuenta/50 por IP en 15 minutos. Django no incorpora por ello un limitador de intentos. La revisión nativa permanece pendiente.
 
+### Administración de usuarios
+
+- Listado `/cuentas/usuarios/`: búsqueda por correo, nombres y apellidos, consulta truncada a 100 caracteres, orden por correo e identificador, 20 usuarios por página.
+- Alta `/cuentas/usuarios/nuevo/`, edición `/cuentas/usuarios/<pk>/editar/` y eliminación `/cuentas/usuarios/<pk>/eliminar/`. GET solo consulta; las escrituras requieren POST y CSRF.
+- Todas las vistas autorizan antes de buscar el objetivo. Los anónimos y las sesiones revocadas van al acceso; los demás roles reciben 403 incluso ante un identificador inexistente. Coordinador no administra usuarios.
+- El servicio vuelve a leer el actor persistido. Los formularios y servicios rechazan campos ajenos al contrato, incluidos hash, privilegios técnicos y versión de sesión. La edición conserva las banderas técnicas existentes.
+- Alta exige contraseña y confirmación; edición permite dejar ambas vacías para conservar el hash. Se conservan espacios, se valida contra la identidad normalizada y se almacena mediante los mecanismos de Django.
+- No se puede desactivar ni eliminar la propia cuenta administrativa. Tampoco reducir el último Superadmin activo. Cambiar el rol propio requiere otro Superadmin activo y redirige al inicio del nuevo rol.
+- Cambiar la contraseña propia rota la cookie y conserva únicamente la sesión actual legítima; invalida cookies capturadas y otras sesiones. La desactivación/reactivación reutiliza la revocación T2.
+- El borrado físico bloquea referencias protegidas y registros administrativos de Django tanto del autor como del objetivo. Las FK salientes a catálogos no impiden borrar usuarios; las membresías técnicas no son historial de negocio. Este CRUD no genera auditoría nueva.
+- En SQLite, una escritura neutra adquiere el bloqueo de escritor antes de leer los guardas y mutar, en una misma transacción. Bloqueos y estados cambiados se rechazan con HTTP 409 y rollback, sin reintento ni detalles SQL. La carrera probada usa dos conexiones compartiendo memoria, no procesos independientes ni una base de producción.
+
+### Primera cuenta administrativa: procedimiento posterior, no ejecutado
+
+Una persona autorizada debe preparar primero una **base nueva aislada**, aplicar allí las migraciones y configurar una clave estable. No apuntar a `db.sqlite3` ni usar `:memory:` para una cuenta persistente. Este procedimiento queda fuera de las verificaciones de esta unidad.
+
+Con ese entorno ya preparado, sustituir los datos ficticios y ejecutar manualmente:
+
+```powershell
+python manage.py createsuperuser --email administrador@example.com --first_name "Nombre" --last_name "Apellido" --rol Superadmin
+```
+
+El asistente solicita la contraseña sin incorporarla al comando; no aceptar una contraseña débil. El gestor exige rol explícito: las banderas técnicas por sí solas no conceden autoridad del producto. El administrador de Django no se registra como un CRUD alternativo.
+
 ## Versiones y navegación
 
 - Línea base observada por la sesión principal: Python 3.12.8 y Django 6.1; no se instalaron paquetes durante la preparación.
 - El manifiesto conserva `Django>=6.1,<6.2`. La documentación oficial 6.1 declara Python 3.12–3.14; recomienda la última revisión de cada serie. La reproducción exacta y disponibilidad del paquete deben comprobarse en cada entorno; no se afirma compatibilidad probada con otras revisiones.
-- Rutas conectadas: portada pública `/`, acceso `/login/`, inicio protegido `/cuentas/inicio/` y salida POST `/cuentas/salir/`. El administrador de Django no sustituye un CRUD de negocio.
+- Rutas conectadas: portada pública `/`, acceso `/login/`, inicio protegido `/cuentas/inicio/`, salida POST `/cuentas/salir/` y las cuatro rutas de usuarios indicadas arriba.
 - Los demás menús son marcadores pendientes; no prueban módulos operativos. El administrador de Django no sustituye un CRUD de negocio.
 - SQLite se conserva exclusivamente como base local de desarrollo. No se define una base de producción. `MAILERS` conserva el backend de consola de Django 6.1; no envía correo real.
 
@@ -82,6 +106,6 @@ Solo se adoptó acceso básico. Quedan pendientes políticas de expiración, lí
 
 No publicar claves, `.env`, SQLite, entornos ni cachés. Usar una clave local nueva y nunca copiar la clave del código original. No desplegar esta base en producción ni utilizar cuentas reales de producción para probarla. Desactivar DEBUG y definir una clave no convierte esta base en un despliegue seguro: faltan políticas de autenticación, configuración de producción y revisión de seguridad.
 
-Las clases nuevas de pruebas de acceso y revocación utilizan MD5 exclusivamente bajo `override_settings` para reducir tiempo de ejecución. La configuración de hash de contraseñas de la aplicación no se modifica; las pruebas originales conservan los hashers de Django. Las pruebas rápidas verifican el comportamiento, no la resistencia criptográfica del algoritmo de producción.
+Las clases nuevas de pruebas de acceso, revocación, formularios y CRUD utilizan MD5 exclusivamente bajo `override_settings` para reducir tiempo de ejecución. La configuración de hash de contraseñas de la aplicación no se modifica; las pruebas originales conservan los hashers de Django. Las pruebas rápidas verifican el comportamiento, no la resistencia criptográfica del algoritmo de producción.
 
 Referencia: [documentación oficial Django 6.1](https://docs.djangoproject.com/en/6.1/), consultada para pruebas, configuración y compatibilidad; el manifiesto no constituye evidencia de instalación.

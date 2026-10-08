@@ -1,24 +1,24 @@
 {% extends "base.html" %}
-{% block title %}Formulario de usuario · SGR{% endblock %}
-
+{% block title %}{{ titulo }} · SGR{% endblock %}
 {% block content %}
-  <div class="hero"><div><span class="tag">Superadmin</span><h2>Formulario de usuario</h2></div></div>
-  <div class="card">
-    <form method="post" enctype="multipart/form-data">
-      {% csrf_token %}
-      <div class="form">
-        <label>Nombre<input></label>
-        <label>Usuario<input></label>
-        <label>Contraseña<input type="password"></label>
-        <label>Rol<select><option value="">Seleccionar</option></select></label>
-        <label>Cargo<select><option value="">Seleccionar</option></select></label>
-        <label>Delegación<select><option value="">Seleccionar</option></select></label>
-        <label>Activo<input type="checkbox" checked></label>
-      </div>
-      <div class="acts" style="margin-top:14px">
-        <button class="btn" type="submit">Guardar</button>
-        <a class="btn sec" href="#">Cancelar</a>
-      </div>
-    </form>
+<h1>{{ titulo }}</h1>
+<p class="note">El rol determina la autoridad del producto. El cargo no concede permisos.</p>
+<form method="post" class="card" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="banner bad" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+  <div class="form">
+    {% for campo in form %}
+    <div>
+      {{ campo.label_tag }}
+      {{ campo }}
+      {% if campo.help_text %}<p class="note" id="{{ campo.auto_id }}_helptext">{{ campo.help_text }}</p>{% endif %}
+      {% if campo.errors %}<div class="emsg" role="alert">{{ campo.errors }}</div>{% endif %}
+    </div>
+    {% endfor %}
   </div>
+  <div class="acts" style="margin-top:16px">
+    <button class="btn" type="submit">Guardar usuario</button>
+    <a href="{% url 'cuentas:usuarios_list' %}">Cancelar</a>
+  </div>
+</form>
 {% endblock %}

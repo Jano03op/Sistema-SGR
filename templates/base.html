@@ -114,7 +114,7 @@ footer.foot{text-align:center;color:var(--muted);font-size:12px;padding:24px 0 3
 
 <main class="page">
   {% if request.user.is_authenticated %}
-    <p class="banner" role="status">Acceso básico de desarrollo: datos y acciones de negocio no implementados. No está preparado para producción.</p>
+    <p class="banner" role="status">Desarrollo: administración de usuarios disponible para Superadmin; agenda, indicadores y demás acciones de negocio no implementados. No está preparado para producción.</p>
   {% endif %}
   {% if messages %}
     {% for message in messages %}
