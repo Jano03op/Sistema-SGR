@@ -29,7 +29,7 @@ Base de la unidad: `49537a4`. Cada unidad funcional conserva pruebas y documenta
 
 ## Tareas
 
-- [ ] T1 — Implementar identidad y relaciones, aislar la base existente, generar migraciones nuevas y verificar contrato mediante pruebas.
+- [x] T1 — Implementar identidad y relaciones, aislar la base existente, generar migraciones nuevas y verificar contrato mediante pruebas. Cierre funcional en `bd82e49`; revisión nativa pendiente, sin aprobación.
 - [ ] T2 — Adaptar autenticación por correo y revocación de sesiones al nuevo esquema; pendiente de planificación detallada.
 - [ ] T3 — Implementar CRUD y autorización por operación con referencias protegidas y pruebas; pendiente de planificación detallada.
 
@@ -50,7 +50,7 @@ Base de la unidad: `49537a4`. Cada unidad funcional conserva pruebas y documenta
 - Python observado 3.12.8; Django instalado 6.1. No se instalan paquetes.
 - El código propio usa español; `email`, `password`, `first_name`, `last_name`, `is_active` y los métodos de integración de Django conservan sus identificadores por compatibilidad.
 - Copia Engram pendiente por fallo conocido de registro de sesión. Progreso, pruebas y commits se registran en este documento local.
-- T1 implementada y verificada por el escritor; cierre pendiente de revisión y commit.
+- T1 implementada, verificada y registrada en un commit funcional; la revisión nativa permanece pendiente y no se presenta como aprobada.
 - RED observado: 43 pruebas, 38 fallos informativos por modelos ausentes y 5 pruebas públicas aprobadas. Ocho casos adicionales observaron RED antes de implementar.
 - Primer intento GREEN: 58 pruebas, cuatro errores de datos de prueba. Corrección acotada de fixtures Unicode; se conserva prueba de rechazo del formato no admitido.
 - GREEN final del escritor: 58 pruebas aprobadas en el comando focalizado y en la suite completa; 7 unitarias puras, 46 de modelos/ORM y 5 públicas de integración.
@@ -64,8 +64,11 @@ Base de la unidad: `49537a4`. Cada unidad funcional conserva pruebas y documenta
 - Verificación técnica independiente: 58 pruebas aprobadas y sin discrepancias bloqueantes del contrato implementado. Confirmó campos, normalización, restricciones, guardado parcial, gestores, hash, grafo de migraciones y aislamiento. No es un dictamen nativo de revisión.
 - La verificación independiente señaló la estimación de líneas anterior; se corrigió arriba. No se modificó el código tras las pruebas finales.
 - Registro funcional local autorizado como unidad de trabajo ODD; publicación remota no autorizada. La comprobación nativa pendiente se conserva como pendiente, sin inventar aprobación.
-- Identidad del commit funcional: pendiente de registro posterior.
+- Commit funcional: `bd82e49` (`feat(cuentas): add validated user identity and relationships`), en `feature/cuentas`, sin push.
+- Evaluación posterior al commit, base `49537a4`, solo cambios confirmados y exclusión explícita de `.atl/`: `medium`, `review_due=true`, `slice_budget_reached`; 14 archivos y 1256 líneas modificadas en ese momento.
+- Se ejecutó el STATUS exacto devuelto por esa evaluación. Solicitó nuevamente la captura `external.select_intended_untracked`, no disponible. Se preservó el resultado tipado y no se invocó START ni se inventó una selección o una aprobación.
+- `git diff --cached --check` detectó finales CRLF de migraciones generadas. La comprobación con `core.whitespace=cr-at-eol` pasó sin errores; no se reescribieron archivos tras las pruebas.
 
 ## Siguiente paso
 
-Registrar la unidad funcional verificada y recuperar la captura nativa de selección antes de dar por cerrada su revisión. No repetir el START de la estructura anterior ni inventar una continuación. La autenticación y el CRUD siguen pendientes; no publicar cambios sin autorización adicional.
+Recuperar la captura nativa de selección antes de dar por cerrada la revisión. No repetir el START de la estructura anterior ni inventar una continuación. Preparar la unidad de autenticación por correo y revocación de sesiones según T2; el CRUD sigue pendiente. No publicar cambios sin autorización adicional.
