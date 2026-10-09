@@ -21,7 +21,7 @@ No ejecutar migraciones, preparar datos ni crear cuentas sobre bases locales. No
 ## Tareas
 
 - [x] E1 — Extraer el contrato compartido a `cuentas/contratos.py`, manteniendo las reglas y eliminando la importación de formularios desde servicios. Pruebas del contrato y de regresión. Cierre funcional en `b3f5da4`; revisión pendiente.
-- [ ] E2 — Preparación opcional de catálogos de demo, advertencias de requisitos en Cuentas, pruebas de instalación vacía/preparada y documentación de integración para el equipo.
+- [x] E2 — Preparación opcional de catálogos de demo, advertencias de requisitos en Cuentas, pruebas de instalación vacía/preparada y documentación de integración para el equipo. Cierre funcional en `1beb8d3`; revisión pendiente.
 
 ## Aceptación
 
@@ -63,4 +63,10 @@ Diagnóstico previo: la demo tiene tablas de delegación y cargo, pero ambas est
 - Padre: lectura del comando y repetición de las 18 pruebas nuevas, aprobadas en 0,283 segundos sobre memoria. La prueba de rollback observa la primera inserción real y comprueba su desaparición tras fallar la segunda.
 - Doce archivos de unidad, 489 inserciones y 14 eliminaciones propias; cero migraciones nuevas. La documentación incluye preparación desde cero, referencias de modelo, propiedad de migraciones y límites de permisos; no declara producción ni módulos pendientes implementados.
 - Evaluación aislada preparada: `medium`, revisión debida por presupuesto, 13 rutas y 515 líneas contando el seguimiento. Se mantiene la estrategia ya elegida de cadena en `feature/cuentas`, con esta unidad coherente y sus pruebas.
-- No se inspeccionaron ni prepararon bases locales durante E1/E2; el comando solo se ejecutó dentro de pruebas en memoria. MySQL, navegador/servidor, producción y preparación concurrente siguen sin verificar. Commit funcional y evaluación posterior pendientes.
+- No se inspeccionaron ni prepararon bases locales durante E1/E2; el comando solo se ejecutó dentro de pruebas en memoria. MySQL, navegador/servidor, producción y preparación concurrente siguen sin verificar.
+- Commit funcional `1beb8d3` (`feat(cuentas): prepare reproducible team onboarding`), sin push. Evaluación acumulada desde `49537a4`: `medium`, revisión debida por presupuesto, 53 rutas y 4704 líneas. La frontera revisada no avanza.
+- STATUS exacto solicitado: previsión parcial, paso 1 `collect`, motivo `intended_untracked_selection_required`; solicita la operación no disponible `external.select_intended_untracked` para los dos archivos de `.atl/`. Preflight `sha256:925543217368ba8d4f304035ad853ce9141656f4550a3fff45b37f91921a65de`, árbol `f5949f89f6b592bd80e57e56efe868225e30cde6`. No se inventó selección ni START y la revisión anterior permanece intacta.
+
+### Próximo paso
+
+Para probar manualmente todos los roles, una persona autorizada debe seleccionar la base local de demo y ejecutar `python manage.py preparar_catalogos_demo --confirmar-demo` con DEBUG activo. La herramienta solo prepara datos ficticios, no sustituye el futuro CRUD de Organización. Seguir la guía `docs/integracion-cuentas.md` para la entrega al equipo. Resolver la selección nativa antes de atribuir aprobación; no publicar sin autorización.
