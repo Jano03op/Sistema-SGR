@@ -21,7 +21,7 @@ No abrir otras bases locales ni cambiar permisos, modelos o migraciones. No subi
 ## Tareas
 
 - [x] P1 — Trasladar los nueve módulos a un paquete `cuentas/tests/`, actualizar imports y etiquetas de pruebas vigentes, y conservar los 202 casos y sus resultados. Cierre funcional en `be95d93`; revisión pendiente.
-- [ ] P2 — Preparar o reutilizar referencias de catálogo inequívocas y agregar los tres accesos de demo; verificar autenticación sin modificar los registros anteriores.
+- [x] P2 — Preparar o reutilizar referencias de catálogo inequívocas y agregar los tres accesos de demo; verificar autenticación sin modificar los registros anteriores. Datos verificados y evidencia registrada en `b9e9964`.
 
 ## Aceptación y comprobaciones
 
@@ -56,4 +56,9 @@ Mapeo de nueve traslados e imports completado. La inspección inicial de la base
 - Preservación observada por el trabajador: usuarios 3→6; delegaciones 1→1; cargos 1→1; sesiones anteriores 2→2, intactas. Comparación en memoria de las filas anteriores de las doce tablas de aplicación sin diferencias. No se imprimieron perfiles, hashes ni sesiones anteriores.
 - Padre: comprobación independiente de solo lectura de los tres perfiles nuevos, vigencias, banderas y referencias; conteos 6/1/1/2 y `foreign_key_check` sin errores.
 - Un supuesto inicial sobre el nombre de una migración se corrigió en lectura antes de escribir. No hubo fallos pendientes de autenticación ni verificación. No se ejecutaron migraciones, servidores o cambios de fuente; la base y sus auxiliares permanecen ignorados por Git.
-- La contraseña simple compartida solo es para esta demostración local. No atribuir seguridad de producción ni funcionalidades de otros módulos al éxito del login. Registro de cierre de P2 pendiente de commit de evidencia, sin incluir la base.
+- La contraseña simple compartida solo es para esta demostración local. No atribuir seguridad de producción ni funcionalidades de otros módulos al éxito del login. Registro de P2 en `b9e9964` (`chore(cuentas): record authorized demo account setup`), sin incluir la base ni credenciales.
+- Evaluación nativa del registro documental desde P1: `passive`, `non_executable_only`, una ruta y 23 líneas, sin revisión debida. Esta evaluación solo describe el archivo de evidencia, no evalúa los datos locales ignorados. La revisión anterior de código sigue pendiente, sin aprobación.
+
+### Próximo paso
+
+Iniciar el servidor seleccionando `db_equipo_demo.sqlite3` con DEBUG activo e ingresar por `/login/` con los accesos comunicados al usuario. La clave se mantiene fuera de la documentación y memoria; no utilizar esos accesos en producción ni publicar la base.
