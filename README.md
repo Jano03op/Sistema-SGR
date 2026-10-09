@@ -11,9 +11,9 @@ Base de estructura preparada por Joaquín para el trabajo del equipo. La identid
 
 Estos Markdown son la fuente versionable. Los dos DOCX originales no son necesarios dentro del repositorio ni deben copiarse para completar esta base.
 
-## Preparación local: Windows PowerShell
+## Verificar el entorno: Windows PowerShell
 
-Ejecutar desde la raíz del proyecto. No ejecutar migraciones todavía.
+Ejecutar desde la raíz del proyecto. Esta verificación no prepara datos locales; la demostración persistente se describe más abajo.
 
 ```powershell
 py -3.12 -m venv .venv
@@ -45,9 +45,9 @@ $env:DJANGO_DEBUG = '1'
 python manage.py test cuentas organizacion --verbosity 1
 ```
 
-No usar `--keepdb` ni ejecutar `migrate` sobre datos locales. Las migraciones nuevas se generan con conexión en memoria; el ejecutor de pruebas las aplica únicamente a su base efímera. No se ha aplicado la nueva identidad a ninguna base local.
+Durante la verificación, no usar `--keepdb` ni ejecutar `migrate` sobre datos locales. El ejecutor de pruebas aplica las migraciones únicamente a su base efímera. La preparación manual de una base nueva requiere el procedimiento separado de demostración.
 
-El renombre de Superadmin a Administrador está implementado en código y en la migración reversible `cuentas.0003_renombrar_superadmin_administrador`, disponible pero no aplicada a bases locales. El código vigente solo acepta `Administrador`; el valor anterior se transforma exclusivamente mediante esa migración. En un despliegue posterior autorizado se deben detener todos los procesos y escrituras durante la transición: los procesos antiguos no son compatibles con el nuevo valor. La reversión requiere igualmente detener escrituras y desplegar código compatible con el esquema restaurado. La prueba de ida y vuelta se limita a SQLite en memoria; no acredita MySQL.
+El renombre de Superadmin a Administrador está implementado en código y en la migración reversible `cuentas.0003_renombrar_superadmin_administrador`. Esta entrega no inspecciona ni aplica migraciones sobre bases locales. El código vigente solo acepta `Administrador`; el valor anterior se transforma exclusivamente mediante esa migración. En un despliegue posterior autorizado se deben detener todos los procesos y escrituras durante la transición: los procesos antiguos no son compatibles con el nuevo valor. La reversión requiere igualmente detener escrituras y desplegar código compatible con el esquema restaurado. La prueba de ida y vuelta se limita a SQLite en memoria; no acredita MySQL.
 
 ### Identidad implementada y límites
 
@@ -84,17 +84,29 @@ Solo se adoptó acceso básico. Quedan pendientes políticas de expiración, lí
 - El borrado físico bloquea referencias protegidas y registros administrativos de Django tanto del autor como del objetivo. Las FK salientes a catálogos no impiden borrar usuarios; las membresías técnicas no son historial de negocio. Este CRUD no genera auditoría nueva.
 - En SQLite, una escritura neutra adquiere el bloqueo de escritor antes de leer los guardas y mutar, en una misma transacción. Bloqueos y estados cambiados se rechazan con HTTP 409 y rollback, sin reintento ni detalles SQL. La carrera probada usa dos conexiones compartiendo memoria, no procesos independientes ni una base de producción.
 
-### Primera cuenta administrativa: procedimiento posterior, no ejecutado
+### Demostración del equipo: base nueva y preparación explícita
 
-Una persona autorizada debe preparar primero una **base nueva aislada**, aplicar allí las migraciones y configurar una clave estable. No apuntar a `db.sqlite3` ni usar `:memory:` para una cuenta persistente. Este procedimiento queda fuera de las verificaciones de esta unidad.
-
-Con ese entorno ya preparado, sustituir los datos ficticios y ejecutar manualmente:
+El siguiente procedimiento es **manual y no fue ejecutado sobre una base local por esta entrega**. Utilizar datos ficticios y una ruta nueva, nunca `db.sqlite3`, `db_demo_sgr.sqlite3` ni una base compartida. Con el entorno virtual activo, ejecutar desde la raíz en una misma sesión de PowerShell:
 
 ```powershell
+$env:DJANGO_DB_NAME = Join-Path (Get-Location).Path 'db_equipo_demo.sqlite3'
+if (Test-Path -LiteralPath $env:DJANGO_DB_NAME) { throw 'Seleccione otra ruta nueva; no reutilice una base existente.' }
+$env:DJANGO_SECRET_KEY = (python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())")
+$env:DJANGO_DEBUG = '1'
+$env:DJANGO_ALLOWED_HOSTS = 'localhost,127.0.0.1'
+python manage.py migrate
+python manage.py preparar_catalogos_demo --confirmar-demo
 python manage.py createsuperuser --email administrador@example.com --first_name "Nombre" --last_name "Apellido" --rol Administrador
+python manage.py runserver 127.0.0.1:8000
 ```
 
-El asistente solicita la contraseña sin incorporarla al comando; no aceptar una contraseña débil. El gestor exige rol explícito: las banderas técnicas por sí solas no conceden autoridad del producto. El administrador de Django no se registra como un CRUD alternativo.
+Detenerse si cualquier comando falla. El asistente solicita la contraseña sin incorporarla al comando; no aceptar una contraseña débil. No publicar la clave ni la base; conservar la misma clave de forma privada si se reinicia la sesión de desarrollo. `.env` no se carga automáticamente. `:memory:` solo sirve para verificación, no para esta demostración persistente.
+
+Abrir `http://127.0.0.1:8000/login/`, ingresar con la cuenta Administrador y acceder a **Usuarios → Crear usuario**. Administrador y Coordinador no necesitan catálogos. Para Delegado seleccionar una delegación; para Funcionario seleccionar delegación y cargo. Informar contraseña y confirmación en cada alta. Los inicios de esos roles existen, pero sus operaciones de negocio siguen pendientes.
+
+`preparar_catalogos_demo` es optativo: solo agrega o reutiliza **Delegación de demostración** y **Cargo de demostración**, sin crear usuarios ni modificar cuentas. Requiere `--confirmar-demo` y DEBUG activo. En ejecuciones secuenciales reutiliza una única coincidencia exacta sin sobrescribirla; ante nombres de muestra duplicados aborta sin seleccionar una fila arbitraria. Un fallo revierte las escrituras de esa ejecución. No ejecutarlo concurrentemente ni usarlo como semilla de producción; DEBUG no es una garantía global de seguridad.
+
+La herramienta es temporal mientras el equipo desarrolla el CRUD de Organización, no un catálogo de negocio predeterminado ni un endpoint HTTP. Si los catálogos están vacíos, el formulario informa los requisitos faltantes sin bloquear los roles globales ni debilitar la validación. Véase [integración con Cuentas](docs/integracion-cuentas.md). Las banderas técnicas no conceden autoridad del producto y el administrador de Django no se registra como un CRUD alternativo.
 
 ## Versiones y navegación
 

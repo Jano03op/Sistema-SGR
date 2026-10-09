@@ -220,3 +220,28 @@ La migración compara todos los campos de seis cuentas de roles y estados mixtos
 - Las comprobaciones finales se registran en la entrega y en la tarea de la sesión principal. No se modifican documentos después de verificarlas.
 - Ninguna base local fue inspeccionada o migrada; la prueba se limita a SQLite en memoria. MySQL y despliegue no están verificados. Un despliegue posterior requiere detener procesos y escrituras, pues no existe compatibilidad simultánea con ambos valores.
 - No se amplían permisos ni se implementan operaciones de Coordinador, Delegado o Funcionario. Las pruebas funcionales no constituyen aprobación de revisión nativa.
+
+## Entrega de Cuentas al equipo: E1 y E2
+
+`cuentas.test_contratos` conserva ocho pruebas sin base de datos para el contrato compartido: campos, orden, instantánea completa, mutaciones, clave de identidad excluida, objetos compartidos, lista de campos privados y dependencia servicios-formularios. E2 no modifica esas pruebas ni las 176 anteriores.
+
+| Selección nueva | Alcance |
+|---|---|
+| `cuentas.test_preparacion_equipo` | Catálogos vacíos, parciales y disponibles; avisos basados en querysets actuales; acceso sin consultas adicionales; alta HTTP de roles globales sin catálogos; rechazo de asignaciones obligatorias ausentes; edición sin relajar reglas; rechazo de avisos enviados como POST |
+| `organizacion.test_catalogos_demo` | Confirmación y DEBUG antes de consultar; creación/reutilización secuencial; catálogos ajenos y cuentas intactos; rechazo de duplicados antes de escribir; rollback ante fallo de segunda creación; ayuda segura ante esquema no disponible; errores de programación no ocultados |
+
+La integración prepara las muestras únicamente mediante `call_command` en la base efímera, ingresa realmente como Administrador y crea Delegado y Funcionario por el CRUD existente con FK válidas y hash verificable. Repetir la preparación conserva los registros de cuentas. MD5 se limita a las nuevas clases de prueba mediante `override_settings`; la configuración de la aplicación no cambia. Las pruebas históricas de CSRF permanecen sin modificaciones.
+
+RED observado antes del cambio funcional: 18 métodos en 0,208 s, 20 entradas de fallo de aserción en 16 métodos y dos métodos aprobados, sin errores de descubrimiento ni saltos. Faltaban el comando y los avisos. Primer GREEN dirigido: 18 métodos en 0,353 s, todos aprobados. Las comprobaciones finales y cualquier caso añadido se registran después de ejecutarse en la entrega y la tarea gestionada por la sesión principal, no se anticipan resultados.
+
+```powershell
+$env:DJANGO_DB_NAME = ':memory:'
+$env:DJANGO_DEBUG = '1'
+python manage.py test cuentas.test_preparacion_equipo organizacion.test_catalogos_demo --verbosity 1
+python manage.py test cuentas organizacion --verbosity 1
+python manage.py check
+python manage.py makemigrations --check --dry-run
+python manage.py test --verbosity 1
+```
+
+No ejecutar el comando de demostración directamente sobre bases locales para verificar esta entrega, ni usar `--keepdb`. Los fallos inyectados verifican traducción y rollback con una primera inserción real en memoria; no acreditan concurrencia multiproceso. La repetición concurrente no se promete porque los nombres de catálogo no son únicos. MySQL, navegador, servidor y despliegue no están verificados; la revisión nativa permanece pendiente.

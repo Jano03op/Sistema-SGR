@@ -2,6 +2,8 @@
 
 Usuario, Delegacion y Cargo tienen modelos y migraciones iniciales nuevas. Esta unidad no aplica migraciones sobre datos locales: las tablas se verifican en SQLite de pruebas en memoria. Item, Periodo y Meta siguen siendo propuestas, no modelos implementados.
 
+Las tres tablas principales del dominio implementado son `cuentas_usuario`, `organizacion_delegacion` y `organizacion_cargo`. Esto no excluye tablas técnicas de Django ni relaciones M2M de autenticación. La preparación del equipo no agrega tablas, campos ni migraciones.
+
 ## Entidades y reglas
 
 | Entidad | Datos | Estado y regla |
@@ -22,6 +24,12 @@ Usuario, Delegacion y Cargo tienen modelos y migraciones iniciales nuevas. Esta 
 - Meta **no lleva otra FK Cargo**: el cargo se obtiene mediante su Item.
 - La suma de pesos debe ser 100 por cargo y periodo **solo al completar la configuración**. Un borrador parcial no debe confundirse con una configuración completa inválida.
 - La operación de completar configuración y su validación agregada deben diseñarse con el equipo; no están implementadas.
+
+### Catálogos como prerrequisito de demostración
+
+Una instalación con migraciones aplicadas puede tener catálogos vacíos: las migraciones no crean muestras. Administrador y Coordinador siguen utilizables; Delegado requiere una delegación y Funcionario ambos catálogos. Los formularios informan los requisitos faltantes sin relajar estas reglas.
+
+`preparar_catalogos_demo --confirmar-demo`, únicamente con DEBUG activo, crea o reutiliza `Delegación de demostración` y `Cargo de demostración`. Son registros ficticios optativos, no valores predeterminados del negocio. No crea usuarios ni sobrescribe catálogos; ante coincidencias exactas duplicadas aborta sin elegir una arbitrariamente. Una ejecución fallida revierte sus escrituras. No ejecutarlo concurrentemente: no existe unicidad de nombres para garantizar ese caso. Véase [integración](integracion-cuentas.md) y el procedimiento manual del README; no se ejecutó preparación sobre bases locales en esta entrega.
 
 ## Usuario: contrato de negocio aprobado
 
@@ -77,7 +85,7 @@ Los identificadores `email`, `password`, `first_name`, `last_name`, `is_active`,
 
 `cuentas.0003_renombrar_superadmin_administrador` retira `usuario_rol_valido`, amplía `rol` de 11 a 13 caracteres, transforma únicamente `Superadmin` en `Administrador` y restablece el check con los cuatro valores vigentes. Usa modelos históricos y la conexión seleccionada; la actualización no ejecuta el guardado vivo ni modifica contraseñas, banderas, referencias o versiones. La reversión retira el nuevo check antes de restaurar datos, longitud y check anterior. Las demás restricciones y las migraciones anteriores se conservan.
 
-Esta migración está disponible, no aplicada a datos locales. Para una transición posterior autorizada se deben detener procesos y escrituras: el código antiguo y el vigente no aceptan ambos valores simultáneamente. La prueba de conservación y reversión utiliza SQLite en memoria, no MySQL.
+Esta migración está disponible; su estado en bases locales no se inspecciona ni modifica en esta entrega. Para una transición posterior autorizada se deben detener procesos y escrituras: el código antiguo y el vigente no aceptan ambos valores simultáneamente. La prueba de conservación y reversión utiliza SQLite en memoria, no MySQL.
 
 La base nueva predeterminada es `db_identidad.sqlite3`; se acepta `DJANGO_DB_NAME=:memory:`. La configuración rechaza la ruta del `db.sqlite3` anterior. Las migraciones se generan de nuevo y las pruebas las aplican únicamente en memoria; no se inspeccionan, reinician ni migran datos anteriores.
 

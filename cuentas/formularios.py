@@ -64,6 +64,18 @@ class FormularioUsuario(forms.ModelForm):
         for campo in self.fields.values():
             campo.error_messages["required"] = "Este campo es obligatorio."
 
+    @property
+    def advertencias_catalogos(self):
+        """Informar requisitos con los querysets actuales, sin cambiar la validación."""
+        advertencias = []
+        if not self.fields["delegacion"].queryset.exists():
+            advertencias.append(
+                "No hay delegaciones disponibles. Delegado y Funcionario requieren una delegación."
+            )
+        if not self.fields["cargo"].queryset.exists():
+            advertencias.append("No hay cargos disponibles. Funcionario requiere un cargo.")
+        return advertencias
+
     def clean_email(self):
         return self.normalizar_campo("email", normalizar_correo)
 

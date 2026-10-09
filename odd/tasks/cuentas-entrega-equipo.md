@@ -20,7 +20,7 @@ No ejecutar migraciones, preparar datos ni crear cuentas sobre bases locales. No
 
 ## Tareas
 
-- [ ] E1 — Extraer el contrato compartido a `cuentas/contratos.py`, manteniendo las reglas y eliminando la importación de formularios desde servicios. Pruebas del contrato y de regresión.
+- [x] E1 — Extraer el contrato compartido a `cuentas/contratos.py`, manteniendo las reglas y eliminando la importación de formularios desde servicios. Pruebas del contrato y de regresión. Cierre funcional en `b3f5da4`; revisión pendiente.
 - [ ] E2 — Preparación opcional de catálogos de demo, advertencias de requisitos en Cuentas, pruebas de instalación vacía/preparada y documentación de integración para el equipo.
 
 ## Aceptación
@@ -43,3 +43,24 @@ Documentar relaciones mediante `settings.AUTH_USER_MODEL`, propiedad de modelos/
 ## Progreso y siguiente paso
 
 Diagnóstico previo: la demo tiene tablas de delegación y cargo, pero ambas estaban vacías. La validación exige delegación para Delegado y ambos catálogos para Funcionario; las pruebas anteriores usan sus propios datos efímeros. Se verificó el acoplamiento en `cuentas/servicios.py:12`. Iniciar E1 con un escritor acotado.
+
+### E1 — Contrato compartido
+
+- RED: ocho pruebas fallidas por contrato inexistente y dependencia servicios-formularios, sin errores de descubrimiento. GREEN: ocho aprobadas; suite completa de 184 aprobada en 29,936 segundos. `check` sin incidencias, migraciones sin cambios y formato sin errores.
+- Dependencias finales: `formularios → contratos ← servicios`. El contrato no importa otros módulos. Se conservaron las 176 pruebas anteriores y las reglas de identidad, autorización, cambio de contraseña y protección administrativa.
+- Cinco archivos de unidad, 164 inserciones y diez eliminaciones propias; incluye pruebas y documentación de integración.
+- Padre: ocho pruebas del contrato repetidas y aprobadas en memoria. Evaluación aislada `medium`, `under_budget`, seis rutas y 219 líneas incluyendo el seguimiento inicial.
+- Commit `b3f5da4` (`refactor(cuentas): decouple shared account contract`), sin push. Evaluación acumulada desde `49537a4`: `medium`, revisión debida por presupuesto, 47 rutas y 4198 líneas. La frontera revisada no avanza.
+- STATUS exacto devuelto: requiere `external.select_intended_untracked` para `.atl/`; operación no disponible. Previsión parcial, paso 1 `collect`, motivo `intended_untracked_selection_required`. No se inventó selección ni START. Identidad de preflight `sha256:f290ba22d422f57b03748449a512513cbaac914a4b8dc000c3b281445e8a2992`; árbol `7bba9e63773edcfe3b46e018dead46b4094e3dbb`. No existe aprobación nativa.
+- Siguiente paso: E2 con el mismo escritor, sin ejecutar preparación sobre la base local.
+
+### E2 — Preparación e integración
+
+- RED observado: 18 métodos, 20 fallos de aserción en 16 métodos, dos aprobados y cero errores; advertencias y comando todavía ausentes. GREEN: 18 aprobados, sin fallos posteriores ni casos omitidos.
+- Comando explícito `preparar_catalogos_demo --confirmar-demo`, limitado a DEBUG: prepara o reutiliza una delegación y un cargo ficticios. No crea cuentas, modifica tablas ni sobrescribe datos; comprueba duplicados antes de escribir y revierte la transacción ante fallos. No promete idempotencia concurrente.
+- Formulario: advertencias obtenidas de sus querysets actuales, sin agregar campos POST, ocultar roles ni debilitar las reglas. Se verificó la creación de Administrador y Coordinador con catálogos vacíos y de Delegado y Funcionario por el CRUD tras preparar los catálogos efímeros.
+- Regresión: las 184 pruebas anteriores no cambiaron. Suite completa y focalizada por aplicaciones, 202 pruebas aprobadas; ejecución completa de 29,187 segundos. `check` sin incidencias, migraciones sin cambios y formato sin errores. No se modificó código después de las comprobaciones finales.
+- Padre: lectura del comando y repetición de las 18 pruebas nuevas, aprobadas en 0,283 segundos sobre memoria. La prueba de rollback observa la primera inserción real y comprueba su desaparición tras fallar la segunda.
+- Doce archivos de unidad, 489 inserciones y 14 eliminaciones propias; cero migraciones nuevas. La documentación incluye preparación desde cero, referencias de modelo, propiedad de migraciones y límites de permisos; no declara producción ni módulos pendientes implementados.
+- Evaluación aislada preparada: `medium`, revisión debida por presupuesto, 13 rutas y 515 líneas contando el seguimiento. Se mantiene la estrategia ya elegida de cadena en `feature/cuentas`, con esta unidad coherente y sus pruebas.
+- No se inspeccionaron ni prepararon bases locales durante E1/E2; el comando solo se ejecutó dentro de pruebas en memoria. MySQL, navegador/servidor, producción y preparación concurrente siguen sin verificar. Commit funcional y evaluación posterior pendientes.
