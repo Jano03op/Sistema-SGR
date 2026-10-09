@@ -20,7 +20,7 @@ No abrir otras bases locales ni cambiar permisos, modelos o migraciones. No subi
 
 ## Tareas
 
-- [ ] P1 — Trasladar los nueve módulos a un paquete `cuentas/tests/`, actualizar imports y etiquetas de pruebas vigentes, y conservar los 202 casos y sus resultados.
+- [x] P1 — Trasladar los nueve módulos a un paquete `cuentas/tests/`, actualizar imports y etiquetas de pruebas vigentes, y conservar los 202 casos y sus resultados. Cierre funcional en `be95d93`; revisión pendiente.
 - [ ] P2 — Preparar o reutilizar referencias de catálogo inequívocas y agregar los tres accesos de demo; verificar autenticación sin modificar los registros anteriores.
 
 ## Aceptación y comprobaciones
@@ -36,3 +36,24 @@ Verificar vigencia, roles y relaciones obligatorias, ausencia de privilegios té
 ## Progreso y siguiente paso
 
 Mapeo de nueve traslados e imports completado. La inspección inicial de la base autorizada fue de solo lectura. Iniciar P1; preparar datos únicamente después de cerrar y verificar la reorganización.
+
+### Evidencia de P1
+
+- Comparación AST de los nueve módulos aprobada, normalizando solo los 16 imports relativos modificados. Clases, métodos, fixtures, auxiliares y limpieza de migraciones permanecen idénticos.
+- Baseline completo: 202 pruebas aprobadas en 125,597 segundos. Después del traslado: 187 pruebas de Cuentas aprobadas en 108,863 segundos y 202 completas en 103,286 segundos. Descubrimiento con identificadores únicos, sin módulos antiguos ni duplicados.
+- `check` sin incidencias, migraciones sin cambios y formato sin errores. Padre repitió `check` en memoria, sin incidencias.
+- Cambio propio: 50 líneas de imports y documentación, más el seguimiento. El movimiento de archivos no se considera reescritura del contenido; `__init__.py` está vacío.
+- Commit `be95d93` (`refactor(cuentas): group account tests in package`), sin push. Evaluación aislada `medium`, revisión debida por presupuesto; Go contabiliza los movimientos como rutas eliminadas/agregadas. Evaluación acumulada desde `49537a4`: 56 rutas, 4810 líneas, `medium`, revisión debida por presupuesto.
+- STATUS exacto devuelto: previsión parcial, paso 1 `collect`, motivo `intended_untracked_selection_required`; solicita la operación no disponible `external.select_intended_untracked` para `.atl/`. Preflight `sha256:15762e4e2e8ae30fcfc39cafa1c9958293ff8bf34fc50b55571d4223e3ca0b7a`, árbol `0d58a28bf1813dc15a673f57e68bfff0e9fb085e`. No se inventó selección ni START y no existe aprobación.
+- Siguiente paso: P2, limitado a la base local explícitamente autorizada y sin sobrescribir datos existentes.
+
+### Evidencia de P2
+
+- Altas confirmadas en una transacción sobre `db_equipo_demo.sqlite3`: `funcionario@example.com` (Funcionario, id 4), `delegado@example.com` (Delegado, id 5) y `coordinador@example.com` (Coordinador, id 6). Todas vigentes, sin banderas staff/superuser ni grupos o permisos explícitos nuevos.
+- Se reutilizaron sin modificaciones la delegación de demostración id 1 y el cargo de demostración id 1. Funcionario tiene ambas referencias; Delegado tiene delegación; Coordinador no requiere esas referencias.
+- Se validó la clave compartida de demo con los validadores existentes, hash almacenado, `check_password` y autenticación real. No se registra la clave en este documento, archivos ni memoria.
+- Para las tres cuentas: login HTTP con CSRF activo, redirección 302 y acceso 200 al inicio con identidad y rol esperados; rotación CSRF y logout POST comprobados. Tras logout, el inicio vuelve a redirigir y la sesión temporal se elimina.
+- Preservación observada por el trabajador: usuarios 3→6; delegaciones 1→1; cargos 1→1; sesiones anteriores 2→2, intactas. Comparación en memoria de las filas anteriores de las doce tablas de aplicación sin diferencias. No se imprimieron perfiles, hashes ni sesiones anteriores.
+- Padre: comprobación independiente de solo lectura de los tres perfiles nuevos, vigencias, banderas y referencias; conteos 6/1/1/2 y `foreign_key_check` sin errores.
+- Un supuesto inicial sobre el nombre de una migración se corrigió en lectura antes de escribir. No hubo fallos pendientes de autenticación ni verificación. No se ejecutaron migraciones, servidores o cambios de fuente; la base y sus auxiliares permanecen ignorados por Git.
+- La contraseña simple compartida solo es para esta demostración local. No atribuir seguridad de producción ni funcionalidades de otros módulos al éxito del login. Registro de cierre de P2 pendiente de commit de evidencia, sin incluir la base.
