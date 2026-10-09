@@ -7,9 +7,9 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from organizacion.models import Cargo, Delegacion
-from .formularios import FormularioCrearUsuario, FormularioDeAcceso, FormularioEditarUsuario
-from .models import Usuario
-from .validadores import Rol
+from ..formularios import FormularioCrearUsuario, FormularioDeAcceso, FormularioEditarUsuario
+from ..models import Usuario
+from ..validadores import Rol
 
 
 @override_settings(DEBUG=True, PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"])

@@ -7,8 +7,8 @@ from inspect import getsource
 from django.core.exceptions import ValidationError
 from django.test import SimpleTestCase
 
-from .models import Usuario
-from .validadores import Rol
+from ..models import Usuario
+from ..validadores import Rol
 
 
 class PruebasContratoUsuario(SimpleTestCase):

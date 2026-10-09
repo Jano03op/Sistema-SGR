@@ -7,7 +7,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.test import SimpleTestCase
 
-from .validadores import Rol
+from ..validadores import Rol
 
 
 class ContratoNombreAdministrador(SimpleTestCase):
@@ -20,7 +20,7 @@ class ContratoNombreAdministrador(SimpleTestCase):
         self.assertFalse(hasattr(Rol, "SUPERADMIN"))
 
     def test_campo_admite_nombre_completo_y_check_vigente(self):
-        from .models import Usuario
+        from ..models import Usuario
 
         campo = Usuario._meta.get_field("rol")
         self.assertEqual(campo.max_length, 13)
@@ -33,7 +33,7 @@ class ContratoNombreAdministrador(SimpleTestCase):
         ])])
 
     def test_formulario_ofrece_administrador_y_rechaza_valor_heredado(self):
-        from .formularios import FormularioCrearUsuario, FormularioEditarUsuario
+        from ..formularios import FormularioCrearUsuario, FormularioEditarUsuario
 
         for clase in (FormularioCrearUsuario, FormularioEditarUsuario):
             with self.subTest(formulario=clase.__name__):
@@ -44,7 +44,7 @@ class ContratoNombreAdministrador(SimpleTestCase):
                     campo.clean("Superadmin")
 
     def test_modelo_rechaza_rol_heredado_sin_consultar_datos(self):
-        from .models import Usuario
+        from ..models import Usuario
 
         usuario = Usuario(email="legado@example.com", first_name="Ana",
                           last_name="Pérez", rol="Superadmin")

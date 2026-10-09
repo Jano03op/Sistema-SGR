@@ -7,8 +7,8 @@ from django.core.exceptions import ValidationError
 from django.test import TestCase, override_settings
 
 from organizacion.models import Cargo, Delegacion
-from .models import Usuario
-from .validadores import Rol
+from ..models import Usuario
+from ..validadores import Rol
 
 
 @override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"])

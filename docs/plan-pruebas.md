@@ -2,9 +2,13 @@
 
 Separar reglas puras, integración ORM/SQLite, acceso HTTP y CRUD de usuarios. Las operaciones de los demás módulos siguen pendientes. No se declara porcentaje de cobertura ni preparación para producción.
 
+Las pruebas de Cuentas se organizan en `cuentas/tests/`, con `__init__.py` vacío y nueve módulos `test_*.py`. Ejecutar `python manage.py test cuentas.tests --verbosity 1` para el paquete o `python manage.py test --verbosity 1` para la suite completa, siempre con el entorno en memoria indicado abajo. El traslado es estructural: se conserva la lógica y se compara la ejecución antes y después, sin introducir un RED artificial.
+
+Las etiquetas de módulos de Cuentas que aparecen en los registros históricos se adaptan al nuevo paquete. Los resultados, tiempos y fallos corresponden a las ejecuciones originales; esta actualización de rutas no afirma que esos comandos adaptados se hayan ejecutado nuevamente.
+
 ## Esqueleto: contrato inmediato
 
-`EsqueletoPublicoTests` en `cuentas/tests.py` conserva cinco métodos públicos, actualizados intencionalmente al acceso funcional. Ahora utiliza `TestCase`: el rechazo de credenciales puede consultar identidad. El cliente Django comprueba rutas, vistas y plantillas, no un navegador ni permisos de negocio.
+`EsqueletoPublicoTests` en `cuentas/tests/test_identidad.py` conserva cinco métodos públicos, actualizados intencionalmente al acceso funcional. Ahora utiliza `TestCase`: el rechazo de credenciales puede consultar identidad. El cliente Django comprueba rutas, vistas y plantillas, no un navegador ni permisos de negocio.
 
 | Caso | Contrato del esqueleto |
 |---|---|
@@ -154,7 +158,7 @@ Cada comando Django define primero `$env:DJANGO_DB_NAME=':memory:'; $env:DJANGO_
 | Generación | `python manage.py makemigrations cuentas --name usuario_version_sesion` | Solo `cuentas.0002_usuario_version_sesion`; salida 0; conexión en memoria |
 | Primer intento GREEN | `python manage.py test cuentas --verbosity 1` | 95 métodos; 1 fallo y 54 errores de integración por falta del argumento `fetch_mode` de Django 6.1; salida 1 |
 | Segundo intento GREEN | Mismo comando dirigido | 95 métodos; 1 fallo, 0 errores: sesión inactiva denegada pero con claves residuales; salida 1 |
-| Corrección HTTP | `python manage.py test cuentas.test_acceso cuentas.test_revocacion --verbosity 1` | Primer intento bloqueado por importación de `wraps` posterior a su uso; corregido. Ejecución posterior: 44 pruebas, OK, 0.575 s |
+| Corrección HTTP | `python manage.py test cuentas.tests.test_acceso cuentas.tests.test_revocacion --verbosity 1` | Primer intento bloqueado por importación de `wraps` posterior a su uso; corregido. Ejecución posterior: 44 pruebas, OK, 0.575 s |
 | GREEN dirigido | `python manage.py test cuentas --verbosity 1` | 96 métodos, OK, 90.057 s; sin saltos; salida 0; comprobación de sistema sin incidencias |
 
 El primer comando RED superó inicialmente 120 segundos sin resumen; ese intento no se contabiliza como evidencia completa. Los errores de diagnóstico de pruebas se corrigieron antes del RED final sin implementar autenticación.
@@ -215,19 +219,19 @@ El valor vigente es `Administrador`; el valor heredado `Superadmin` solo corresp
 
 La migración compara todos los campos de seis cuentas de roles y estados mixtos, incluidos hash de contraseña, fechas, banderas técnicas y versiones de sesión. Compara también FK, membresías M2M, catálogos, grupos, permisos y registros `LogEntry` cuyo autor es cada cuenta. Solo `rol` cambia en la ida; la vuelta restaura la instantánea completa. Comprueba longitud, opciones, check SQL de ambos esquemas y conservación de las demás restricciones.
 
-- RED observado: `python manage.py test cuentas.test_permisos --verbosity 1`, con entorno en memoria; 10 métodos en 0,611 s, cinco fallos de aserción y cero errores. Dos fallos son subcasos de formularios. No se usa una importación fallida como evidencia.
-- GREEN inicial: `python manage.py test cuentas.test_migracion_rol cuentas.test_permisos --verbosity 1`; 12 métodos en 1,556 s, OK. Se añadió un caso negativo de modelo después del RED.
+- RED observado: `python manage.py test cuentas.tests.test_permisos --verbosity 1`, con entorno en memoria; 10 métodos en 0,611 s, cinco fallos de aserción y cero errores. Dos fallos son subcasos de formularios. No se usa una importación fallida como evidencia.
+- GREEN inicial: `python manage.py test cuentas.tests.test_migracion_rol cuentas.tests.test_permisos --verbosity 1`; 12 métodos en 1,556 s, OK. Se añadió un caso negativo de modelo después del RED.
 - Las comprobaciones finales se registran en la entrega y en la tarea de la sesión principal. No se modifican documentos después de verificarlas.
 - Ninguna base local fue inspeccionada o migrada; la prueba se limita a SQLite en memoria. MySQL y despliegue no están verificados. Un despliegue posterior requiere detener procesos y escrituras, pues no existe compatibilidad simultánea con ambos valores.
 - No se amplían permisos ni se implementan operaciones de Coordinador, Delegado o Funcionario. Las pruebas funcionales no constituyen aprobación de revisión nativa.
 
 ## Entrega de Cuentas al equipo: E1 y E2
 
-`cuentas.test_contratos` conserva ocho pruebas sin base de datos para el contrato compartido: campos, orden, instantánea completa, mutaciones, clave de identidad excluida, objetos compartidos, lista de campos privados y dependencia servicios-formularios. E2 no modifica esas pruebas ni las 176 anteriores.
+`cuentas.tests.test_contratos` conserva ocho pruebas sin base de datos para el contrato compartido: campos, orden, instantánea completa, mutaciones, clave de identidad excluida, objetos compartidos, lista de campos privados y dependencia servicios-formularios. E2 no modifica esas pruebas ni las 176 anteriores.
 
 | Selección nueva | Alcance |
 |---|---|
-| `cuentas.test_preparacion_equipo` | Catálogos vacíos, parciales y disponibles; avisos basados en querysets actuales; acceso sin consultas adicionales; alta HTTP de roles globales sin catálogos; rechazo de asignaciones obligatorias ausentes; edición sin relajar reglas; rechazo de avisos enviados como POST |
+| `cuentas.tests.test_preparacion_equipo` | Catálogos vacíos, parciales y disponibles; avisos basados en querysets actuales; acceso sin consultas adicionales; alta HTTP de roles globales sin catálogos; rechazo de asignaciones obligatorias ausentes; edición sin relajar reglas; rechazo de avisos enviados como POST |
 | `organizacion.test_catalogos_demo` | Confirmación y DEBUG antes de consultar; creación/reutilización secuencial; catálogos ajenos y cuentas intactos; rechazo de duplicados antes de escribir; rollback ante fallo de segunda creación; ayuda segura ante esquema no disponible; errores de programación no ocultados |
 
 La integración prepara las muestras únicamente mediante `call_command` en la base efímera, ingresa realmente como Administrador y crea Delegado y Funcionario por el CRUD existente con FK válidas y hash verificable. Repetir la preparación conserva los registros de cuentas. MD5 se limita a las nuevas clases de prueba mediante `override_settings`; la configuración de la aplicación no cambia. Las pruebas históricas de CSRF permanecen sin modificaciones.
@@ -237,7 +241,7 @@ RED observado antes del cambio funcional: 18 métodos en 0,208 s, 20 entradas de
 ```powershell
 $env:DJANGO_DB_NAME = ':memory:'
 $env:DJANGO_DEBUG = '1'
-python manage.py test cuentas.test_preparacion_equipo organizacion.test_catalogos_demo --verbosity 1
+python manage.py test cuentas.tests.test_preparacion_equipo organizacion.test_catalogos_demo --verbosity 1
 python manage.py test cuentas organizacion --verbosity 1
 python manage.py check
 python manage.py makemigrations --check --dry-run

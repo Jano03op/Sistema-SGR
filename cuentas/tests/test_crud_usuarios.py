@@ -16,8 +16,8 @@ from django.test import Client, TestCase, TransactionTestCase, override_settings
 from django.urls import NoReverseMatch, reverse
 
 from organizacion.models import Cargo, Delegacion
-from .models import Usuario
-from .validadores import Rol
+from ..models import Usuario
+from ..validadores import Rol
 
 
 @override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"])
@@ -368,7 +368,7 @@ class PruebasCrudUsuarios(TestCase):
             self.fail("Falta el servicio de mutaciones autorizadas de usuarios.")
 
     def datos_servicio(self, usuario=None, **cambios):
-        from .formularios import FormularioEditarUsuario
+        from ..formularios import FormularioEditarUsuario
         formulario = FormularioEditarUsuario(data=self.datos(usuario, **cambios),
                                              instance=usuario or self.objetivo)
         self.assertTrue(formulario.is_valid(), formulario.errors)
@@ -535,7 +535,7 @@ class PruebasConcurrenciaAdministrativa(TransactionTestCase):
         self.assertEqual(connection.vendor, "sqlite", "Esta prueba demuestra solo SQLite.")
         self.assertTrue(connection.is_in_memory_db(), "La prueba no puede usar archivos locales.")
         servicios = import_module("cuentas.servicios")
-        from .formularios import estado_usuario
+        from ..formularios import estado_usuario
 
         actores = [Usuario.objects.create_user(
             email=f"admin{numero}@example.com", password="Clave-fixture!7824",

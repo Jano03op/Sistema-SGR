@@ -8,7 +8,7 @@ from django.db.models.deletion import ProtectedError
 from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
-from .validadores import (
+from ..validadores import (
     normalizar_correo,
     normalizar_nombre,
     validar_asignaciones,
