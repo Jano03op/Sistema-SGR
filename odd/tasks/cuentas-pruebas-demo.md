@@ -22,7 +22,7 @@ No abrir otras bases locales ni cambiar permisos, modelos o migraciones. No subi
 
 - [x] P1 — Trasladar los nueve módulos a un paquete `cuentas/tests/`, actualizar imports y etiquetas de pruebas vigentes, y conservar los 202 casos y sus resultados. Cierre funcional en `be95d93`; revisión pendiente.
 - [x] P2 — Preparar o reutilizar referencias de catálogo inequívocas y agregar los tres accesos de demo; verificar autenticación sin modificar los registros anteriores. Datos verificados y evidencia registrada en `b9e9964`.
-- [ ] P3 — Actualizar la guía de integración y README, verificar que no se publican datos locales ni credenciales, registrar un commit y publicar `feature/cuentas` en el destino autorizado.
+- [x] P3 — Actualizar la guía de integración y README, verificar que no se publican datos locales ni credenciales, registrar un commit y publicar `feature/cuentas` en el destino autorizado. Commit documental `1805ca5` publicado y confirmado.
 
 ## Aceptación y comprobaciones
 
@@ -77,4 +77,5 @@ Iniciar el servidor seleccionando `db_equipo_demo.sqlite3` con DEBUG activo e in
 - Lectura estructural y enlaces internos aprobados; formato sin errores. Los resultados de 187 pruebas de Cuentas y 202 completas se presentan como evidencia observada anteriormente, no como una ejecución nueva de esta tarea documental.
 - Escaneo local del historial no publicado y los cambios actuales: sin la clave compartida de demo ni bases SQLite, archivos de entorno privados o claves identificados en el contenido a publicar. Las contraseñas se mantienen fuera de los documentos.
 - Evaluación del candidato documental: `passive`, `non_executable_only`, sin revisión debida. La revisión anterior del código sigue pendiente, sin aprobación; el push autorizado no sustituye esa revisión.
-- Commit documental y publicación pendientes de confirmación. Mantener `main` intacto y detenerse si un push normal es rechazado; no forzar ni resolver divergencias automáticamente.
+- Commit documental `1805ca5` (`docs(cuentas): update team integration and demo guide`). Push normal confirmado por Git a `https://github.com/Jano03op/Sistema-SGR.git`, nueva rama remota `feature/cuentas`, con seguimiento local configurado. El HEAD publicado y `origin/feature/cuentas` coinciden en `1805ca5ae41acec00b4827439f09fd74ef7b2b53` al confirmar la operación.
+- Solo se publicó la fuente en la rama de trabajo: sin force, PR, merge ni actualización de `main`. `.atl/` permanece sin seguimiento, SQLite ignorado y la revisión nativa del código pendiente, sin aprobación. Los integrantes deben preparar sus propias bases locales siguiendo README y la guía.
