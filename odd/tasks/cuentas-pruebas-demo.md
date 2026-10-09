@@ -8,12 +8,12 @@ El usuario autorizó explícitamente ese destino y los datos de demo. La base ya
 
 ## Límites
 
-No abrir otras bases locales ni cambiar permisos, modelos o migraciones. No subir SQLite, secretos ni contraseñas al repositorio o Engram. No crear un Administrador adicional, implementar otros módulos, publicar cambios ni modificar la revisión anterior. Los nuevos accesos solo permiten las operaciones realmente implementadas para cada rol.
+No abrir otras bases locales ni cambiar permisos, modelos o migraciones. No subir SQLite, secretos ni contraseñas al repositorio o Engram. No crear un Administrador adicional, implementar otros módulos ni modificar la revisión anterior. Los nuevos accesos solo permiten las operaciones realmente implementadas para cada rol. El usuario autorizó posteriormente actualizar la guía, hacer commit y publicar la fuente en la rama actual; no autorizó merge, PR ni push forzado.
 
 ## Ruta y entrega
 
 - Base: `44a9dcd`, rama `feature/cuentas`.
-- Cadena en `feature/cuentas`, según la decisión previa del usuario; sin push ni PR.
+- Cadena en `feature/cuentas`, según la decisión previa del usuario. Push autorizado posteriormente a `origin` (`https://github.com/Jano03op/Sistema-SGR.git`) con la cuenta acordada `Jano03op`; sin PR, merge ni force.
 - P1: escritor delegado por traslado multiarquivo y corrección de imports relativos. Previsión de 50–120 líneas propias; el traslado no equivale a reescribir miles de líneas de pruebas.
 - P2: trabajador de ejecución separado, limitado a la base autorizada. Su cierre se registra en un commit de evidencia sin incluir la base ni credenciales.
 - Espejo completo: Engram, tema `odd/cuentas-pruebas-demo/tasks`.
@@ -22,6 +22,7 @@ No abrir otras bases locales ni cambiar permisos, modelos o migraciones. No subi
 
 - [x] P1 — Trasladar los nueve módulos a un paquete `cuentas/tests/`, actualizar imports y etiquetas de pruebas vigentes, y conservar los 202 casos y sus resultados. Cierre funcional en `be95d93`; revisión pendiente.
 - [x] P2 — Preparar o reutilizar referencias de catálogo inequívocas y agregar los tres accesos de demo; verificar autenticación sin modificar los registros anteriores. Datos verificados y evidencia registrada en `b9e9964`.
+- [ ] P3 — Actualizar la guía de integración y README, verificar que no se publican datos locales ni credenciales, registrar un commit y publicar `feature/cuentas` en el destino autorizado.
 
 ## Aceptación y comprobaciones
 
@@ -62,3 +63,18 @@ Mapeo de nueve traslados e imports completado. La inspección inicial de la base
 ### Próximo paso
 
 Iniciar el servidor seleccionando `db_equipo_demo.sqlite3` con DEBUG activo e ingresar por `/login/` con los accesos comunicados al usuario. La clave se mantiene fuera de la documentación y memoria; no utilizar esos accesos en producción ni publicar la base.
+
+### Preparación de P3
+
+- Autorización explícita del usuario: actualizar documento, commit y push. Destino y rama verificados mediante configuración local de Git; no cambiar `main`.
+- Ruta delegada directa: preparación de escritura y dos documentos relacionados. Previsión de 40–100 líneas propias; contenido pasivo, sin cambios de comportamiento ni RED artificial.
+- Actualizar `docs/integracion-cuentas.md` y `README.md` con el paquete de pruebas, la base de demo seleccionada y los accesos ficticios. Explicar que esos registros solo existen localmente y no aparecen automáticamente al clonar; las contraseñas se comparten fuera de Git.
+- Comprobaciones: lectura estructural, enlaces y comandos consistentes, formato acotado y escaneo del contenido a publicar. No repetir artificialmente la suite funcional por un cambio solo documental. Mantener la revisión nativa pendiente, sin atribuir aprobación a la publicación.
+
+### Verificación de P3 antes de publicar
+
+- README y guía de integración actualizados: carpeta `cuentas/tests/`, base local seleccionada, preparación de una instalación nueva y tres accesos ficticios locales. Se aclara que clonar la fuente no distribuye SQLite ni crea esas cuentas automáticamente.
+- Lectura estructural y enlaces internos aprobados; formato sin errores. Los resultados de 187 pruebas de Cuentas y 202 completas se presentan como evidencia observada anteriormente, no como una ejecución nueva de esta tarea documental.
+- Escaneo local del historial no publicado y los cambios actuales: sin la clave compartida de demo ni bases SQLite, archivos de entorno privados o claves identificados en el contenido a publicar. Las contraseñas se mantienen fuera de los documentos.
+- Evaluación del candidato documental: `passive`, `non_executable_only`, sin revisión debida. La revisión anterior del código sigue pendiente, sin aprobación; el push autorizado no sustituye esa revisión.
+- Commit documental y publicación pendientes de confirmación. Mantener `main` intacto y detenerse si un push normal es rechazado; no forzar ni resolver divergencias automáticamente.

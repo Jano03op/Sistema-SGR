@@ -1,6 +1,6 @@
 # Sistema de Gestión de Resultados — base EVA 2
 
-Base de estructura preparada por Joaquín para el trabajo del equipo. La identidad y sus catálogos mínimos tienen modelos y validación. Existe acceso básico por correo y CRUD de usuarios exclusivo de Administrador activo. Los demás tableros y operaciones siguen pendientes. **No está preparada para producción.** El alcance EVA 2 es una propuesta pendiente de validación del profesor.
+Base de estructura preparada por Joaquín para el trabajo del equipo, lista para continuar la integración local con Cuentas. La identidad y sus catálogos mínimos tienen modelos y validación. Existe acceso básico por correo y CRUD de usuarios exclusivo de Administrador activo. Los demás tableros y operaciones siguen pendientes. **No está preparada para producción ni cuenta con aprobación de revisión nativa.** El alcance EVA 2 es una propuesta pendiente de validación del profesor.
 
 ## Lectura inicial
 
@@ -10,6 +10,21 @@ Base de estructura preparada por Joaquín para el trabajo del equipo. La identid
 4. Registrar evidencia con el [plan de pruebas](docs/plan-pruebas.md).
 
 Estos Markdown son la fuente versionable. Los dos DOCX originales no son necesarios dentro del repositorio ni deben copiarse para completar esta base.
+
+### Dónde continuar el trabajo
+
+```text
+cuentas/             Identidad, acceso y administración de usuarios
+  contratos.py       Campos compartidos e instantánea de edición
+  servicios.py       Escrituras autorizadas de usuarios
+  migrations/        Migraciones propias de Cuentas
+  tests/             Nueve módulos de pruebas; __init__.py vacío
+organizacion/        Catálogos de delegaciones y cargos
+docs/                Guías y acuerdos del equipo
+manage.py            Entrada de los comandos de Django
+```
+
+Para conectar otra aplicación, comenzar por [integración con Cuentas](docs/integracion-cuentas.md); no copiar tablas ni asumir permisos de negocio por el rol.
 
 ## Verificar el entorno: Windows PowerShell
 
@@ -42,12 +57,12 @@ Las pruebas usan SQLite en memoria mediante `DATABASES['default']['TEST']['NAME'
 ```powershell
 $env:DJANGO_DB_NAME = ':memory:'
 $env:DJANGO_DEBUG = '1'
-python manage.py test cuentas organizacion --verbosity 1
+python manage.py test cuentas.tests organizacion --verbosity 1
 ```
 
 Durante la verificación, no usar `--keepdb` ni ejecutar `migrate` sobre datos locales. El ejecutor de pruebas aplica las migraciones únicamente a su base efímera. La preparación manual de una base nueva requiere el procedimiento separado de demostración.
 
-El renombre de Superadmin a Administrador está implementado en código y en la migración reversible `cuentas.0003_renombrar_superadmin_administrador`. Esta entrega no inspecciona ni aplica migraciones sobre bases locales. El código vigente solo acepta `Administrador`; el valor anterior se transforma exclusivamente mediante esa migración. En un despliegue posterior autorizado se deben detener todos los procesos y escrituras durante la transición: los procesos antiguos no son compatibles con el nuevo valor. La reversión requiere igualmente detener escrituras y desplegar código compatible con el esquema restaurado. La prueba de ida y vuelta se limita a SQLite en memoria; no acredita MySQL.
+El renombre de Superadmin a Administrador está implementado en código y en la migración reversible `cuentas.0003_renombrar_superadmin_administrador`. Las verificaciones del renombre se realizaron en memoria, sin aplicar migraciones sobre bases locales. El código vigente solo acepta `Administrador`; el valor anterior se transforma exclusivamente mediante esa migración. En un despliegue posterior autorizado se deben detener todos los procesos y escrituras durante la transición: los procesos antiguos no son compatibles con el nuevo valor. La reversión requiere igualmente detener escrituras y desplegar código compatible con el esquema restaurado. La prueba de ida y vuelta se limita a SQLite en memoria; no acredita MySQL.
 
 ### Identidad implementada y límites
 
@@ -86,7 +101,7 @@ Solo se adoptó acceso básico. Quedan pendientes políticas de expiración, lí
 
 ### Demostración del equipo: base nueva y preparación explícita
 
-El siguiente procedimiento es **manual y no fue ejecutado sobre una base local por esta entrega**. Utilizar datos ficticios y una ruta nueva, nunca `db.sqlite3`, `db_demo_sgr.sqlite3` ni una base compartida. Con el entorno virtual activo, ejecutar desde la raíz en una misma sesión de PowerShell:
+Para un integrante que acaba de clonar, el siguiente procedimiento es **manual**: crea su propia base y cuenta Administrador; no reproduce automáticamente las cuentas de otra persona. SQLite está ignorado por Git: **clonar no trae la base ni los accesos de demostración**. Utilizar datos ficticios y una ruta nueva, nunca `db.sqlite3`, `db_demo_sgr.sqlite3` ni una base compartida. Detener la aplicación antes de preparar la base y aplicar migraciones. Con el entorno virtual activo, ejecutar desde la raíz en una misma sesión de PowerShell:
 
 ```powershell
 $env:DJANGO_DB_NAME = Join-Path (Get-Location).Path 'db_equipo_demo.sqlite3'
@@ -102,11 +117,25 @@ python manage.py runserver 127.0.0.1:8000
 
 Detenerse si cualquier comando falla. El asistente solicita la contraseña sin incorporarla al comando; no aceptar una contraseña débil. No publicar la clave ni la base; conservar la misma clave de forma privada si se reinicia la sesión de desarrollo. `.env` no se carga automáticamente. `:memory:` solo sirve para verificación, no para esta demostración persistente.
 
-Abrir `http://127.0.0.1:8000/login/`, ingresar con la cuenta Administrador y acceder a **Usuarios → Crear usuario**. Administrador y Coordinador no necesitan catálogos. Para Delegado seleccionar una delegación; para Funcionario seleccionar delegación y cargo. Informar contraseña y confirmación en cada alta. Los inicios de esos roles existen, pero sus operaciones de negocio siguen pendientes.
+Abrir `http://127.0.0.1:8000/login/`, ingresar con la cuenta Administrador y acceder a **Usuarios → Crear usuario** para crear cuentas de prueba propias. Administrador y Coordinador no necesitan catálogos. Para Delegado seleccionar una delegación; para Funcionario seleccionar delegación y cargo. Informar contraseñas propias y su confirmación en cada alta, sin publicarlas. Los inicios de esos roles existen, pero sus operaciones de negocio siguen pendientes; Coordinador todavía no dispone de CRUD de Organización.
 
 `preparar_catalogos_demo` es optativo: solo agrega o reutiliza **Delegación de demostración** y **Cargo de demostración**, sin crear usuarios ni modificar cuentas. Requiere `--confirmar-demo` y DEBUG activo. En ejecuciones secuenciales reutiliza una única coincidencia exacta sin sobrescribirla; ante nombres de muestra duplicados aborta sin seleccionar una fila arbitraria. Un fallo revierte las escrituras de esa ejecución. No ejecutarlo concurrentemente ni usarlo como semilla de producción; DEBUG no es una garantía global de seguridad.
 
 La herramienta es temporal mientras el equipo desarrolla el CRUD de Organización, no un catálogo de negocio predeterminado ni un endpoint HTTP. Si los catálogos están vacíos, el formulario informa los requisitos faltantes sin bloquear los roles globales ni debilitar la validación. Véase [integración con Cuentas](docs/integracion-cuentas.md). Las banderas técnicas no conceden autoridad del producto y el administrador de Django no se registra como un CRUD alternativo.
+
+### Accesos ya preparados en el equipo local del usuario
+
+La base seleccionada `db_equipo_demo.sqlite3` ya tenía las migraciones aplicadas hasta Cuentas `0003`. Se reutilizaron **Delegación de demostración** y **Cargo de demostración**, sin modificar los tres usuarios anteriores; el total local quedó en seis. Las nuevas cuentas están activas y no tienen banderas staff/superuser:
+
+| Correo ficticio | Rol | Asignaciones |
+| --- | --- | --- |
+| `funcionario@example.com` | Funcionario | Delegación y cargo de demostración |
+| `delegado@example.com` | Delegado | Delegación de demostración |
+| `coordinador@example.com` | Coordinador | Sin asignaciones obligatorias |
+
+Estos accesos **solo existen en esa base local**, no en el repositorio. Sus identificadores no son valores portables para otras instalaciones. La contraseña compartida de demostración se comunica exclusivamente por un canal privado; no se documenta ni se usa en producción. No repetir el bloque de preparación de base nueva sobre ese archivo existente. Para utilizarlo localmente, seleccionar esa base en el entorno con DEBUG activo y acceder por `/login/`, sin volver a crear las cuentas ni ejecutar migraciones ya aplicadas.
+
+Última comprobación observada: login y logout de las tres cuentas mediante cliente HTTP local con CSRF activo. No fue una prueba en navegador, MySQL ni producción. Esta actualización documental no vuelve a ejecutar esos comandos.
 
 ## Versiones y navegación
 
