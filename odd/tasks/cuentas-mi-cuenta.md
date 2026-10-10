@@ -46,7 +46,8 @@ MC3: 200 comprobaciones iniciales en Chrome, 50 por rol, cubrieron errores de co
 Chrome 154.0.8037.98 y Playwright 1.63.0, perfiles y SQLite en memoria aislados. Captura final inspeccionada: errores y ayudas en español. Pantallas móviles de 390 px sin desbordamiento en el pase completo inicial. Solo errores de consola esperados por fuentes externas bloqueadas; sin errores JavaScript de página.
 Procesos, perfiles, entorno y arnés temporales eliminados. Evidencia final no secreta retenida fuera del repositorio en `mc3-final-8a83ef8e7ef64823b51483702fa81f48-evidence`. No se alteraron datos de demostración ni otras aplicaciones.
 El bajo contraste del enlace de navegación «Mi cuenta» es un hallazgo visual pendiente, fuera de la corrección autorizada de idioma. Otros motores y revisión nativa siguen pendientes; no se afirma aprobación de producción.
-Commit MC2/MC3: pendiente de cierre local. Espejo Engram recuperado en observación 670; actualización final pendiente.
+Commit MC2/MC3: `bc57bd3d2dfc804baa0da992120bf3edf3b0acd6` (`fix(cuentas): localize password feedback per request`), con pruebas, documentación y evidencia visual. Evaluación del rango pendiente desde la base: medium, 687 líneas, `slice_budget_reached`; STATUS vuelve a requerir la operación de selección no disponible, sin START ni aprobación.
+Espejo Engram recuperado en observación 670; actualización final prevista tras este registro.
 
 ## Próximo paso
-MC2 y MC3 verificadas. Cerrar registro local; la revisión nativa sigue pendiente hasta disponer de la operación requerida. El contraste puede corregirse con autorización posterior. No publicar en remoto.
+MC2 y MC3 verificadas y comprometidas localmente. La revisión nativa sigue pendiente hasta disponer de la operación requerida. El contraste puede corregirse con autorización posterior. No publicar en remoto.
