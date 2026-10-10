@@ -80,14 +80,29 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'config.wsgi.application'
 
+AUTH_USER_MODEL = 'cuentas.Usuario'
 
-# SQLite local de desarrollo; no constituye una configuración de producción.
+
+# SQLite aislado para identidad; no abrir la base anterior del esqueleto.
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
+
+nombre_base = os.environ.get('DJANGO_DB_NAME', 'db_identidad.sqlite3').strip()
+if not nombre_base:
+    raise ImproperlyConfigured('DJANGO_DB_NAME no puede estar vacío.')
+if nombre_base != ':memory:':
+    nombre_base = Path(nombre_base)
+    if not nombre_base.is_absolute():
+        nombre_base = BASE_DIR / nombre_base
+    if nombre_base.resolve() == (BASE_DIR / 'db.sqlite3').resolve():
+        raise ImproperlyConfigured(
+            'La base db.sqlite3 anterior está protegida; use una base nueva.'
+        )
 
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        'NAME': nombre_base,
+        'TEST': {'NAME': ':memory:'},
     }
 }
 

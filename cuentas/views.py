@@ -1,8 +1,226 @@
-from django.shortcuts import render
-from django.views.decorators.http import require_safe
+from functools import wraps
+
+from django.contrib import messages
+from django.contrib.auth import HASH_SESSION_KEY, SESSION_KEY, update_session_auth_hash
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.views import LoginView, LogoutView
+from django.core.exceptions import ValidationError
+from django.core.paginator import Paginator
+from django.db import IntegrityError, OperationalError
+from django.db.models import Q
+from django.db.models.deletion import ProtectedError
+from django.http import HttpResponseForbidden
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse_lazy
+from django.utils import translation
+from django.views.decorators.http import require_http_methods
+
+from .formularios import (
+    FormularioCambiarContrasena, FormularioCrearUsuario, FormularioDeAcceso,
+    FormularioEditarUsuario,
+)
+from .models import Usuario
+from .permisos import exigir_administrador
+from .servicios import (
+    ConflictoUsuario, cambiar_contrasena_propia, crear_usuario, editar_usuario,
+    eliminar_usuario,
+)
+from .validadores import Rol
 
 
-@require_safe
-def login(request):
-    """Mostrar la maqueta sin aceptar credenciales ni iniciar sesiones."""
-    return render(request, 'cuentas/login.html')
+class VistaDeAcceso(LoginView):
+    template_name = "cuentas/login.html"
+    authentication_form = FormularioDeAcceso
+    next_page = reverse_lazy("cuentas:inicio")
+
+    def form_valid(self, form):
+        # Django rota la sesión anónima, pero no un reingreso de la misma cuenta.
+        self.request.session.cycle_key()
+        return super().form_valid(form)
+
+
+class VistaDeSalida(LogoutView):
+    next_page = reverse_lazy("cuentas:login")
+
+
+def limpiar_sesion_invalida(vista):
+    @wraps(vista)
+    def resolver(request, *args, **kwargs):
+        # El backend devuelve AnonymousUser para una cuenta inactiva sin vaciar
+        # necesariamente su sesión. El inicio protegido elimina ese residuo.
+        if not request.user.is_authenticated and SESSION_KEY in request.session:
+            request.session.flush()
+        return vista(request, *args, **kwargs)
+    return resolver
+
+
+@limpiar_sesion_invalida
+@login_required(login_url="cuentas:login")
+def inicio(request):
+    """Mostrar el inicio del rol persistido, sin conceder permisos operativos."""
+    plantillas = {
+        Rol.ADMINISTRADOR: "cuentas/home_administrador.html",
+        Rol.COORDINADOR: "cuentas/home_coordinador.html",
+        Rol.DELEGADO: "cuentas/home_delegado.html",
+        Rol.FUNCIONARIO: "cuentas/home_funcionario.html",
+    }
+    plantilla = plantillas.get(request.user.rol)
+    if plantilla is None:
+        return HttpResponseForbidden("La cuenta no tiene un rol válido.")
+    return render(request, plantilla)
+
+
+def solo_administrador(vista):
+    @limpiar_sesion_invalida
+    @login_required(login_url="cuentas:login")
+    @wraps(vista)
+    def autorizada(request, *args, **kwargs):
+        exigir_administrador(request.user)
+        return vista(request, *args, **kwargs)
+    return autorizada
+
+
+def error_de_escritura(error, formulario=None):
+    """Traducir solo fallos esperados, siempre fuera de la transacción del servicio."""
+    if isinstance(error, OperationalError):
+        if not any(marca in str(error).lower() for marca in ("locked", "deadlock", "serialization")):
+            raise error
+        mensaje = "La cuenta está siendo modificada. Recargue y vuelva a intentarlo."
+        estado = 409
+    elif isinstance(error, ConflictoUsuario):
+        mensaje = "La cuenta cambió. Recargue antes de reintentar."
+        estado = 409
+    elif isinstance(error, ProtectedError):
+        mensaje = "La cuenta tiene referencias protegidas. Desactívela en lugar de eliminarla."
+        estado = 200
+    elif isinstance(error, IntegrityError):
+        mensaje = "No se pudo guardar la cuenta: revise el correo y las referencias seleccionadas."
+        estado = 200
+    else:
+        mensaje = " ".join(error.messages)
+        estado = 409 if "cambió" in mensaje else 200
+    if formulario is not None:
+        # No reenviar un diccionario de campos del modelo a un formulario reducido.
+        formulario.add_error(None, mensaje)
+    return mensaje, estado
+
+
+ERRORES_ESCRITURA = (ValidationError, IntegrityError, OperationalError, ConflictoUsuario)
+
+
+@limpiar_sesion_invalida
+@login_required(login_url="cuentas:login")
+@require_http_methods(["GET"])
+def mi_cuenta(request):
+    with translation.override("es"):
+        formulario = FormularioCambiarContrasena(user=request.user)
+        return render(request, "cuentas/mi_cuenta.html", {"form": formulario})
+
+
+@limpiar_sesion_invalida
+@login_required(login_url="cuentas:login")
+@require_http_methods(["POST"])
+def cambiar_contrasena(request):
+    with translation.override("es"):
+        formulario = FormularioCambiarContrasena(user=request.user, data=request.POST)
+        estado = 200
+        if formulario.is_valid():
+            try:
+                actualizado = cambiar_contrasena_propia(
+                    request.user, request.session.get(HASH_SESSION_KEY),
+                    formulario.cleaned_data["old_password"],
+                    formulario.cleaned_data["new_password1"],
+                )
+            except ERRORES_ESCRITURA as error:
+                _, estado = error_de_escritura(error, formulario)
+            else:
+                update_session_auth_hash(request, actualizado)
+                messages.success(
+                    request, "La contraseña se cambió correctamente. "
+                    "Las otras sesiones se cerrarán en su próxima solicitud.",
+                )
+                return redirect("cuentas:mi_cuenta")
+        return render(request, "cuentas/mi_cuenta.html", {"form": formulario}, status=estado)
+
+
+@solo_administrador
+@require_http_methods(["GET"])
+def usuarios_list(request):
+    consulta = request.GET.get("q", "").strip()[:100]
+    usuarios = Usuario.objects.select_related("delegacion", "cargo").order_by("email", "pk")
+    if consulta:
+        usuarios = usuarios.filter(
+            Q(email__icontains=consulta) | Q(first_name__icontains=consulta)
+            | Q(last_name__icontains=consulta)
+        )
+    pagina = Paginator(usuarios, 20).get_page(request.GET.get("page"))
+    return render(request, "cuentas/usuarios_list.html", {"page_obj": pagina, "q": consulta})
+
+
+@solo_administrador
+@require_http_methods(["GET", "POST"])
+def usuario_crear(request):
+    formulario = FormularioCrearUsuario(data=request.POST if request.method == "POST" else None)
+    estado = 200
+    if request.method == "POST" and formulario.is_valid():
+        try:
+            crear_usuario(request.user, formulario.cleaned_data)
+        except ERRORES_ESCRITURA as error:
+            _, estado = error_de_escritura(error, formulario)
+        else:
+            messages.success(request, "La cuenta se creó correctamente.")
+            return redirect("cuentas:usuarios_list")
+    return render(
+        request, "cuentas/usuario_form.html",
+        {"form": formulario, "titulo": "Crear usuario"}, status=estado,
+    )
+
+
+@solo_administrador
+@require_http_methods(["GET", "POST"])
+def usuario_editar(request, pk):
+    usuario = get_object_or_404(Usuario, pk=pk)
+    formulario = FormularioEditarUsuario(
+        data=request.POST if request.method == "POST" else None, instance=usuario,
+    )
+    estado = 200
+    if request.method == "POST" and formulario.is_valid():
+        try:
+            actualizado = editar_usuario(
+                request.user, pk, formulario.cleaned_data, formulario.estado_original,
+            )
+        except Usuario.DoesNotExist:
+            _, estado = error_de_escritura(ConflictoUsuario(), formulario)
+        except ERRORES_ESCRITURA as error:
+            _, estado = error_de_escritura(error, formulario)
+        else:
+            propio = actualizado.pk == request.user.pk
+            if propio and formulario.cleaned_data.get("contrasena1"):
+                update_session_auth_hash(request, actualizado)
+            messages.success(request, "La cuenta se actualizó correctamente.")
+            return redirect("cuentas:inicio" if propio else "cuentas:usuarios_list")
+    return render(
+        request, "cuentas/usuario_form.html",
+        {"form": formulario, "titulo": "Editar usuario"}, status=estado,
+    )
+
+
+@solo_administrador
+@require_http_methods(["GET", "POST"])
+def usuario_eliminar(request, pk):
+    usuario = get_object_or_404(Usuario, pk=pk)
+    mensaje, estado = "", 200
+    if request.method == "POST":
+        try:
+            eliminar_usuario(request.user, pk)
+        except Usuario.DoesNotExist:
+            mensaje, estado = error_de_escritura(ConflictoUsuario())
+        except (ProtectedError, *ERRORES_ESCRITURA) as error:
+            mensaje, estado = error_de_escritura(error)
+        else:
+            messages.success(request, "La cuenta se eliminó correctamente.")
+            return redirect("cuentas:usuarios_list")
+    return render(
+        request, "cuentas/usuario_confirmar_eliminacion.html",
+        {"objetivo": usuario, "error": mensaje}, status=estado,
+    )

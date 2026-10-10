@@ -2,7 +2,8 @@
 {% block title %}Panel de administración · SGR{% endblock %}
 
 {% block content %}
-  <div class="hero"><div><span class="tag">Superadmin</span><h2>Panel de administración</h2></div></div>
+  <div class="hero"><div><span class="tag">Administrador</span><h2>Panel de administración</h2></div></div>
+  <a class="btn" href="{% url 'cuentas:usuarios_list' %}">Administrar usuarios</a>
   <div class="grid g4">
     <div class="card kpi"><div class="n">—</div><div class="l">Delegaciones activas</div></div>
     <div class="card kpi"><div class="n">—</div><div class="l">Usuarios</div></div>

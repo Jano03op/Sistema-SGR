@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Mi cuenta · SGR{% endblock %}
+{% block content %}
+<h1>Mi cuenta</h1>
+<section class="card" aria-labelledby="perfil-titulo">
+  <h2 id="perfil-titulo">Perfil</h2>
+  <p class="note">Estos datos son de consulta. Para corregirlos, contacte a un Administrador.</p>
+  <dl>
+    <dt>Nombre completo</dt><dd>{{ request.user.get_full_name }}</dd>
+    <dt>Correo electrónico</dt><dd>{{ request.user.email }}</dd>
+    <dt>Rol</dt><dd>{{ request.user.get_rol_display }}</dd>
+    <dt>Delegación</dt><dd>{{ request.user.delegacion|default:"Sin asignar" }}</dd>
+    <dt>Cargo</dt><dd>{{ request.user.cargo|default:"Sin asignar" }}</dd>
+  </dl>
+</section>
+<h2>Cambiar contraseña</h2>
+<p class="note">Ingrese su contraseña actual. Se conservará esta sesión y las otras se cerrarán en su próxima solicitud.</p>
+<form method="post" action="{% url 'cuentas:cambiar_contrasena' %}" class="card" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="banner bad" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+  <div class="form">
+    {% for campo in form %}
+    <div>
+      {{ campo.label_tag }}
+      {{ campo }}
+      {% if campo.help_text %}<div class="note" id="{{ campo.auto_id }}_helptext">{{ campo.help_text|safe }}</div>{% endif %}
+      {% if campo.errors %}<div class="emsg" role="alert">{{ campo.errors }}</div>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  <div class="acts" style="margin-top:16px">
+    <button class="btn" type="submit">Cambiar contraseña</button>
+    <a href="{% url 'cuentas:inicio' %}">Volver al inicio</a>
+  </div>
+</form>
+{% endblock %}

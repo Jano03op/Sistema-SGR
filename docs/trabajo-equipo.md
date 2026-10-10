@@ -15,10 +15,21 @@ Joaquín es autor de la estructura inicial, no responsable automático de implem
 ## Contratos previos a cambios
 
 - Cada propietario define modelos de su aplicación, con pruebas y documentación del comportamiento en la misma unidad de trabajo.
-- Coordinar primero la identidad; no ejecutar `makemigrations` ni `migrate` hasta acordar el modelo de usuario y las referencias iniciales.
+- El contrato vigente de identidad y sus migraciones están implementados. Coordinar nuevas relaciones con [integración de Cuentas](integracion-cuentas.md) antes de generar migraciones; la demostración manual usa una base nueva aislada, no datos compartidos existentes.
 - No editar migraciones ajenas o compartidas sin coordinación. Después del acuerdo, versionar migraciones del módulo y revisar dependencias entre aplicaciones.
-- Settings y URLs raíz requieren revisión del responsable compartido. Cada aplicación propone sus rutas con namespace propio; el contrato inicial solo publica `/` y `/login/`.
-- No inventar rutas operativas para menús pendientes. Mantener avisos visibles de maqueta y no presentar autenticación o acciones como implementadas.
+- Settings y URLs raíz requieren revisión del responsable compartido. Cada aplicación propone sus rutas con namespace propio; Cuentas ya publica acceso, inicio, salida POST y CRUD exclusivo de Administrador activo, según el README.
+- No inventar rutas operativas para menús pendientes. El acceso y CRUD de usuarios existen; los demás tableros y acciones de negocio siguen pendientes.
+
+## Entrega para continuar por aplicación
+
+| Aplicación | Contrato disponible | Trabajo del propietario, todavía pendiente |
+|---|---|---|
+| Cuentas | Identidad, contrato en `cuentas.contratos`, acceso, revocación y servicios de usuarios | Revisar políticas de autenticación y permisos de nuevas operaciones; no sustituir servicios por escrituras directas |
+| Organización | Delegacion/Cargo mínimos y preparación ficticia optativa | Desarrollar su CRUD y acordar las reglas de mantenimiento; no presumir nombres únicos |
+| Indicadores | Propuestas de Item, Periodo y Meta en el diccionario | Acordar e implementar sus modelos, migraciones y operaciones |
+| Agenda / Actividades | Estructura y marcadores de interfaz | Definir alcance y permisos antes de implementar |
+
+Para probar todos los roles desde una instalación nueva, seguir la demostración explícita del README. El comando de catálogos solo crea dos muestras ficticias con DEBUG y confirmación; no crea cuentas ni desarrolla Organización por su propietario. No ejecutarlo concurrentemente ni utilizar datos reales. La asignación de responsables sigue pendiente y no se amplía la autoridad del Coordinador por disponer de catálogos.
 
 ## Unidad de trabajo revisable
 

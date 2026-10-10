@@ -3,13 +3,21 @@
 {% block auth_titulo %}Iniciar sesión{% endblock %}
 
 {% block auth_contenido %}
-  <p id="aviso-autenticacion" class="note" role="status" style="margin:4px 0 12px"><strong>Autenticación no implementada.</strong> Esta pantalla es una maqueta. No introduzca credenciales reales.</p>
-  <form method="post" action="{% url 'cuentas:login' %}">
-    <fieldset disabled aria-describedby="aviso-autenticacion" class="form" style="grid-template-columns:1fr;border:0;padding:0;margin:0">
-      <label>Usuario<input name="username" autocomplete="off" disabled></label>
-      <label>Contraseña<input type="password" name="password" autocomplete="off" disabled></label>
-      <div class="acts"><button class="btn" type="submit" disabled>Ingresar (no disponible)</button></div>
-    </fieldset>
+  <p class="note">Acceso básico de desarrollo. No está preparado para producción.</p>
+  <form method="post" action="{% url 'cuentas:login' %}" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="banner bad" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+    <div class="form" style="grid-template-columns:1fr">
+      {% for campo in form %}
+        <div>
+          {{ campo.label_tag }}
+          {{ campo }}
+          {% if campo.errors %}<div class="emsg" role="alert">{{ campo.errors }}</div>{% endif %}
+        </div>
+      {% endfor %}
+      <input type="hidden" name="next" value="{{ next }}">
+      <div class="acts"><button class="btn" type="submit">Ingresar</button></div>
+    </div>
   </form>
-  <p class="note" style="margin-top:14px">La identidad y los permisos están pendientes de acuerdo e implementación.</p>
+  <p class="note" style="margin-top:14px">Los datos y las acciones de negocio no están implementados.</p>
 {% endblock %}

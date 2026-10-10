@@ -1,3 +1,46 @@
 from django.db import models
 
-# Create your models here.
+from cuentas.validadores import normalizar_nombre
+
+
+class CatalogoIdentidad(models.Model):
+    """Nombre mínimo compartido, sin política de unicidad inventada."""
+
+    nombre = models.CharField("nombre", max_length=150)
+
+    class Meta:
+        abstract = True
+
+    def clean_fields(self, exclude=None):
+        self.nombre = normalizar_nombre(self.nombre)
+        super().clean_fields(exclude=exclude)
+
+    def clean(self):
+        self.nombre = normalizar_nombre(self.nombre)
+        super().clean()
+
+    def save(self, *, force_insert=False, force_update=False, using=None, update_fields=None):
+        if update_fields is not None:
+            update_fields = frozenset(update_fields)
+            if not update_fields:
+                return
+        self.full_clean()
+        return super().save(
+            force_insert=force_insert, force_update=force_update,
+            using=using, update_fields=update_fields,
+        )
+
+    def __str__(self):
+        return self.nombre
+
+
+class Delegacion(CatalogoIdentidad):
+    class Meta:
+        verbose_name = "delegación"
+        verbose_name_plural = "delegaciones"
+
+
+class Cargo(CatalogoIdentidad):
+    class Meta:
+        verbose_name = "cargo"
+        verbose_name_plural = "cargos"
