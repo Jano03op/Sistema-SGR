@@ -4,12 +4,16 @@
 
 {% block auth_contenido %}
   <p class="note">Acceso básico de desarrollo. No está preparado para producción.</p>
-  <form method="post" action="{% url 'cuentas:login' %}">
+  <form method="post" action="{% url 'cuentas:login' %}" novalidate>
     {% csrf_token %}
-    {% if form.non_field_errors %}<div role="alert">{{ form.non_field_errors }}</div>{% endif %}
+    {% if form.non_field_errors %}<div class="banner bad" role="alert">{{ form.non_field_errors }}</div>{% endif %}
     <div class="form" style="grid-template-columns:1fr">
       {% for campo in form %}
-        <div>{{ campo.label_tag }}{{ campo }}{{ campo.errors }}</div>
+        <div>
+          {{ campo.label_tag }}
+          {{ campo }}
+          {% if campo.errors %}<div class="emsg" role="alert">{{ campo.errors }}</div>{% endif %}
+        </div>
       {% endfor %}
       <input type="hidden" name="next" value="{{ next }}">
       <div class="acts"><button class="btn" type="submit">Ingresar</button></div>

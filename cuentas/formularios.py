@@ -11,15 +11,23 @@ from .validadores import normalizar_correo, normalizar_nombre
 
 
 class FormularioDeAcceso(AuthenticationForm):
-    username = forms.CharField(
+    username = forms.EmailField(
         label="Correo electrónico", max_length=254,
         widget=forms.EmailInput(attrs={"autocomplete": "username", "autofocus": True}),
-        error_messages={"required": "Este campo es obligatorio."},
+        error_messages={
+            "required": "Este campo es obligatorio.",
+            "invalid": "Ingrese un correo electrónico válido.",
+            "max_length": "El correo electrónico no puede superar los %(limit_value)s caracteres.",
+            "null_characters_not_allowed": "No se permiten caracteres nulos.",
+        },
     )
     password = forms.CharField(
         label="Contraseña", strip=False,
         widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}),
-        error_messages={"required": "Este campo es obligatorio."},
+        error_messages={
+            "required": "Este campo es obligatorio.",
+            "null_characters_not_allowed": "No se permiten caracteres nulos.",
+        },
     )
     error_messages = {
         "invalid_login": "El correo o la contraseña no son válidos.",

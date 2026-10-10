@@ -292,3 +292,33 @@ RED observado con `venv/Scripts/python.exe manage.py test cuentas.tests.test_mi_
 Corrección acotada: el decorador instalado conserva `old_language` en una instancia compartida. Una prueba nueva `SimpleTestCase` coordina dos hilos mediante eventos, sin ORM, usuarios persistidos ni conexiones de base de datos. Hace entrar un solicitante `en`, luego otro `fr`, y salir al primero antes del segundo; comprueba idioma español dentro y restauración individual fuera para GET y POST, con renderizado normal y con excepción propagada. RED: 21 métodos, cuatro fallos de aserción (el primero restauraba `fr`), cero errores, salida 1. GREEN inicial tras crear contextos por invocación: 21 métodos aprobados en 0,482 s, salida 0. La revisión de refactorización no introduce capas ni cambia las reglas de contraseña o sesión.
 
 Normalizar y congelar estos archivos antes de repetir el comando dirigido y las comprobaciones finales indicadas arriba. Sus resultados se registran en la entrega y en la tarea administrada por la sesión principal. MC2 no acredita pruebas en navegador ni aprobación nativa; MC3 se verifica por separado.
+
+## Mensajes de login LF1
+
+El acceso valida el formato del correo en servidor con `EmailField`, conserva el límite de 254 caracteres y declara mensajes propios en español para obligatoriedad, formato, longitud y caracteres nulos. No se cambia el idioma global ni la vista de autenticación. El correo sigue recortándose y convirtiéndose a minúsculas; la contraseña conserva sus espacios exactos.
+
+`cuentas.tests.test_mensajes_login` añade ocho métodos HTTP/ORM, con idioma activo `en` y configuración `en-us`:
+
+| Frontera | Garantía comprobada |
+|---|---|
+| Validación | Campos vacíos, correos malformados, límite de 254 frente a 255 caracteres y carácter nulo en contraseña; mensajes en español |
+| Presentación | Etiquetas asociadas al campo, `aria-invalid`, `aria-describedby` y lista de errores identificada; estilo `emsg` y alertas |
+| Credenciales | Contraseña incorrecta, cuenta inactiva y correo desconocido reciben el mismo mensaje genérico en `banner bad`, sin sesión autenticada ni contraseña renderizada |
+| Continuidad | Correo y `next` conservados al fallar; ingreso real de los cuatro roles, correo normalizado y espacios exactos de contraseña |
+
+El formulario usa `novalidate` para que los mensajes nativos del navegador no sustituyan la validación española del servidor. Django sigue generando los atributos y las listas que asocian cada error a su campo; no se duplican identificadores manualmente. El cliente HTTP no demuestra el anuncio efectivo por un lector de pantalla.
+
+Preparación: la primera ejecución tuvo ocho fallos de aserción y cuatro errores por consultar un campo ausente; se corrigió la aserción sin cambiar producción. RED significativo posterior: ocho métodos en 0,106 s, doce fallos de aserción, cero errores, salida 1. Primer candidato funcional: un fallo por usar un código de validador incorrecto. Tras verificar `null_characters_not_allowed` en Django instalado, GREEN: ocho métodos en 0,105 s, salida 0. La revisión de refactorización conserva los mecanismos de Django sin añadir capas ni cambios cosméticos.
+
+```powershell
+$env:DJANGO_DB_NAME = ':memory:'
+$env:DJANGO_DEBUG = '1'
+.\venv\Scripts\python.exe manage.py test cuentas.tests.test_mensajes_login --verbosity 1
+.\venv\Scripts\python.exe manage.py test cuentas.tests.test_acceso cuentas.tests.test_mi_cuenta --verbosity 1
+.\venv\Scripts\python.exe manage.py test --verbosity 1
+.\venv\Scripts\python.exe manage.py check
+.\venv\Scripts\python.exe manage.py makemigrations --check --dry-run
+git -c core.whitespace=cr-at-eol diff --check
+```
+
+La regresión de acceso existente comprueba CSRF real, rotación de sesión y seguridad de `next`; no se reemplazan esos casos. Normalizar y congelar antes de la verificación final, cuyos resultados se registran en la entrega y en la tarea administrada por la sesión principal. SQLite en memoria y el cliente Django no acreditan navegador, MySQL, producción ni revisión nativa. No se modifica una base local, no se promete igualdad temporal del rechazo y no se añaden límites de intentos.
