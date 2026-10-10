@@ -15,7 +15,7 @@ Una unidad coherente con comportamiento, pruebas y documentación: estrategia `s
 Rama existente: `feature/cuentas`. Base de esta unidad: `4e96b415fc4b2c8b63bddfc76cd5f655c3934a5b`.
 
 ## Tareas
-- [ ] MC1: implementar perfil propio y cambio seguro de contraseña, pruebas y documentación; cerrar con commit convencional local.
+- [x] MC1: implementar perfil propio y cambio seguro de contraseña, pruebas y documentación; cerrar con commit convencional local.
 
 Ruta MC1: delegada directa; lectura preparatoria y cambios en varios archivos no triviales requieren un único escritor.
 
@@ -33,9 +33,11 @@ Implementación y documentación completadas por un escritor acotado. CodeGraph 
 RED observado: 16 pruebas, 55 fallos de aserción, cero errores. GREEN final: 17 pruebas nuevas aprobadas; comprobación independiente del padre: las mismas 17 aprobadas.
 Regresión de acceso/revocación/CRUD: 88 aprobadas. Suite completa: 219 aprobadas. `check`: sin incidencias. `makemigrations --check --dry-run`: sin cambios. `git diff --check`: aprobado. Todas las comprobaciones Django utilizaron SQLite en memoria.
 Cambios de implementación y documentación: 480 adiciones y 7 eliminaciones (487 líneas). No se comprimió ni omitió cobertura para reducir el presupuesto orientativo.
-Commit: pendiente. Evaluación nativa inicial: high/unassessable por archivos nuevos sin selección explícita; preflight sin START ni consentimiento, pidió selección de inventario. Se evaluará la unidad comprometida, incluyendo pruebas y plantilla, sin `.atl/`.
+Commit de unidad: `3d652e378c4a8c74d085bdb2f886b03b8a134ef9` (`feat(cuentas): add own profile and secure password change`), 521 adiciones y 7 eliminaciones incluyendo este registro.
+Evaluación nativa inicial: high/unassessable por archivos nuevos sin selección explícita. Evaluación con exclusión declarada de `.atl/`: medium, `review_due=true`, `slice_budget_reached`, 528 líneas. STATUS comprometido sin START ni consentimiento pidió `external.select_intended_untracked`, operación no disponible en este runtime. Revisión pendiente/no aprobada; no se inventó invocación ni selección.
+Verificador independiente: 17 pruebas nuevas aprobadas, `check` sin incidencias, sin defectos graves confirmados. No constituye aprobación nativa ni prueba de concurrencia multiproceso.
 Espejo Engram: pendiente; escritura rechazada por `ambiguous_project`. No se afirma persistencia exitosa.
 Prueba visual, otros motores de base de datos y revisión nativa: pendientes; no se afirma aprobación de producción.
 
 ## Próximo paso
-Cerrar el commit local y evaluar su candidato nativo. No publicar en remoto.
+Validar visualmente en navegador como siguiente unidad autorizable. La revisión nativa sigue pendiente hasta disponer de la operación requerida. No publicar en remoto.
