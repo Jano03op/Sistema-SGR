@@ -2,7 +2,7 @@
 
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm
-from django.contrib.auth.password_validation import password_validators_help_texts, validate_password
+from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 
 from .contratos import CAMPOS_ESTADO, CAMPOS_USUARIO, estado_usuario
@@ -79,8 +79,17 @@ class FormularioUsuario(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.estado_original = estado_usuario(self.instance) if self.instance.pk else None
-        self.fields["contrasena1"].help_text = " ".join(password_validators_help_texts())
+        self.fields["contrasena1"].help_text = (
+            "Su contraseña no puede asemejarse tanto a su otra información personal. "
+            "Su contraseña debe contener al menos 8 caracteres. "
+            "Su contraseña no puede ser una clave utilizada comúnmente. "
+            "Su contraseña no puede ser completamente numérica."
+        )
         self.fields["contrasena2"].help_text = "Repita exactamente la contraseña, incluidos sus espacios."
+        self.fields["is_active"].help_text = (
+            "Indica si esta cuenta debe considerarse activa. "
+            "Desmarque esta opción en lugar de eliminar la cuenta."
+        )
         for campo in self.fields.values():
             campo.error_messages["required"] = "Este campo es obligatorio."
 

@@ -192,7 +192,13 @@ class PruebasMiCuenta(TestCase):
                     for ayuda in ayudas:
                         self.assertContains(respuesta, ayuda)
                     self.assertEqual(translation.get_language(), "en")
-                    self.assertIn("Your password", FormularioCrearUsuario().fields["contrasena1"].help_text)
+                    self.assertIn(
+                        "Su contraseña debe contener al menos 8 caracteres.",
+                        FormularioCrearUsuario().fields["contrasena1"].help_text,
+                    )
+                    self.assertNotIn(
+                        "Your password", FormularioCrearUsuario().fields["contrasena1"].help_text,
+                    )
 
     def test_errores_del_servicio_se_resuelven_en_espanol_sin_filtrar_idioma(self):
         from django.contrib.auth.password_validation import CommonPasswordValidator
