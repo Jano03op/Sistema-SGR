@@ -18,7 +18,7 @@ cuentas/             Identidad, acceso y administración de usuarios
   contratos.py       Campos compartidos e instantánea de edición
   servicios.py       Escrituras autorizadas de usuarios
   migrations/        Migraciones propias de Cuentas
-  tests/             Nueve módulos de pruebas; __init__.py vacío
+  tests/             Pruebas por comportamiento; __init__.py vacío
 organizacion/        Catálogos de delegaciones y cargos
 docs/                Guías y acuerdos del equipo
 manage.py            Entrada de los comandos de Django
@@ -87,6 +87,18 @@ Las banderas `is_staff` y `is_superuser` son mecanismos técnicos de Django, no 
 
 Solo se adoptó acceso básico. Quedan pendientes políticas de expiración, límites de intentos y recordar sesión; no se adoptaron 30 minutos de inactividad, 8 horas absolutas ni límites de 5 intentos por cuenta/50 por IP en 15 minutos. Django no incorpora por ello un limitador de intentos. La revisión nativa permanece pendiente.
 
+### Mi cuenta
+
+Los cuatro roles activos pueden abrir **Mi cuenta** desde la navegación compartida:
+
+- `GET /cuentas/mi-cuenta/` (`cuentas:mi_cuenta`) muestra nombre, correo, rol, delegación y cargo propios, solo para consulta. La identidad procede exclusivamente de la sesión; la ruta no recibe un identificador de usuario.
+- `POST /cuentas/mi-cuenta/contrasena/` (`cuentas:cambiar_contrasena`) exige CSRF, contraseña actual, nueva contraseña y confirmación. Utiliza `PasswordChangeForm` y los validadores de Django, sin recortar espacios.
+- Solo cambia el hash de contraseña. No permite editar identidad, asignaciones, estado, privilegios ni versión de sesión; rechaza campos adicionales enviados en el formulario.
+- El servicio vuelve a comprobar la cuenta persistida activa, el hash de la sesión y la contraseña actual bajo protección de escritura. Conflictos y bloqueos se rechazan sin reintento ni cambios parciales.
+- `update_session_auth_hash` conserva y rota la sesión actual. La cookie anterior y las demás sesiones se rechazan en su próxima solicitud; no se cancelan solicitudes en curso.
+
+Para corregir datos del perfil, contactar a un Administrador. Esta pantalla no concede acceso al CRUD administrativo ni incorpora recuperación de contraseña por correo.
+
 ### Administración de usuarios
 
 - Listado `/cuentas/usuarios/`: búsqueda por correo, nombres y apellidos, consulta truncada a 100 caracteres, orden por correo e identificador, 20 usuarios por página.
@@ -141,7 +153,7 @@ Estos accesos **solo existen en esa base local**, no en el repositorio. Sus iden
 
 - Línea base observada por la sesión principal: Python 3.12.8 y Django 6.1; no se instalaron paquetes durante la preparación.
 - El manifiesto conserva `Django>=6.1,<6.2`. La documentación oficial 6.1 declara Python 3.12–3.14; recomienda la última revisión de cada serie. La reproducción exacta y disponibilidad del paquete deben comprobarse en cada entorno; no se afirma compatibilidad probada con otras revisiones.
-- Rutas conectadas: portada pública `/`, acceso `/login/`, inicio protegido `/cuentas/inicio/`, salida POST `/cuentas/salir/` y las cuatro rutas de usuarios indicadas arriba.
+- Rutas conectadas: portada pública `/`, acceso `/login/`, inicio protegido `/cuentas/inicio/`, Mi cuenta y cambio de contraseña propios, salida POST `/cuentas/salir/` y las cuatro rutas de usuarios indicadas arriba.
 - Los demás menús son marcadores pendientes; no prueban módulos operativos. El administrador de Django no sustituye un CRUD de negocio.
 - SQLite se conserva exclusivamente como base local de desarrollo. No se define una base de producción. `MAILERS` conserva el backend de consola de Django 6.1; no envía correo real.
 

@@ -8,6 +8,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import connection, transaction
 from django.db.models import F, Q
+from django.utils.crypto import constant_time_compare
 
 from .contratos import CAMPOS_USUARIO, estado_usuario
 from .models import Usuario
@@ -49,6 +50,32 @@ def validar_datos(datos):
         raise ValidationError("El estado activo debe ser un valor booleano.")
     if datos.get("contrasena1", "") != datos.get("contrasena2", ""):
         raise ValidationError("Las contraseñas deben coincidir.")
+
+
+def cambiar_contrasena_propia(actor, hash_sesion, actual, nueva):
+    """Recheck the persisted identity under a writer lock; save only password."""
+    if not actor.is_authenticated or not actor.pk:
+        raise PermissionDenied("La cuenta no está autorizada.")
+    with transaction.atomic():
+        if connection.vendor == "sqlite":
+            # Acquire SQLite's writer lock before reading any authorization state.
+            Usuario.objects.filter(pk=actor.pk).update(password=F("password"))
+            consulta = Usuario.objects
+        elif connection.features.has_select_for_update:
+            consulta = Usuario.objects.select_for_update()
+        else:
+            raise ConflictoUsuario("La base no admite la protección requerida.")
+        vigente = consulta.filter(pk=actor.pk).first()
+        if vigente is None or not vigente.is_active:
+            raise PermissionDenied("La cuenta no está autorizada.")
+        if not hash_sesion or not constant_time_compare(hash_sesion, vigente.get_session_auth_hash()):
+            raise ConflictoUsuario("La cuenta cambió. Recargue antes de reintentar.")
+        if not vigente.check_password(actual):
+            raise ValidationError("La contraseña actual no es correcta.")
+        validate_password(nueva, vigente)
+        vigente.set_password(nueva)
+        vigente.save(update_fields=["password"])
+        return vigente
 
 
 def proteger_disponibilidad(actor, objetivo, *, activo=False, rol=None, eliminar=False):

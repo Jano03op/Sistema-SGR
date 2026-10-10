@@ -1,7 +1,7 @@
 """Acceso estándar y validación de datos para servicios autorizados de usuarios."""
 
 from django import forms
-from django.contrib.auth.forms import AuthenticationForm
+from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm
 from django.contrib.auth.password_validation import password_validators_help_texts, validate_password
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 
@@ -28,6 +28,26 @@ class FormularioDeAcceso(AuthenticationForm):
 
     def clean_username(self):
         return self.cleaned_data["username"].strip().lower()
+
+
+class FormularioCambiarContrasena(PasswordChangeForm):
+    """Keep Django's password validation and reject unrelated POST fields."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["old_password"].label = "Contraseña actual"
+        self.fields["new_password1"].label = "Nueva contraseña"
+        self.fields["new_password2"].label = "Confirmar nueva contraseña"
+        self.fields["new_password2"].help_text = "Repita exactamente la contraseña, incluidos sus espacios."
+
+    def clean(self):
+        datos = super().clean()
+        if set(self.data) - (set(self.fields) | {"csrfmiddlewaretoken"}):
+            self.add_error(None, "Se enviaron campos no permitidos. Recargue el formulario.")
+        return datos
+
+    def save(self, commit=True):
+        raise TypeError("El cambio de contraseña requiere el servicio de cuenta propia.")
 
 
 class FormularioUsuario(forms.ModelForm):

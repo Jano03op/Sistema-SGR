@@ -2,7 +2,7 @@
 
 Separar reglas puras, integración ORM/SQLite, acceso HTTP y CRUD de usuarios. Las operaciones de los demás módulos siguen pendientes. No se declara porcentaje de cobertura ni preparación para producción.
 
-Las pruebas de Cuentas se organizan en `cuentas/tests/`, con `__init__.py` vacío y nueve módulos `test_*.py`. Ejecutar `python manage.py test cuentas.tests --verbosity 1` para el paquete o `python manage.py test --verbosity 1` para la suite completa, siempre con el entorno en memoria indicado abajo. El traslado es estructural: se conserva la lógica y se compara la ejecución antes y después, sin introducir un RED artificial.
+Las pruebas de Cuentas se organizan en `cuentas/tests/`, con `__init__.py` vacío y módulos `test_*.py` por comportamiento. Ejecutar `python manage.py test cuentas.tests --verbosity 1` para el paquete o `python manage.py test --verbosity 1` para la suite completa, siempre con el entorno en memoria indicado abajo. El traslado histórico es estructural: se conserva la lógica y se compara la ejecución antes y después, sin introducir un RED artificial.
 
 Las etiquetas de módulos de Cuentas que aparecen en los registros históricos se adaptan al nuevo paquete. Los resultados, tiempos y fallos corresponden a las ejecuciones originales; esta actualización de rutas no afirma que esos comandos adaptados se hayan ejecutado nuevamente.
 
@@ -249,3 +249,31 @@ python manage.py test --verbosity 1
 ```
 
 No ejecutar el comando de demostración directamente sobre bases locales para verificar esta entrega, ni usar `--keepdb`. Los fallos inyectados verifican traducción y rollback con una primera inserción real en memoria; no acreditan concurrencia multiproceso. La repetición concurrente no se promete porque los nombres de catálogo no son únicos. MySQL, navegador, servidor y despliegue no están verificados; la revisión nativa permanece pendiente.
+
+## Mi cuenta MC1
+
+`cuentas.tests.test_mi_cuenta` verifica el perfil propio y el cambio de contraseña para los cuatro valores reales de `Rol`, sin modificar las pruebas anteriores.
+
+| Frontera | Casos comprobados |
+|---|---|
+| Perfil y navegación | Nombre, correo, rol y asignaciones propios; consulta sin escrituras; enlace compartido; identificadores de consulta ignorados |
+| Autorización HTTP | Anónimo, inactivo y sesión revocada tras reactivación; métodos restringidos; CSRF real con rechazo sin token y aceptación con token |
+| Contraseña | Actual incorrecta o recortada, campos vacíos, confirmación distinta y contraseña débil; errores sin cambiar cuenta ni clave de sesión; espacios exactos en la nueva |
+| Protección de campos | Campos forjados rechazados; identidad, asignaciones, banderas técnicas, versión y datos adicionales de sesión intactos |
+| Sesiones | Rotación y continuidad del cliente actual; cookie anterior y otro cliente rechazados en la próxima petición |
+| Servicio | Relectura persistida frente a atributos falsificados; actor anónimo, inexistente o inactivo; hash obsoleto por contraseña o reactivación; revalidación de contraseña y rollback posterior a escritura |
+
+RED observado con el ejecutor dirigido: 16 métodos, 55 fallos de aserción, cero errores y salida 1; faltaban rutas y servicio. Primer GREEN del mismo comando: 16 métodos aprobados en 0,804 s. Se añadió después un caso de conservación de banderas técnicas y datos de sesión. La revisión de refactorización conserva el servicio independiente de formularios, sin nuevas capas ni cambios cosméticos.
+
+```powershell
+$env:DJANGO_DB_NAME = ':memory:'
+$env:DJANGO_DEBUG = '1'
+.\venv\Scripts\python.exe manage.py test cuentas.tests.test_mi_cuenta --verbosity 1
+.\venv\Scripts\python.exe manage.py test cuentas.tests.test_acceso cuentas.tests.test_revocacion cuentas.tests.test_crud_usuarios --verbosity 1
+.\venv\Scripts\python.exe manage.py check
+.\venv\Scripts\python.exe manage.py makemigrations --check --dry-run
+.\venv\Scripts\python.exe manage.py test --verbosity 1
+git -c core.whitespace=cr-at-eol diff --check
+```
+
+Congelar fuentes y documentos antes de las comprobaciones finales; registrar sus resultados en la entrega y en la tarea gestionada por la sesión principal, sin anticiparlos aquí. MD5 solo se usa en la clase nueva bajo `override_settings`. Los conflictos y fallos de escritura inyectados no demuestran concurrencia multiproceso; la cobertura se limita a SQLite en memoria y al cliente HTTP de Django. No se inspeccionan bases locales ni se acredita navegador, MySQL, producción o aprobación de revisión nativa.
