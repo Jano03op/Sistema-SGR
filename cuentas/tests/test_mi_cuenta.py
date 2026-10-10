@@ -1,13 +1,18 @@
 """Own profile and password changes across the four product roles."""
 
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.conf import settings
 from django.contrib.auth import HASH_SESSION_KEY, SESSION_KEY
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import OperationalError
-from django.test import Client, TestCase, override_settings
+from django.http import HttpResponse
+from django.test import Client, RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import NoReverseMatch, reverse
+from django.utils import translation
 
 from organizacion.models import Cargo, Delegacion
 from ..models import Usuario
@@ -132,6 +137,81 @@ class PruebasMiCuenta(TestCase):
                 self.assertEqual(self.estado(), antes)
                 self.assertEqual(self.client.session.session_key, sesion)
                 self.assertNotContains(respuesta, f'value="{self.nueva}"')
+
+    def test_errores_django_en_espanol_con_idioma_activo_ingles(self):
+        self.acceder()
+        antes = self.estado()
+        sesion = self.client.session.session_key
+        casos = [
+            ({campo: "" for campo in ("old_password", "new_password1", "new_password2")},
+             "required", "Este campo es obligatorio."),
+            ({"old_password": "incorrecta"}, "password_incorrect",
+             "Su contraseña antigua es incorrecta. Por favor, vuelva a introducirla."),
+            ({"new_password2": "Otra!Clave-84"}, "password_mismatch",
+             "Los dos campos de contraseña no coinciden."),
+            ({"new_password1": "Ab!7", "new_password2": "Ab!7"}, "password_too_short",
+             "La contraseña es demasiado corta. Debe contener por lo menos 8 caracteres."),
+            ({"new_password1": "password", "new_password2": "password"}, "password_too_common",
+             "Esta contraseña es demasiado común."),
+            ({"new_password1": "839274610582", "new_password2": "839274610582"},
+             "password_entirely_numeric", "Esta contraseña es completamente numérica."),
+            ({"new_password1": self.usuario.email, "new_password2": self.usuario.email},
+             "password_too_similar", "La contraseña es demasiado similar a la de correo."),
+        ]
+        with translation.override("en"):
+            self.assertEqual(settings.LANGUAGE_CODE, "en-us")
+            for cambios, codigo, mensaje in casos:
+                with self.subTest(codigo=codigo):
+                    datos = self.datos()
+                    datos.update(cambios)
+                    respuesta = self.client.post(self.ruta("cambiar_contrasena"), datos)
+                    self.assertContains(respuesta, mensaje)
+                    errores = respuesta.context["form"].errors.as_data()
+                    self.assertIn(codigo, [error.code for lista in errores.values() for error in lista])
+                    if codigo == "required":
+                        self.assertEqual(set(errores), {"old_password", "new_password1", "new_password2"})
+                        self.assertEqual(respuesta.content.decode().count(mensaje), 3)
+                    self.assertEqual(self.estado(), antes)
+                    self.assertEqual(self.client.session.session_key, sesion)
+                    self.assertEqual(translation.get_language(), "en")
+
+    def test_ayudas_espanolas_en_get_y_post_sin_cambiar_formulario_administrativo(self):
+        from ..formularios import FormularioCrearUsuario
+        self.acceder()
+        ayudas = (
+            "Su contraseña no puede asemejarse tanto a su otra información personal.",
+            "Su contraseña debe contener al menos 8 caracteres.",
+            "Su contraseña no puede ser una clave utilizada comúnmente.",
+            "Su contraseña no puede ser completamente numérica.",
+            "Repita exactamente la contraseña, incluidos sus espacios.",
+        )
+        with translation.override("en"):
+            for metodo, nombre in (("get", "mi_cuenta"), ("post", "cambiar_contrasena")):
+                with self.subTest(metodo=metodo):
+                    respuesta = getattr(self.client, metodo)(self.ruta(nombre))
+                    for ayuda in ayudas:
+                        self.assertContains(respuesta, ayuda)
+                    self.assertEqual(translation.get_language(), "en")
+                    self.assertIn("Your password", FormularioCrearUsuario().fields["contrasena1"].help_text)
+
+    def test_errores_del_servicio_se_resuelven_en_espanol_sin_filtrar_idioma(self):
+        from django.contrib.auth.password_validation import CommonPasswordValidator
+        self.acceder()
+        antes = self.estado()
+        sesion = self.client.session.session_key
+
+        def rechazar(*args):
+            self.assertEqual(translation.get_language(), "es")
+            CommonPasswordValidator().validate("password")
+
+        with translation.override("en"):
+            with patch("cuentas.views.cambiar_contrasena_propia", side_effect=rechazar):
+                respuesta = self.client.post(self.ruta("cambiar_contrasena"), self.datos())
+            self.assertContains(respuesta, "Esta contraseña es demasiado común.")
+            self.assertTrue(respuesta.context["form"].non_field_errors())
+            self.assertEqual(translation.get_language(), "en")
+            self.assertEqual(self.estado(), antes)
+            self.assertEqual(self.client.session.session_key, sesion)
 
     def test_anonimo_redirigido_en_ambas_rutas(self):
         for nombre, metodo in (("mi_cuenta", "get"), ("cambiar_contrasena", "post")):
@@ -295,3 +375,53 @@ class PruebasMiCuenta(TestCase):
         self.assertEqual(respuesta.status_code, 409)
         self.assertEqual(self.estado(), antes)
         self.assertEqual(self.client.session.session_key, sesion)
+
+
+class PruebasIdiomaMiCuenta(SimpleTestCase):
+    def test_solicitudes_solapadas_restauran_su_idioma_incluso_ante_excepcion(self):
+        from .. import views
+        for metodo, vista in (("get", views.mi_cuenta), ("post", views.cambiar_contrasena)):
+            for fallar in (False, True):
+                with self.subTest(metodo=metodo, excepcion=fallar):
+                    primera_dentro, segunda_dentro, primera_fuera = Event(), Event(), Event()
+
+                    def renderizar(request, *args, **kwargs):
+                        self.assertEqual(translation.get_language(), "es")
+                        if request.idioma == "en":
+                            primera_dentro.set()
+                            self.assertTrue(segunda_dentro.wait(5), "Second request did not enter.")
+                        else:
+                            segunda_dentro.set()
+                            self.assertTrue(primera_fuera.wait(5), "First request did not exit.")
+                        if fallar:
+                            raise RuntimeError("render failed")
+                        return HttpResponse("rendered")
+
+                    def solicitar(idioma):
+                        request = getattr(RequestFactory(), metodo)("/cuentas/mi-cuenta/")
+                        request.user = SimpleNamespace(is_authenticated=True)
+                        request.session = {}
+                        request.idioma = idioma
+                        with translation.override(idioma):
+                            try:
+                                respuesta = vista(request)
+                            except RuntimeError as error:
+                                resultado = str(error)
+                            else:
+                                resultado = respuesta.status_code
+                            finally:
+                                restaurado = translation.get_language()
+                                if idioma == "en":
+                                    primera_fuera.set()
+                            return restaurado, resultado
+
+                    with patch("cuentas.views.FormularioCambiarContrasena") as formulario:
+                        formulario.return_value.is_valid.return_value = False
+                        with patch("cuentas.views.render", side_effect=renderizar):
+                            with ThreadPoolExecutor(max_workers=2) as ejecutor:
+                                primera = ejecutor.submit(solicitar, "en")
+                                self.assertTrue(primera_dentro.wait(5), "First request did not enter.")
+                                segunda = ejecutor.submit(solicitar, "fr")
+                                resultados = [primera.result(timeout=10), segunda.result(timeout=10)]
+                    esperado = "render failed" if fallar else 200
+                    self.assertEqual(resultados, [("en", esperado), ("fr", esperado)])

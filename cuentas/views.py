@@ -12,6 +12,7 @@ from django.db.models.deletion import ProtectedError
 from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
+from django.utils import translation
 from django.views.decorators.http import require_http_methods
 
 from .formularios import (
@@ -111,33 +112,35 @@ ERRORES_ESCRITURA = (ValidationError, IntegrityError, OperationalError, Conflict
 @login_required(login_url="cuentas:login")
 @require_http_methods(["GET"])
 def mi_cuenta(request):
-    formulario = FormularioCambiarContrasena(user=request.user)
-    return render(request, "cuentas/mi_cuenta.html", {"form": formulario})
+    with translation.override("es"):
+        formulario = FormularioCambiarContrasena(user=request.user)
+        return render(request, "cuentas/mi_cuenta.html", {"form": formulario})
 
 
 @limpiar_sesion_invalida
 @login_required(login_url="cuentas:login")
 @require_http_methods(["POST"])
 def cambiar_contrasena(request):
-    formulario = FormularioCambiarContrasena(user=request.user, data=request.POST)
-    estado = 200
-    if formulario.is_valid():
-        try:
-            actualizado = cambiar_contrasena_propia(
-                request.user, request.session.get(HASH_SESSION_KEY),
-                formulario.cleaned_data["old_password"],
-                formulario.cleaned_data["new_password1"],
-            )
-        except ERRORES_ESCRITURA as error:
-            _, estado = error_de_escritura(error, formulario)
-        else:
-            update_session_auth_hash(request, actualizado)
-            messages.success(
-                request, "La contraseña se cambió correctamente. "
-                "Las otras sesiones se cerrarán en su próxima solicitud.",
-            )
-            return redirect("cuentas:mi_cuenta")
-    return render(request, "cuentas/mi_cuenta.html", {"form": formulario}, status=estado)
+    with translation.override("es"):
+        formulario = FormularioCambiarContrasena(user=request.user, data=request.POST)
+        estado = 200
+        if formulario.is_valid():
+            try:
+                actualizado = cambiar_contrasena_propia(
+                    request.user, request.session.get(HASH_SESSION_KEY),
+                    formulario.cleaned_data["old_password"],
+                    formulario.cleaned_data["new_password1"],
+                )
+            except ERRORES_ESCRITURA as error:
+                _, estado = error_de_escritura(error, formulario)
+            else:
+                update_session_auth_hash(request, actualizado)
+                messages.success(
+                    request, "La contraseña se cambió correctamente. "
+                    "Las otras sesiones se cerrarán en su próxima solicitud.",
+                )
+                return redirect("cuentas:mi_cuenta")
+        return render(request, "cuentas/mi_cuenta.html", {"form": formulario}, status=estado)
 
 
 @solo_administrador

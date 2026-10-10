@@ -277,3 +277,18 @@ git -c core.whitespace=cr-at-eol diff --check
 ```
 
 Congelar fuentes y documentos antes de las comprobaciones finales; registrar sus resultados en la entrega y en la tarea gestionada por la sesión principal, sin anticiparlos aquí. MD5 solo se usa en la clase nueva bajo `override_settings`. Los conflictos y fallos de escritura inyectados no demuestran concurrencia multiproceso; la cobertura se limita a SQLite en memoria y al cliente HTTP de Django. No se inspeccionan bases locales ni se acredita navegador, MySQL, producción o aprobación de revisión nativa.
+
+## Mi cuenta MC2: errores y ayudas en español
+
+Las dos vistas propias crean un contexto `with translation.override("es")` nuevo dentro de cada invocación, durante la construcción, validación, servicio y renderizado inmediato. Se utiliza el catálogo instalado de Django 6.1.2, sin copiar traducciones a producción ni modificar `LANGUAGE_CODE`, los validadores o los formularios administrativos. Al salir de la vista se restaura el idioma anterior, también ante excepciones y solicitudes solapadas.
+
+Tres métodos nuevos comprueban, con idioma activo `en` y configuración global `en-us`:
+- Campos obligatorios, contraseña actual incorrecta y confirmación diferente.
+- Contraseñas cortas, comunes, numéricas y similares al correo; códigos de validación originales, cuenta y sesión intactas.
+- Todas las ayudas de los validadores en GET y POST inválido; errores del servicio en español y ayuda administrativa todavía en inglés.
+
+RED observado con `venv/Scripts/python.exe manage.py test cuentas.tests.test_mi_cuenta --verbosity 1`: 20 métodos, 10 fallos de aserción, cero errores, salida 1. Se corrigió la expectativa del nombre del campo similar a `correo`, que es el nombre real del modelo, antes de GREEN. Primer GREEN del mismo comando: 20 métodos aprobados en 0,656 s, salida 0. Ese primer candidato usaba decoradores locales, corregidos después por el caso de solapamiento indicado abajo.
+
+Corrección acotada: el decorador instalado conserva `old_language` en una instancia compartida. Una prueba nueva `SimpleTestCase` coordina dos hilos mediante eventos, sin ORM, usuarios persistidos ni conexiones de base de datos. Hace entrar un solicitante `en`, luego otro `fr`, y salir al primero antes del segundo; comprueba idioma español dentro y restauración individual fuera para GET y POST, con renderizado normal y con excepción propagada. RED: 21 métodos, cuatro fallos de aserción (el primero restauraba `fr`), cero errores, salida 1. GREEN inicial tras crear contextos por invocación: 21 métodos aprobados en 0,482 s, salida 0. La revisión de refactorización no introduce capas ni cambia las reglas de contraseña o sesión.
+
+Normalizar y congelar estos archivos antes de repetir el comando dirigido y las comprobaciones finales indicadas arriba. Sus resultados se registran en la entrega y en la tarea administrada por la sesión principal. MC2 no acredita pruebas en navegador ni aprobación nativa; MC3 se verifica por separado.
