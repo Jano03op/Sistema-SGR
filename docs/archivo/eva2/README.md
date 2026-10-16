@@ -7,7 +7,7 @@ Base de estructura preparada por Joaquín para el trabajo del equipo, lista para
 1. Revisar [alcance EVA 2](docs/alcance-eva2.md) y [diccionario de datos](docs/diccionario-datos.md).
 2. Revisar el contrato de identidad implementado y acordar [roles y permisos](docs/roles-permisos.md) por operación.
 3. Asignar responsables en [trabajo del equipo](docs/trabajo-equipo.md).
-4. Registrar evidencia con el [plan de pruebas](../../plan-pruebas.md).
+4. Registrar evidencia con el [plan de pruebas](docs/plan-pruebas.md).
 
 Estos Markdown son la fuente versionable. Los dos DOCX originales no son necesarios dentro del repositorio ni deben copiarse para completar esta base.
 

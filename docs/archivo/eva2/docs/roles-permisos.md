@@ -63,4 +63,4 @@ Para cada permiso aprobado, probar acceso autorizado, anónimo y de otro rol o d
 
 El acceso básico autentica por correo, deniega cuentas inactivas y revoca sus sesiones incluso tras reactivarlas. Un rol falsificado en sesión no cambia el menú ni la identidad; las banderas técnicas tampoco seleccionan otra pantalla. La salida y las escrituras de usuarios exigen POST y CSRF.
 
-Expiración, límites de intentos y recordar sesión siguen sin adoptar; no es un acceso listo para producción. La revisión nativa permanece pendiente. Los casos y sus límites están en el [plan de pruebas](../../../plan-pruebas.md).
+Expiración, límites de intentos y recordar sesión siguen sin adoptar; no es un acceso listo para producción. La revisión nativa permanece pendiente. Los casos y sus límites están en el [plan de pruebas](plan-pruebas.md).

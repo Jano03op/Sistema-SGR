@@ -32,4 +32,4 @@ La auditoría del administrador de Django es propia del administrador, no un CRU
 
 ## Acuerdos necesarios
 
-Validar con el profesor las seis entidades, bajas de usuarios y pruebas exigidas. El contrato de identidad y sus asignaciones ya está aprobado; queda acordar la matriz de permisos antes de implementar operaciones. Consultar [datos](diccionario-datos.md), [permisos](roles-permisos.md) y [pruebas](../../../plan-pruebas.md).
+Validar con el profesor las seis entidades, bajas de usuarios y pruebas exigidas. El contrato de identidad y sus asignaciones ya está aprobado; queda acordar la matriz de permisos antes de implementar operaciones. Consultar [datos](diccionario-datos.md), [permisos](roles-permisos.md) y [pruebas](plan-pruebas.md).

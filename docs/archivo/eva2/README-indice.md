@@ -1,6 +1,6 @@
 # Archivo EVA 2 — snapshots históricos
 
-Este archivo conserva íntegramente el README y las seis guías anteriores a la consolidación, incluidas mejoras locales pendientes. Solo se ajustaron destinos de enlaces para conservar la navegación. No son instrucciones actuales: pueden contener estados anteriores, resultados históricos y el predeterminado obsoleto `db_identidad.sqlite3`. No ejecutar sus procedimientos sobre la base canónica.
+Este archivo conserva íntegramente el README, las seis guías anteriores a la consolidación y el plan de pruebas extenso, incluidas mejoras locales pendientes. Solo se ajustaron destinos de enlaces para conservar la navegación. No son instrucciones actuales: pueden contener estados anteriores, resultados históricos y el predeterminado obsoleto `db_identidad.sqlite3`. No ejecutar sus procedimientos sobre la base canónica.
 
 ## Orientación actual
 
@@ -15,5 +15,6 @@ Usar el [README vigente](../../../README.md), [arquitectura](../../arquitectura.
 - [Integración con Cuentas](docs/integracion-cuentas.md).
 - [Trabajo en equipo](docs/trabajo-equipo.md).
 - [Plantilla de tarea](docs/plantillas/tarea.md).
+- [Plan de pruebas anterior completo](docs/plan-pruebas.md): cronología y matrices originales, no instrucciones actuales.
 
-Pruebas, fichas y recuperación permanecen activas fuera del archivo. Las menciones de ejecuciones o datos locales son evidencia anterior, no comprobaciones realizadas por esta reorganización.
+El plan breve vigente, las fichas académicas y recuperación permanecen activos fuera del archivo. Las menciones de ejecuciones o datos locales son evidencia anterior, no comprobaciones realizadas por esta reorganización.
