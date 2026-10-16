@@ -2,6 +2,17 @@
 
 Desde `/login/`, elegir **¿Olvidaste tu contraseña?**, ingresar el correo y seguir el enlace recibido. Permite recuperar el acceso sin una sesión iniciada; no reemplaza el cambio de contraseña de Mi cuenta.
 
+## Integración del envío
+
+Se reutiliza `PasswordResetView` de Django: recibe el correo, busca una cuenta activa con contraseña usable, genera el token y envía el enlace mediante el backend configurado. Gmail transporta el mensaje; Django valida el enlace y actualiza la contraseña.
+
+- `config/settings.py`: configura `MAILERS` y lee las variables de entorno.
+- `cuentas/recuperacion.py`: coordina el flujo y agrega estado activo y versión de sesión al token.
+- `cuentas/urls.py`: publica las rutas de solicitud y confirmación.
+- `templates/cuentas/recuperacion_email.txt` y `recuperacion_asunto.txt`: definen cuerpo y asunto.
+
+El envío SMTP es sincrónico, usa STARTTLS y tiene un timeout de conexión/operaciones de 10 segundos; no hay cola de tareas. El enlace no contiene la contraseña. Los fallos se registran en el servidor sin cambiar la respuesta pública genérica.
+
 ## Configuración
 
 Por defecto el mensaje aparece en la consola del servidor: no se envía por Internet. Para Gmail, definir estas variables en el entorno **del proceso Django**, sin escribir credenciales en Git, comandos compartidos ni capturas:
@@ -22,6 +33,7 @@ Reiniciar Django después de cambiar variables. No se cargan archivos `.env` aut
 - Solo se envía a cuentas activas con contraseña usable. Una dirección desconocida recibe la misma respuesta pública; el tiempo de respuesta no está igualado.
 - El enlace vence en una hora, se invalida al cambiar contraseña y no revive al desactivar/reactivar la cuenta. Abrirlo no cambia datos ni inicia sesión automáticamente.
 - El cambio guarda solo la contraseña e invalida sesiones anteriores en su próxima solicitud. El token se vuelve a verificar bajo protección de escritura.
+- Los cuatro requisitos de contraseña, las etiquetas y los errores del formulario de recuperación se muestran en español usando las traducciones de Django, sin cambiar el idioma de otras solicitudes.
 - Se aplican CSRF y validadores de contraseña de Django. Los fallos de envío se registran en el servidor sin revelar la existencia de la cuenta en la respuesta; la pantalla de confirmación no garantiza entrega.
 - En producción se necesita HTTPS, `DEBUG=False`, hosts estrictos y configuración segura del proxy. El enlace usa el host validado y el protocolo de la solicitud. No configurar confianza en cabeceras de proxy sin controlar quién las envía.
 - Pendiente antes de producción: limitar solicitudes y abuso, evaluar enumeración temporal y verificar la entrega real. La consola imprime enlaces sensibles: solo usarla en desarrollo controlado.
