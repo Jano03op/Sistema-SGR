@@ -149,6 +149,11 @@ class MisActividades(BaseVistas):
         self.assertContains(respuesta, "Foto borrosa")
         self.assertContains(respuesta, url("corregir", evidencia.pk))
 
+    def test_cada_actividad_con_evidencia_enlaza_a_su_foto(self):
+        evidencia = self.crear_evidencia()
+        self.entrar(self.funcionario)
+        respuesta = self.client.get(url("mis_actividades"))
+        self.assertContains(respuesta, url("archivo_evidencia", evidencia.pk))
 
 class Corregir(BaseVistas):
     def test_el_dueno_reenvia_una_evidencia_rechazada(self):
@@ -259,6 +264,10 @@ class Validar(BaseVistas):
         respuesta = self.client.post(url("validar", self.evidencia.pk), {"accion": "aprobar"})
         self.assertEqual(respuesta.status_code, 404)
         self.assertEqual(self.estado(), Evidencia.Estado.PENDIENTE)
+
+    def test_el_detalle_permite_volver_a_la_cola(self):
+        respuesta = self.client.get(url("validar", self.evidencia.pk))
+        self.assertContains(respuesta, url("cola_validacion"))
 
 
 class HistorialDeValidaciones(BaseVistas):

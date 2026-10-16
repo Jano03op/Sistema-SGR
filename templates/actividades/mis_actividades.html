@@ -23,8 +23,11 @@
             {% else %}Sin evidencia{% endif %}
           </td>
           <td>
+            {% if a.evidencia %}
+              <a href="{% url 'actividades:archivo_evidencia' a.evidencia.pk %}" target="_blank" rel="noopener">Ver foto</a>
+            {% endif %}
             {% if a.evidencia.estado == "rechazada" %}
-              <a href="{% url 'actividades:corregir' a.evidencia.pk %}">Corregir</a>
+              · <a href="{% url 'actividades:corregir' a.evidencia.pk %}">Corregir</a>
             {% endif %}
           </td>
         </tr>

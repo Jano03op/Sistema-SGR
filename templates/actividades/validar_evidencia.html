@@ -2,6 +2,10 @@
 {% block title %}Revisar evidencia · SGR{% endblock %}
 
 {% block content %}
+  <p style="margin-bottom:12px">
+    <a href="{% url 'actividades:cola_validacion' %}">← Volver a la cola</a>
+    · <a href="{% url 'actividades:historial_validaciones' %}">Historial</a>
+  </p>
   <div class="hero"><div><span class="tag">Delegado</span><h2>Revisar evidencia</h2></div></div>
   <div class="grid g2">
     <div class="card">
