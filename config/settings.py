@@ -83,10 +83,10 @@ WSGI_APPLICATION = 'config.wsgi.application'
 AUTH_USER_MODEL = 'cuentas.Usuario'
 
 
-# SQLite aislado para identidad; no abrir la base anterior del esqueleto.
+# Base local del equipo; no abrir la base anterior del esqueleto.
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
-nombre_base = os.environ.get('DJANGO_DB_NAME', 'db_identidad.sqlite3').strip()
+nombre_base = os.environ.get('DJANGO_DB_NAME', 'db_equipo_demo.sqlite3').strip()
 if not nombre_base:
     raise ImproperlyConfigured('DJANGO_DB_NAME no puede estar vacío.')
 if nombre_base != ':memory:':
