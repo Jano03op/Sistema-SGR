@@ -8,7 +8,7 @@
   </div>
   <div class="card">
     <div class="tw"><table>
-      <thead><tr><th>Código</th><th>Funcionario</th><th>Ítem</th><th>Resultado</th><th>Fecha</th><th>Observación</th></tr></thead>
+      <thead><tr><th>Código</th><th>Funcionario</th><th>Ítem</th><th>Resultado</th><th>Fecha</th><th>Observación</th><th>Evidencia</th></tr></thead>
       <tbody>
         {% for r in registros %}
         <tr>
@@ -18,9 +18,10 @@
           <td>{{ r.resultado|capfirst }}</td>
           <td>{{ r.registrada_en|date:"d-m-Y H:i" }}</td>
           <td>{{ r.observacion }}</td>
+          <td><a href="{% url 'actividades:validar' r.evidencia.pk %}">Ver</a></td>
         </tr>
         {% empty %}
-        <tr><td colspan="6" class="vacio">Sin registros todavía.</td></tr>
+        <tr><td colspan="7" class="vacio">Sin registros todavía.</td></tr>
         {% endfor %}
       </tbody>
     </table></div>

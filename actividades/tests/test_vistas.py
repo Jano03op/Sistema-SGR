@@ -271,6 +271,13 @@ class HistorialDeValidaciones(BaseVistas):
         respuesta = self.client.get(url("historial_validaciones"))
         self.assertContains(respuesta, propia.actividad.codigo)
         self.assertNotContains(respuesta, ajena.actividad.codigo)
+    def test_cada_decision_enlaza_al_detalle_de_su_evidencia(self):
+        evidencia = self.crear_evidencia()
+        evidencia.aprobar(self.delegado)
+        self.entrar(self.delegado)
+        respuesta = self.client.get(url("historial_validaciones"))
+        self.assertContains(respuesta, url("validar", evidencia.pk))
+        
 
 
 class ArchivoDeEvidencia(BaseVistas):
