@@ -144,11 +144,29 @@ USE_TZ = True
 STATIC_URL = 'static/'
 
 
-# Correo de desarrollo por consola; configuración vigente en Django 6.1.
-# https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
+# Consola por defecto; activar SMTP explícitamente con credenciales externas.
+# MAILERS utiliza OPTIONS en Django 6.1, no los ajustes EMAIL_HOST antiguos.
+modo_correo = os.environ.get('DJANGO_MAIL_MODE', 'console')
+if modo_correo not in {'console', 'smtp'}:
+    raise ImproperlyConfigured('DJANGO_MAIL_MODE debe ser console o smtp.')
+MAILERS = {'default': {'BACKEND': 'django.core.mail.backends.console.EmailBackend'}}
+DEFAULT_FROM_EMAIL = os.environ.get('DJANGO_FROM_EMAIL', 'SGR <no-reply@localhost>')
+if modo_correo == 'smtp':
+    usuario_smtp = os.environ.get('DJANGO_SMTP_USER', '').strip()
+    clave_smtp = os.environ.get('DJANGO_SMTP_PASSWORD', '')
+    if not usuario_smtp or not clave_smtp:
+        raise ImproperlyConfigured('Defina DJANGO_SMTP_USER y DJANGO_SMTP_PASSWORD para SMTP.')
+    DEFAULT_FROM_EMAIL = os.environ.get('DJANGO_FROM_EMAIL', usuario_smtp)
+    MAILERS = {'default': {
+        'BACKEND': 'django.core.mail.backends.smtp.EmailBackend',
+        'OPTIONS': {
+            'host': os.environ.get('DJANGO_SMTP_HOST', 'smtp.gmail.com'),
+            'port': int(os.environ.get('DJANGO_SMTP_PORT', '587')),
+            'username': usuario_smtp,
+            'password': clave_smtp,
+            'use_tls': True,
+            'timeout': 10,
+        },
+    }}
 
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-    },
-}
+PASSWORD_RESET_TIMEOUT = 3600

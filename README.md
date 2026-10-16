@@ -97,7 +97,7 @@ Los cuatro roles activos pueden abrir **Mi cuenta** desde la navegación compart
 - El servicio vuelve a comprobar la cuenta persistida activa, el hash de la sesión y la contraseña actual bajo protección de escritura. Conflictos y bloqueos se rechazan sin reintento ni cambios parciales.
 - `update_session_auth_hash` conserva y rota la sesión actual. La cookie anterior y las demás sesiones se rechazan en su próxima solicitud; no se cancelan solicitudes en curso.
 
-Para corregir datos del perfil, contactar a un Administrador. Esta pantalla no concede acceso al CRUD administrativo ni incorpora recuperación de contraseña por correo.
+Para corregir datos del perfil, contactar a un Administrador. Esta pantalla no concede acceso al CRUD administrativo. La recuperación sin sesión se ofrece por separado desde el acceso; véase [recuperación de contraseña y SMTP](docs/recuperacion-contrasena.md).
 
 ### Administración de usuarios
 
@@ -155,7 +155,7 @@ Estos accesos **solo existen en esa base local**, no en el repositorio. Sus iden
 - El manifiesto conserva `Django>=6.1,<6.2`. La documentación oficial 6.1 declara Python 3.12–3.14; recomienda la última revisión de cada serie. La reproducción exacta y disponibilidad del paquete deben comprobarse en cada entorno; no se afirma compatibilidad probada con otras revisiones.
 - Rutas conectadas: portada pública `/`, acceso `/login/`, inicio protegido `/cuentas/inicio/`, Mi cuenta y cambio de contraseña propios, salida POST `/cuentas/salir/` y las cuatro rutas de usuarios indicadas arriba.
 - Los demás menús son marcadores pendientes; no prueban módulos operativos. El administrador de Django no sustituye un CRUD de negocio.
-- SQLite se conserva exclusivamente como base local de desarrollo. No se define una base de producción. `MAILERS` conserva el backend de consola de Django 6.1; no envía correo real.
+- SQLite se conserva exclusivamente como base local de desarrollo. No se define una base de producción. `MAILERS` usa consola por defecto; el envío SMTP es optativo mediante variables de entorno. Véase [configuración y límites de recuperación](docs/recuperacion-contrasena.md).
 
 ## Límites de seguridad
 
