@@ -71,3 +71,84 @@ def corregir(request, pk):
     return render(
         request, "actividades/corregir_evidencia.html",
         {"form": form, "evidencia": evidencia})
+
+
+
+# ------------------------------------------------------------------- Delegado
+
+def _evidencias_de_mi_delegacion(request):
+    """Evidencias de los funcionarios de la delegación del usuario actual."""
+    return Evidencia.objects.filter(
+        actividad__funcionario__delegacion_id=request.user.delegacion_id
+    ).select_related("actividad__funcionario", "actividad__item")
+
+
+@exigir_roles(Rol.DELEGADO)
+def cola_validacion(request):
+    pendientes = (
+        _evidencias_de_mi_delegacion(request)
+        .filter(estado=Evidencia.Estado.PENDIENTE)
+        .order_by("subida_en")
+    )
+    return render(
+        request, "actividades/cola_validacion.html", {"evidencias": pendientes})
+
+
+@exigir_roles(Rol.DELEGADO)
+@require_http_methods(["GET", "POST"])
+def validar(request, pk):
+    # Una evidencia de otra delegación no existe para este delegado: 404.
+    evidencia = get_object_or_404(_evidencias_de_mi_delegacion(request), pk=pk)
+    contexto = {"evidencia": evidencia, "error": None}
+    estado = 200
+    if request.method == "POST":
+        accion = request.POST.get("accion")
+        try:
+            if accion == "aprobar":
+                evidencia.aprobar(request.user)
+            elif accion == "rechazar":
+                evidencia.rechazar(request.user, request.POST.get("observacion", ""))
+            else:
+                return HttpResponseBadRequest("Acción desconocida.")
+        except ValidationError as error:
+            contexto["error"] = " ".join(error.messages)
+            # Falta el motivo: se corrige en pantalla (200). Ya resuelta: conflicto (409).
+            estado = 200 if hasattr(error, "error_dict") else 409
+            evidencia.refresh_from_db()
+        else:
+            messages.success(request, "Decisión registrada.")
+            return redirect("actividades:cola_validacion")
+    return render(
+        request, "actividades/validar_evidencia.html", contexto, status=estado)
+
+
+@exigir_roles(Rol.DELEGADO)
+def historial_validaciones(request):
+    registros = (
+        Validacion.objects.filter(
+            evidencia__actividad__funcionario__delegacion_id=request.user.delegacion_id)
+        .select_related(
+            "evidencia__actividad__funcionario",
+            "evidencia__actividad__item",
+            "verificador")
+        .order_by("-fecha")
+    )
+    return render(
+        request, "actividades/historial_validaciones.html", {"registros": registros})
+
+
+# ------------------------------------------------------------- Foto protegida
+
+@exigir_roles(Rol.FUNCIONARIO, Rol.DELEGADO)
+def archivo_evidencia(request, pk):
+    """Entrega la foto solo a su dueño o al delegado de la misma delegación."""
+    evidencia = get_object_or_404(
+        Evidencia.objects.select_related("actividad__funcionario"), pk=pk)
+    actividad = evidencia.actividad
+    if request.user.rol == Rol.FUNCIONARIO:
+        permitido = actividad.funcionario_id == request.user.pk
+    else:
+        permitido = actividad.funcionario.delegacion_id == request.user.delegacion_id
+    if not permitido:
+        raise Http404
+    return FileResponse(evidencia.archivo.open("rb"))
