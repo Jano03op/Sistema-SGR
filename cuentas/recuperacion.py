@@ -31,7 +31,11 @@ class FormularioRecuperacion(PasswordResetForm):
 class IdiomaRecuperacion:
     def dispatch(self, request, *args, **kwargs):
         with translation.override("es"):
-            return super().dispatch(request, *args, **kwargs)
+            respuesta = super().dispatch(request, *args, **kwargs)
+            # TemplateResponse difiere las traducciones lazy hasta renderizar.
+            if hasattr(respuesta, "render"):
+                respuesta.render()
+            return respuesta
 
 
 class SolicitarRecuperacion(IdiomaRecuperacion, PasswordResetView):

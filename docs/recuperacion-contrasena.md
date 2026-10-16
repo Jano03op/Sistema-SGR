@@ -2,6 +2,12 @@
 
 Desde `/login/`, elegir **¿Olvidaste tu contraseña?**, ingresar el correo y seguir el enlace recibido. Permite recuperar el acceso sin una sesión iniciada; no reemplaza el cambio de contraseña de Mi cuenta.
 
+## Estado del cierre local
+
+El módulo Cuentas está listo para uso local en su alcance implementado: login/logout, CRUD autorizado de usuarios, perfil y contraseña propios y recuperación con backend de consola o SMTP configurable. Se verificaron 38 pruebas focales de recuperación, Mi cuenta y configuración, además de `check` y migraciones en modo comprobación, sin aplicar cambios a bases locales. Véase el [plan de pruebas](plan-pruebas.md) para comandos y límites. No se afirma merge, despliegue ni revisión de seguridad del candidato actual.
+
+El usuario reportó: «funciona, pero en la pantalla de cambiar contraseña salen en ingles los requisitos de la clave». Es un reporte manual, no evidencia independiente de navegador ni de entrega SMTP autenticada. La corrección renderiza el formulario de recuperación dentro del contexto español y su regresión verifica requisitos, etiquetas y errores sin filtrar el idioma a otras solicitudes.
+
 ## Integración del envío
 
 Se reutiliza `PasswordResetView` de Django: recibe el correo, busca una cuenta activa con contraseña usable, genera el token y envía el enlace mediante el backend configurado. Gmail transporta el mensaje; Django valida el enlace y actualiza la contraseña.
@@ -37,6 +43,10 @@ Reiniciar Django después de cambiar variables. No se cargan archivos `.env` aut
 - Se aplican CSRF y validadores de contraseña de Django. Los fallos de envío se registran en el servidor sin revelar la existencia de la cuenta en la respuesta; la pantalla de confirmación no garantiza entrega.
 - En producción se necesita HTTPS, `DEBUG=False`, hosts estrictos y configuración segura del proxy. El enlace usa el host validado y el protocolo de la solicitud. No configurar confianza en cabeceras de proxy sin controlar quién las envía.
 - Pendiente antes de producción: limitar solicitudes y abuso, evaluar enumeración temporal y verificar la entrega real. La consola imprime enlaces sensibles: solo usarla en desarrollo controlado.
+
+## Pendientes de producción (fuera del cierre local)
+
+No bloquean este cierre local, pero sí requieren validación antes de publicar: entrega SMTP real con configuración privada, recorrido en navegador y accesibilidad, HTTPS y configuración segura del servidor, controles de abuso y evaluación de enumeración temporal. MySQL y concurrencia productiva tampoco están acreditados. No se añaden aquí políticas de sesión, límites de intentos ni infraestructura AWS.
 
 ## Despliegue acordado como propuesta
 

@@ -7,7 +7,7 @@ from django.contrib.auth import SESSION_KEY
 from django.core import mail
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 
 from cuentas.models import Usuario
 from cuentas.validadores import Rol
@@ -84,6 +84,41 @@ class RecuperacionTests(TestCase):
         self.assertEqual(otra.get(reverse("cuentas:mi_cuenta")).status_code, 302)
         self.assertFalse(Client().get(enlace).context["validlink"])
         self.assertTrue(self.client.login(email=self.usuario.email, password=self.nueva))
+
+    def test_formulario_y_errores_en_espanol_sin_filtrar_idioma(self):
+        with translation.override("en"):
+            destino = self.client.get(self.enlace()).url
+            antes = Usuario.objects.values().get(pk=self.usuario.pk)
+            casos = [
+                (None, []),
+                ("123", ["La contraseña es demasiado corta. Debe contener por lo menos 8 caracteres.",
+                         "Esta contraseña es demasiado común.",
+                         "Esta contraseña es completamente numérica."]),
+                (self.nueva, ["Los dos campos de contraseña no coinciden."]),
+            ]
+            for primera, errores in casos:
+                with self.subTest(primera=primera):
+                    if primera is None:
+                        respuesta = self.client.get(destino)
+                    else:
+                        respuesta = self.client.post(destino, {
+                            "new_password1": primera,
+                            "new_password2": "distinta" if primera == self.nueva else primera,
+                        })
+                    self.assertEqual(translation.get_language(), "en")
+                    self.assertEqual(Usuario.objects.values().get(pk=self.usuario.pk), antes)
+                    for texto in [
+                        "Su contraseña no puede asemejarse tanto a su otra información personal.",
+                        "Su contraseña debe contener al menos 8 caracteres.",
+                        "Su contraseña no puede ser una clave utilizada comúnmente.",
+                        "Su contraseña no puede ser completamente numérica.",
+                        "Contraseña nueva", "Contraseña nueva (confirmación)",
+                        "Para verificar, introduzca la misma contraseña anterior.",
+                        *errores,
+                    ]:
+                        self.assertContains(respuesta, texto)
+                    self.assertNotContains(respuesta, "Your password")
+                    self.assertNotContains(respuesta, "New password")
 
     def test_claves_invalidas_no_mutan(self):
         destino = self.client.get(self.enlace()).url

@@ -1,6 +1,6 @@
 # Plan de pruebas y evidencia
 
-Ejecutar las pruebas en SQLite efímero y distinguir resultados observados de comprobaciones pendientes. Este plan orienta la selección; las [fichas académicas](fichas-pruebas-cuentas.md) conservan su formato docente y evidencia individual.
+Cuentas está listo para uso local dentro del alcance implementado: acceso/salida, CRUD autorizado de usuarios, perfil y contraseña propios, y recuperación con correo configurable. Esto no acredita preparación productiva. Ejecutar las pruebas en SQLite efímero y distinguir resultados observados de comprobaciones pendientes. Este plan orienta la selección; las [fichas académicas](fichas-pruebas-cuentas.md) conservan su formato docente y evidencia individual.
 
 ## Ejecutar desde la raíz
 
@@ -44,21 +44,24 @@ Las etiquetas siguientes permiten localizar las reglas sin mantener aquí otra c
 | `cuentas.tests.test_mi_cuenta` | Perfil propio sin escrituras ni autoridad por identificadores enviados; contraseña, campos forjados, CSRF, sesiones, actor persistido, rollback y traducción española con restauración por solicitud, incluso con excepciones y solapamiento. |
 | `cuentas.tests.test_mensajes_login` | Correo obligatorio y válido, límite 254/255, caracteres nulos, mensajes españoles, asociaciones accesibles, error genérico, continuidad de correo/`next` y contraseña exacta. |
 | `cuentas.tests.test_recuperacion` | Recuperación, tokens, contraseña y sesiones; consultar el comportamiento y límites en [recuperación/SMTP](recuperacion-contrasena.md). |
-| `cuentas.tests.test_config_base` | Selección aislada de base y contrato del predeterminado; incluye trabajo fuente pendiente de integrar. |
+| `cuentas.tests.test_config_base` | Selección aislada de base y contrato del predeterminado `db_equipo_demo.sqlite3`, con precedencia del entorno y protección de la base anterior. |
 | `cuentas.tests.test_config_correo` | Backend de consola por defecto, SMTP configurable y rechazo de configuración incompleta, sin conexiones externas. |
 
 Los detalles originales de USR-U, USR-D, USR-A y USR-P, y la cronología completa, permanecen en el [snapshot histórico del plan](archivo/eva2/docs/plan-pruebas.md). No usar sus instrucciones antiguas como configuración actual.
 
 ## Resultados observados y límites
 
-- Última ejecución registrada: **248 pruebas, OK**, después de la localización de mensajes. Es evidencia previa; no se repitió la suite para esta reorganización documental.
-- Hay cambios fuente sin integrar, incluidos el predeterminado de base y traducciones. Esta reorganización no los modifica ni acredita una nueva regresión sobre ellos.
+- Suite completa del cierre local: **248 pruebas, OK**, en 25,201 s, con `DJANGO_DB_NAME=:memory:` y `DJANGO_DEBUG=1`, mediante `.venv/Scripts/python.exe manage.py test --verbosity 1` (salida 0). El ejecutor creó y destruyó la base efímera; no modificó datos locales.
+- Verificación focal del cierre local: **38 pruebas, OK**, con `DJANGO_DB_NAME=:memory:` y `DJANGO_DEBUG=1`, mediante `.venv/Scripts/python.exe manage.py test cuentas.tests.test_recuperacion cuentas.tests.test_mi_cuenta cuentas.tests.test_config_base cuentas.tests.test_config_correo --verbosity 1` (salida 0). Con el mismo entorno, `manage.py check` no encontró problemas y `manage.py makemigrations --check --dry-run` no detectó cambios (ambos salida 0).
+- Las correcciones verificadas son el predeterminado de base local y el renderizado de traducciones españolas en recuperación. No se afirma merge, despliegue ni revisión de seguridad del candidato actual.
 - Las dos fichas conservan su propia referencia de código, comando y resultado observado de dos métodos; no se completan a partir de la cifra global.
 - Reglas puras usan `SimpleTestCase`; ORM, restricciones y HTTP usan SQLite efímero y el cliente Django. Los subcasos no son métodos adicionales. No se declara porcentaje de cobertura.
 - MD5 está limitado a clases de prueba mediante `override_settings`; no acredita resistencia criptográfica ni cambia el hasher de la aplicación.
 - La carrera administrativa usa dos conexiones SQLite reales con tiempos acotados; no demuestra multiproceso, bloqueos de fila de MySQL ni todas las intercalaciones. Fallos inyectados y rollback no sustituyen concurrencia real.
 
 ## Pendientes y evidencia manual
+
+Reporte manual del usuario: «funciona, pero en la pantalla de cambiar contraseña salen en ingles los requisitos de la clave». Motivó la corrección de idioma; no constituye prueba independiente de navegador ni de entrega SMTP autenticada. La regresión automatizada comprueba requisitos, etiquetas y errores españoles, restauración del idioma y ausencia de cambios de cuenta ante entradas inválidas.
 
 | Pendiente | Qué falta acreditar |
 |---|---|
@@ -76,4 +79,4 @@ No hay aprobación productiva ni revisión de seguridad acreditada por estos res
 
 Registrar en la tarea o entrega del equipo el comando exacto, selección, entorno sin secretos, fecha real, resumen observado, código de salida y pendientes. Distinguir «esperado», «ejecutado», «planificado» y «bloqueado»; no anticipar resultados ni copiar cronologías al plan activo.
 
-Para la entrega docente, completar responsable y fecha reales en las [fichas existentes](fichas-pruebas-cuentas.md), sin atribuirles navegador, CSRF u otras garantías que no verifican. No publicar contraseñas, enlaces de recuperación, bases ni capturas con datos sensibles. Esta reorganización documental no ejecutó pruebas funcionales, migraciones ni servidor.
+Para la entrega docente, completar responsable y fecha reales en las [fichas existentes](fichas-pruebas-cuentas.md), sin atribuirles navegador, CSRF u otras garantías que no verifican. No publicar contraseñas, enlaces de recuperación, bases ni capturas con datos sensibles. El cierre local ejecutó las comprobaciones aisladas indicadas arriba; no aplicó migraciones sobre datos locales ni inició servidor.
