@@ -6,16 +6,17 @@
   <div class="card">
     <form method="post" enctype="multipart/form-data">
       {% csrf_token %}
+      {{ form.non_field_errors }}
       <div class="form">
-        <label>Fecha<input type="date"></label>
-        <label>Ítem<select><option value="">Seleccionar</option></select></label>
-        <label>Actividad<textarea rows="3"></textarea></label>
-        <label>Contacto<input></label>
-        <label>Foto de evidencia<input type="file" accept="image/*"></label>
+        {% for campo in form %}
+        <label>{{ campo.label }}{{ campo }}
+          {% for e in campo.errors %}<span class="note">{{ e }}</span>{% endfor %}
+        </label>
+        {% endfor %}
       </div>
       <div class="acts" style="margin-top:14px">
         <button class="btn" type="submit">Guardar</button>
-        <a class="btn sec" href="#">Cancelar</a>
+        <a class="btn sec" href="{% url 'actividades:mis_actividades' %}">Cancelar</a>
       </div>
     </form>
   </div>

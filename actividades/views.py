@@ -99,27 +99,33 @@ def cola_validacion(request):
 def validar(request, pk):
     # Una evidencia de otra delegación no existe para este delegado: 404.
     evidencia = get_object_or_404(_evidencias_de_mi_delegacion(request), pk=pk)
+    plantilla = "actividades/validar_evidencia.html"
     contexto = {"evidencia": evidencia, "error": None}
-    estado = 200
-    if request.method == "POST":
-        accion = request.POST.get("accion")
-        try:
-            if accion == "aprobar":
-                evidencia.aprobar(request.user)
-            elif accion == "rechazar":
-                evidencia.rechazar(request.user, request.POST.get("observacion", ""))
-            else:
-                return HttpResponseBadRequest("Acción desconocida.")
-        except ValidationError as error:
-            contexto["error"] = " ".join(error.messages)
-            # Falta el motivo: se corrige en pantalla (200). Ya resuelta: conflicto (409).
-            estado = 200 if hasattr(error, "error_dict") else 409
-            evidencia.refresh_from_db()
+
+    if request.method == "GET":
+        return render(request, plantilla, contexto)
+
+    accion = request.POST.get("accion")
+    observacion = request.POST.get("observacion", "")
+    if accion not in ("aprobar", "rechazar"):
+        return HttpResponseBadRequest("Acción desconocida.")
+    if accion == "rechazar" and not observacion.strip():
+        contexto["error"] = "El rechazo exige un motivo."
+        return render(request, plantilla, contexto)  # se corrige en pantalla (200)
+
+    try:
+        if accion == "aprobar":
+            evidencia.aprobar(request.user)
         else:
-            messages.success(request, "Decisión registrada.")
-            return redirect("actividades:cola_validacion")
-    return render(
-        request, "actividades/validar_evidencia.html", contexto, status=estado)
+            evidencia.rechazar(request.user, observacion)
+    except ValidationError as error:
+        # Por ejemplo, la evidencia ya fue resuelta: conflicto (409).
+        evidencia.refresh_from_db()
+        contexto["error"] = " ".join(error.messages)
+        return render(request, plantilla, contexto, status=409)
+
+    messages.success(request, "Decisión registrada.")
+    return redirect("actividades:cola_validacion")
 
 
 @exigir_roles(Rol.DELEGADO)
@@ -131,7 +137,7 @@ def historial_validaciones(request):
             "evidencia__actividad__funcionario",
             "evidencia__actividad__item",
             "verificador")
-        .order_by("-fecha")
+        .order_by("-registrada_en")
     )
     return render(
         request, "actividades/historial_validaciones.html", {"registros": registros})
