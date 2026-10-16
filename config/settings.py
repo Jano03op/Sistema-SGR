@@ -143,6 +143,8 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 
+MEDIA_ROOT = BASE_DIR / 'media'
+
 
 # Correo de desarrollo por consola; configuración vigente en Django 6.1.
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
