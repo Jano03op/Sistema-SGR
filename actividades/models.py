@@ -155,6 +155,7 @@ class Evidencia(models.Model):
         self._verificar_delegado(usuario)
         if not Evidencia.objects.filter(pk=self.pk, estado=self.Estado.PENDIENTE).exists():
             raise ValidationError("Esta evidencia ya fue resuelta.")
+        self._verificar_periodo_abierto()
         if estado == self.Estado.RECHAZADA and not (observacion or "").strip():
             raise ValidationError("El motivo del rechazo es obligatorio.")
 
@@ -177,6 +178,13 @@ class Evidencia(models.Model):
 
         for campo, valor in cambios.items():
             setattr(self, campo, valor)
+
+    def _verificar_periodo_abierto(self):
+        """Un período cerrado no admite nuevas decisiones (RN-013, CA-10)."""
+        fecha = self.actividad.fecha
+        if not Periodo.objects.filter(
+                abierto=True, fecha_inicio__lte=fecha, fecha_fin__gte=fecha).exists():
+            raise ValidationError("El período de esta actividad está cerrado.")
 
     def aprobar(self, usuario):
         self._resolver(usuario, self.Estado.APROBADA, "")

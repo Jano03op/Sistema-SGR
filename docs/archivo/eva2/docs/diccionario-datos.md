@@ -122,3 +122,76 @@ El servicio lee nuevamente el actor persistido antes de mutar. Protege la baja p
 Eliminar invalida la identidad en la siguiente petición autenticada. Desactivar y reactivar incrementa la versión con las reglas T2. Cambiar la contraseña propia mantiene la sesión actual mediante `update_session_auth_hash`, que rota la clave de sesión; cookies previas y otras sesiones pierden acceso.
 
 No se agregan modelos ni migraciones en T3. La protección no cubre SQL directo ni mutaciones ajenas a estos servicios. La carrera observada en memoria usa conexiones SQLite concurrentes de un proceso; no demuestra concurrencia multiproceso ni una garantía universal para otros motores.
+
+
+## Actividades, evidencias y validaciones (app `actividades`)
+
+Implementado en la rama `feature/Actividades`. Depende de `indicadores.Item` e `indicadores.Periodo`, que aún no están integrados a `main`. Las tablas son `actividades_actividad`, `actividades_evidencia` y `actividades_validacion`.
+
+| Entidad | Datos | Estado y regla |
+|---|---|---|
+| Actividad | Identificador, funcionario, ítem, fecha, descripción, acción, contacto, teléfono, ingresa a agenda, código, creada en | Implementado: la registra solo un Funcionario; el ítem debe estar activo y ser de su cargo y su delegación; la fecha debe caer en un período abierto |
+| Evidencia | Identificador, actividad, archivo, estado, observación, validador, validada en, subida en | Implementado: una por actividad; estados pendiente, aprobada o rechazada; solo una aprobada aporta al avance |
+| Validacion | Identificador, evidencia, verificador, resultado, observación, registrada en | Implementado: historial solo de agregado; no se edita ni se elimina |
+
+### Actividad
+
+| Campo | Tipo | Obligatorio | Regla |
+|---|---|---|---|
+| `funcionario` | FK a Usuario | Sí | Debe tener rol Funcionario. `PROTECT` |
+| `item` | FK a `indicadores.Item` | Sí | Activo y del mismo cargo y delegación del funcionario. `PROTECT` |
+| `fecha` | Fecha | Sí | Debe estar dentro de un período abierto |
+| `descripcion` | Texto | Sí | No puede quedar vacía ni solo con espacios |
+| `accion` | Texto | No | Acción ejecutada |
+| `contacto` | Texto, 150 | No | Nombre o referencia del contacto (dato ficticio en pruebas) |
+| `telefono` | Texto, 20 | No | `+` opcional y de 8 a 15 dígitos o espacios |
+| `ingresa_agenda` | Booleano | No (falso) | Marca de ingreso a la agenda colectiva; hoy no genera compromiso |
+| `codigo` | Texto, 20 | Automático | `ACT-AAAA-NNNNNN` (año de la fecha e identificador con ceros). Único e inmutable; no editable |
+| `creada_en` | Fecha y hora | Automático | Se fija al crear |
+
+### Evidencia
+
+| Campo | Tipo | Obligatorio | Regla |
+|---|---|---|---|
+| `actividad` | Uno a uno con Actividad | Sí | Una evidencia por actividad. `PROTECT` |
+| `archivo` | Imagen | Sí | JPG, PNG o WEBP, máximo 5 MB. Se guarda bajo `MEDIA_ROOT/evidencias/` y no tiene dirección pública |
+| `estado` | Texto, 10 | Sí (pendiente) | `pendiente`, `aprobada` o `rechazada` |
+| `observacion` | Texto | No | Motivo del rechazo; obligatorio al rechazar |
+| `validador` | FK a Usuario | No | Vacío hasta que se resuelve. `PROTECT` |
+| `validada_en` | Fecha y hora | No | Se fija al aprobar o rechazar |
+| `subida_en` | Fecha y hora | Automático | Se fija al crear |
+
+### Validacion
+
+| Campo | Tipo | Obligatorio | Regla |
+|---|---|---|---|
+| `evidencia` | FK a Evidencia | Sí | `PROTECT` |
+| `verificador` | FK a Usuario | Sí | Delegado que decidió. `PROTECT` |
+| `resultado` | Texto, 10 | Sí | `aprobada` o `rechazada`. La base no restringe el conjunto: lo garantiza el código |
+| `observacion` | Texto | No | Motivo, vacío al aprobar |
+| `registrada_en` | Fecha y hora | Automático | Se fija al crear |
+
+### Relaciones
+
+- `Actividad -> Usuario`: un Funcionario puede tener muchas actividades.
+- `Actividad -> Item`: un ítem puede tener muchas actividades.
+- `Evidencia -> Actividad`: relación uno a uno.
+- `Validacion -> Evidencia`: una evidencia puede acumular varias decisiones; una rechazada que se corrige conserva el rechazo en el historial.
+- `Validacion -> Usuario` y `Evidencia -> Usuario` (validador): el Delegado que decidió.
+- Todas las claves foráneas usan `PROTECT`: no se puede eliminar un usuario, ítem, actividad o evidencia con registros dependientes. Para dar de baja a un usuario con actividades se desactiva su cuenta.
+
+### Reglas de validación y acceso
+
+- Solo valida el Delegado activo de la misma delegación que el funcionario; su rol y estado se releen desde la base en cada decisión.
+- Rechazar exige motivo. Una evidencia ya resuelta no se vuelve a aprobar ni rechazar.
+- Una evidencia rechazada puede corregirla su dueño reenviando la foto; vuelve a pendiente.
+- Solo las actividades con evidencia aprobada cuentan para el avance: `Actividad.aprobadas_de(funcionario, item, periodo)`.
+- La foto la entrega una vista con permiso (su dueño o el Delegado de la delegación). Fuera de ese alcance responde 404.
+
+### Decisiones pendientes de actividades
+
+- Formato oficial de teléfono y conservación de los datos de contacto.
+- Si Coordinador y Administrador deben ver las evidencias.
+- Retención y eliminación segura de fotos, y antivirus (RNF-017).
+- Atención social con hasta tres gestiones (RF-015) y vínculo con la agenda.
+- Auditoría general de cambios más allá del historial de validaciones.

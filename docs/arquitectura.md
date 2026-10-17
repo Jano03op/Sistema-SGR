@@ -61,6 +61,8 @@ El CRUD de catálogos/cargos queda autorizado solo para Administradores activos;
 
 Los menús de Funcionario enlazan `/actividades/nueva/` y `/actividades/mis/`; los de Delegado, `/actividades/validacion/` e `/actividades/historial/`. La decisión usa `/actividades/validacion/<pk>/`. Rechazar exige motivo y permite reenviar solo la foto mediante `/actividades/evidencia/<pk>/corregir/`; no edita los textos. Una decisión sobre estado pendiente agrega historial; las pruebas de instancias obsoletas no acreditan concurrencia real en MySQL.
 
+La búsqueda GET `/actividades/buscar/` consulta por código dentro del alcance del rol, sin ampliar permisos. Aprobar y rechazar exigen que la fecha de la actividad pertenezca actualmente a un período abierto (RN-013, CA-10); de lo contrario se rechaza la decisión sin modificar evidencia ni historial.
+
 `/actividades/evidencia/<pk>/archivo/` entrega la imagen únicamente al dueño o Delegado de su delegación. Otros roles no acceden; objetos fuera de alcance producen 404. No servir cargas directamente con `MEDIA_URL`. Pillow valida JPG/PNG/WEBP de hasta 5 MB. El indicador `ingresa_agenda` no implementa Agenda; cumplimiento, puntuación y semáforo permanecen pendientes.
 
 ## Fronteras de seguridad vigentes
