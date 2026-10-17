@@ -1,5 +1,7 @@
 """Vistas de Actividades: acceso por rol, alcance por delegación y flujo completo."""
 
+from unittest.mock import patch
+
 from django.test import Client
 from django.urls import reverse
 
@@ -156,6 +158,26 @@ class MisActividades(BaseVistas):
         self.assertContains(respuesta, url("archivo_evidencia", evidencia.pk))
 
 class Corregir(BaseVistas):
+    def test_correccion_que_pierde_la_carrera_responde_conflicto(self):
+        evidencia = self.rechazada()
+        self.entrar(self.funcionario)
+        corregir = Evidencia.corregir
+
+        def competir(instancia, usuario, archivo):
+            corregir(evidencia, usuario, imagen_png("ganadora.png"))
+            evidencia.aprobar(self.delegado)
+            return corregir(instancia, usuario, archivo)
+
+        with patch.object(Evidencia, "corregir", competir):
+            respuesta = self.client.post(
+                url("corregir", evidencia.pk), {"foto": imagen_png("tardia.png")})
+        self.assertContains(
+            respuesta, "Solo se puede corregir una evidencia rechazada.", status_code=409)
+        evidencia.refresh_from_db()
+        self.assertEqual(evidencia.estado, Evidencia.Estado.APROBADA)
+        self.assertTrue(evidencia.archivo.name.endswith("_ganadora.png"))
+        self.assertEqual(evidencia.validaciones.count(), 2)
+
     def test_el_dueno_reenvia_una_evidencia_rechazada(self):
         evidencia = self.rechazada()
         self.entrar(self.funcionario)

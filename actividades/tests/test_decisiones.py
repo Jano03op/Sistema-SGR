@@ -1,5 +1,8 @@
 """Regresiones de identidad, fecha y decisiones sobre instancias desactualizadas."""
 
+from pathlib import Path
+
+from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.utils import timezone
 
@@ -7,7 +10,7 @@ from actividades.models import Evidencia
 from cuentas.models import Usuario
 from cuentas.validadores import Rol
 
-from .base import BaseActividades
+from .base import BaseActividades, imagen_png
 
 
 class DecisionesDeEvidencia(BaseActividades):
@@ -62,6 +65,56 @@ class DecisionesDeEvidencia(BaseActividades):
         self.assertEqual(registro.resultado, Evidencia.Estado.RECHAZADA)
         self.assertEqual(registro.observacion, "Foto borrosa")
         self.assertEqual(registro.verificador_id, self.delegado.pk)
+
+    def test_correccion_desactualizada_no_reemplaza_pendiente_ni_aprobada(self):
+        for aprobar in (False, True):
+            with self.subTest(aprobar=aprobar):
+                evidencia = self.crear_evidencia()
+                evidencia.rechazar(self.delegado, "Foto borrosa")
+                vieja = Evidencia.objects.get(pk=evidencia.pk)
+                evidencia.corregir(self.funcionario, imagen_png("primera.png"))
+                if aprobar:
+                    evidencia.aprobar(self.delegado)
+                anterior = self.estado_completo(evidencia)
+                with self.assertRaisesMessage(
+                    ValidationError, "Solo se puede corregir una evidencia rechazada."
+                ):
+                    vieja.corregir(self.funcionario, imagen_png("obsoleta.png"))
+                self.assertEqual(self.estado_completo(evidencia), anterior)
+
+    def test_correccion_preserva_validacion_y_propiedad(self):
+        evidencia = self.crear_evidencia()
+        evidencia.rechazar(self.delegado, "Foto borrosa")
+        anterior = self.estado_completo(evidencia)
+        with self.assertRaises(PermissionDenied):
+            evidencia.corregir(self.delegado, imagen_png("ajena.png"))
+        self.assertEqual(self.estado_completo(evidencia), anterior)
+        with self.assertRaises(ValidationError):
+            evidencia.corregir(self.funcionario, imagen_png("invalida.gif"))
+        self.assertEqual(self.estado_completo(evidencia), anterior)
+        evidencia.refresh_from_db()
+        evidencia.corregir(self.funcionario, imagen_png("valida.png"))
+        evidencia.refresh_from_db()
+        self.assertEqual(evidencia.estado, Evidencia.Estado.PENDIENTE)
+        self.assertEqual(evidencia.observacion, "")
+        self.assertIsNone(evidencia.validador_id)
+        self.assertIsNone(evidencia.validada_en)
+        self.assertEqual(list(evidencia.validaciones.values()), anterior[1])
+        self.assertTrue(evidencia.archivo.name.endswith("_valida.png"))
+        with evidencia.archivo.open("rb") as archivo:
+            self.assertEqual(archivo.read(), imagen_png().read())
+
+    def estado_completo(self, evidencia):
+        evidencia.refresh_from_db()
+        archivos = {
+            str(ruta.relative_to(settings.MEDIA_ROOT)): ruta.read_bytes()
+            for ruta in Path(settings.MEDIA_ROOT).rglob("*") if ruta.is_file()
+        }
+        return (
+            {campo.attname: getattr(evidencia, campo.attname)
+             for campo in evidencia._meta.concrete_fields},
+            list(evidencia.validaciones.values()), archivos,
+        )
 
     def decidir(self, evidencia, accion, usuario=None):
         usuario = usuario or self.delegado

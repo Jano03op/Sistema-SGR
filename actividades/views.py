@@ -63,7 +63,14 @@ def corregir(request, pk):
     if request.method == "POST":
         form = FormularioCorregir(request.POST, request.FILES)
         if form.is_valid():
-            evidencia.corregir(request.user, form.cleaned_data["foto"])
+            try:
+                evidencia.corregir(request.user, form.cleaned_data["foto"])
+            except ValidationError as error:
+                evidencia.refresh_from_db()
+                form.add_error(None, " ".join(error.messages))
+                return render(
+                    request, "actividades/corregir_evidencia.html",
+                    {"form": form, "evidencia": evidencia}, status=409)
             messages.success(request, "Evidencia reenviada para revisión.")
             return redirect("actividades:mis_actividades")
     else:

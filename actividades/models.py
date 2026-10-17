@@ -196,7 +196,16 @@ class Evidencia(models.Model):
         self.validada_en = None
         self.observacion = ""
         self.full_clean()
-        self.save(update_fields=["archivo", "estado", "validador_id", "validada_en", "observacion"])
+        with transaction.atomic():
+            # Reclamar el estado persistido antes de escribir la foto, también en SQLite.
+            actualizadas = Evidencia.objects.filter(
+                pk=self.pk, estado=self.Estado.RECHAZADA,
+            ).update(estado=self.Estado.PENDIENTE)
+            if not actualizadas:
+                raise ValidationError("Solo se puede corregir una evidencia rechazada.")
+            self.save(update_fields=[
+                "archivo", "estado", "validador_id", "validada_en", "observacion",
+            ])
 
 
 class Validacion(models.Model):
