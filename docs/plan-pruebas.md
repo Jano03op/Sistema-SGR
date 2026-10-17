@@ -61,7 +61,9 @@ Los detalles originales de USR-U, USR-D, USR-A y USR-P, y la cronología complet
 - RED: `DJANGO_DB_NAME=:memory: DJANGO_DEBUG=1 .venv/Scripts/python.exe manage.py test actividades.tests.test_navegacion --verbosity 1`: 4 pruebas, 2 errores `KeyError` por «Buscar por código» ausente, salida 1; Mi cuenta/salida conservadas.
 - GREEN: mismo comando, 4 pruebas OK (2,277 s), salida 0; ambos enlaces se siguen y responden 200.
 - `DJANGO_DB_NAME=:memory: DJANGO_DEBUG=1 .venv/Scripts/python.exe manage.py test actividades.tests.test_busqueda actividades.tests.test_periodo_cerrado actividades.tests.test_decisiones actividades.tests.test_navegacion --verbosity 1`: 24 pruebas OK (10,953 s), salida 0. La ampliación del caso de período fija comportamiento integrado, sin RED artificial.
-- Base de pruebas en memoria creada y destruida; fixtures ordinarias aisladas. La aprobación local anterior es histórica y corresponde solo a `03a42ba`. Suite global, diferencial y aprobación nativa actuales pendientes a cargo del integrador. Prueba de navegador aún no disponible; no se acredita visual, MySQL ni producción.
+- Suite global del incremento: `DJANGO_DB_NAME=:memory: DJANGO_DEBUG=1 .venv/Scripts/python.exe manage.py test --verbosity 1` → **363 pruebas OK**, 94,984 s, salida 0; base efímera creada y destruida. Verificación independiente: 33 pruebas focales y 3 pruebas adicionales en estado aislado pasan; `check` y `makemigrations --check --dry-run` sin incidencias.
+- Diferencial contra `03a42ba`: salida, stdout y stderr idénticos para decisiones/corrección de período abierto, rechazo de instancia obsoleta y seis respuestas HTTP previas con parámetro `codigo`; se normalizan únicamente CSRF y el enlace nuevo de búsqueda. La base original conserva su SHA256; no se aplicaron migraciones ni cambios de usuarios sobre ella. Se retiró un archivo de prueba no rastreado creado accidentalmente por el verificador; árbol e índice quedaron limpios y la comprobación parental de búsqueda pasó 10 pruebas.
+- La aprobación nativa anterior es histórica y corresponde solo a `03a42ba`. La evaluación del incremento indicó `reviewDue=false`; no se inició ni se atribuye aprobación nativa actual. El candidato permanece en `integration/actividades-avance-remoto`, sin publicar ni incorporar en `main`. Recorrido visual bloqueado por falta de navegador automatizable: requiere prueba humana o habilitar esa capacidad. No se acredita navegador, MySQL ni producción.
 
 ### Integración de Actividades (2026-10-17, histórica)
 
@@ -98,7 +100,7 @@ Reporte manual del usuario: «funciona, pero en la pantalla de cambiar contrase�
 | Pendiente | Qué falta acreditar |
 |---|---|
 | USR-D04 | Caso SQL negativo de FK; la validación ORM no lo sustituye. |
-| USR-P01 y operaciones de otros módulos | Actividades tiene pruebas HTTP de aislamiento y permisos, verificación independiente en copia aislada y suite final de 345 pruebas aprobada para integración local. No extrapolar a Agenda ni otros módulos; USR-P03–P04 solo están cubiertos para usuarios. |
+| USR-P01 y operaciones de otros módulos | Actividades tiene pruebas HTTP de aislamiento/permisos y verificación independiente; el incremento remoto pasó 363 pruebas y conserva pendiente el recorrido visual antes de decidir su publicación. No extrapolar a Agenda ni otros módulos; USR-P03–P04 solo están cubiertos para usuarios. |
 | Item, Periodo y Meta | Requeridos/pertenencia a cargo; orden y solapamiento de fechas acordado; objetivo positivo, pesos y suma 100 al completar. |
 | Transiciones e historial | Historial nuevo al cambiar asignaciones y efectos de negocio aún pendientes; no inferirlos de la revocación por estado. |
 | Política de acceso | Expiración, recordar sesión y límites de intentos no adoptados; no se prueban los antiguos valores de 30 min/8 h/5 por cuenta/50 por IP en 15 min. |
