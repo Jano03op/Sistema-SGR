@@ -34,6 +34,30 @@ Para mutar, reutilizar `cuentas.servicios`:
 
 Los servicios exigen actor autenticado, activo y Administrador persistido; no confiar en atributos antiguos o falsificados. No sustituirlos por `save`, gestores, formularios, `update` o SQL directo. Se perderían protecciones de último administrador, referencias y sesiones. Otras aplicaciones necesitan políticas propias, no heredan permiso del CRUD. Mi cuenta tiene un servicio separado para contraseña propia: no reutilizar el guarda exclusivo de Administrador ni ampliar sus campos.
 
+## Integración de Organización con Cuentas
+
+Se integró `origin/feature/organizacion_indicadores` en `feature/cierre-cuentas`. Los conflictos eran dos definiciones incompatibles de los mismos catálogos y de su migración inicial:
+
+- Se conserva `CatalogoIdentidad`: nombre normalizado, obligatorio, máximo 150 y sin unicidad. No se adoptan el límite de 100 ni `unique=True` de la rama entrante.
+- Se mantiene intacta `organizacion.0001_initial`. `0002_campos_mantenimiento` agrega `Delegacion.activa`, `Cargo.activo` (ambos verdaderos inicialmente) y `Cargo.descripcion` opcional. No se recrean tablas ni usuarios.
+- Se incorporan rutas, formularios y listados de Organización. Las diez vistas exigen sesión y rol Administrador activo, sin depender de `is_staff` o `is_superuser`. Anónimos van al login y otros roles reciben 403.
+- Activar/desactivar exige POST y CSRF; no elimina registros ni referencias de Cuentas. Desactivar un catálogo no desactiva sus usuarios ni cambia sus asignaciones.
+- Se incorporan modelos, migración inicial y admin técnico de Indicadores. No se implementan permisos ni rutas nuevas de negocio para Indicadores.
+
+### Aplicar y verificar
+
+Esta integración no ejecuta migraciones sobre la base local. Antes de actualizar una base existente, detené el servidor y respaldá la base elegida. Con el entorno virtual activo y `DJANGO_DB_NAME` apuntando explícitamente a esa base:
+
+```bash
+python manage.py migrate --plan
+python manage.py migrate
+python manage.py check
+python manage.py makemigrations --check --dry-run
+python manage.py test
+```
+
+Las pruebas usan una base efímera: comprueban permisos HTTP, formularios, cambios de estado sin borrado, nombres de 150 caracteres y duplicados, además de migrar registros históricos preservando sus identificadores y referencias de usuarios. No equivalen a pruebas de navegador, MySQL o producción. Los equipos que ya aplicaron la migración inicial alternativa de Organización deben reconciliar su esquema antes de migrar: compartir el nombre `0001_initial` no acredita compartir sus columnas o restricciones; no usar `--fake` como solución automática.
+
 ## Migraciones y autenticación
 
 Cada aplicación mantiene sus modelos y migraciones. No copiar tablas, reescribir migraciones compartidas ni editar las de otro propietario sin coordinación. Para nuevas referencias a Usuario revisar `migrations.swappable_dependency(settings.AUTH_USER_MODEL)` y la dependencia generada hacia Organización cuando haya catálogos.
@@ -53,8 +77,8 @@ Después, un Administrador puede crear cuentas ficticias propias por el CRUD, co
 ## Próximas integraciones
 
 - Cuentas: acordar políticas de autenticación y permisos nuevos, sin eludir servicios.
-- Organización: implementar CRUD y reglas de mantenimiento; no presumir nombres únicos.
-- Indicadores: acordar e implementar Item, Periodo, Meta y completar configuración.
+- Organización: CRUD y activación/desactivación integrados para Administradores activos; acordar antes de ampliar permisos. No presumir nombres únicos.
+- Indicadores: modelos y administración técnica integrados; acordar permisos, operaciones y cierre de configuración antes de conectar rutas de negocio.
 - Agenda/Actividades: definir alcance y permisos antes de implementar.
 
 Verificar siempre autorización en servidor para actor válido, anónimo y otro rol/delegación; un inicio protegido no acredita autorización por operación. Registrar bloqueos y pendientes sin inventar garantías. El [archivo](archivo/eva2/README-indice.md) conserva contratos extensos y evidencia anterior como contexto, no como instrucciones vigentes.

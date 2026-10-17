@@ -14,7 +14,7 @@ Navegador → URL → Vista → Modelo / servicios → Plantilla → HTML
 
 EVA 2 propone seis entidades, **pendientes de validación del profesor**: Delegacion y Cargo (Organización), Usuario (Cuentas), Item, Periodo y Meta (Indicadores). Actividades, compromisos, evidencias, transacciones, flujos de estados y tableros calculados se difieren a la evaluación siguiente. Sus carpetas y menús no acreditan implementación.
 
-Cuentas implementa identidad, acceso por correo, revocación, CRUD exclusivo de Administrador activo y Mi cuenta para los cuatro roles. La recuperación sin sesión y SMTP se describen en [su guía](recuperacion-contrasena.md). Organización tiene catálogos mínimos, no CRUD. Indicadores, Agenda y Actividades no tienen rutas de negocio conectadas.
+Cuentas implementa identidad, acceso por correo, revocación, CRUD exclusivo de Administrador activo y Mi cuenta para los cuatro roles. La recuperación sin sesión y SMTP se describen en [su guía](recuperacion-contrasena.md). Organización tiene CRUD de Delegacion/Cargo y activación/desactivación bajo `/organizacion/`, exclusivo de Administradores activos. Indicadores incorpora modelos y administración técnica, sin rutas de negocio; Agenda y Actividades siguen sin operaciones conectadas.
 
 Las rutas conectadas son `/`, `/login/`, `/cuentas/inicio/`, `/cuentas/salir/` (POST), `/cuentas/mi-cuenta/`, `/cuentas/mi-cuenta/contrasena/` (POST), `/cuentas/usuarios/`, `/cuentas/usuarios/nuevo/`, `/cuentas/usuarios/<pk>/editar/` y `/cuentas/usuarios/<pk>/eliminar/`. Recuperación publica solicitud, enviado, confirmación con uid/token y completado. `/admin/` es administración técnica de Django, no CRUD alternativo de negocio. Los demás tableros son maquetas sin datos ni acciones operativas.
 
@@ -22,14 +22,14 @@ Las rutas conectadas son `/`, `/login/`, `/cuentas/inicio/`, `/cuentas/salir/` (
 
 | Entidad | Contrato | Estado |
 |---|---|---|
-| Delegacion | Identificador y nombre obligatorio, máximo 150; nombres repetidos permitidos | Implementada |
-| Cargo | Identificador y nombre obligatorio, máximo 150; nombres repetidos permitidos; puesto laboral, no permiso | Implementada |
+| Delegacion | Identificador, nombre obligatorio de máximo 150; duplicados permitidos; activa por defecto | Implementada |
+| Cargo | Identificador, nombre obligatorio de máximo 150; duplicados permitidos; descripción opcional y activo por defecto; no concede permisos | Implementada |
 | Usuario | Correo, contraseña, nombres, apellidos, rol, delegación, cargo, estado activo y versión de sesión | Implementada |
-| Item | Identificador, nombre requerido y pertenencia a un Cargo | Propuesta |
-| Periodo | Identificador, nombre, inicio y fin; inicio no posterior a fin; solapamientos por acordar | Propuesta |
-| Meta | Identificador, Item, Periodo, objetivo > 0 y peso entre 0 y 100; par Item/Periodo único | Propuesta |
+| Item | Nombre, Cargo y Delegacion protegidos, activo | Modelo y admin técnico; sin CRUD de negocio |
+| Periodo | Nombre, inicio y fin; abierto | Modelo y admin técnico; sin CRUD de negocio |
+| MetaItem | Item y Periodo protegidos; objetivo y peso positivos | Modelo y admin técnico; sin CRUD de negocio |
 
-Meta configura un ítem por periodo, no es catálogo independiente ni lleva otra FK Cargo: se obtiene desde Item. Muchos ítems pueden corresponder a un cargo. La suma de pesos por cargo y periodo debe ser 100 **solo al completar la configuración**; un borrador parcial no es una configuración completa inválida. La operación y validación agregada están por diseñar.
+MetaItem configura un ítem por período; Cargo y Delegacion se obtienen desde Item. La rama integrada valida mediante `clean()` fechas no invertidas ni solapadas, un solo período abierto, peso de 1 a 100, ausencia de otra meta para el mismo ítem/período y suma de pesos no mayor de 100 por cargo/delegación/período. Estas reglas Python no son restricciones SQL ni se ejecutan automáticamente al usar `save()`; no se acredita seguridad concurrente. El cierre de configuración y sus permisos siguen pendientes.
 
 `cuentas.Usuario` es `AbstractUser` sin `username`; `email` es el identificador obligatorio, único, máximo 254, normalizado con `strip().lower()`. Django valida su sintaxis; no se agrega SMTPUTF8. Nombres y apellidos son obligatorios, hasta 150 cada uno, con recorte exterior y rechazo de blancos. La contraseña se valida con Django y se almacena como hash, conservando sus espacios.
 
@@ -48,7 +48,7 @@ Las tablas principales son `cuentas_usuario`, `organizacion_delegacion` y `organ
 
 Administrador y Coordinador tienen alcance global **solo para operaciones permitidas**; Delegado actúa en su delegación y Funcionario sobre lo asignado dentro de ella. Delegación vacía nunca concede autoridad. No hay jerarquía automática, roles editables o temporales; Cargo no concede permisos. “Asignar” no autoriza crear, editar o eliminar metas e ítems. `is_staff`, `is_superuser` y `create_superuser` son mecanismos técnicos, no roles de producto. Ocultar un menú no protege una ruta.
 
-Quedan por acordar permisos de catálogos/cargos, gestión de metas e ítems, periodos, auditoría, agregados e indicadores; si el delegado elegido debe tener previamente ese rol y si debe ser único por delegación; y los efectos e historial de cambios de rol, delegación o cargo. No inferir permisos de esas lagunas.
+El CRUD de catálogos/cargos queda autorizado solo para Administradores activos; Coordinador no recibe ese permiso en esta integración. Quedan por acordar gestión de metas e ítems, periodos, auditoría, agregados e indicadores; si el delegado elegido debe tener previamente ese rol y si debe ser único por delegación; y los efectos e historial de cambios de rol, delegación o cargo. No inferir permisos de esas lagunas.
 
 ## Fronteras de seguridad vigentes
 
