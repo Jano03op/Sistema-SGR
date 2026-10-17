@@ -11,7 +11,7 @@
   - `validar` (Delegado): aprobar o rechazar con motivo.
   - `historial_validaciones` (Delegado): decisiones de su delegación.
   - `archivo_evidencia` (dueño o Delegado de la delegación): entrega la foto solo a quien corresponde.
-- No incluye: edición de los datos de una actividad rechazada, agenda colectiva, enlaces del menú, cálculo de cumplimiento ni semáforo.
+- No incluye: edición de los datos de una actividad rechazada, agenda colectiva, cálculo de cumplimiento ni semáforo. El cierre conecta solo los cuatro enlaces operativos del menú.
 
 ## Contrato y aceptación
 
@@ -27,20 +27,21 @@
   - `config/urls.py`: incluir `actividades.urls`.
   - `config/settings.py`: definir `MEDIA_ROOT`.
   - `requirements.txt`: agregar `Pillow`.
-  - Menú (`templates/includes/nav_*.html`): conectar enlaces (paso final, opcional).
+  - Menús de Funcionario y Delegado: conectados registro/lista propia y validación/historial respectivamente. Agenda y demás destinos pendientes conservan `#`; Mi cuenta y salida POST permanecen intactos.
 
 ### Supuestos a confirmar
 
 1. "Pedir corrección" de la maqueta se reemplaza por Rechazar con motivo (ya acordado en la tarea 1).
-2. Coordinador y Administrador no ven fotos de evidencias (alcance no definido en `docs/roles-permisos.md`).
+2. Coordinador y Administrador no ven fotos de evidencias ni validan; no se amplían permisos por esta integración.
 3. Corregir reenvía solo la foto; no permite editar los textos de la actividad.
 
 ## Evidencia
 
-- Pruebas: `actividades/tests/test_vistas.py` (25 casos).
+- Pruebas HTTP: `actividades/tests/test_vistas.py`; navegación pública: `actividades/tests/test_navegacion.py` (4 métodos).
 - Comando y resultado RED: `python manage.py test actividades.tests.test_vistas` → fallan por rutas inexistentes.
-- Comando y resultado final, código de salida: (completar al terminar).
-- Bloqueos y pendientes: merge de `indicadores` a `main`.
+- Navegación (2026-10-17): `DJANGO_DB_NAME=:memory: DJANGO_DEBUG=1 PYTHONDONTWRITEBYTECODE=1 .venv/Scripts/python.exe manage.py test actividades.tests.test_navegacion --verbosity 1` → RED: 4 fallos de subcasos por destinos `#`, salida 1; GREEN: 4 pruebas OK, salida 0. Incluye preservación de Mi cuenta y salida POST/CSRF para ambos roles.
+- Suite integrada con el mismo entorno: `.venv/Scripts/python.exe manage.py test actividades --verbosity 1` → 74 pruebas OK, 56,121 s, salida 0. Ver límites en `docs/plan-pruebas.md`.
+- Indicadores ya está integrado desde `main` (`72842aa`); no bloquea la entrega. Pendientes: verificación independiente, migraciones/recorrido en copia aislada y revisión visual; no hay aprobación productiva ni prueba MySQL.
 
 ## Entrega
 

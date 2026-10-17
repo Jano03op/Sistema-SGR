@@ -12,7 +12,7 @@
   - Validadores de archivo (JPG/PNG/WEBP, máximo 5 MB) y de teléfono.
 - No incluye: vistas, URLs, plantillas, agenda, cálculo de cumplimiento ni semáforo (tareas siguientes). Tampoco edita nada de `cuentas`, `organizacion` ni `indicadores`.
 - Validación del profesor o acuerdo pendiente:
-  - `docs/roles-permisos.md` marca Actividades y Evidencias como diferidas más allá de EVA 2: confirmar alcance.
+  - El alcance posterior a EVA 2 incluye Actividades y Evidencias en esta entrega; Agenda y puntuación siguen excluidas. Ver contrato activo en `docs/arquitectura.md`.
   - El Delegado cumple también la función de verificador (acordado en el equipo; no existe rol Verificador).
 
 ## Contrato y aceptación
@@ -23,7 +23,7 @@
   - Sin rutas en esta tarea.
 - Dependencias de identidad y migraciones:
   - La migración de `actividades` depende de `cuentas` e `indicadores`.
-  - `indicadores` aún no está en `main`: se trajo temporalmente con `git cherry-pick 845e3cb`. Antes de abrir el PR, esperar el merge de esa rama o avisar al equipo.
+  - Indicadores ya está en `main`, integrado en la rama de Actividades por `72842aa`; se conservan sus restricciones de catálogos inactivos. El cherry-pick `845e3cb` es antecedente histórico, no un paso a repetir.
 - [x] Comportamiento verificable definido.
 - [x] Reglas y casos inválidos definidos.
 - [ ] Revisor de archivos compartidos identificado (la tarea siguiente necesitará `MEDIA_ROOT` y `urls.py` raíz).
@@ -43,8 +43,8 @@
 - Verificación de estas regresiones (2026-10-17): contra copia aislada de `9759907`, 3 pruebas con 7 fallos de subcasos (salida 1); con las correcciones locales, 3 pruebas pasan (salida 0). Esto prueba instancias obsoletas secuenciales; no equivale a una prueba de solicitudes concurrentes reales.
 - Pruebas de integración HTTP/DB previstas: `test_actividad.py` y `test_evidencia.py` (ORM, sin HTTP en esta tarea).
 - Comando y resultado RED: `python manage.py test actividades` → errores por modelos inexistentes.
-- Comando y resultado final, código de salida: (completar al terminar).
-- Bloqueos y pendientes: merge de `indicadores` a `main`.
+- Verificación integrada (2026-10-17): `DJANGO_DB_NAME=:memory: DJANGO_DEBUG=1 PYTHONDONTWRITEBYTECODE=1 .venv/Scripts/python.exe manage.py test actividades --verbosity 1` → 74 pruebas OK, 56,121 s, salida 0. SQLite efímero; no modifica la base del equipo.
+- Pendientes: verificación independiente y migraciones/recorrido sobre copia aislada; no se acredita navegador, MySQL ni concurrencia real.
 
 ## Entrega
 
@@ -52,5 +52,5 @@
   - Elimina `actividades/tests.py` (se reemplaza por el paquete `actividades/tests/`).
   - Modifica `actividades/models.py` y agrega `actividades/validadores.py` y `actividades/migrations/0001_initial.py`.
   - Requiere `Pillow` en `requirements.txt` (archivo compartido: avisar al equipo).
-- Documentación actualizada: agregar `Actividad`, `Evidencia` y `Validacion` a `docs/diccionario-datos.md`.
+- Documentación activa: `docs/arquitectura.md` describe Actividad, Evidencia y Validacion; no actualizar snapshots históricos como contrato vigente.
 - Referencia de revisión o commit (completa la sesión principal): —

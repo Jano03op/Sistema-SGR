@@ -45,11 +45,25 @@ Las etiquetas siguientes permiten localizar las reglas sin mantener aquí otra c
 | `cuentas.tests.test_mensajes_login` | Correo obligatorio y válido, límite 254/255, caracteres nulos, mensajes españoles, asociaciones accesibles, error genérico, continuidad de correo/`next` y contraseña exacta. |
 | `cuentas.tests.test_recuperacion` | Recuperación, tokens, contraseña y sesiones; consultar el comportamiento y límites en [recuperación/SMTP](recuperacion-contrasena.md). |
 | `cuentas.tests.test_config_base` | Selección aislada de base y contrato del predeterminado `db_equipo_demo.sqlite3`, con precedencia del entorno y protección de la base anterior. |
+| `actividades.tests.test_navegacion` | Inicio HTTP de Funcionario/Delegado, cuatro destinos operativos, marcadores pendientes, Mi cuenta y salida por POST con CSRF para ambos roles. |
+| `actividades` | Modelos, archivos, permisos por rol/delegación, registro, rechazo/corrección, aprobación e historial; incluye regresiones de decisiones obsoletas. |
 | `cuentas.tests.test_config_correo` | Backend de consola por defecto, SMTP configurable y rechazo de configuración incompleta, sin conexiones externas. |
 
 Los detalles originales de USR-U, USR-D, USR-A y USR-P, y la cronología completa, permanecen en el [snapshot histórico del plan](archivo/eva2/docs/plan-pruebas.md). No usar sus instrucciones antiguas como configuración actual.
 
 ## Resultados observados y límites
+
+### Integración de Actividades (2026-10-17)
+
+Entorno: `.venv/Scripts/python.exe`, Django 6.1.2/Pillow 12.3.0, `DJANGO_DB_NAME=:memory:`, `DJANGO_DEBUG=1` y `PYTHONDONTWRITEBYTECODE=1`.
+
+- RED antes de editar los menús: `manage.py test actividades.tests.test_navegacion --verbosity 1`, 4 métodos, 4 fallos de subcasos por enlaces `#` en lugar de las rutas solicitadas, salida 1. Las dos regresiones de Mi cuenta/salida pasaron.
+- GREEN con el mismo comando: 4 pruebas OK (2,363 s), salida 0; sigue los enlaces desde `/cuentas/inicio/` y comprueba destinos HTTP 200.
+- Suite de Actividades posterior: `manage.py test actividades --verbosity 1`, **74 pruebas OK** (56,121 s), salida 0, base efímera creada y destruida. No es la suite global del proyecto ni acredita navegador, MySQL o aprobación independiente.
+- Diferencial HTTP contra `72842aa`: misma fixture para ambos roles y base en directorio temporal dentro de `odd/`, eliminado al terminar. Ambos inicios devuelven 200; normalizando solo tokens CSRF, el HTML difiere únicamente en los cuatro `href` solicitados (salida 0). No se incorporan pruebas que lean historial Git.
+- La evidencia anterior de 70 pruebas pertenece a T1 (2026-10-17), antes de estos cuatro métodos y de la integración final; no sustituye este resultado.
+
+### Cierre local anterior de Cuentas
 
 - Suite completa del cierre local: **248 pruebas, OK**, en 25,201 s, con `DJANGO_DB_NAME=:memory:` y `DJANGO_DEBUG=1`, mediante `.venv/Scripts/python.exe manage.py test --verbosity 1` (salida 0). El ejecutor creó y destruyó la base efímera; no modificó datos locales.
 - Verificación focal del cierre local: **38 pruebas, OK**, con `DJANGO_DB_NAME=:memory:` y `DJANGO_DEBUG=1`, mediante `.venv/Scripts/python.exe manage.py test cuentas.tests.test_recuperacion cuentas.tests.test_mi_cuenta cuentas.tests.test_config_base cuentas.tests.test_config_correo --verbosity 1` (salida 0). Con el mismo entorno, `manage.py check` no encontró problemas y `manage.py makemigrations --check --dry-run` no detectó cambios (ambos salida 0).
@@ -66,7 +80,7 @@ Reporte manual del usuario: «funciona, pero en la pantalla de cambiar contrase�
 | Pendiente | Qué falta acreditar |
 |---|---|
 | USR-D04 | Caso SQL negativo de FK; la validación ORM no lo sustituye. |
-| USR-P01 y operaciones de otros módulos | Aislamiento entre delegaciones y permisos efectivos en servidor; USR-P03–P04 solo están cubiertos para usuarios. |
+| USR-P01 y operaciones de otros módulos | Actividades tiene pruebas HTTP de aislamiento y permisos; falta verificación independiente de la entrega. No extrapolar a Agenda ni otros módulos; USR-P03–P04 solo están cubiertos para usuarios. |
 | Item, Periodo y Meta | Requeridos/pertenencia a cargo; orden y solapamiento de fechas acordado; objetivo positivo, pesos y suma 100 al completar. |
 | Transiciones e historial | Historial nuevo al cambiar asignaciones y efectos de negocio aún pendientes; no inferirlos de la revocación por estado. |
 | Política de acceso | Expiración, recordar sesión y límites de intentos no adoptados; no se prueban los antiguos valores de 30 min/8 h/5 por cuenta/50 por IP en 15 min. |

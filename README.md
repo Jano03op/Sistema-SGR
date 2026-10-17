@@ -1,6 +1,6 @@
 # Sistema de Gestión de Resultados — base EVA 2
 
-Base del equipo para integración local: identidad, catálogos mínimos, acceso por correo, CRUD de usuarios exclusivo de Administrador activo, Mi cuenta y recuperación de contraseña. Los demás módulos y tableros siguen pendientes. **No está preparada ni validada para producción.** EVA 2 sigue como propuesta pendiente de validación del profesor.
+Base del equipo para integración local: identidad, catálogos mínimos, acceso por correo, CRUD de usuarios exclusivo de Administrador activo, Mi cuenta y recuperación de contraseña. Organización e Indicadores están integrados; Actividades conecta registro, evidencia protegida, revisión y corrección. Agenda y tableros calculados siguen pendientes. **No está preparada ni validada para producción.** EVA 2 sigue como propuesta pendiente de validación del profesor.
 
 ## Guías activas
 
@@ -19,7 +19,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-Usar directamente ese ejecutable evita cambiar políticas de activación. El manifiesto declara Django `>=6.1,<6.2`; la disponibilidad y reproducción se comprueban en cada entorno. No se instalaron paquetes ni se ejecutaron pruebas para esta reorganización documental.
+Usar directamente ese ejecutable evita cambiar políticas de activación. El manifiesto declara Django `>=6.1,<6.2`; la disponibilidad y reproducción se comprueban en cada entorno. Actividades requiere Pillow (declarado en `requirements.txt`) para validar imágenes JPG/PNG/WEBP de hasta 5 MB.
 
 Definir en el proceso `DJANGO_DEBUG='1'`, `DJANGO_ALLOWED_HOSTS='localhost,127.0.0.1'` y una `DJANGO_SECRET_KEY` privada estable. Sin clave y con DEBUG activo se genera una efímera por proceso: reiniciar invalida sesiones; sin DEBUG, la clave es obligatoria. **No se cargan archivos `.env` automáticamente.** No publicar claves, SQLite, entornos ni credenciales.
 
@@ -54,6 +54,10 @@ $env:DJANGO_ALLOWED_HOSTS = 'localhost,127.0.0.1'
 
 El asistente pide contraseña privada; no aceptar una débil. Mantener explícitamente la base propia también en sesiones futuras. Crear otras cuentas ficticias desde Usuarios con ese Administrador. Delegado exige delegación; Funcionario delegación y cargo. La preparación **optativa** de catálogos y sus límites están en [desarrollo](docs/desarrollo.md); no crea usuarios. Coordinador no tiene CRUD de Organización.
 
+## Actividades: acceso por rol
+
+Desde `/cuentas/inicio/`, Funcionario accede a **Registrar actividad** (`/actividades/nueva/`) y **Mis actividades** (`/actividades/mis/`). Delegado accede a **Validación** (`/actividades/validacion/`) e **Historial** (`/actividades/historial/`) de su delegación. Mi cuenta y salida por POST se conservan. Las fotos se sirven con autorización, no mediante un enlace público a media. Agenda y los otros enlaces no implementados mantienen sus marcadores; no hay cálculo de cumplimiento ni semáforo.
+
 ## Verificación aislada en memoria
 
 En una terminal separada del servidor, sin `--keepdb` ni migraciones locales:
@@ -62,6 +66,7 @@ En una terminal separada del servidor, sin `--keepdb` ni migraciones locales:
 $env:DJANGO_DB_NAME = ':memory:'
 $env:DJANGO_DEBUG = '1'
 .\.venv\Scripts\python.exe manage.py test cuentas.tests organizacion --verbosity 1
+.\.venv\Scripts\python.exe manage.py test actividades --verbosity 1
 .\.venv\Scripts\python.exe manage.py test --verbosity 1
 ```
 
