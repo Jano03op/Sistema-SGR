@@ -145,40 +145,44 @@ class Evidencia(models.Model):
 
         if (not fresco.is_active
                 or fresco.rol != Rol.DELEGADO
+                or fresco.pk == self.actividad.funcionario_id
                 or fresco.delegacion_id != delegacion_actividad):
             raise PermissionDenied("Solo el Delegado activo de la delegación puede validar.")
 
-    def _verificar_pendiente(self):
-        if self.estado != self.Estado.PENDIENTE:
+    def _resolver(self, usuario, estado, observacion):
+        from django.utils import timezone
+
+        self._verificar_delegado(usuario)
+        if not Evidencia.objects.filter(pk=self.pk, estado=self.Estado.PENDIENTE).exists():
             raise ValidationError("Esta evidencia ya fue resuelta.")
+        if estado == self.Estado.RECHAZADA and not (observacion or "").strip():
+            raise ValidationError("El motivo del rechazo es obligatorio.")
+
+        cambios = {
+            "estado": estado,
+            "validador_id": usuario.pk,
+            "validada_en": timezone.now(),
+            "observacion": observacion,
+        }
+        with transaction.atomic():
+            # La condición se evalúa al escribir: una instancia vieja no decide dos veces.
+            actualizadas = Evidencia.objects.filter(
+                pk=self.pk, estado=self.Estado.PENDIENTE,
+            ).update(**cambios)
+            if not actualizadas:
+                raise ValidationError("Esta evidencia ya fue resuelta.")
+            Validacion.objects.create(
+                evidencia=self, verificador_id=usuario.pk,
+                resultado=estado, observacion=observacion)
+
+        for campo, valor in cambios.items():
+            setattr(self, campo, valor)
 
     def aprobar(self, usuario):
-        from django.utils import timezone
-        self._verificar_delegado(usuario)
-        self._verificar_pendiente()
-        with transaction.atomic():
-            self.estado = self.Estado.APROBADA
-            self.validador_id = usuario.pk
-            self.validada_en = timezone.now()
-            self.observacion = ""
-            self.save(update_fields=["estado", "validador_id", "validada_en", "observacion"])
-            Validacion.objects.create(
-                evidencia=self, verificador_id=usuario.pk,
-                resultado="aprobada", observacion="")
+        self._resolver(usuario, self.Estado.APROBADA, "")
 
     def rechazar(self, usuario, motivo):
-        self._verificar_delegado(usuario)
-        self._verificar_pendiente()
-        if not (motivo or "").strip():
-            raise ValidationError("El motivo del rechazo es obligatorio.")
-        with transaction.atomic():
-            self.estado = self.Estado.RECHAZADA
-            self.validador_id = usuario.pk
-            self.observacion = motivo
-            self.save(update_fields=["estado", "validador_id", "observacion"])
-            Validacion.objects.create(
-                evidencia=self, verificador_id=usuario.pk,
-                resultado="rechazada", observacion=motivo)
+        self._resolver(usuario, self.Estado.RECHAZADA, motivo)
 
     def corregir(self, usuario, nuevo_archivo):
         """El dueño reenvía la evidencia cuando fue rechazada."""

@@ -32,12 +32,15 @@
 
 1. El funcionario puede editar su actividad si no tiene evidencia o si esta fue rechazada; no si está pendiente ni aprobada.
 2. Rechazar con motivo cumple la función de "solicitar corrección"; no hay cuarto estado.
-3. Solo el Delegado de la misma delegación valida; Coordinador y Administrador no validan.
-4. Formato de teléfono: `+` opcional y entre 8 y 15 dígitos o espacios.
+3. Solo el Delegado activo de la misma delegación y distinto del autor valida; Coordinador y Administrador no validan. Cambiar de rol no habilita autovalidación.
+4. Aprobar y rechazar registran `validada_en`; solo una decisión puede cambiar cada estado pendiente y agregar su registro de historial, incluso con instancias desactualizadas o solicitudes simultáneas.
+5. Formato de teléfono: `+` opcional y entre 8 y 15 dígitos o espacios.
 
 ## Evidencia
 
 - Pruebas unitarias de reglas previstas: `actividades/tests/test_validadores.py`.
+- Regresiones de decisiones: `actividades/tests/test_decisiones.py` cubre instancias desactualizadas, autovalidación tras cambio de rol y fecha de rechazo. Ejecutar con `DJANGO_DB_NAME=:memory:` y `DJANGO_DEBUG=1` mediante `python manage.py test actividades.tests.test_decisiones`; nunca contra la base del equipo.
+- Verificación de estas regresiones (2026-10-17): contra copia aislada de `9759907`, 3 pruebas con 7 fallos de subcasos (salida 1); con las correcciones locales, 3 pruebas pasan (salida 0). Esto prueba instancias obsoletas secuenciales; no equivale a una prueba de solicitudes concurrentes reales.
 - Pruebas de integración HTTP/DB previstas: `test_actividad.py` y `test_evidencia.py` (ORM, sin HTTP en esta tarea).
 - Comando y resultado RED: `python manage.py test actividades` → errores por modelos inexistentes.
 - Comando y resultado final, código de salida: (completar al terminar).
