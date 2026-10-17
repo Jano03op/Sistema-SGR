@@ -2,6 +2,8 @@
 import os
 import runpy
 from pathlib import Path
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from unittest.mock import patch
 
 from django.core.exceptions import ImproperlyConfigured
@@ -14,6 +16,24 @@ class ConfiguracionBaseTests(SimpleTestCase):
     def configurar(self, **variables):
         with patch.dict(os.environ, {"DJANGO_DEBUG": "1", **variables}, clear=True):
             return runpy.run_path(str(self.raiz / "config/settings.py"))
+
+    def test_configuracion_regional_chilena(self):
+        configuracion = self.configurar()
+        self.assertEqual(configuracion["LANGUAGE_CODE"], "es-cl")
+        self.assertEqual(configuracion["TIME_ZONE"], "America/Santiago")
+        self.assertIs(configuracion["USE_I18N"], True)
+        self.assertIs(configuracion["USE_TZ"], True)
+
+    def test_zona_santiago_convierte_fechas_con_zona_en_verano_e_invierno(self):
+        zona = ZoneInfo(self.configurar()["TIME_ZONE"])
+        for mes, hora, desfase in ((1, 9, -3), (7, 8, -4)):
+            with self.subTest(mes=mes):
+                utc = datetime(2025, mes, 15, 12, tzinfo=timezone.utc)
+                local = utc.astimezone(zona)
+                self.assertEqual(local.utcoffset(), timedelta(hours=desfase))
+                self.assertEqual(local.hour, hora)
+                self.assertEqual(local.astimezone(timezone.utc), utc)
+                self.assertIs(local.tzinfo, zona)
 
     def test_base_del_equipo_predeterminada(self):
         base = self.configurar()["DATABASES"]["default"]

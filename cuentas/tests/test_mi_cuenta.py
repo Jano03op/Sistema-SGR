@@ -159,7 +159,7 @@ class PruebasMiCuenta(TestCase):
              "password_too_similar", "La contraseña es demasiado similar a la de correo."),
         ]
         with translation.override("en"):
-            self.assertEqual(settings.LANGUAGE_CODE, "en-us")
+            self.assertEqual(translation.get_language(), "en")
             for cambios, codigo, mensaje in casos:
                 with self.subTest(codigo=codigo):
                     datos = self.datos()
