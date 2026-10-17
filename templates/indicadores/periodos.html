@@ -4,14 +4,36 @@
 {% block content %}
   <div class="hero">
     <div><span class="tag">Superadmin</span><h2>Períodos</h2></div>
-    <div class="acts"><a class="btn lt" href="#">+ Nuevo período</a></div>
+    <div class="acts"><a class="btn lt" href="{% url 'indicadores:periodo-create' %}">+ Nuevo período</a></div>
   </div>
+  {% for m in messages %}<div class="banner bad" style="margin-bottom:12px">{{ m }}</div>{% endfor %}
   <div class="card">
     <div class="tw"><table>
       <thead><tr><th>Período</th><th>Inicio</th><th>Término</th><th>Días</th><th>Estado</th><th>Acciones</th></tr></thead>
       <tbody>
-        {# TODO: recorrer los objetos con un for de Django #}
-        <tr><td colspan="6" class="vacio">Sin registros todavía.</td></tr>
+        {% for periodo in periodos %}
+          <tr>
+            <td>{{ periodo.nombre }}</td>
+            <td>{{ periodo.fecha_inicio|date:"d/m/Y" }}</td>
+            <td>{{ periodo.fecha_fin|date:"d/m/Y" }}</td>
+            <td>{{ periodo.dias }}</td>
+            <td>{% if periodo.abierto %}<span class="st ok">Abierto</span>{% else %}<span class="st no">Cerrado</span>{% endif %}</td>
+            <td>
+              <a class="btn sm" href="{% url 'indicadores:periodo-update' periodo.pk %}">Editar</a>
+              {% if periodo.abierto %}
+                <button type="button" class="btn sm" popovertarget="conf-{{ periodo.pk }}">Cerrar</button>
+                {% url 'indicadores:periodo-cerrar' periodo.pk as url_estado %}
+                {% include "includes/_confirmar_desactivar.html" with id=periodo.pk nombre=periodo.nombre url=url_estado accion="cerrar" clase="bad" %}
+              {% else %}
+                <button type="button" class="btn sm ok" popovertarget="conf-{{ periodo.pk }}">Abrir</button>
+                {% url 'indicadores:periodo-abrir' periodo.pk as url_estado %}
+                {% include "includes/_confirmar_desactivar.html" with id=periodo.pk nombre=periodo.nombre url=url_estado accion="abrir" clase="ok" %}
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="6" class="vacio">Sin registros todavía.</td></tr>
+        {% endfor %}
       </tbody>
     </table></div>
   </div>

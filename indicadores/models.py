@@ -11,15 +11,30 @@ class Periodo(models.Model):
 
     def __str__(self):
         return self.nombre
+
+    @property
+    def dias(self):
+        # Cantidad de días del período, contando inicio y fin.
+        return (self.fecha_fin - self.fecha_inicio).days + 1
+
+    def abrir(self):
+        self.abierto = True
+        self.full_clean()   # valida que no haya otro abierto
+        self.save()
+
+    def cerrar(self):
+        self.abierto = False
+        self.save()
+
     def clean(self):
         """
         Se ejecuta SOLO al pulsar Guardar (en el admin o en un formulario).
         Si lanza un ValidationError, el período NO se guarda y se muestra el aviso.
 
         Reglas:
-          1. El inicio debe ser anterior al fin.
-          2. Este período no puede compartir días con otro.
-          3. Solo puede haber un período abierto.
+        1. El inicio debe ser anterior al fin.
+        2. Este período no puede compartir días con otro.
+        3. Solo puede haber un período abierto.
         """
 
         # «Si falta alguna de las dos fechas, no reviso nada:
@@ -61,15 +76,23 @@ class Periodo(models.Model):
 
 class Item(models.Model):
     nombre=models.CharField(max_length=60)
-    cargo= models.ForeignKey(Cargo, on_delete=models.PROTECT)
-    delegacion= models.ForeignKey(Delegacion, on_delete=models.PROTECT)
-    activo=models.BooleanField(default=True)
+    cargo= models.ForeignKey(Cargo, on_delete=models.PROTECT,limit_choices_to={'activo': True})
+    delegacion= models.ForeignKey(Delegacion, on_delete=models.PROTECT,limit_choices_to={'activa': True})
+    activo=models.BooleanField(default=True)  
 
     def __str__(self):
         return self.nombre
+
+    def desactivar(self):
+        self.activo = False
+        self.save()
+
+    def activar(self):
+        self.activo = True
+        self.save()
     
 class MetaItem(models.Model):
-    item=models.ForeignKey(Item, on_delete=models.PROTECT)
+    item=models.ForeignKey(Item, on_delete=models.PROTECT,limit_choices_to={'activo': True})
     periodo=models.ForeignKey(Periodo, on_delete=models.PROTECT)
     objetivo=models.PositiveIntegerField(validators=[MinValueValidator(1)])
     peso=models.PositiveIntegerField( validators=[MinValueValidator(1)] )
@@ -84,10 +107,10 @@ class MetaItem(models.Model):
         o en un formulario). Si algo está mal, lanza un ValidationError y NO se guarda.
 
         Reglas:
-          1. El peso debe estar entre 1 y 100.
-          2. Un ítem tiene UNA sola meta por período.
-          3. La suma de los pesos de todas las metas del mismo cargo, en la misma
-             delegación y el mismo período, no puede pasar de 100.
+        1. El peso debe estar entre 1 y 100.
+        2. Un ítem tiene UNA sola meta por período.
+        3. La suma de los pesos de todas las metas del mismo cargo, en la misma
+            delegación y el mismo período, no puede pasar de 100.
         """
 
         # Si falta algún dato, no se puede revisar nada todavía.

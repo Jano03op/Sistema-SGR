@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Formulario de meta · SGR{% endblock %}
+
+{# Este template lo usarán DOS vistas: crear y editar una meta. "object" solo existe al EDITAR. #}
+
+{% block content %}
+  <div class="hero"><div><span class="tag">{% if object %}EDITAR META{% else %}CREAR META{% endif %}</span><h2>Formulario de meta</h2></div></div>
+  <div class="card">
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+
+      {# Errores que no pertenecen a un solo campo: son los del clean() del modelo #}
+      {# (peso fuera de rango, ítem repetido en el período, pesos que suman más de 100). #}
+      {% if form.non_field_errors %}
+        <div class="banner bad" style="margin-bottom:12px">{{ form.non_field_errors }}</div>
+      {% endif %}
+
+      <div class="form">
+        <label>Ítem{{ form.item }}{{ form.item.errors }}</label>
+        <label>Período{{ form.periodo }}{{ form.periodo.errors }}</label>
+        <label>Objetivo (cuántas actividades se esperan){{ form.objetivo }}{{ form.objetivo.errors }}</label>
+        <label>Peso (% del total del cargo){{ form.peso }}{{ form.peso.errors }}</label>
+      </div>
+      <div class="acts" style="margin-top:14px">
+        <button class="btn" type="submit">Guardar</button>
+        <a class="btn sec" href="{% url 'indicadores:meta-list' %}">Cancelar</a>
+      </div>
+    </form>
+  </div>
+{% endblock %}
