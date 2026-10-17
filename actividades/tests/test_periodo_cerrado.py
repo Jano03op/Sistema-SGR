@@ -9,6 +9,20 @@ from .test_vistas import BaseVistas, url
 
 
 class PeriodoCerrado(BaseVistas):
+    def instantanea(self, evidencia):
+        evidencia.refresh_from_db()
+        with evidencia.archivo.open("rb") as archivo:
+            contenido = archivo.read()
+        return (
+            evidencia.actividad_id, evidencia.archivo.name, evidencia.estado,
+            evidencia.observacion, evidencia.validador_id, evidencia.validada_en,
+            evidencia.subida_en,
+            list(evidencia.validaciones.order_by("pk").values_list(
+                "pk", "evidencia_id", "verificador_id", "resultado",
+                "observacion", "registrada_en")),
+            contenido,
+        )
+
     def cerrar_periodo(self):
         Periodo.objects.filter(pk=self.periodo.pk).update(abierto=False)
 
@@ -53,12 +67,13 @@ class PeriodoCerrado(BaseVistas):
         evidencia = self.crear_evidencia()
         self.cerrar_periodo()
         self.entrar(self.delegado)
+        anterior = self.instantanea(evidencia)
         for accion, datos in (
                 ("aprobar", {"accion": "aprobar"}),
                 ("rechazar", {"accion": "rechazar", "observacion": "Foto borrosa"})):
             with self.subTest(accion=accion):
                 respuesta = self.client.post(url("validar", evidencia.pk), datos)
-                self.assertEqual(respuesta.status_code, 409)
-                evidencia.refresh_from_db()
-                self.assertEqual(evidencia.estado, Evidencia.Estado.PENDIENTE)
-                self.assertEqual(evidencia.validaciones.count(), 0)
+                self.assertContains(
+                    respuesta, "El período de esta actividad está cerrado.",
+                    status_code=409)
+                self.assertEqual(self.instantanea(evidencia), anterior)

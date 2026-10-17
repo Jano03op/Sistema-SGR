@@ -6,6 +6,8 @@ Cada historia de usuario (HU) de la guía se enlaza con sus requisitos, los comm
 
 ## 1. Resultado
 
+Las cifras siguientes son evidencia histórica de la rama remota, no una ejecución de la integración actual. La aprobación local anterior corresponde solo a `03a42ba`; la verificación global y la aprobación nativa actuales siguen pendientes. La selección actual de búsqueda, período cerrado, decisiones y navegación pasa 24 pruebas; comandos y límites en [plan de pruebas](plan-pruebas.md). No hay prueba de navegador disponible ni acreditación visual, MySQL o productiva.
+
 - Pruebas de la app: **82, todas OK** (`python manage.py test actividades`).
 - Proyecto completo después de traer `main`: **352 pruebas, todas OK** (`python manage.py test`).
 - Pruebas por archivo en `actividades/tests/`: `test_validadores` 5, `test_actividad` 17, `test_evidencia` 17, `test_vistas` 28, `test_busqueda` 10, `test_periodo_cerrado` 5.
@@ -87,7 +89,7 @@ Controles asociados a HU-11: solo valida el Delegado activo de la misma delegaci
 
 - `indicadores`: se usan `Item` (`cargo`, `delegacion`, `activo`) y `Periodo` (`fecha_inicio`, `fecha_fin`, `abierto`). Esos modelos ya están en `main` (commit `845e3cb`). El commit [`60d0288`](https://github.com/Jano03op/Sistema-SGR/commit/60d0288) fue una copia temporal del mismo contenido y su contenido ya está en `main`.
 - Archivos compartidos tocados: `config/urls.py` (include de `actividades.urls`), `config/settings.py` (`MEDIA_ROOT`), `requirements.txt` (`Pillow>=12.3,<13`), `docs/arquitectura.md` y `docs/desarrollo.md` (estado de actividades, commit [`5e0adea`](https://github.com/Jano03op/Sistema-SGR/commit/5e0adea) y [`1d081a1`](https://github.com/Jano03op/Sistema-SGR/commit/1d081a1)).
-- Los menús (`nav_*.html`) los organiza el responsable de organización y no se tocaron.
+- Los menús de Funcionario y Delegado enlazan «Buscar por código» a `actividades:buscar_codigo` (`/actividades/buscar/`); las pruebas HTTP siguen ambos enlaces con respuesta 200 y conservan Mi cuenta/salida POST.
 - Datos de la app: bloque "Actividades, evidencias y validaciones" en `docs/archivo/eva2/docs/diccionario-datos.md` (archivo histórico de EVA 2). Documentos de tarea: `docs/tareas/actividades-01-modelos.md` y `actividades-02-vistas.md`.
 - Integración con `main`: merge [`28559e3`](https://github.com/Jano03op/Sistema-SGR/commit/28559e3), sin conflictos en archivos de actividades.
 
@@ -101,7 +103,7 @@ Controles asociados a HU-11: solo valida el Delegado activo de la misma delegaci
 - RNF-017: sin antivirus, metadatos, política de retención ni eliminación segura de fotos.
 - Auditoría limitada al historial de validaciones (RF-036, RNF-008, CA-09 parciales).
 - Sin prueba de concurrencia (RF-034, CA-08, HU-23).
-- Las rutas bajo `/actividades/` no tienen enlaces en los menús; la búsqueda por código se alcanza por su URL.
+- Búsqueda disponible desde ambos menús: Funcionario consulta propias y Delegado su delegación. Agenda continúa sin conectarse. Las pruebas de período cerrado fijan HTTP 409 y «El período de esta actividad está cerrado.» para aprobar y rechazar, conservando metadatos, historial y bytes; no añaden restricciones a cancelar o corregir.
 
 ## 8. Cómo reproducir
 

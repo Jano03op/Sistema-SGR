@@ -55,12 +55,14 @@ class NavegacionActividadesTests(BaseActividades):
         self.comprobar_destinos(self.funcionario, {
             "Registrar actividad": "actividades:registrar",
             "Mis actividades": "actividades:mis_actividades",
+            "Buscar por código": "actividades:buscar_codigo",
         }, ["Agenda colectiva"])
 
     def test_delegado_accede_a_validacion_e_historial(self):
         self.comprobar_destinos(self.delegado, {
             "Validación": "actividades:cola_validacion",
             "Historial": "actividades:historial_validaciones",
+            "Buscar por código": "actividades:buscar_codigo",
         }, ["Tablero", "Ítems", "Agenda", "Alertas", "Informes"])
 
     def comprobar_cuenta_y_salida(self, usuario):

@@ -45,7 +45,9 @@ Las etiquetas siguientes permiten localizar las reglas sin mantener aquí otra c
 | `cuentas.tests.test_mensajes_login` | Correo obligatorio y válido, límite 254/255, caracteres nulos, mensajes españoles, asociaciones accesibles, error genérico, continuidad de correo/`next` y contraseña exacta. |
 | `cuentas.tests.test_recuperacion` | Recuperación, tokens, contraseña y sesiones; consultar el comportamiento y límites en [recuperación/SMTP](recuperacion-contrasena.md). |
 | `cuentas.tests.test_config_base` | Selección aislada de base y contrato del predeterminado `db_equipo_demo.sqlite3`, con precedencia del entorno y protección de la base anterior. |
-| `actividades.tests.test_navegacion` | Inicio HTTP de Funcionario/Delegado, cuatro destinos operativos, marcadores pendientes, Mi cuenta y salida por POST con CSRF para ambos roles. |
+| `actividades.tests.test_navegacion` | Inicio HTTP de Funcionario/Delegado, seis enlaces operativos (incluida búsqueda por código en ambos menús), marcadores pendientes, Mi cuenta y salida por POST con CSRF para ambos roles. |
+| `actividades.tests.test_busqueda` | GET `actividades:buscar_codigo`: propias para Funcionario, delegación para Delegado; acceso requerido, 403 para otros roles y no divulgación de códigos ajenos. |
+| `actividades.tests.test_periodo_cerrado` | Aprobar y rechazar con fecha sin período abierto: HTTP 409 y mensaje exacto, metadatos, historial y bytes intactos; reapertura y aprobaciones previas. No impone restricciones nuevas a cancelar o corregir. |
 | `actividades.tests.test_integracion` | Recorrido HTTP con CSRF real: registro, fotos protegidas, permisos, rechazo/corrección/aprobación e historial; instantáneas completas ante entradas rechazadas. |
 | `actividades` | Modelos, archivos, permisos por rol/delegación, registro, rechazo/corrección, aprobación e historial; incluye regresiones de decisiones obsoletas. |
 | `cuentas.tests.test_config_correo` | Backend de consola por defecto, SMTP configurable y rechazo de configuración incompleta, sin conexiones externas. |
@@ -54,7 +56,14 @@ Los detalles originales de USR-U, USR-D, USR-A y USR-P, y la cronología complet
 
 ## Resultados observados y límites
 
-### Integración de Actividades (2026-10-17)
+### Integración remota actual: búsqueda y período cerrado
+
+- RED: `DJANGO_DB_NAME=:memory: DJANGO_DEBUG=1 .venv/Scripts/python.exe manage.py test actividades.tests.test_navegacion --verbosity 1`: 4 pruebas, 2 errores `KeyError` por «Buscar por código» ausente, salida 1; Mi cuenta/salida conservadas.
+- GREEN: mismo comando, 4 pruebas OK (2,277 s), salida 0; ambos enlaces se siguen y responden 200.
+- `DJANGO_DB_NAME=:memory: DJANGO_DEBUG=1 .venv/Scripts/python.exe manage.py test actividades.tests.test_busqueda actividades.tests.test_periodo_cerrado actividades.tests.test_decisiones actividades.tests.test_navegacion --verbosity 1`: 24 pruebas OK (10,953 s), salida 0. La ampliación del caso de período fija comportamiento integrado, sin RED artificial.
+- Base de pruebas en memoria creada y destruida; fixtures ordinarias aisladas. La aprobación local anterior es histórica y corresponde solo a `03a42ba`. Suite global, diferencial y aprobación nativa actuales pendientes a cargo del integrador. Prueba de navegador aún no disponible; no se acredita visual, MySQL ni producción.
+
+### Integración de Actividades (2026-10-17, histórica)
 
 Entorno: `.venv/Scripts/python.exe`, Django 6.1.2/Pillow 12.3.0, `DJANGO_DB_NAME=:memory:`, `DJANGO_DEBUG=1` y `PYTHONDONTWRITEBYTECODE=1`.
 
