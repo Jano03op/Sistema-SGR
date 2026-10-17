@@ -7,5 +7,8 @@
   <a class="l" href="#">Cargos y metas</a>
   <a class="l" href="#">Períodos</a>
   <a class="l" href="#">Auditoría</a>
+  <a class="l{% if request.resolver_match.url_name == 'panel_admin' %} on{% endif %}" href="{% url 'portal:panel_admin' %}">Panel</a>
+  <a class="l{% if request.resolver_match.url_name == 'delegaciones' %} on{% endif %}" href="{% url 'portal:delegaciones' %}">Resumen</a>
+  <a class="l{% if request.resolver_match.url_name == 'tubo' %} on{% endif %}" href="{% url 'portal:tubo' %}">El Tubo</a>
   {% include "includes/_usuario_nav.html" %}
 </nav>
