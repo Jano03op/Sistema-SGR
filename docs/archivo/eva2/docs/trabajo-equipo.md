@@ -33,7 +33,7 @@ Para probar todos los roles desde una instalación nueva, seguir la demostració
 
 ## Unidad de trabajo revisable
 
-Usar [plantilla de tarea](plantillas/tarea.md) y [plantilla de PR](../.github/pull_request_template.md). Definir alcance, contrato, pruebas y archivos antes de escribir; incluir pruebas y documentos con el comportamiento correspondiente.
+Usar [plantilla de tarea](plantillas/tarea.md) y [plantilla de PR](../../../../.github/pull_request_template.md). Definir alcance, contrato, pruebas y archivos antes de escribir; incluir pruebas y documentos con el comportamiento correspondiente.
 
 La etapa RED es un punto de observación, no una entrega funcional independiente. La sesión principal controla Git, revisión y publicación privada en `Jano03op/Sistema-SGR` con `Jano03op`; el escritor no ejecuta esas operaciones.
 

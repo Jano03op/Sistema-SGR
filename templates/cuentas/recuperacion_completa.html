@@ -1,0 +1,7 @@
+{% extends "cuentas/base_auth.html" %}
+{% block title %}Contraseña recuperada · SGR{% endblock %}
+{% block auth_titulo %}Contraseña actualizada{% endblock %}
+{% block auth_contenido %}
+<p>Tu contraseña fue actualizada. Iniciá sesión con la nueva contraseña.</p>
+<p><a href="{% url 'cuentas:login' %}">Iniciar sesión</a></p>
+{% endblock %}

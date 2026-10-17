@@ -1,0 +1,40 @@
+{% comment %}
+  Aviso de confirmación (activar o desactivar): solo HTML (atributo popover), sin JavaScript.
+  Parámetros:
+    id      número del objeto
+    nombre  texto a mostrar
+    url     dirección del POST
+    accion  "desactivar" o "activar"
+    clase   color del botón de confirmar: "bad" (desactivar) u "ok" (activar)
+  Se abre con un botón:  <button type="button" popovertarget="conf-{{ id }}">...</button>
+  Ponerlo FUERA de cualquier <form> (no se pueden anidar formularios).
+  La ruta debe aceptar solo POST.
+{% endcomment %}
+<div id="conf-{{ id }}" popover class="dlg">
+  <form method="post" action="{{ url }}">
+    {% csrf_token %}
+    <h3>¿Estás seguro?</h3>
+    <p class="muted" style="margin-top:8px">
+      Vas a {{ accion }} <strong>{{ nombre }}</strong>.
+    </p>
+    <div class="acts" style="margin-top:16px;justify-content:flex-end">
+      <button type="button" class="btn sec" popovertarget="conf-{{ id }}" popovertargetaction="hide">Cancelar</button>
+      <button type="submit" class="btn {{ clase }}">Sí, {{ accion }}</button>
+    </div>
+  </form>
+</div>
+
+<style>
+  .dlg {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--ink);
+    padding: 20px 24px;
+    max-width: 420px;
+    width: 90%;
+    margin: 40px auto auto;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .35);
+  }
+  .dlg::backdrop { background: rgba(0, 0, 0, .5); }
+</style>

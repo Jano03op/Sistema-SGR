@@ -1,12 +1,19 @@
 """Acceso básico, inicio autenticado y administración autorizada de usuarios."""
 
+from django.contrib.auth.views import PasswordResetCompleteView, PasswordResetDoneView
 from django.urls import path
+
+from .recuperacion import ConfirmarRecuperacion, SolicitarRecuperacion
 
 from . import views
 
 app_name = 'cuentas'
 urlpatterns = [
     path('login/', views.VistaDeAcceso.as_view(), name='login'),
+    path('cuentas/recuperar/', SolicitarRecuperacion.as_view(), name='recuperar_contrasena'),
+    path('cuentas/recuperar/enviado/', PasswordResetDoneView.as_view(template_name='cuentas/recuperacion_enviada.html'), name='recuperacion_enviada'),
+    path('cuentas/recuperar/<uidb64>/<token>/', ConfirmarRecuperacion.as_view(), name='recuperacion_confirmar'),
+    path('cuentas/recuperacion-completa/', PasswordResetCompleteView.as_view(template_name='cuentas/recuperacion_completa.html'), name='recuperacion_completa'),
     path('cuentas/inicio/', views.inicio, name='inicio'),
     path('cuentas/mi-cuenta/', views.mi_cuenta, name='mi_cuenta'),
     path('cuentas/mi-cuenta/contrasena/', views.cambiar_contrasena, name='cambiar_contrasena'),
