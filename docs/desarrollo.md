@@ -2,6 +2,16 @@
 
 Comenzar por [README](../README.md) para elegir una base segura y por [arquitectura](arquitectura.md) para datos, roles y límites. No deducir operaciones de las carpetas o menús pendientes.
 
+## Configuración regional y entorno local
+
+La configuración predeterminada usa español de Chile (`LANGUAGE_CODE='es-cl'`) y `America/Santiago`, con `USE_I18N` y `USE_TZ` activos. Las fechas con zona se convierten respetando el horario de verano/invierno; no usar un desfase UTC fijo. Un idioma activo temporal, como `translation.override('en')`, no cambia el idioma predeterminado.
+
+Esta base es para desarrollo, no está lista para producción. SQLite usa `db_equipo_demo.sqlite3` por defecto; `DJANGO_DB_NAME` permite elegir otra base y las pruebas usan memoria, sin abrir datos del equipo. No se cargan archivos `.env`. Se conservan el usuario personalizado, los cuatro validadores de contraseña y los middleware de sesión, autenticación y CSRF.
+
+Con DEBUG activo se permite una clave secreta efímera por proceso; para conservar sesiones entre reinicios locales, configurar una `DJANGO_SECRET_KEY` persistente y privada en el entorno. El correo usa consola por defecto (no entrega mensajes); SMTP requiere activación explícita con `DJANGO_MAIL_MODE=smtp` y credenciales externas, nunca versionadas.
+
+Antes de producción, revisar `python manage.py check --deploy`: desactivar DEBUG, definir clave persistente y hosts adecuados, configurar HTTPS, redirección segura, HSTS y cookies seguras según el despliegue. Con los valores de desarrollo, el control informa `mail.E001` por el correo de consola y las advertencias `security.W004` (HSTS), `security.W008` (redirección HTTPS), `security.W012` (cookie de sesión), `security.W016` (cookie CSRF) y `security.W018` (DEBUG). Resolver esos hallazgos y planificar servidor, estáticos, base de datos, respaldos y correo real; un `check` normal sin errores no acredita seguridad de producción.
+
 ## Propiedad y unidad de trabajo
 
 Asignar responsables antes de implementar: Organización (Delegacion/Cargo), Cuentas (identidad), Indicadores (Item/Periodo/Meta), revisión compartida de settings/URLs/contratos y pruebas/integración siguen por asignar. Joaquín creó la estructura inicial, no asume todos los módulos.
@@ -41,8 +51,15 @@ Se integró `origin/feature/organizacion_indicadores` en `feature/cierre-cuentas
 - Se conserva `CatalogoIdentidad`: nombre normalizado, obligatorio, máximo 150 y sin unicidad. No se adoptan el límite de 100 ni `unique=True` de la rama entrante.
 - Se mantiene intacta `organizacion.0001_initial`. `0002_campos_mantenimiento` agrega `Delegacion.activa`, `Cargo.activo` (ambos verdaderos inicialmente) y `Cargo.descripcion` opcional. No se recrean tablas ni usuarios.
 - Se incorporan rutas, formularios y listados de Organización. Las diez vistas exigen sesión y rol Administrador activo, sin depender de `is_staff` o `is_superuser`. Anónimos van al login y otros roles reciben 403.
+- El navbar de Administrador enlaza Delegaciones y Cargos con los listados de Organización; los demás roles no incorporan esos destinos y los menús pendientes conservan sus marcadores.
 - Activar/desactivar exige POST y CSRF; no elimina registros ni referencias de Cuentas. Desactivar un catálogo no desactiva sus usuarios ni cambia sus asignaciones.
 - Se incorporan modelos, migración inicial y admin técnico de Indicadores. No se implementan permisos ni rutas nuevas de negocio para Indicadores.
+
+### Asignaciones a catálogos inactivos
+
+Cuentas e Item bloquean nuevas relaciones con cargos/delegaciones inactivos, incluso con una FK previamente cargada como activa. Conservan la relación histórica al editar otros datos; Usuario permite quitar relaciones opcionales. Reactivar habilita asignaciones nuevas. Los selectores muestran activos más la relación persistida actual, nunca inactivos nuevos. Los errores del modelo son «No se puede asignar un cargo inactivo.» y «No se puede asignar una delegación inactiva.»; los formularios rechazan opciones fuera del selector con error de selección, sin guardar.
+
+Reutilizar `organizacion.validadores`: consultar estado persistido y respetar `update_fields`. Los servicios de Cuentas conservan autorización/transacciones y sesiones existentes. Item valida solo asignaciones en `save()`, sin imponer `full_clean()` a campos ajenos. No cambia Periodo/MetaItem, no requiere migración ni reescribe datos. `bulk_create`, `bulk_update`, `update` y SQL pueden eludir esta regla Python; no hay garantía concurrente nueva ni multiproceso.
 
 ### Aplicar y verificar
 
@@ -56,7 +73,7 @@ python manage.py makemigrations --check --dry-run
 python manage.py test
 ```
 
-Las pruebas usan una base efímera: comprueban permisos HTTP, formularios, cambios de estado sin borrado, nombres de 150 caracteres y duplicados, además de migrar registros históricos preservando sus identificadores y referencias de usuarios. No equivalen a pruebas de navegador, MySQL o producción. Los equipos que ya aplicaron la migración inicial alternativa de Organización deben reconciliar su esquema antes de migrar: compartir el nombre `0001_initial` no acredita compartir sus columnas o restricciones; no usar `--fake` como solución automática.
+Las pruebas usan una base efímera: comprueban permisos HTTP, formularios, cambios de estado sin borrado, nombres de 150 caracteres y duplicados, además de migrar registros históricos preservando sus identificadores y referencias de usuarios. Verifican que rechazar POST sin token CSRF o con token inválido deja las filas intactas; activar/desactivar con token válido conserva los registros completos de las cuentas, sus FK y todos los demás campos de los catálogos. No equivalen a pruebas de navegador, MySQL o producción. Los equipos que ya aplicaron la migración inicial alternativa de Organización deben reconciliar su esquema antes de migrar: compartir el nombre `0001_initial` no acredita compartir sus columnas o restricciones; no usar `--fake` como solución automática.
 
 ## Migraciones y autenticación
 

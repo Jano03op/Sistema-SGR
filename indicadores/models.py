@@ -1,4 +1,5 @@
 from django.db import models
+from organizacion.validadores import validar_catalogos_activos
 from organizacion.models import Cargo, Delegacion
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
@@ -64,6 +65,19 @@ class Item(models.Model):
     cargo= models.ForeignKey(Cargo, on_delete=models.PROTECT)
     delegacion= models.ForeignKey(Delegacion, on_delete=models.PROTECT)
     activo=models.BooleanField(default=True)
+
+    def clean(self):
+        super().clean()
+        validar_catalogos_activos(self)
+
+    def save(self, *args, **kwargs):
+        campos = kwargs.get('update_fields')
+        if campos is not None:
+            campos = frozenset(campos)
+            kwargs['update_fields'] = campos
+        # Solo esta regla: no ampliar la validación histórica de otros campos.
+        validar_catalogos_activos(self, using=kwargs.get('using'), update_fields=campos)
+        return super().save(*args, **kwargs)
 
     def __str__(self):
         return self.nombre

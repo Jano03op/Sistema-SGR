@@ -5,6 +5,8 @@ from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 
+from organizacion.validadores import opciones_asignables
+
 from .contratos import CAMPOS_ESTADO, CAMPOS_USUARIO, estado_usuario
 from .models import Usuario
 from .validadores import normalizar_correo, normalizar_nombre
@@ -87,6 +89,13 @@ class FormularioUsuario(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.estado_original = estado_usuario(self.instance) if self.instance.pk else None
+        persistido = (Usuario.objects.filter(pk=self.instance.pk).first()
+                      if not self.instance._state.adding else None)
+        for nombre, activo in (("cargo", "activo"), ("delegacion", "activa")):
+            campo = self.fields[nombre]
+            campo.queryset = opciones_asignables(
+                campo.queryset, activo, getattr(persistido, nombre + "_id", None),
+            )
         self.fields["contrasena1"].help_text = (
             "Su contraseña no puede asemejarse tanto a su otra información personal. "
             "Su contraseña debe contener al menos 8 caracteres. "

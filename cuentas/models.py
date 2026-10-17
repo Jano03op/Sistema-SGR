@@ -4,6 +4,8 @@ from django.db import models, router, transaction
 from django.db.models.functions import Lower
 from django.utils.crypto import salted_hmac
 
+from organizacion.validadores import validar_catalogos_activos
+
 from .gestores import GestorUsuario
 from .validadores import Rol, normalizar_correo, normalizar_nombre, validar_asignaciones
 
@@ -72,6 +74,7 @@ class Usuario(AbstractUser):
         self.normalizar_identidad()
         super().clean()
         validar_asignaciones(self.rol, self.delegacion_id, self.cargo_id)
+        validar_catalogos_activos(self)
 
     def _get_session_auth_hash(self, secret=None):
         return salted_hmac(

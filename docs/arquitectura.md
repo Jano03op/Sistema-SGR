@@ -35,6 +35,10 @@ MetaItem configura un ítem por período; Cargo y Delegacion se obtienen desde I
 
 Cada usuario tiene un rol explícito (`TextChoices`, máximo 13, sin predeterminado) y como máximo una delegación y un cargo. Ambas FK usan `PROTECT` y `related_name="usuarios"`: muchos usuarios pueden compartir catálogo. SQL exige rol permitido y FK condicionales; `save` llama a `full_clean`, normaliza y valida el estado efectivo de los guardados parciales. Correo tiene unicidad exacta y `Lower(email)` para diferencias ASCII en SQLite; no se promete unicidad Unicode universal para SQL directo. Escrituras masivas omiten validadores Python: no garantizan formato, recorte ni contraseñas.
 
+Usuario e Item rechazan nuevas asignaciones a Cargo/Delegacion inactivos, consultando el estado persistido (no la caché de la FK). Conservan relaciones históricas aunque el catálogo se desactive; permiten editar otros datos y retirar relaciones opcionales de Usuario. Los mensajes por campo son «No se puede asignar un cargo inactivo.» y «No se puede asignar una delegación inactiva.». Formularios de Cuentas y admin de Item ofrecen activos más la relación histórica actual; una opción excluida enviada manualmente produce error de selección del formulario. Reactivar permite nuevas asignaciones. Desactivar catálogos no cambia contraseñas, sesiones ni usuarios.
+
+La regla se aplica en `clean()` y guardados normales ORM/gestor y servicios; los guardados parciales validan solo las relaciones efectivamente escritas. Item valida en `save()` únicamente esta regla, sin ampliar la validación de otros campos ni modificar Periodo/MetaItem. Operaciones masivas y SQL directo pueden omitirla; no se agregan garantías concurrentes o multiproceso.
+
 Las tablas principales son `cuentas_usuario`, `organizacion_delegacion` y `organizacion_cargo`, además de tablas técnicas y relaciones M2M de Django. No se añade auditoría de negocio. Los detalles técnicos y restricciones históricos completos se conservan en el [diccionario archivado](archivo/eva2/docs/diccionario-datos.md), que no define la configuración actual.
 
 ## Roles: acuerdo no equivale a permiso implementado
