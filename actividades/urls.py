@@ -11,4 +11,5 @@ urlpatterns = [
     path('validacion/', views.cola_validacion, name='cola_validacion'),
     path('validacion/<int:pk>/', views.validar, name='validar'),
     path('historial/', views.historial_validaciones, name='historial_validaciones'),
+    path('buscar/', views.buscar_codigo, name='buscar_codigo'),
 ]

@@ -158,3 +158,25 @@ def archivo_evidencia(request, pk):
     if not permitido:
         raise Http404
     return FileResponse(evidencia.archivo.open("rb"))
+
+# ------------------------------------------------------- Búsqueda por código
+
+@exigir_roles(Rol.FUNCIONARIO, Rol.DELEGADO)
+def buscar_codigo(request):
+    """Busca una actividad por su código, solo dentro del alcance del usuario."""
+    codigo = request.GET.get("codigo", "").strip().upper()
+    actividad = None
+    if codigo:
+        actividades = Actividad.objects.select_related(
+            "item", "funcionario", "evidencia")
+        if request.user.rol == Rol.FUNCIONARIO:
+            actividades = actividades.filter(funcionario=request.user)
+        else:
+            actividades = actividades.filter(
+                funcionario__delegacion_id=request.user.delegacion_id)
+        actividad = actividades.filter(codigo=codigo).first()
+    return render(request, "actividades/buscar_codigo.html", {
+        "codigo": codigo,
+        "actividad": actividad,
+        "es_delegado": request.user.rol == Rol.DELEGADO,
+    })
