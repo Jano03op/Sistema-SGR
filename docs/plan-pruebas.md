@@ -46,6 +46,7 @@ Las etiquetas siguientes permiten localizar las reglas sin mantener aquí otra c
 | `cuentas.tests.test_recuperacion` | Recuperación, tokens, contraseña y sesiones; consultar el comportamiento y límites en [recuperación/SMTP](recuperacion-contrasena.md). |
 | `cuentas.tests.test_config_base` | Selección aislada de base y contrato del predeterminado `db_equipo_demo.sqlite3`, con precedencia del entorno y protección de la base anterior. |
 | `actividades.tests.test_navegacion` | Inicio HTTP de Funcionario/Delegado, cuatro destinos operativos, marcadores pendientes, Mi cuenta y salida por POST con CSRF para ambos roles. |
+| `actividades.tests.test_integracion` | Recorrido HTTP con CSRF real: registro, fotos protegidas, permisos, rechazo/corrección/aprobación e historial; instantáneas completas ante entradas rechazadas. |
 | `actividades` | Modelos, archivos, permisos por rol/delegación, registro, rechazo/corrección, aprobación e historial; incluye regresiones de decisiones obsoletas. |
 | `cuentas.tests.test_config_correo` | Backend de consola por defecto, SMTP configurable y rechazo de configuración incompleta, sin conexiones externas. |
 
@@ -62,6 +63,14 @@ Entorno: `.venv/Scripts/python.exe`, Django 6.1.2/Pillow 12.3.0, `DJANGO_DB_NAME
 - Suite de Actividades posterior: `manage.py test actividades --verbosity 1`, **74 pruebas OK** (56,121 s), salida 0, base efímera creada y destruida. No es la suite global del proyecto ni acredita navegador, MySQL o aprobación independiente.
 - Diferencial HTTP contra `72842aa`: misma fixture para ambos roles y base en directorio temporal dentro de `odd/`, eliminado al terminar. Ambos inicios devuelven 200; normalizando solo tokens CSRF, el HTML difiere únicamente en los cuatro `href` solicitados (salida 0). No se incorporan pruebas que lean historial Git.
 - La evidencia anterior de 70 pruebas pertenece a T1 (2026-10-17), antes de estos cuatro métodos y de la integración final; no sustituye este resultado.
+
+### Verificación independiente de Actividades y regresión persistida (2026-10-17)
+
+- Evidencia histórica en `30cb096`: suite global **344 pruebas OK**, 82,990 s, salida 0. Suite final tras añadir la regresión: `DJANGO_DB_NAME=:memory: DJANGO_DEBUG=1 .venv/Scripts/python.exe manage.py test --verbosity 1` → **345 pruebas OK**, 84,500 s, salida 0; base efímera creada y destruida.
+- El verificador independiente migró una copia aislada de la base: solo `actividades.0001_initial` y `0002_evidencia_validacion`. Conservó las huellas de ocho tablas preexistentes y los ocho usuarios; el SHA256 de la base original no cambió. No se migró la base del equipo.
+- Pasaron el flujo HTTP completo con CSRF y una carrera con dos conexiones SQLite de archivo, repetida dos veces: una decisión aceptada, un `ValidationError` y una fila de historial. No acredita multiproceso general, MySQL ni navegador.
+- Regresión persistida sin modificar producto: `DJANGO_DB_NAME=:memory: DJANGO_DEBUG=1 .venv/Scripts/python.exe manage.py test actividades.tests.test_integracion --verbosity 1` → **1 prueba OK**, 3,288 s, salida 0; base efímera creada y destruida. Reutiliza fixtures sintéticas y limpia sus imágenes temporales. No hubo RED conductual nuevo: fija comportamiento ya implementado y verificado, sin romper código deliberadamente.
+- Entrega verificada para integración local en `main`, sin push. La evaluación nativa indicó `reviewDue=false`: no se inició revisión ni se atribuye aprobación nativa. No hay acreditación visual ni productiva. Agenda queda excluida.
 
 ### Cierre local anterior de Cuentas
 
@@ -80,7 +89,7 @@ Reporte manual del usuario: «funciona, pero en la pantalla de cambiar contrase�
 | Pendiente | Qué falta acreditar |
 |---|---|
 | USR-D04 | Caso SQL negativo de FK; la validación ORM no lo sustituye. |
-| USR-P01 y operaciones de otros módulos | Actividades tiene pruebas HTTP de aislamiento y permisos; falta verificación independiente de la entrega. No extrapolar a Agenda ni otros módulos; USR-P03–P04 solo están cubiertos para usuarios. |
+| USR-P01 y operaciones de otros módulos | Actividades tiene pruebas HTTP de aislamiento y permisos, verificación independiente en copia aislada y suite final de 345 pruebas aprobada para integración local. No extrapolar a Agenda ni otros módulos; USR-P03–P04 solo están cubiertos para usuarios. |
 | Item, Periodo y Meta | Requeridos/pertenencia a cargo; orden y solapamiento de fechas acordado; objetivo positivo, pesos y suma 100 al completar. |
 | Transiciones e historial | Historial nuevo al cambiar asignaciones y efectos de negocio aún pendientes; no inferirlos de la revocación por estado. |
 | Política de acceso | Expiración, recordar sesión y límites de intentos no adoptados; no se prueban los antiguos valores de 30 min/8 h/5 por cuenta/50 por IP en 15 min. |

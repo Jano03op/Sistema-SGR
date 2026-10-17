@@ -91,7 +91,7 @@ En una **base nueva de desarrollo elegida explícitamente**, `preparar_catalogos
 
 Después, un Administrador puede crear cuentas ficticias propias por el CRUD, con contraseñas privadas y asignaciones válidas. No hay fixtures ni comando para reproducir los accesos locales de otra persona. Coordinador sigue sin CRUD de Organización. Funcionario y Delegado acceden desde sus menús al flujo de Actividades descrito a continuación.
 
-## Actividades integrada
+## Actividades: entrega verificada para integración local
 
 Indicadores ya está en `main`: no esperar otro merge ni repetir el cherry-pick histórico. Actividades depende de sus ítems y períodos y conserva las restricciones de asignación a catálogos inactivos.
 
@@ -106,7 +106,7 @@ Las escrituras conservan POST y CSRF. Rechazar exige motivo; corregir devuelve l
 - Cuentas: acordar políticas de autenticación y permisos nuevos, sin eludir servicios.
 - Organización: CRUD y activación/desactivación integrados para Administradores activos; acordar antes de ampliar permisos. No presumir nombres únicos.
 - Indicadores: modelos y administración técnica integrados; acordar permisos, operaciones y cierre de configuración antes de conectar rutas de negocio.
-- Actividades: completar verificación independiente y recorrido sobre copia aislada de la base antes de integrar la entrega; no migrar la base del equipo por esta guía.
+- Actividades: verificación independiente y recorrido HTTP completados sobre copia aislada, con solo sus migraciones 0001/0002; ocho tablas y ocho usuarios preservados, hash de la base original intacto. La regresión persistida pasa (1 prueba); las 344 pruebas globales de `30cb096` son históricas. La suite final pasó 345 pruebas (84,500 s, salida 0), dejando la entrega verificada para integración local en `main`, sin push. Ver evidencia y límites en [plan de pruebas](plan-pruebas.md). No migrar la base del equipo por esta guía.
 - Agenda y puntuación: acordar alcance antes de implementar; siguen sin conectarse.
 
 Verificar siempre autorización en servidor para actor válido, anónimo y otro rol/delegación; un inicio protegido no acredita autorización por operación. Registrar bloqueos y pendientes sin inventar garantías. El [archivo](archivo/eva2/README-indice.md) conserva contratos extensos y evidencia anterior como contexto, no como instrucciones vigentes.

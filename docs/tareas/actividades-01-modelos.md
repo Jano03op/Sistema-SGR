@@ -44,7 +44,9 @@
 - Pruebas de integración HTTP/DB previstas: `test_actividad.py` y `test_evidencia.py` (ORM, sin HTTP en esta tarea).
 - Comando y resultado RED: `python manage.py test actividades` → errores por modelos inexistentes.
 - Verificación integrada (2026-10-17): `DJANGO_DB_NAME=:memory: DJANGO_DEBUG=1 PYTHONDONTWRITEBYTECODE=1 .venv/Scripts/python.exe manage.py test actividades --verbosity 1` → 74 pruebas OK, 56,121 s, salida 0. SQLite efímero; no modifica la base del equipo.
-- Pendientes: verificación independiente y migraciones/recorrido sobre copia aislada; no se acredita navegador, MySQL ni concurrencia real.
+- Verificación independiente completada (2026-10-17): copia aislada migrada solo con Actividades 0001/0002; ocho tablas preexistentes y ocho usuarios preservados, hash original intacto. Carrera SQLite con dos conexiones de archivo, repetida dos veces: una decisión aceptada, un `ValidationError` y una fila de historial. No acredita multiproceso general, navegador, MySQL ni producción.
+- Regresión HTTP persistida: `actividades.tests.test_integracion`, 1 prueba OK (3,288 s, salida 0), con memoria y CSRF real; comando exacto en [plan](../plan-pruebas.md). No requiere RED nuevo: fija comportamiento ya verificado sin cambios de producto.
+- Suite global histórica en `30cb096`: 344 pruebas OK (82,990 s, salida 0). Suite final tras la regresión: `DJANGO_DB_NAME=:memory: DJANGO_DEBUG=1 .venv/Scripts/python.exe manage.py test --verbosity 1` → 345 pruebas OK (84,500 s, salida 0), apta para integración local en `main`, sin push.
 
 ## Entrega
 

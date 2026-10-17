@@ -41,7 +41,9 @@
 - Comando y resultado RED: `python manage.py test actividades.tests.test_vistas` → fallan por rutas inexistentes.
 - Navegación (2026-10-17): `DJANGO_DB_NAME=:memory: DJANGO_DEBUG=1 PYTHONDONTWRITEBYTECODE=1 .venv/Scripts/python.exe manage.py test actividades.tests.test_navegacion --verbosity 1` → RED: 4 fallos de subcasos por destinos `#`, salida 1; GREEN: 4 pruebas OK, salida 0. Incluye preservación de Mi cuenta y salida POST/CSRF para ambos roles.
 - Suite integrada con el mismo entorno: `.venv/Scripts/python.exe manage.py test actividades --verbosity 1` → 74 pruebas OK, 56,121 s, salida 0. Ver límites en `docs/plan-pruebas.md`.
-- Indicadores ya está integrado desde `main` (`72842aa`); no bloquea la entrega. Pendientes: verificación independiente, migraciones/recorrido en copia aislada y revisión visual; no hay aprobación productiva ni prueba MySQL.
+- Indicadores ya está integrado desde `main` (`72842aa`); no bloquea la entrega. Verificación independiente completada (2026-10-17): flujo CSRF, fotos exactas, permisos, rechazo/corrección/aprobación e historial; migraciones 0001/0002 sobre copia aislada, ocho tablas y ocho usuarios preservados y hash original intacto.
+- Regresión persistida: `actividades/tests/test_integracion.py`, 1 prueba OK (3,288 s, salida 0), con usuarios sintéticos, imágenes multipart e instantáneas completas ante rechazos. Sin RED nuevo ni cambios de producto; comando exacto y límites en [plan](../plan-pruebas.md).
+- Suite global de `30cb096`: 344 pruebas OK (82,990 s, salida 0), evidencia histórica anterior a la regresión. Suite final: `DJANGO_DB_NAME=:memory: DJANGO_DEBUG=1 .venv/Scripts/python.exe manage.py test --verbosity 1` → 345 pruebas OK (84,500 s, salida 0), apta para integración local en `main`, sin push. Revisión visual, MySQL y producción no acreditados; evaluación nativa `reviewDue=false`, sin revisión iniciada ni aprobación nativa.
 
 ## Entrega
 
