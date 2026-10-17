@@ -143,6 +143,8 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 
+MEDIA_ROOT = BASE_DIR / 'media'
+
 
 # Consola por defecto; activar SMTP explícitamente con credenciales externas.
 # MAILERS utiliza OPTIONS en Django 6.1, no los ajustes EMAIL_HOST antiguos.

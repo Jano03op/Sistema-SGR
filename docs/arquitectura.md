@@ -12,9 +12,9 @@ Navegador → URL → Vista → Modelo / servicios → Plantilla → HTML
 
 `config/` reúne la configuración del proyecto; `cuentas/`, `organizacion/`, `indicadores/`, `agenda/` y `actividades/` separan responsabilidades. Registrar una aplicación no conecta automáticamente sus rutas.
 
-EVA 2 propone seis entidades, **pendientes de validación del profesor**: Delegacion y Cargo (Organización), Usuario (Cuentas), Item, Periodo y Meta (Indicadores). Actividades, compromisos, evidencias, transacciones, flujos de estados y tableros calculados se difieren a la evaluación siguiente. Sus carpetas y menús no acreditan implementación.
+EVA 2 propone seis entidades, **pendientes de validación del profesor**: Delegacion y Cargo (Organización), Usuario (Cuentas), Item, Periodo y Meta (Indicadores). La entrega posterior de Actividades incorpora actividad, evidencia y decisiones históricas. Compromisos, agenda y tableros calculados siguen diferidos; sus carpetas y menús no acreditan implementación.
 
-Cuentas implementa identidad, acceso por correo, revocación, CRUD exclusivo de Administrador activo y Mi cuenta para los cuatro roles. La recuperación sin sesión y SMTP se describen en [su guía](recuperacion-contrasena.md). Organización tiene CRUD de Delegacion/Cargo y activación/desactivación bajo `/organizacion/`, exclusivo de Administradores activos. Indicadores incorpora modelos y administración técnica, sin rutas de negocio; Agenda y Actividades siguen sin operaciones conectadas.
+Cuentas implementa identidad, acceso por correo, revocación, CRUD exclusivo de Administrador activo y Mi cuenta para los cuatro roles. La recuperación sin sesión y SMTP se describen en [su guía](recuperacion-contrasena.md). Organización tiene CRUD de Delegacion/Cargo y activación/desactivación bajo `/organizacion/`, exclusivo de Administradores activos. Indicadores incorpora modelos y administración técnica, sin rutas de negocio; Actividades tiene operaciones conectadas bajo `/actividades/`; Agenda sigue sin operaciones conectadas.
 
 Las rutas conectadas son `/`, `/login/`, `/cuentas/inicio/`, `/cuentas/salir/` (POST), `/cuentas/mi-cuenta/`, `/cuentas/mi-cuenta/contrasena/` (POST), `/cuentas/usuarios/`, `/cuentas/usuarios/nuevo/`, `/cuentas/usuarios/<pk>/editar/` y `/cuentas/usuarios/<pk>/eliminar/`. Recuperación publica solicitud, enviado, confirmación con uid/token y completado. `/admin/` es administración técnica de Django, no CRUD alternativo de negocio. Los demás tableros son maquetas sin datos ni acciones operativas.
 
@@ -28,6 +28,9 @@ Las rutas conectadas son `/`, `/login/`, `/cuentas/inicio/`, `/cuentas/salir/` (
 | Item | Nombre, Cargo y Delegacion protegidos, activo | Modelo y admin técnico; sin CRUD de negocio |
 | Periodo | Nombre, inicio y fin; abierto | Modelo y admin técnico; sin CRUD de negocio |
 | MetaItem | Item y Periodo protegidos; objetivo y peso positivos | Modelo y admin técnico; sin CRUD de negocio |
+| Actividad | Funcionario, ítem, fecha y datos de atención; código único e inmutable | Registro y lista propia |
+| Evidencia | Una imagen por actividad; pendiente, aprobada o rechazada | Carga protegida, decisión y corrección de foto |
+| Validacion | Evidencia, verificador, resultado, motivo y fecha | Historial de decisiones agregado, no reemplazado |
 
 MetaItem configura un ítem por período; Cargo y Delegacion se obtienen desde Item. La rama integrada valida mediante `clean()` fechas no invertidas ni solapadas, un solo período abierto, peso de 1 a 100, ausencia de otra meta para el mismo ítem/período y suma de pesos no mayor de 100 por cargo/delegación/período. Estas reglas Python no son restricciones SQL ni se ejecutan automáticamente al usar `save()`; no se acredita seguridad concurrente. El cierre de configuración y sus permisos siguen pendientes.
 
@@ -39,7 +42,7 @@ Usuario e Item rechazan nuevas asignaciones a Cargo/Delegacion inactivos, consul
 
 La regla se aplica en `clean()` y guardados normales ORM/gestor y servicios; los guardados parciales validan solo las relaciones efectivamente escritas. Item valida en `save()` únicamente esta regla, sin ampliar la validación de otros campos ni modificar Periodo/MetaItem. Operaciones masivas y SQL directo pueden omitirla; no se agregan garantías concurrentes o multiproceso.
 
-Las tablas principales son `cuentas_usuario`, `organizacion_delegacion` y `organizacion_cargo`, además de tablas técnicas y relaciones M2M de Django. No se añade auditoría de negocio. Los detalles técnicos y restricciones históricos completos se conservan en el [diccionario archivado](archivo/eva2/docs/diccionario-datos.md), que no define la configuración actual.
+Las tablas principales son `cuentas_usuario`, `organizacion_delegacion` y `organizacion_cargo`, además de tablas técnicas y relaciones M2M de Django. Actividades agrega historial de decisiones en Validacion, no auditoría general de todos los módulos. Los detalles técnicos y restricciones históricos completos se conservan en el [diccionario archivado](archivo/eva2/docs/diccionario-datos.md), que no define la configuración actual.
 
 ## Roles: acuerdo no equivale a permiso implementado
 
@@ -47,12 +50,18 @@ Las tablas principales son `cuentas_usuario`, `organizacion_delegacion` y `organ
 |---|---|---|
 | Administrador | Delegación/cargo opcionales, 0..1 cada uno | CRUD de cuentas implementado con protecciones; no autoridad irrestricta |
 | Coordinador | Delegación/cargo opcionales, 0..1 cada uno | Crear delegaciones y asignar un usuario existente como delegado; pendiente, no crea cuentas |
-| Delegado | Una delegación obligatoria; cargo opcional | Asignar metas e ítems, verificar y reasignar actividades y compromisos; pendiente |
-| Funcionario | Una delegación y un cargo obligatorios | Ejecutar lo asignado, registrar avances y evidencias; pendiente |
+| Delegado | Una delegación obligatoria; cargo opcional | Validar evidencias y consultar historial de su delegación implementado; asignación y reasignación pendientes |
+| Funcionario | Una delegación y un cargo obligatorios | Registrar actividad con imagen, listar propias y corregir foto rechazada implementado |
 
 Administrador y Coordinador tienen alcance global **solo para operaciones permitidas**; Delegado actúa en su delegación y Funcionario sobre lo asignado dentro de ella. Delegación vacía nunca concede autoridad. No hay jerarquía automática, roles editables o temporales; Cargo no concede permisos. “Asignar” no autoriza crear, editar o eliminar metas e ítems. `is_staff`, `is_superuser` y `create_superuser` son mecanismos técnicos, no roles de producto. Ocultar un menú no protege una ruta.
 
 El CRUD de catálogos/cargos queda autorizado solo para Administradores activos; Coordinador no recibe ese permiso en esta integración. Quedan por acordar gestión de metas e ítems, periodos, auditoría, agregados e indicadores; si el delegado elegido debe tener previamente ese rol y si debe ser único por delegación; y los efectos e historial de cambios de rol, delegación o cargo. No inferir permisos de esas lagunas.
+
+## Flujo de Actividades
+
+Los menús de Funcionario enlazan `/actividades/nueva/` y `/actividades/mis/`; los de Delegado, `/actividades/validacion/` e `/actividades/historial/`. La decisión usa `/actividades/validacion/<pk>/`. Rechazar exige motivo y permite reenviar solo la foto mediante `/actividades/evidencia/<pk>/corregir/`; no edita los textos. Una decisión sobre estado pendiente agrega historial; las pruebas de instancias obsoletas no acreditan concurrencia real en MySQL.
+
+`/actividades/evidencia/<pk>/archivo/` entrega la imagen únicamente al dueño o Delegado de su delegación. Otros roles no acceden; objetos fuera de alcance producen 404. No servir cargas directamente con `MEDIA_URL`. Pillow valida JPG/PNG/WEBP de hasta 5 MB. El indicador `ingresa_agenda` no implementa Agenda; cumplimiento, puntuación y semáforo permanecen pendientes.
 
 ## Fronteras de seguridad vigentes
 

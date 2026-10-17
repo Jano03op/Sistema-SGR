@@ -4,14 +4,25 @@
 {% block content %}
   <div class="hero">
     <div><span class="tag">Delegado</span><h2>Historial de validaciones</h2></div>
-    <div class="acts"></div>
+        <div class="acts"><a class="btn lt" href="{% url 'actividades:cola_validacion' %}">← Cola de validación</a></div>
   </div>
   <div class="card">
     <div class="tw"><table>
-      <thead><tr><th>Código</th><th>Funcionario</th><th>Ítem</th><th>Resultado</th><th>Fecha</th><th>Observación</th></tr></thead>
+      <thead><tr><th>Código</th><th>Funcionario</th><th>Ítem</th><th>Resultado</th><th>Fecha</th><th>Observación</th><th>Evidencia</th></tr></thead>
       <tbody>
-        {# TODO: recorrer los objetos con un for de Django #}
-        <tr><td colspan="6" class="vacio">Sin registros todavía.</td></tr>
+        {% for r in registros %}
+        <tr>
+          <td class="mono">{{ r.evidencia.actividad.codigo }}</td>
+          <td>{{ r.evidencia.actividad.funcionario.get_full_name }}</td>
+          <td>{{ r.evidencia.actividad.item.nombre }}</td>
+          <td>{{ r.resultado|capfirst }}</td>
+          <td>{{ r.registrada_en|date:"d-m-Y H:i" }}</td>
+          <td>{{ r.observacion }}</td>
+          <td><a href="{% url 'actividades:validar' r.evidencia.pk %}">Ver</a></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="vacio">Sin registros todavía.</td></tr>
+        {% endfor %}
       </tbody>
     </table></div>
   </div>

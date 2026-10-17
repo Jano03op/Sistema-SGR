@@ -89,13 +89,24 @@ Migrar una base nueva no crea muestras ni usuarios. Administrador y Coordinador 
 
 En una **base nueva de desarrollo elegida explícitamente**, `preparar_catalogos_demo --confirmar-demo` es optativo y requiere DEBUG. Crea o reutiliza una coincidencia exacta de `Delegación de demostración` y `Cargo de demostración`, sin cuentas ni sobrescrituras. Ante duplicados aborta sin elegir arbitrariamente; revisa ambas muestras antes de escribir y revierte si falla. Si faltan tablas, revisar base y migraciones: no las ejecuta automáticamente. No invocar concurrentemente: los nombres no son únicos. DEBUG no es frontera global de seguridad ni convierte esto en semilla de producción.
 
-Después, un Administrador puede crear cuentas ficticias propias por el CRUD, con contraseñas privadas y asignaciones válidas. No hay fixtures ni comando para reproducir los accesos locales de otra persona. Coordinador sigue sin CRUD de Organización; Delegado/Funcionario tienen inicios pero acciones de negocio pendientes.
+Después, un Administrador puede crear cuentas ficticias propias por el CRUD, con contraseñas privadas y asignaciones válidas. No hay fixtures ni comando para reproducir los accesos locales de otra persona. Coordinador sigue sin CRUD de Organización. Funcionario y Delegado acceden desde sus menús al flujo de Actividades descrito a continuación.
+
+## Actividades: entrega verificada para integración local
+
+Indicadores ya está en `main`: no esperar otro merge ni repetir el cherry-pick histórico. Actividades depende de sus ítems y períodos y conserva las restricciones de asignación a catálogos inactivos.
+
+- Funcionario: registrar actividad y foto en `/actividades/nueva/`, listar propias en `/actividades/mis/` y reenviar solo la foto rechazada en `/actividades/evidencia/<pk>/corregir/`.
+- Delegado activo: cola `/actividades/validacion/`, decisión `/actividades/validacion/<pk>/` e historial `/actividades/historial/`, limitados a su delegación; no puede autovalidar.
+- Imagen: `/actividades/evidencia/<pk>/archivo/` exige dueño o Delegado de la delegación. No publicar `MEDIA_ROOT` mediante el servidor web ni añadir rutas públicas de media. Pillow es dependencia declarada; se admiten JPG/PNG/WEBP hasta 5 MB.
+
+Las escrituras conservan POST y CSRF. Rechazar exige motivo; corregir devuelve la evidencia a pendiente sin editar textos de la actividad. Coordinador/Administrador no adquieren acceso a fotos ni validación. Agenda, cumplimiento y semáforo quedan fuera; `ingresa_agenda` no conecta un flujo de agenda. Consultar [pruebas](plan-pruebas.md) para evidencia HTTP, no visual ni productiva.
 
 ## Próximas integraciones
 
 - Cuentas: acordar políticas de autenticación y permisos nuevos, sin eludir servicios.
 - Organización: CRUD y activación/desactivación integrados para Administradores activos; acordar antes de ampliar permisos. No presumir nombres únicos.
 - Indicadores: modelos y administración técnica integrados; acordar permisos, operaciones y cierre de configuración antes de conectar rutas de negocio.
-- Agenda/Actividades: definir alcance y permisos antes de implementar.
+- Actividades: verificación independiente y recorrido HTTP completados sobre copia aislada, con solo sus migraciones 0001/0002; ocho tablas y ocho usuarios preservados, hash de la base original intacto. La regresión persistida pasa (1 prueba); las 344 pruebas globales de `30cb096` son históricas. La suite final pasó 345 pruebas (84,500 s, salida 0), dejando la entrega verificada para integración local en `main`, sin push. Ver evidencia y límites en [plan de pruebas](plan-pruebas.md). No migrar la base del equipo por esta guía.
+- Agenda y puntuación: acordar alcance antes de implementar; siguen sin conectarse.
 
 Verificar siempre autorización en servidor para actor válido, anónimo y otro rol/delegación; un inicio protegido no acredita autorización por operación. Registrar bloqueos y pendientes sin inventar garantías. El [archivo](archivo/eva2/README-indice.md) conserva contratos extensos y evidencia anterior como contexto, no como instrucciones vigentes.
