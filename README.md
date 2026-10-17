@@ -4,6 +4,7 @@ Base del equipo para integración local: identidad, catálogos mínimos, acceso 
 
 ## Guías activas
 
+- [Portal por roles (diseño de Figma, usuarios de demostración)](docs/portal.md): pantallas de cada rol y cómo probarlas.
 - [Arquitectura, datos y roles](docs/arquitectura.md): alcance implementado y propuesto, restricciones y permisos.
 - [Desarrollo en equipo](docs/desarrollo.md): propietarios, tareas, servicios y migraciones.
 - [Plan y evidencia de pruebas](docs/plan-pruebas.md) y [fichas académicas](docs/fichas-pruebas-cuentas.md).

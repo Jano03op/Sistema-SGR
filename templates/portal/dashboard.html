@@ -1,0 +1,38 @@
+{% extends "portal/base_portal.html" %}
+{% load portal_extras %}
+{% block title %}Tablero · SGR{% endblock %}
+
+{% block content %}
+{% include "portal/partials/cabecera.html" with titulo="Delegación "|add:request.user.delegacion.nombre subtitulo="Delegado · Período trimestral actual" %}
+
+{% if not periodo %}<div class="banner">No hay un período abierto. Pídele al Administrador que abra uno.</div>{% endif %}
+{% if por_validar %}<div class="banner">Hay <b>{{ por_validar }}</b> actividad{{ por_validar|pluralize:"es" }} esperando tu validación. <a href="{% url 'portal:validacion' %}">Ir a Validación</a></div>{% endif %}
+
+<div class="pills">
+  {% for c in cargos %}<a class="pill{% if cargo and c.pk == cargo.pk %} on{% endif %}" href="?cargo={{ c.pk }}">{{ c.nombre }}</a>{% endfor %}
+</div>
+
+<div class="grid g-4-1">
+  <div class="card center">
+    {% include "portal/partials/medidor.html" with pct=pct %}
+    <div><p class="eyebrow">Cargo</p><h3>{{ cargo.nombre|default:"—" }}</h3><p class="mini">{{ request.user.delegacion.nombre }}</p></div>
+    <div class="sep split" style="text-align:center">
+      <div><b>{{ equipo|length }}</b><p class="mini">Funcionarios</p></div>
+      <div><b class="num-ok">{{ en_meta }}</b><p class="mini">En meta</p></div>
+      <div><b class="num-bad">{{ en_riesgo }}</b><p class="mini">En riesgo</p></div>
+    </div>
+  </div>
+
+  <div class="grid g3" style="align-content:start">
+    {% for emp in equipo %}
+    <div class="card persona">
+      <div class="id"><span class="avatar sm">{{ emp.funcionario|iniciales }}</span><div><b>{{ emp.funcionario.get_full_name }}</b><span>{{ emp.funcionario.cargo.nombre }}</span></div></div>
+      <div class="linea">{% include "portal/partials/semaforo.html" with pct=emp.pct %}<div class="cum" style="min-width:0;flex:1"><div class="track"><i class="fill {{ emp.pct|sem }}" style="width:{{ emp.pct }}%"></i></div></div></div>
+      <a class="btn sec sm" style="text-align:center" href="{% url 'portal:funcionario_detalle' emp.funcionario.pk %}">Ver detalle</a>
+    </div>
+    {% empty %}
+    <div class="card vacio" style="grid-column:1/-1">No hay funcionarios de este cargo en tu delegación{% if not periodo %} o no hay período abierto{% endif %}.</div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
