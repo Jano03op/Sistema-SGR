@@ -152,10 +152,18 @@ class Evidencia(models.Model):
         if self.estado != self.Estado.PENDIENTE:
             raise ValidationError("Esta evidencia ya fue resuelta.")
 
+    def _verificar_periodo_abierto(self):
+        """Un período cerrado no admite nuevas decisiones (RN-013, CA-10)."""
+        fecha = self.actividad.fecha
+        if not Periodo.objects.filter(
+                abierto=True, fecha_inicio__lte=fecha, fecha_fin__gte=fecha).exists():
+            raise ValidationError("El período de esta actividad está cerrado.")
+
     def aprobar(self, usuario):
         from django.utils import timezone
         self._verificar_delegado(usuario)
         self._verificar_pendiente()
+        self._verificar_periodo_abierto()
         with transaction.atomic():
             self.estado = self.Estado.APROBADA
             self.validador_id = usuario.pk
@@ -169,6 +177,7 @@ class Evidencia(models.Model):
     def rechazar(self, usuario, motivo):
         self._verificar_delegado(usuario)
         self._verificar_pendiente()
+        self._verificar_periodo_abierto()
         if not (motivo or "").strip():
             raise ValidationError("El motivo del rechazo es obligatorio.")
         with transaction.atomic():
