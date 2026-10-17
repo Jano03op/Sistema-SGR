@@ -97,6 +97,6 @@ Después, un Administrador puede crear cuentas ficticias propias por el CRUD, co
 - Organización: CRUD y activación/desactivación integrados para Administradores activos; acordar antes de ampliar permisos. No presumir nombres únicos.
 - Indicadores: modelos y administración técnica integrados; acordar permisos, operaciones y cierre de configuración antes de conectar rutas de negocio.
 Agenda: definir alcance y permisos antes de implementar.
-Actividades: registro, evidencia y validación implementados (ver docs/trazabilidad-actividades.md); pendientes la búsqueda por código y los enlaces en el menú.
+Actividades: registro, evidencia, validación y búsqueda por código implementados (ver docs/trazabilidad-actividades.md); pendientes los enlaces en el menú.
 
 Verificar siempre autorización en servidor para actor válido, anónimo y otro rol/delegación; un inicio protegido no acredita autorización por operación. Registrar bloqueos y pendientes sin inventar garantías. El [archivo](archivo/eva2/README-indice.md) conserva contratos extensos y evidencia anterior como contexto, no como instrucciones vigentes.
