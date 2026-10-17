@@ -4,14 +4,23 @@
 {% block content %}
   <div class="hero">
     <div><span class="tag">Organización</span><h2>Delegaciones</h2></div>
-    <div class="acts"><a class="btn lt" href="#">+ Nueva delegación</a></div>
+    <div class="acts"><a class="btn lt" href="{% url 'organizacion:delegacion_create' %}">+ Nueva delegación</a></div>
   </div>
   <div class="card">
     <div class="tw"><table>
       <thead><tr><th>Delegación</th><th>Estado</th><th>Funcionarios</th><th>Acciones</th></tr></thead>
       <tbody>
         {# TODO: recorrer los objetos con un for de Django #}
+        {% for delegacion in delegaciones %}
+        <tr>
+          <td>{{delegacion.nombre}}</td>
+          <td>{% if delegacion.activa %}	<span class="st ok">Activa</span>{% else %}<span class="st no">Inactiva</span>{% endif %}</td>
+          <td>{{delegacion.funcionarios.count}}</td>
+          <td><a class="btn sm" href="{% url 'organizacion:delegacion_update' pk=delegacion.pk %}">Editar</a></td>
+        </tr>
+        {% empty %}
         <tr><td colspan="4" class="vacio">Sin registros todavía.</td></tr>
+        {% endfor %}
       </tbody>
     </table></div>
   </div>

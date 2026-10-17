@@ -9,4 +9,5 @@ urlpatterns = [
     path('', TemplateView.as_view(template_name='landing.html'), name='landing'),
     path('actividades/', include('actividades.urls')),
     path('', include('cuentas.urls')),
+    path('organizacion/', include('organizacion.urls')),
 ]
