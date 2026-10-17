@@ -2,7 +2,7 @@
 from django.contrib.auth import get_user_model
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
-from django.test import TestCase, TransactionTestCase, override_settings
+from django.test import Client, TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 
 from cuentas.validadores import Rol
@@ -66,6 +66,59 @@ class OrganizacionIntegrationTests(TestCase):
                 self.assertEqual(self.client.get(url).status_code,
                                  405 if action in ['delete', 'activar'] else 200)
         self.assertEqual(self.snapshot(), before)
+
+    def test_csrf_rejects_missing_and_invalid_tokens_without_changes(self):
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.admin)
+        client.get(reverse('organizacion:delegacion_create'))
+        for _, _, url in self.routes():
+            for token in [None, 'invalid-token']:
+                with self.subTest(url=url, token=token):
+                    before = self.snapshot()
+                    data = {'nombre': 'Rejected', 'activa': 'on', 'activo': 'on'}
+                    if token is not None:
+                        data['csrfmiddlewaretoken'] = token
+                    response = client.post(url, data)
+                    self.assertEqual(response.status_code, 403)
+                    self.assertEqual(self.snapshot(), before)
+
+    def test_csrf_state_changes_preserve_assigned_users_and_catalogs(self):
+        worker = get_user_model().objects.create_user(
+            email='worker@example.com', password='Prueba!Segura-73',
+            first_name='Luis', last_name='Pérez', rol=Rol.FUNCIONARIO,
+            delegacion=self.delegacion, cargo=self.cargo,
+        )
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.admin)
+        users_before = list(get_user_model().objects.order_by('pk').values())
+        for prefix, obj, state in [('delegacion', self.delegacion, 'activa'),
+                                    ('cargo', self.cargo, 'activo')]:
+            page = client.get(reverse(f'organizacion:{prefix}_update',
+                                      kwargs={'pk': obj.pk}))
+            self.assertEqual(page.status_code, 200)
+            self.assertContains(page, 'csrfmiddlewaretoken')
+            token = client.cookies['csrftoken'].value
+            for action, expected in [('delete', False), ('activar', True)]:
+                with self.subTest(prefix=prefix, action=action):
+                    before = self.snapshot()
+                    response = client.post(
+                        reverse(f'organizacion:{prefix}_{action}', kwargs={'pk': obj.pk}),
+                        {'csrfmiddlewaretoken': token},
+                    )
+                    self.assertRedirects(response, reverse(f'organizacion:{prefix}_list'))
+                    obj.refresh_from_db()
+                    self.assertEqual(getattr(obj, state), expected)
+                    # Only the targeted catalog's state may change, never IDs,
+                    # names, descriptions, other rows, or account/session fields.
+                    expected_snapshot = before
+                    rows = expected_snapshot[0 if prefix == 'delegacion' else 1]
+                    next(row for row in rows if row['id'] == obj.pk)[state] = expected
+                    self.assertEqual(self.snapshot(), expected_snapshot)
+                    self.assertEqual(list(get_user_model().objects.order_by('pk').values()),
+                                     users_before)
+                    worker.refresh_from_db()
+                    self.assertEqual((worker.delegacion_id, worker.cargo_id, worker.is_active),
+                                     (self.delegacion.pk, self.cargo.pk, True))
 
     def test_admin_crud_preserves_names_duplicates_and_references(self):
         self.client.force_login(self.admin)
