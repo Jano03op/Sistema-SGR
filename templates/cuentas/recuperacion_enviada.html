@@ -1,0 +1,7 @@
+{% extends "cuentas/base_auth.html" %}
+{% block title %}Solicitud recibida · SGR{% endblock %}
+{% block auth_titulo %}Revisá tu correo{% endblock %}
+{% block auth_contenido %}
+<p>Si existe una cuenta activa con ese correo y una contraseña habilitada, recibirás un enlace para recuperarla. Revisá también la carpeta de spam.</p>
+<p><a href="{% url 'cuentas:login' %}">Volver al acceso</a></p>
+{% endblock %}

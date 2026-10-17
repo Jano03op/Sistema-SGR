@@ -35,12 +35,33 @@ class CatalogoIdentidad(models.Model):
 
 
 class Delegacion(CatalogoIdentidad):
+    activa = models.BooleanField(default=True)
+
+    def desactivar(self):
+        self.activa = False
+        self.save(update_fields=['activa'])
+
+    def activar(self):
+        self.activa = True
+        self.save(update_fields=['activa'])
+
     class Meta:
         verbose_name = "delegación"
         verbose_name_plural = "delegaciones"
 
 
 class Cargo(CatalogoIdentidad):
+    descripcion = models.TextField(blank=True)
+    activo = models.BooleanField(default=True)
+
+    def desactivar(self):
+        self.activo = False
+        self.save(update_fields=['activo'])
+
+    def activar(self):
+        self.activo = True
+        self.save(update_fields=['activo'])
+
     class Meta:
         verbose_name = "cargo"
         verbose_name_plural = "cargos"

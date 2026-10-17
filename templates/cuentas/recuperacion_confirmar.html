@@ -1,0 +1,15 @@
+{% extends "cuentas/base_auth.html" %}
+{% block title %}Nueva contraseña · SGR{% endblock %}
+{% block auth_titulo %}Nueva contraseña{% endblock %}
+{% block auth_contenido %}
+{% if validlink %}
+<form method="post">
+  {% csrf_token %}
+  {{ form.as_p }}
+  <button class="btn" type="submit">Guardar contraseña</button>
+</form>
+{% else %}
+<p>El enlace no es válido o ya venció.</p>
+<p><a href="{% url 'cuentas:recuperar_contrasena' %}">Solicitar un enlace nuevo</a></p>
+{% endif %}
+{% endblock %}

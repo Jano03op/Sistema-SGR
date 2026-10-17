@@ -4,14 +4,28 @@
 {% block content %}
   <div class="hero">
     <div><span class="tag">Organización</span><h2>Cargos</h2></div>
-    <div class="acts"><a class="btn lt" href="#">+ Nuevo cargo</a></div>
+    <div class="acts"><a class="btn lt" href="{% url 'organizacion:cargo_create'%}">+ Nuevo cargo</a></div>
   </div>
   <div class="card">
     <div class="tw"><table>
-      <thead><tr><th>Cargo</th><th>Descripción</th><th>Acciones</th></tr></thead>
+      <thead><tr><th>Cargo</th><th>Descripción</th><th>Estado</th><th>Acciones</th></tr></thead>
       <tbody>
-        {# TODO: recorrer los objetos con un for de Django #}
-        <tr><td colspan="3" class="vacio">Sin registros todavía.</td></tr>
+      {% for cargo in cargos %}
+        <tr>
+          <td>{{ cargo.nombre }}</td>
+          <td>{{ cargo.descripcion }}</td>
+          {% if cargo.activo == True %}
+            <td><span class="st ok">Activo</span></td>
+          {% else %}
+            <td><span class="st no">Inactivo</span></td>
+          {% endif %}
+          <td>
+            <a class="btn sm" href="{% url 'organizacion:cargo_update' cargo.pk %}">Editar</a>
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="4" class="vacio">Sin registros todavía.</td></tr>
+      {% endfor %}
       </tbody>
     </table></div>
   </div>
