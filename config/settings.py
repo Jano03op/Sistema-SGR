@@ -49,7 +49,6 @@ INSTALLED_APPS = [
     'agenda',
     'indicadores',
     'organizacion',
-    'portal',
 ]
 
 MIDDLEWARE = [
@@ -145,7 +144,7 @@ USE_TZ = True
 STATIC_URL = 'static/'
 
 # Evidencias subidas por los funcionarios: no se sirven como archivos públicos,
-# se entregan con la vista protegida portal:evidencia.
+# se entregan con la vista protegida agenda:evidencia.
 MEDIA_URL = 'media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 

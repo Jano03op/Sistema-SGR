@@ -1,0 +1,47 @@
+/* Selector de tema.
+ *   Oscuro = la identidad del equipo (granate), tal como está definida en templates/base.html. No se redefine nada.
+ *   Claro  = la vista limpia del diseño de Figma: azul marino y blanco.
+ * Se carga después de los estilos de base.html para ganar en igualdad de especificidad. */
+
+/* ---- Selector (visible en ambos temas, dentro de la barra superior) ---- */
+.tema-sw{display:inline-flex;border:1px solid rgba(255,255,255,.4);border-radius:6px;overflow:hidden;margin-right:6px}
+.tema-sw button{background:transparent;border:0;color:#fff;font-size:12px;padding:3px 10px;opacity:.75}
+.tema-sw button:hover{opacity:1}
+.tema-sw button[aria-pressed="true"]{background:rgba(255,255,255,.24);opacity:1;font-weight:600}
+.franja-superior .tema-sw{margin-left:12px}
+
+/* ---- Tema claro (Figma) ---- */
+:root[data-theme="claro"]{
+  --bg:#F9FAFB; --surface:#FFFFFF; --ink:#111827; --muted:#6B7280; --line:#E5E7EB;
+  --accent:#14213D; --accent-fg:#FFFFFF; --nav:#14213D; --nav-2:#14213D; --soft:#EEF2F8;
+  --faro-a:#14213D; --faro-b:#2563EB; --faro-c:#111827; --faro-l:#EEF2F8;
+  --ok:#15803D; --warn:#B45309; --bad:#B91C1C; --ok-bg:#DCFCE7; --warn-bg:#FEF3C7; --bad-bg:#FEE2E2;
+  --f-display:'Inter',system-ui,sans-serif; --trazo:#D1D5DB; color-scheme:light;
+  /* variables propias de la landing */
+  --granate:#14213D; --granate-oscuro:#0B1426; --crema:#F9FAFB; --tinta:#111827; --tinta-suave:#6B7280;
+  --azul-costero:#2563EB; --linea:#E5E7EB;
+}
+:root[data-theme="claro"] h1,:root[data-theme="claro"] h2,:root[data-theme="claro"] h3{font-weight:600}
+:root[data-theme="claro"] .hero{background:linear-gradient(135deg,#14213D,#1E3461)}
+:root[data-theme="claro"] .btn.lt{background:#FFFFFF;color:#14213D}
+:root[data-theme="claro"] .av{color:#14213D}
+:root[data-theme="claro"] .btn{border-radius:8px}
+:root[data-theme="claro"] .btn.sec{background:#FFFFFF}
+:root[data-theme="claro"] .card,:root[data-theme="claro"] .rolecard,:root[data-theme="claro"] .cycle{border-radius:12px;box-shadow:0 1px 2px rgba(17,24,39,.05)}
+:root[data-theme="claro"] th{background:#F9FAFB}
+:root[data-theme="claro"] input,:root[data-theme="claro"] select,:root[data-theme="claro"] textarea{border-color:#D1D5DB;border-radius:8px}
+:root[data-theme="claro"] :focus-visible{outline-color:#14213D}
+:root[data-theme="claro"] .banner{border-radius:8px}
+:root[data-theme="claro"] .nav a.l.on{border-bottom-color:#FFFFFF}
+/* landing */
+:root[data-theme="claro"] .franja-superior{color:#E5E9F2}
+:root[data-theme="claro"] .btn-ingresar{border-radius:8px}
+
+/* ---- Paginador (listas largas: 20 por página) ---- */
+.pager{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 4px 0;font-size:13px;color:var(--muted)}
+.pager-nums{display:inline-flex;gap:4px;flex-wrap:wrap;align-items:center}
+.pager-nums a,.pager-nums span{min-width:32px;height:32px;padding:0 10px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);text-decoration:none;font-size:13px}
+.pager-nums a:hover{border-color:var(--accent);color:var(--accent)}
+.pager-nums .on{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:600}
+.pager-nums .off{opacity:.45}
+.pager-nums .gap{border:0;background:transparent;min-width:20px;padding:0}
