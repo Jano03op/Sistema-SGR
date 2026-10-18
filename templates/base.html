@@ -1,8 +1,9 @@
-<!DOCTYPE html>
+{% load static %}<!DOCTYPE html>
 <html lang="es-cl">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script>(function(){var t="claro";try{t=localStorage.getItem("sgr-tema")||"claro"}catch(e){}document.documentElement.setAttribute("data-theme",t==="oscuro"?"oscuro":"claro")})();</script>
 <title>{% block title %}SGR · Delegaciones Municipales{% endblock %}</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
@@ -93,6 +94,8 @@ footer.foot{text-align:center;color:var(--muted);font-size:12px;padding:24px 0 3
 .evbox{border:1px dashed var(--line);border-radius:6px;min-height:160px;display:grid;place-items:center;color:var(--muted);font-size:13px;background:var(--bg)}
 .vacio{color:var(--muted);text-align:center}
 </style>
+<link rel="stylesheet" href="{% static 'agenda/tema.css' %}">
+<script src="{% static 'agenda/tema.js' %}" defer></script>
 {% block extra_head %}{% endblock %}
 </head>
 <body>

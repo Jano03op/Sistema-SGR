@@ -1,6 +1,7 @@
 {# Identidad persistida y cierre protegido mediante POST y CSRF. #}
 <span class="sp"></span>
 <div class="me">
+  {% include "includes/_tema.html" %}
   <span class="av">{{ request.user.first_name|slice:":2"|upper }}</span>
   <span>{{ request.user.get_full_name }}</span>
   <span class="rolepill">{{ request.user.rol }}</span>

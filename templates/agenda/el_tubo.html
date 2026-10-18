@@ -1,0 +1,53 @@
+{% extends "agenda/base_agenda.html" %}
+{% load agenda_extras paginacion %}
+{% block title %}El Tubo · SGR{% endblock %}
+
+{% block content %}
+{% include "agenda/partials/cabecera.html" with titulo="El Tubo" subtitulo="Tablero compartido — actividades de todos los funcionarios enviadas al tubo" %}
+
+<form method="get" class="card">
+  <div class="acts">
+    <label>Ítem<select name="item" onchange="this.form.submit()"><option value="">Todos los ítems</option>
+      {% for n in nombres_items %}<option value="{{ n }}"{% if f_item == n %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+    <label>Estado<select name="estado" onchange="this.form.submit()"><option value="">Todos</option>
+      {% for e in estados %}<option value="{{ e }}"{% if f_estado == e %} selected{% endif %}>{{ e }}</option>{% endfor %}</select></label>
+    <label>Funcionario<select name="funcionario" onchange="this.form.submit()"><option value="">Todos</option>
+      {% for f in funcionarios %}<option value="{{ f.pk }}"{% if f_funcionario == f.pk|stringformat:"s" %} selected{% endif %}>{{ f.get_full_name }}</option>{% endfor %}</select></label>
+  </div>
+</form>
+
+<div class="card"><div class="tw"><table>
+  <thead><tr>
+    <th>Funcionario</th><th>Fecha</th><th>Actividad</th><th>Acción</th><th>Contacto</th><th>Fono</th><th>Tubo</th>
+    <th>Ítem</th><th>Código</th><th>Evidencia</th><th>Verificador</th><th>Resultado</th><th>Estado</th><th></th>
+  </tr></thead>
+  <tbody>
+    {% for act in actividades %}
+    <tr {% if act.funcionario_id != request.user.id %}style="opacity:.62"{% endif %}>
+      <td style="white-space:nowrap">{% if act.funcionario_id != request.user.id %}🔒 {% endif %}<b style="font-size:13px">{{ act.funcionario.get_full_name }}</b></td>
+      <td style="white-space:nowrap">{{ act.fecha|date:"d-m-Y" }}</td>
+      <td style="max-width:190px">{{ act.actividad }}</td>
+      <td style="max-width:150px">{{ act.accion }}</td>
+      <td>{{ act.contacto }}</td><td class="mini">{{ act.fono }}</td>
+      <td>
+        <form method="post" action="{% url 'agenda:actividad_tubo' act.pk %}" class="inline">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <button class="toggle" type="submit" role="switch" aria-checked="true" {% if act.funcionario_id != request.user.id or act.bloqueada %}disabled{% endif %}></button>
+        </form>
+      </td>
+      <td class="mini" style="max-width:150px">{{ act.item.nombre }}</td>
+      <td class="mono mini">{{ act.codigo }}</td>
+      <td>{% if act.evidencia %}<img class="thumb" src="{% url 'agenda:evidencia' act.pk %}" alt="evidencia">{% else %}<span class="muted">—</span>{% endif %}</td>
+      <td>{% if act.verificada %}<span class="num-ok" style="font-size:12px;font-weight:600">✓ Válido</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+      <td class="mini" style="max-width:150px">{{ act.resultado|default:"—" }}</td>
+      <td>{% include "agenda/partials/estado.html" with estado=act.estado %}</td>
+      <td>{% if act.funcionario_id == request.user.id and not act.bloqueada %}
+        <form method="post" action="{% url 'agenda:actividad_tubo' act.pk %}" class="inline">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn sec sm" type="submit">Retirar</button></form>{% endif %}</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="14" class="vacio">No hay actividades en el tubo que coincidan con los filtros.</td></tr>
+    {% endfor %}
+  </tbody>
+</table></div>
+{% paginador pagina param="pagina" etiqueta="actividades en el tubo" %}
+</div>
+{% endblock %}

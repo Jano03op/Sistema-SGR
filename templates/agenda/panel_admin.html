@@ -1,0 +1,78 @@
+{% extends "agenda/base_agenda.html" %}
+{% load agenda_extras %}
+{% block title %}Panel de administración · SGR{% endblock %}
+
+{% block content %}
+{% include "agenda/partials/cabecera.html" with titulo="Panel de administración" subtitulo="Configuración global del sistema SGR" %}
+
+<div class="grid g4">
+  <div class="card kpi"><div class="n" id="stat-ref" style="color:var(--accent)">{{ umbral }}%</div><div class="l">% de cumplimiento de referencia</div></div>
+  <div class="card kpi"><div class="n" style="color:var(--faro-b);font-size:22px;line-height:1.6">{{ periodo_abierto.nombre|default:"—" }}</div><div class="l">Período abierto</div></div>
+  <div class="card kpi"><div class="n num-ok">{{ delegaciones_activas }}</div><div class="l">Delegaciones activas</div></div>
+  <div class="card kpi"><div class="n">{{ usuarios_activos }}</div><div class="l">Usuarios activos</div></div>
+</div>
+
+<div class="grid g4">
+  <a class="card act" href="{% url 'cuentas:usuarios_list' %}"><h3>👥 Usuarios</h3><p class="note">Crear, editar y desactivar cuentas de acceso.</p></a>
+  <a class="card act" href="{% url 'organizacion:delegacion_list' %}"><h3>🏛️ Delegaciones</h3><p class="note">Catálogo de delegaciones municipales.</p></a>
+  <a class="card act" href="{% url 'organizacion:cargo_list' %}"><h3>🧑‍💼 Cargos</h3><p class="note">Catálogo de cargos del sistema.</p></a>
+  <button type="button" class="card act" data-area="periodos" style="text-align:left;font:inherit"><h3>📅 Períodos</h3><p class="note">Trimestres de medición: crear, abrir y cerrar.</p></button>
+  <button type="button" class="card act" data-area="params" style="text-align:left;font:inherit"><h3>⚙️ Parámetros</h3><p class="note">% de referencia del semáforo ({{ umbral }}%).</p></button>
+  <a class="card act" href="{% url 'agenda:delegaciones' %}"><h3>📊 Resumen</h3><p class="note">Cumplimiento por delegación y estructura.</p></a>
+</div>
+
+<div class="card stack hidden" data-panel="periodos">
+  <h3>📅 Períodos de medición</h3>
+  <div class="tw"><table>
+    <thead><tr><th>Nombre</th><th>Inicio</th><th>Término</th><th>Estado</th><th></th></tr></thead>
+    <tbody>
+      {% for p in periodos %}
+      <tr><td><b>{{ p.nombre }}</b></td><td>{{ p.fecha_inicio|date:"d-m-Y" }}</td><td>{{ p.fecha_fin|date:"d-m-Y" }}</td>
+        <td>{% if p.abierto %}<span class="st ok">Abierto</span>{% else %}<span class="st estado-gris">Cerrado</span>{% endif %}</td>
+        <td><form method="post" action="{% url 'agenda:periodos' %}" class="inline">{% csrf_token %}<input type="hidden" name="id" value="{{ p.pk }}"><input type="hidden" name="accion" value="{% if p.abierto %}cerrar{% else %}abrir{% endif %}">
+          <button class="btn sec sm" type="submit">{% if p.abierto %}Cerrar{% else %}Abrir{% endif %}</button></form></td></tr>
+      {% empty %}<tr><td colspan="5" class="vacio">Aún no hay períodos configurados.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+  <form method="post" action="{% url 'agenda:periodos' %}" class="form" style="align-items:end">
+    {% csrf_token %}<input type="hidden" name="accion" value="crear">
+    <label>Nombre<input name="nombre" maxlength="60" required placeholder="Ej: Q4 2026"></label>
+    <label>Inicio<input type="date" name="inicio" required></label>
+    <label>Término<input type="date" name="fin" required></label>
+    <div><button class="btn" type="submit">Crear período</button></div>
+  </form>
+  <p class="note">Las fechas no pueden solaparse con otro período y solo puede haber un período abierto.</p>
+</div>
+
+<div class="card stack hidden" data-panel="params">
+  <h3>⚙️ Parámetros del sistema</h3>
+  <form method="post" action="{% url 'agenda:parametros' %}" class="stack" style="max-width:380px">
+    {% csrf_token %}
+    <label>% de cumplimiento de referencia
+      <span class="split"><input id="rango-ref" name="umbral_referencia" type="range" min="50" max="100" value="{{ umbral }}" style="padding:0"><b id="valor-ref" style="font-size:22px;color:var(--accent);min-width:56px;text-align:right">{{ umbral }}%</b></span>
+    </label>
+    <p class="note">Se usa como referencia en todos los semáforos de cumplimiento del sistema.</p>
+    <div><button class="btn" type="submit">Guardar</button></div>
+  </form>
+</div>
+{% endblock %}
+
+{% block scripts_pagina %}
+<script>
+(function () {
+    var botones = document.querySelectorAll('[data-area]'), paneles = document.querySelectorAll('[data-panel]');
+    function mostrar(area) {
+        paneles.forEach(function (p) { p.classList.toggle('hidden', p.getAttribute('data-panel') !== area); });
+    }
+    botones.forEach(function (b) { b.addEventListener('click', function () { mostrar(b.getAttribute('data-area')); }); });
+    mostrar(new URLSearchParams(window.location.search).get('area'));
+    var rango = document.getElementById('rango-ref');
+    if (rango) {
+        rango.addEventListener('input', function () {
+            document.getElementById('valor-ref').textContent = rango.value + '%';
+            document.getElementById('stat-ref').textContent = rango.value + '%';
+        });
+    }
+})();
+</script>
+{% endblock %}

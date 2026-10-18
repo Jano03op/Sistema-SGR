@@ -1,8 +1,9 @@
-<!DOCTYPE html>
+{% load static %}<!DOCTYPE html>
 <html lang="es-cl">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script>(function(){var t="claro";try{t=localStorage.getItem("sgr-tema")||"claro"}catch(e){}document.documentElement.setAttribute("data-theme",t==="oscuro"?"oscuro":"claro")})();</script>
     <title>Sistema MUN — Municipalidad de La Serena</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -219,6 +220,8 @@
             footer.institucional .linea { flex-direction: column; gap: 8px; }
         }
     </style>
+    <link rel="stylesheet" href="{% static 'agenda/tema.css' %}">
+    <script src="{% static 'agenda/tema.js' %}" defer></script>
 </head>
 <body>
 
@@ -231,7 +234,10 @@
 <nav class="top">
     <div class="container flex-entre">
         <div class="marca">Sistema<span>MUN</span></div>
-        <a href="{% url 'cuentas:login' %}" class="btn-ingresar">Ingresar</a>
+        <div style="display:flex;align-items:center;gap:12px">
+            <span class="tema-sw" style="border-color:var(--linea)" role="group" aria-label="Tema de la aplicación"><button type="button" data-tema="claro" aria-pressed="false" style="color:var(--tinta)">Claro</button><button type="button" data-tema="oscuro" aria-pressed="false" style="color:var(--tinta)">Oscuro</button></span>
+            <a href="{% url 'cuentas:login' %}" class="btn-ingresar">Ingresar</a>
+        </div>
     </div>
 </nav>
 

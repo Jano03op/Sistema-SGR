@@ -12,6 +12,21 @@ class Periodo(models.Model):
 
     def __str__(self):
         return self.nombre
+
+    @property
+    def dias(self):
+        # Cantidad de días del período, contando inicio y fin.
+        return (self.fecha_fin - self.fecha_inicio).days + 1
+
+    def abrir(self):
+        self.abierto = True
+        self.full_clean()   # valida que no haya otro abierto
+        self.save()
+
+    def cerrar(self):
+        self.abierto = False
+        self.save()
+
     def clean(self):
         """
         Se ejecuta SOLO al pulsar Guardar (en el admin o en un formulario).
@@ -62,8 +77,8 @@ class Periodo(models.Model):
 
 class Item(models.Model):
     nombre=models.CharField(max_length=60)
-    cargo= models.ForeignKey(Cargo, on_delete=models.PROTECT)
-    delegacion= models.ForeignKey(Delegacion, on_delete=models.PROTECT)
+    cargo= models.ForeignKey(Cargo, on_delete=models.PROTECT, limit_choices_to={'activo': True})
+    delegacion= models.ForeignKey(Delegacion, on_delete=models.PROTECT, limit_choices_to={'activa': True})
     activo=models.BooleanField(default=True)
 
     def clean(self):
@@ -82,8 +97,17 @@ class Item(models.Model):
     def __str__(self):
         return self.nombre
 
+    def desactivar(self):
+        self.activo = False
+        self.save()
+
+    def activar(self):
+        self.activo = True
+        self.save()
+
+
 class MetaItem(models.Model):
-    item=models.ForeignKey(Item, on_delete=models.PROTECT)
+    item=models.ForeignKey(Item, on_delete=models.PROTECT, limit_choices_to={'activo': True})
     periodo=models.ForeignKey(Periodo, on_delete=models.PROTECT)
     objetivo=models.PositiveIntegerField(validators=[MinValueValidator(1)])
     peso=models.PositiveIntegerField( validators=[MinValueValidator(1)] )

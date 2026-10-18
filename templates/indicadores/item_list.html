@@ -1,18 +1,43 @@
 {% extends "base.html" %}
+{% load paginacion %}
 {% block title %}Ítems · SGR{% endblock %}
 
 {% block content %}
   <div class="hero">
     <div><span class="tag">Delegado</span><h2>Ítems</h2></div>
-    <div class="acts"><a class="btn lt" href="#">+ Nuevo ítem</a></div>
+    <div class="acts"><a class="btn lt" href="{% url 'indicadores:item-create' %}">+ Nuevo ítem</a></div>
   </div>
   <div class="card">
     <div class="tw"><table>
       <thead><tr><th>Ítem</th><th>Cargo</th><th>Estado</th><th>Acciones</th></tr></thead>
       <tbody>
-        {# TODO: recorrer los objetos con un for de Django #}
+        
+        
+        {% for item in items %}
+
+          <tr>
+            <td>{{ item.nombre }}</td>
+            <td>{{ item.cargo }}</td>
+            <td>{% if item.activo %}<span class="st ok">Activo</span>{% else %}<span class="st no">Inactivo</span>{% endif %}</td>
+            <td>
+              <a class="btn sm" href="{% url 'indicadores:item-update' item.pk %}">Editar</a>
+              {# El botón abre el aviso de confirmación (popover, solo HTML) que define el include de abajo. #}
+              {% if item.activo %}
+                <button type="button" class="btn sm" popovertarget="conf-{{ item.pk }}">Desactivar</button>
+                {% url 'indicadores:item-delete' item.pk as url_estado %}
+                {% include "includes/_confirmar_desactivar.html" with id=item.pk nombre=item.nombre url=url_estado accion="desactivar" clase="bad" %}
+              {% else %}
+                <button type="button" class="btn sm ok" popovertarget="conf-{{ item.pk }}">Activar</button>
+                {% url 'indicadores:item-activar' item.pk as url_estado %}
+                {% include "includes/_confirmar_desactivar.html" with id=item.pk nombre=item.nombre url=url_estado accion="activar" clase="ok" %}
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
         <tr><td colspan="4" class="vacio">Sin registros todavía.</td></tr>
+      {% endfor %}
       </tbody>
     </table></div>
+    {% paginador page_obj etiqueta="ítems" %}
   </div>
 {% endblock %}
