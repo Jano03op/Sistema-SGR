@@ -3,7 +3,9 @@
 El portal adapta el diseño validado de `3b95112` (perfil, tarjetas, medidor,
 barras y tabla del Tubo) sin importar sus modelos. **Actividad, Evidencia y
 Validacion de Actividades son la única fuente de actividad y aprobación.**
-No está validado para producción; la comprobación visual real corresponde a T4.
+No está validado para producción. El recorrido sintético de T4 pasó en Chromium
+real, incluido rechazo en período cerrado sin efectos y evaluación de consola.
+Hay inspección visual parental de cuatro muestras, no certificación de accesibilidad.
 
 ## Acceso rápido
 
@@ -105,6 +107,104 @@ canónicas, agregados consistentes, catálogo histórico, navegación, roles,
 revocación, ausencia de datos centinela en HTML/opciones, rutas deliberadamente
 ausentes y fotos protegidas. Compara también el número de consultas al crecer
 el equipo. Son pruebas HTTP/SQLite y estructura HTML, no navegador ni MySQL.
+
+### Evidencia parcial de navegador de T4
+
+Cronología de intentos anteriores; el resultado vigente aprobado se registra
+más abajo en «Ejecución adicional autorizada por el usuario».
+
+Comando local autorizado:
+`PYTHONDONTWRITEBYTECODE=1 .venv/Scripts/python.exe .git/portal-checks/browser-portal/probar.py`.
+No es un ejecutor distribuido ni requiere instalar dependencias.
+
+- Chromium 156.0.8078.4 ejecutó login real y navegación al portal de los cuatro
+  roles con SQLite **nueva y exclusivamente sintética**, migraciones canónicas,
+  `DEBUG=False`, estáticos servidos y servidor WSGI propio en puerto efímero.
+  No se abrió ni copió la base del equipo o preview.
+- Pasaron ocho controles de entrada: cuatro roles en 1365×900 y 390×844,
+  contenido principal visible, hoja local presente, sin respuestas CSS locales
+  fallidas ni desbordamiento horizontal de página. No aparecieron centinelas
+  personales ajenos; las entradas globales no incluyeron identidad del
+  Funcionario sintético ni enlaces al archivo de evidencia. No se observaron
+  `pageerror` hasta el punto de parada. No acredita todas las rutas globales.
+- Capturas sintéticas locales en `.git/portal-checks/browser-portal/`:
+  `{funcionario,delegado,coordinador,administrador}-{desktop,mobile}.png`.
+  El padre inspeccionó Funcionario, Delegado y Administrador en escritorio y
+  Coordinador móvil: contenido renderizado y ajuste responsivo visibles, sin
+  bloqueantes visuales en esas muestras. No equivale a auditar todas las
+  capturas ni a certificar accesibilidad.
+- Segundo intento, **parcial, salida 1**: dos enlaces legítimos «Asignar
+  actividad» hicieron ambiguo el selector entre navegación y contenido. Ese
+  intento no ejecutó el recorrido operativo; no demuestra un defecto de aplicación.
+- Primer intento: salida 1 por `SynchronousOnlyOperation` durante migración;
+  se corrigió la preparación ORM ejecutándola en hilo dedicado. El segundo
+  intento alcanzó las ocho entradas y se detuvo por el selector indicado.
+  Ambos cerraron Chromium; el segundo también cerró servidor e hilo.
+  `report.json` en el directorio raíz de la sonda conserva el segundo diagnóstico.
+- Única ejecución adicional autorizada por el padre: enlaces operativos acotados
+  a `main`, destinos comprobados, perfil/SQLite/medios nuevos en
+  `.git/portal-checks/browser-portal/final-abe180214981/`. Chromium
+  156.0.8078.4 pasó doce controles: las ocho entradas y el flujo público de
+  asignación → entrega PNG → rechazo motivado → corrección → aprobación,
+  historial persistido de ambas decisiones y avance 50% en perfil/tablero;
+  foto ajena 404; pauta editada a objetivo 4/peso 60 más otra meta peso 40,
+  conservando aprobación y recalculando ambos avances a 15%; resúmenes globales,
+  detalle de delegación y Tubo sin identidades/contactos/fotos centinela, con
+  fotos 403 para Coordinador/Administrador. Las operaciones aceptadas tuvieron
+  POST 302 y se comprobaron efectos visibles y persistidos.
+- También se ejecutaron los formularios administrativos de cierre y creación
+  del siguiente período abierto no solapado (POST 302), con encabezado visible
+  y estados persistidos `[cerrado, abierto]` comprobados.
+- Resultado del tercer intento **parcial, salida 1**: al intentar asignar en el período
+  cerrado, la sonda esperaba HTTP 400 y recibió 200. `asignar` en
+  `actividades/views.py` renderiza errores de formulario con 200; la expectativa
+  400 de la sonda no está respaldada por esa vista. No se modificó la aserción
+  ni se reintentó. Al detenerse antes de comprobar mensaje y contadores, no
+  acredita todavía el rechazo sin efectos. No demuestra aceptación indebida
+  ni un defecto del producto. Falta además el cierre de la evaluación de
+  errores de consola; no hubo `pageerror` observado hasta la parada.
+- Reporte final y ocho capturas nuevas: directorio `final-abe180214981/`,
+  nombres de captura iguales a los anteriores y `report.json` con diagnóstico.
+  Servidor, hilo y Chromium cerrados. La suite completa fue reportada por el
+  padre: 409 pruebas, 128,040 s, salida 0; no se repitió en esta sonda.
+- La base, perfil, medios y temporales sintéticos permanecen exclusivamente en
+  el directorio ignorado autorizado. No contiene datos de equipo; no publicar
+  esos artefactos. En ese intento faltó completar la aserción del período cerrado
+  y la evaluación de consola; accesibilidad, MySQL, SMTP y producción no acreditados.
+
+### Ejecución adicional autorizada por el usuario
+
+Tras «si corrigela», se corrigió exclusivamente la expectativa de la sonda y
+se ejecutó **una vez** el mismo comando autorizado: **salida 0, 14 controles
+aprobados**, Chromium 156.0.8078.4. No cambió ningún fuente de aplicación.
+
+- Se repitieron y aprobaron los doce controles anteriores: cuatro roles en
+  escritorio/móvil, flujo completo de evidencia, progreso 50%/15% y aislamiento
+  poblado de agregados/fotos. Se comprobaron también los formularios de cierre
+  y siguiente período abierto no solapado, con POST 302 y efectos persistidos.
+- La asignación con fecha cerrada respondió **HTTP 200** con el error visible
+  exacto: «La fecha debe caer dentro de un período abierto.». La sonda comparó
+  todas las columnas y filas de Actividad, Evidencia, Validacion, Item, MetaItem
+  y Periodo, asignaciones, secuencias SQLite y hashes de archivos de medios,
+  mediante el adaptador ORM en hilo dedicado. Estado idéntico antes/después:
+  SHA256 `ec0af7043ba472ffa885ceefda1187ea01f779dfe45680af30be54b661f8ffc9`.
+  Se conservaron 2 actividades, 2 evidencias, 2 decisiones, 3 ítems, 2 metas,
+  2 períodos, 1 asignación, 14 secuencias y 3 archivos; sin altas ni cambios.
+- Cero `pageerror`, cero errores inesperados de consola y ningún fallo CSS
+  local. Los errores HTTP observados coincidieron exactamente por URL/estado
+  con foto ajena 404 y dos denegaciones globales 403. Los errores externos
+  `ERR_FAILED` correspondieron únicamente a la URL exacta de Google Fonts
+  bloqueada por la sonda (72 solicitudes); se usaron fuentes alternativas.
+- Evidencia vigente: `.git/portal-checks/browser-portal/final-1255dbaa813d/report.json`
+  (`success=true`, servidor/hilo y navegador cerrados). Ocho capturas hermanas:
+  `{funcionario,delegado,coordinador,administrador}-{desktop,mobile}.png`.
+  La base, perfil y medios son nuevos y sintéticos, exclusivamente dentro de
+  ese directorio ignorado; no se abrió ni copió equipo/preview ni se instaló nada.
+- La suite parental de 409 pruebas, 128,040 s y salida 0 es evidencia atribuida,
+  no repetida aquí. La inspección parental de cuatro capturas anteriores sigue
+  siendo una muestra visual: no aprobación automática de capturas nuevas,
+  accesibilidad, SMTP, MySQL o producción. No quedan comprobaciones pendientes
+  del recorrido sintético autorizado; el cierre de T4 corresponde al padre.
 
 ### Evidencia observada de T3
 

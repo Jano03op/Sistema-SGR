@@ -120,8 +120,34 @@ Los detalles originales de USR-U, USR-D, USR-A y USR-P, y la cronología complet
 T3 incorpora pruebas HTTP y estructurales, no un recorrido visual. Ejecutar
 `manage.py test portal --verbosity 1` antes de la integración
 `manage.py test portal actividades indicadores organizacion cuentas --verbosity 1`,
-con el entorno efímero documentado arriba. La revisión de navegador del portal
-queda para T4; la evidencia Chromium histórica de Actividades no la sustituye.
+con el entorno efímero documentado arriba. T4 ejecutó Chromium 156.0.8078.4
+con bases nuevas sintéticas, sin copiar datos de equipo. Tras corregir el
+selector ambiguo del segundo intento, la única ejecución adicional autorizada
+pasó doce controles: cuatro roles en escritorio/móvil, asignación, entrega,
+rechazo, corrección, aprobación, progreso, pauta y aislamiento de fotos y
+agregados. Cierre y siguiente período abierto también quedaron comprobados.
+Terminó con salida 1: la sonda esperaba 400 al asignar en período cerrado y
+recibió 200, consistente con el renderizado de errores de esa vista; no alcanzó
+a comprobar mensaje y ausencia de efectos. Esa prueba y la evaluación final
+de consola quedaron pendientes en ese intento. Véanse cronología, comando,
+reportes y capturas en [evidencia parcial de T4](portal-integrado.md#evidencia-parcial-de-navegador-de-t4).
+El padre inspeccionó cuatro muestras sin bloqueantes visuales; no certifica
+accesibilidad. También reportó suite completa de 409 pruebas en 128,040 s,
+salida 0, no repetida por la sonda.
+
+Resultado vigente tras autorización explícita «si corrigela»: una ejecución
+adicional del mismo comando terminó con **salida 0 y 14 controles aprobados**
+en Chromium 156.0.8078.4. Conserva los doce anteriores y completa HTTP 200 con
+error visible exacto «La fecha debe caer dentro de un período abierto.»,
+instantáneas completas sin cambios de filas/asignaciones/secuencias/medios y
+validación final de consola. Cero pageerrors o errores inesperados; solo
+Google Fonts bloqueado y denegaciones de fotos comprobadas por URL/estado exactos.
+Reporte y ocho capturas en `.git/portal-checks/browser-portal/final-1255dbaa813d/`.
+Base/perfil/medios nuevos exclusivamente sintéticos; servidor y navegador
+cerrados. Se preservan los intentos fallidos en el contrato enlazado. La prueba
+funcional de navegador autorizada quedó aprobada, no acredita accesibilidad,
+MySQL, SMTP ni preparación productiva; las capturas nuevas no se consideran
+inspeccionadas por el mero hecho de guardarlas.
 
 La navegación cambia intencionalmente los marcadores de perfil, tablero y Tubo,
 sin reemplazar registro, asignación, validación, historial, pautas o períodos.
