@@ -5,7 +5,7 @@
   <a class="l" href="{% url 'organizacion:cargo_list' %}">Cargos</a>
   <a class="l" href="{% url 'cuentas:usuarios_list' %}">Usuarios</a>
   <a class="l" href="#">Cargos y metas</a>
-  <a class="l" href="#">Períodos</a>
+  <a class="l" href="{% url 'indicadores:periodos' %}">Períodos</a>
   <a class="l" href="#">Auditoría</a>
   {% include "includes/_usuario_nav.html" %}
 </nav>
