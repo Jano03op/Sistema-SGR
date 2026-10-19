@@ -1,0 +1,18 @@
+{% extends "portal/base_portal.html" %}
+{% load portal_extras %}
+{% block title %}Tablero · SGR{% endblock %}
+{% block portal_content %}
+{% include "portal/partials/cabecera.html" with titulo=request.user.delegacion.nombre subtitulo="Delegado · cumplimiento del equipo activo" %}
+<div class="acts"><a class="btn" href="{% url 'actividades:asignar' %}">Asignar actividad</a><a class="btn sec" href="{% url 'actividades:cola_validacion' %}">Validación</a><a class="btn sec" href="{% url 'actividades:historial_validaciones' %}">Historial</a><a class="btn sec" href="{% url 'indicadores:pautas' %}">Pautas y metas</a></div>
+{% include "portal/partials/conteos.html" %}
+<div class="grid g-4-1">
+  <div class="card center">{% include "portal/partials/medidor.html" with pct=total %}<div><p class="eyebrow">Delegación</p><h3>{{ request.user.delegacion.nombre }}</h3><p class="mini">{{ equipo|length }} funcionarios activos · promedio individual</p></div></div>
+  <div class="grid g3">
+    {% for emp in equipo %}<div class="card persona">
+      <div class="id"><span class="avatar sm">{{ emp.funcionario|iniciales }}</span><div><b>{{ emp.funcionario.get_full_name }}</b><span>{{ emp.funcionario.cargo.nombre }}</span></div></div>
+      <div class="linea">{% include "portal/partials/semaforo.html" with pct=emp.total %}</div>
+      <a class="btn sec sm" href="{% url 'portal:funcionario_detalle' emp.funcionario.pk %}{% if periodo %}?periodo={{ periodo.pk }}{% endif %}">Ver detalle</a>
+    </div>{% empty %}<div class="card vacio">No hay funcionarios activos en tu delegación.</div>{% endfor %}
+  </div>
+</div>
+{% endblock %}

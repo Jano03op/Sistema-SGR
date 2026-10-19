@@ -1,4 +1,8 @@
-"""Espacio de nombres reservado; módulo todavía sin rutas operativas."""
+from django.urls import path
+from . import views
 
 app_name = 'indicadores'
-urlpatterns = []
+urlpatterns = [
+    path('pautas/', views.pautas, name='pautas'),
+    path('periodos/', views.periodos, name='periodos'),
+]

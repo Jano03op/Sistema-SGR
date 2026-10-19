@@ -56,14 +56,18 @@ class NavegacionActividadesTests(BaseActividades):
             "Registrar actividad": "actividades:registrar",
             "Mis actividades": "actividades:mis_actividades",
             "Buscar por código": "actividades:buscar_codigo",
-        }, ["Agenda colectiva"])
+            "Agenda colectiva": "portal:tubo",
+            "Mi perfil": "portal:perfil",
+        }, [])
 
     def test_delegado_accede_a_validacion_e_historial(self):
         self.comprobar_destinos(self.delegado, {
             "Validación": "actividades:cola_validacion",
             "Historial": "actividades:historial_validaciones",
             "Buscar por código": "actividades:buscar_codigo",
-        }, ["Tablero", "Ítems", "Agenda", "Alertas", "Informes"])
+            "Tablero": "portal:dashboard",
+            "Agenda": "portal:tubo",
+        }, ["Ítems", "Alertas", "Informes"])
 
     def comprobar_cuenta_y_salida(self, usuario):
         self.client = Client(enforce_csrf_checks=True)

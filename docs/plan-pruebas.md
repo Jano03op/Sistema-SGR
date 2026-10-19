@@ -104,7 +104,8 @@ Las etiquetas siguientes permiten localizar las reglas sin mantener aquí otra c
 | `cuentas.tests.test_mensajes_login` | Correo obligatorio y válido, límite 254/255, caracteres nulos, mensajes españoles, asociaciones accesibles, error genérico, continuidad de correo/`next` y contraseña exacta. |
 | `cuentas.tests.test_recuperacion` | Recuperación, tokens, contraseña y sesiones; consultar el comportamiento y límites en [recuperación/SMTP](recuperacion-contrasena.md). |
 | `cuentas.tests.test_config_base` | Selección aislada de base y contrato del predeterminado `db_equipo_demo.sqlite3`, con precedencia del entorno y protección de la base anterior. |
-| `actividades.tests.test_navegacion` | Inicio HTTP de Funcionario/Delegado, seis enlaces operativos (incluida búsqueda por código en ambos menús), marcadores pendientes, Mi cuenta y salida por POST con CSRF para ambos roles. |
+| `actividades.tests.test_navegacion` | Inicio HTTP de Funcionario/Delegado, enlaces canónicos y del portal, marcadores aún pendientes, Mi cuenta y salida por POST con CSRF para ambos roles. |
+| `portal` | Aritmética Decimal, evidencia aprobada dentro del período, catálogos históricos, promedio de topes individuales, perfiles por rol, Tubo acotado y metadatos del mismo queryset; sin identidades/contactos/fotos en globales, filtros malformados, POST rechazados, sesión revocada y consultas sin crecimiento por miembro. Ver [contrato del portal](portal-integrado.md). |
 | `actividades.tests.test_busqueda` | GET `actividades:buscar_codigo`: propias para Funcionario, delegación para Delegado; acceso requerido, 403 para otros roles y no divulgación de códigos ajenos. |
 | `actividades.tests.test_browser_runner` | Seis pruebas sin navegador: backup SQLite independiente/read-only, misma ruta y fuente ausente rechazadas, ayuda sin efectos y callbacks ORM fuera del bucle con cierre de conexiones ante éxito/error. |
 | `actividades.tests.test_periodo_cerrado` | Aprobar y rechazar con fecha sin período abierto: HTTP 409 y mensaje exacto, metadatos, historial y bytes intactos; reapertura y aprobaciones previas. No impone restricciones nuevas a cancelar o corregir. |
@@ -113,6 +114,46 @@ Las etiquetas siguientes permiten localizar las reglas sin mantener aquí otra c
 | `cuentas.tests.test_config_correo` | Backend de consola por defecto, SMTP configurable y rechazo de configuración incompleta, sin conexiones externas. |
 
 Los detalles originales de USR-U, USR-D, USR-A y USR-P, y la cronología completa, permanecen en el [snapshot histórico del plan](archivo/eva2/docs/plan-pruebas.md). No usar sus instrucciones antiguas como configuración actual.
+
+## Portal integrado: alcance de la verificación
+
+T3 incorpora pruebas HTTP y estructurales, no un recorrido visual. Ejecutar
+`manage.py test portal --verbosity 1` antes de la integración
+`manage.py test portal actividades indicadores organizacion cuentas --verbosity 1`,
+con el entorno efímero documentado arriba. T4 ejecutó Chromium 156.0.8078.4
+con bases nuevas sintéticas, sin copiar datos de equipo. Tras corregir el
+selector ambiguo del segundo intento, la única ejecución adicional autorizada
+pasó doce controles: cuatro roles en escritorio/móvil, asignación, entrega,
+rechazo, corrección, aprobación, progreso, pauta y aislamiento de fotos y
+agregados. Cierre y siguiente período abierto también quedaron comprobados.
+Terminó con salida 1: la sonda esperaba 400 al asignar en período cerrado y
+recibió 200, consistente con el renderizado de errores de esa vista; no alcanzó
+a comprobar mensaje y ausencia de efectos. Esa prueba y la evaluación final
+de consola quedaron pendientes en ese intento. Véanse cronología, comando,
+reportes y capturas en [evidencia parcial de T4](portal-integrado.md#evidencia-parcial-de-navegador-de-t4).
+El padre inspeccionó cuatro muestras sin bloqueantes visuales; no certifica
+accesibilidad. También reportó suite completa de 409 pruebas en 128,040 s,
+salida 0, no repetida por la sonda.
+
+Resultado vigente tras autorización explícita «si corrigela»: una ejecución
+adicional del mismo comando terminó con **salida 0 y 14 controles aprobados**
+en Chromium 156.0.8078.4. Conserva los doce anteriores y completa HTTP 200 con
+error visible exacto «La fecha debe caer dentro de un período abierto.»,
+instantáneas completas sin cambios de filas/asignaciones/secuencias/medios y
+validación final de consola. Cero pageerrors o errores inesperados; solo
+Google Fonts bloqueado y denegaciones de fotos comprobadas por URL/estado exactos.
+Reporte y ocho capturas en `.git/portal-checks/browser-portal/final-1255dbaa813d/`.
+Base/perfil/medios nuevos exclusivamente sintéticos; servidor y navegador
+cerrados. Se preservan los intentos fallidos en el contrato enlazado. La prueba
+funcional de navegador autorizada quedó aprobada, no acredita accesibilidad,
+MySQL, SMTP ni preparación productiva; las capturas nuevas no se consideran
+inspeccionadas por el mero hecho de guardarlas.
+
+La navegación cambia intencionalmente los marcadores de perfil, tablero y Tubo,
+sin reemplazar registro, asignación, validación, historial, pautas o períodos.
+La prueba de Organización deja de esperar `#` para Períodos, que ya estaba
+conectado en T2, y comprueba su destino HTTP. No se cambian los contratos de
+negocio ni las aserciones de permisos de los flujos anteriores.
 
 ## Resultados observados y límites
 
