@@ -1,0 +1,9 @@
+{% extends "portal/base_portal.html" %}
+{% block title %}Detalle de funcionario · SGR{% endblock %}
+{% block portal_content %}
+<a class="volver" href="{% url 'portal:dashboard' %}{% if periodo %}?periodo={{ periodo.pk }}{% endif %}">← Mi delegación</a>
+{% include "portal/partials/cabecera.html" with titulo=persona.get_full_name subtitulo=persona.cargo.nombre %}
+<div class="card acts"><a class="btn" href="{% url 'actividades:asignar' %}">Asignar actividad</a><a class="btn sec" href="{% url 'actividades:cola_validacion' %}">Validación actual</a><a class="btn sec" href="{% url 'actividades:historial_validaciones' %}">Historial</a><a class="btn sec" href="{% url 'indicadores:pautas' %}">Pautas y metas</a><a href="{% url 'portal:tubo' %}?funcionario={{ persona.pk }}{% if periodo %}&amp;periodo={{ periodo.pk }}{% endif %}">Actividades en El Tubo</a></div>
+{% include "portal/partials/conteos.html" %}
+{% include "portal/partials/metas.html" %}
+{% endblock %}

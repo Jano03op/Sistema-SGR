@@ -1,14 +1,14 @@
 {# Cargo: Delegado. Ve solo su delegación, crea los ítems y valida las evidencias de su equipo. #}
 <nav class="nav">
-  <a class="brand" href="#">SGR <small>Mi delegación</small></a>
-  <a class="l" href="#">Tablero</a>
+  <a class="brand" href="{% url 'portal:inicio' %}">SGR <small>Mi delegación</small></a>
+  <a class="l" href="{% url 'portal:dashboard' %}">Tablero</a>
   <a class="l" href="#">Ítems</a>
   <a class="l" href="{% url 'indicadores:pautas' %}">Pautas y metas</a>
   <a class="l" href="{% url 'actividades:asignar' %}">Asignar actividad</a>
   <a class="l" href="{% url 'actividades:cola_validacion' %}">Validación</a>
   <a class="l" href="{% url 'actividades:historial_validaciones' %}">Historial</a>
   <a class="l" href="{% url 'actividades:buscar_codigo' %}">Buscar por código</a>
-  <a class="l" href="#">Agenda</a>
+  <a class="l" href="{% url 'portal:tubo' %}">Agenda</a>
   <a class="l" href="#">Alertas</a>
   <a class="l" href="#">Informes</a>
   {% include "includes/_usuario_nav.html" %}

@@ -1,0 +1,10 @@
+{% extends "portal/base_portal.html" %}
+{% block title %}Resumen de delegación · SGR{% endblock %}
+{% block portal_content %}
+<a class="volver" href="{% url 'portal:delegaciones' %}{% if periodo %}?periodo={{ periodo.pk }}{% endif %}">← Delegaciones</a>
+{% include "portal/partials/cabecera.html" with titulo=delegacion.nombre subtitulo="Cumplimiento por cargo · solo agregados" %}
+{% for zona in resumen %}
+<div class="card center">{% include "portal/partials/medidor.html" with pct=zona.total %}<p>{{ zona.numero }} funcionarios activos</p></div>
+<div class="grid g3">{% for cargo in zona.cargos %}<div class="card stack"><h3>{{ cargo.nombre }}</h3><p class="mini">{{ cargo.numero }} funcionarios activos</p>{% include "portal/partials/semaforo.html" with pct=cargo.total %}</div>{% empty %}<p class="vacio">Sin personal activo.</p>{% endfor %}</div>
+{% endfor %}
+{% endblock %}

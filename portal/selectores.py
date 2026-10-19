@@ -1,0 +1,189 @@
+"""Lecturas canónicas. El alcance se aplica antes de filtros y metadatos.
+
+Las consultas de avance reproducen Actividad.aprobadas_de, en lote para evitar
+una consulta por persona/ítem. Las salidas globales no contienen identidades.
+"""
+from collections import Counter, defaultdict
+
+from django.core.exceptions import BadRequest
+from django.db.models import Count
+from django.shortcuts import get_object_or_404
+
+from actividades.models import Actividad, Evidencia
+from cuentas.models import Usuario
+from cuentas.validadores import Rol
+from indicadores.models import MetaItem, Periodo
+from organizacion.models import Cargo, Delegacion
+
+from .cumplimiento import calcular_filas, promedio, total_filas
+
+
+def identificador(valor):
+    if not valor:
+        return None
+    if not valor.isascii() or not valor.isdecimal() or len(valor) > 18 or int(valor) < 1:
+        raise BadRequest('Filtro inválido.')
+    return int(valor)
+
+
+def periodo_consulta(parametros):
+    pk = identificador(parametros.get('periodo', ''))
+    if pk:
+        periodo = get_object_or_404(Periodo, pk=pk)
+    else:
+        abiertos = list(Periodo.objects.filter(abierto=True)[:2])
+        if len(abiertos) > 1:
+            raise BadRequest('Hay más de un período abierto.')
+        periodo = abiertos[0] if abiertos else None
+    if periodo and (periodo.fecha_inicio > periodo.fecha_fin or Periodo.objects.exclude(pk=periodo.pk).filter(
+            fecha_inicio__lte=periodo.fecha_fin, fecha_fin__gte=periodo.fecha_inicio).exists()):
+        raise BadRequest('El período tiene fechas incompatibles.')
+    return periodo
+
+
+def en_periodo(queryset, periodo):
+    if periodo is None:
+        return queryset.none()
+    return queryset.filter(fecha__gte=periodo.fecha_inicio, fecha__lte=periodo.fecha_fin)
+
+
+def actividades_visibles(usuario):
+    qs = Actividad.objects.all()
+    if usuario.rol == Rol.FUNCIONARIO:
+        return qs.filter(funcionario=usuario)
+    if usuario.rol == Rol.DELEGADO:
+        return qs.filter(funcionario__delegacion_id=usuario.delegacion_id)
+    # Los roles globales solo pueden usar este alcance en consultas agregadas.
+    return qs
+
+
+def personal_activo(delegacion_id=None):
+    qs = Usuario.objects.filter(rol=Rol.FUNCIONARIO, is_active=True)
+    return qs.filter(delegacion_id=delegacion_id) if delegacion_id is not None else qs
+
+
+def pautas(periodo, delegacion_id=None):
+    qs = MetaItem.objects.filter(periodo=periodo).select_related('item', 'item__cargo')
+    if delegacion_id is not None:
+        qs = qs.filter(item__delegacion_id=delegacion_id)
+    # No excluir catálogos inactivos: las relaciones históricas siguen vigentes.
+    grupos = defaultdict(list)
+    for meta in qs.order_by('item_id'):
+        grupos[(meta.item.delegacion_id, meta.item.cargo_id)].append(meta)
+    return grupos
+
+
+def avances_aprobados(queryset, periodo):
+    filas = en_periodo(queryset, periodo).filter(evidencia__estado=Evidencia.Estado.APROBADA)
+    resultado = defaultdict(dict)
+    for fila in filas.values('funcionario_id', 'item_id').annotate(n=Count('pk')):
+        resultado[fila['funcionario_id']][fila['item_id']] = fila['n']
+    return resultado
+
+
+def conteos(queryset):
+    estados = dict(queryset.values('evidencia__estado').annotate(n=Count('pk')).values_list('evidencia__estado', 'n'))
+    return {'total': sum(estados.values()), 'aprobadas': estados.get(Evidencia.Estado.APROBADA, 0),
+            'pendientes': estados.get(Evidencia.Estado.PENDIENTE, 0),
+            'rechazadas': estados.get(Evidencia.Estado.RECHAZADA, 0),
+            'sin_evidencia': estados.get(None, 0)}
+
+
+def perfil(funcionario, periodo):
+    grupo = (funcionario.delegacion_id, funcionario.cargo_id)
+    numero = personal_activo(funcionario.delegacion_id).filter(cargo_id=funcionario.cargo_id).count()
+    actividades = Actividad.objects.filter(funcionario=funcionario)
+    avances = avances_aprobados(actividades, periodo)
+    filas = calcular_filas(pautas(periodo, funcionario.delegacion_id).get(grupo, []),
+                           avances.get(funcionario.pk, {}), numero)
+    return {'persona': funcionario, 'filas': filas, 'total': total_filas(filas),
+            'conteos': conteos(en_periodo(actividades, periodo))}
+
+
+def equipo_delegacion(delegacion_id, periodo):
+    personal = list(personal_activo(delegacion_id).select_related('cargo').order_by('first_name', 'last_name', 'pk'))
+    numeros = Counter(u.cargo_id for u in personal)
+    metas = pautas(periodo, delegacion_id)
+    avances = avances_aprobados(Actividad.objects.filter(funcionario__delegacion_id=delegacion_id), periodo)
+    equipo = []
+    for persona in personal:
+        filas = calcular_filas(metas.get((delegacion_id, persona.cargo_id), []),
+                               avances.get(persona.pk, {}), numeros[persona.cargo_id])
+        equipo.append({'funcionario': persona, 'total': total_filas(filas)})
+    return {'equipo': equipo, 'total': promedio(e['total'] for e in equipo)}
+
+
+def resumen_global(periodo, delegacion_id=None):
+    """Carga mínima de claves, no nombres/correos; devuelve solo grupos y cifras.
+
+    Promedia el mismo cálculo individual del perfil, no el porcentaje de la
+    suma del cargo, que daría otro resultado cuando alguien supera su meta.
+    """
+    personal = list(personal_activo(delegacion_id).values('pk', 'delegacion_id', 'cargo_id'))
+    numeros = Counter((u['delegacion_id'], u['cargo_id']) for u in personal)
+    metas = pautas(periodo, delegacion_id)
+    qs = Actividad.objects.all()
+    if delegacion_id is not None:
+        qs = qs.filter(funcionario__delegacion_id=delegacion_id)
+    avances = avances_aprobados(qs, periodo)
+    totales = defaultdict(list)
+    for persona in personal:
+        grupo = (persona['delegacion_id'], persona['cargo_id'])
+        filas = calcular_filas(metas.get(grupo, []), avances.get(persona['pk'], {}), numeros[grupo])
+        totales[grupo].append(total_filas(filas))
+    delegaciones = Delegacion.objects.order_by('nombre', 'pk')
+    if delegacion_id is not None:
+        delegaciones = delegaciones.filter(pk=delegacion_id)
+    resultado = []
+    for delegacion in delegaciones:
+        cargos = []
+        for grupo, valores in totales.items():
+            if grupo[0] == delegacion.pk:
+                # El nombre del cargo no depende de que exista una pauta.
+                cargos.append({'cargo_id': grupo[1], 'total': promedio(valores), 'numero': len(valores)})
+        resultado.append({'delegacion': delegacion, 'cargos': cargos,
+                          'numero': sum(c['numero'] for c in cargos),
+                          'total': promedio(v for grupo, valores in totales.items()
+                                            if grupo[0] == delegacion.pk for v in valores)})
+    nombres = dict(Cargo.objects.values_list('pk', 'nombre'))
+    for delegacion in resultado:
+        for cargo in delegacion['cargos']:
+            cargo['nombre'] = nombres.get(cargo.pop('cargo_id'), 'Sin cargo')
+    return resultado
+
+
+def funcionario_delegacion(delegado, pk):
+    return get_object_or_404(Usuario.objects.select_related('cargo', 'delegacion'),
+                             pk=pk, rol=Rol.FUNCIONARIO, delegacion_id=delegado.delegacion_id)
+
+
+def tubo(usuario, periodo, parametros):
+    base = en_periodo(actividades_visibles(usuario), periodo).filter(ingresa_agenda=True)
+    globales = usuario.rol in (Rol.COORDINADOR, Rol.ADMINISTRADOR)
+    item = identificador(parametros.get('item', ''))
+    funcionario = identificador(parametros.get('funcionario', ''))
+    estado = parametros.get('estado', '')
+    if estado not in ('', 'sin_evidencia', *Evidencia.Estado.values) or (globales and funcionario):
+        raise BadRequest('Filtro inválido para este alcance.')
+    # Todas las opciones parten del mismo queryset que las filas, nunca del catálogo global.
+    items = list(base.order_by('item__nombre', 'item_id').values('item_id', 'item__nombre').distinct())
+    funcionarios = [] if globales else list(base.order_by('funcionario__first_name', 'funcionario_id').values(
+        'funcionario_id', 'funcionario__first_name', 'funcionario__last_name').distinct())
+    estados = list(base.order_by().values_list('evidencia__estado', flat=True).distinct())
+    filtrado = base
+    if item:
+        filtrado = filtrado.filter(item_id=item)
+    if funcionario:
+        filtrado = filtrado.filter(funcionario_id=funcionario)
+    if estado:
+        filtrado = filtrado.filter(evidencia__estado=None if estado == 'sin_evidencia' else estado)
+    contexto = {'globales': globales, 'items': items, 'funcionarios': funcionarios,
+                'estados': [e or 'sin_evidencia' for e in estados],
+                'f_item': str(item or ''), 'f_funcionario': str(funcionario or ''), 'f_estado': estado}
+    if globales:
+        contexto['conteos'] = conteos(filtrado)
+        contexto['grupos'] = list(filtrado.values('item__nombre', 'evidencia__estado').annotate(
+            numero=Count('pk')).order_by('item__nombre', 'evidencia__estado'))
+    else:
+        contexto['actividades'] = filtrado.select_related('funcionario', 'item', 'evidencia').order_by('-fecha', '-pk')
+    return contexto
