@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Asignar actividad · SGR{% endblock %}
+{% block content %}
+<h2>Asignar actividad</h2>
+{% for mensaje in messages %}<p class="banner" role="status">{{ mensaje }}</p>{% endfor %}
+<p>Seleccione un Funcionario activo de su delegación y un ítem de su cargo. La fecha debe pertenecer a un período abierto.</p>
+<div class="card"><form method="post">
+  {% csrf_token %}{{ form.as_p }}
+  <button class="btn" type="submit">Asignar actividad</button>
+</form></div>
+{% endblock %}

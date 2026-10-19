@@ -28,7 +28,8 @@
             {% endif %}
             {% if a.evidencia.estado == "rechazada" %}
               · <a href="{% url 'actividades:corregir' a.evidencia.pk %}">Corregir</a>
-            {% endif %}
+            {% endif %}{% if not a.evidencia and a.asignada_por_id %}
+              <a href="{% url 'actividades:entregar' a.pk %}">Entregar evidencia</a>{% endif %}
           </td>
         </tr>
         {% empty %}

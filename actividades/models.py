@@ -26,6 +26,9 @@ class Actividad(models.Model):
     ingresa_agenda = models.BooleanField(default=False)
     codigo = models.CharField(max_length=20, unique=True, editable=False, blank=True)
     creada_en = models.DateTimeField(auto_now_add=True)
+    asignada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, editable=False,
+        on_delete=models.PROTECT, related_name="actividades_asignadas")
 
     class Meta:
         verbose_name = "actividad"

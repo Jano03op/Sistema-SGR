@@ -4,6 +4,8 @@ from . import views
 
 app_name = 'actividades'
 urlpatterns = [
+    path('asignar/', views.asignar, name='asignar'),
+    path('<int:pk>/entregar/', views.entregar, name='entregar'),
     path('mis/', views.mis_actividades, name='mis_actividades'),
     path('nueva/', views.registrar, name='registrar'),
     path('evidencia/<int:pk>/corregir/', views.corregir, name='corregir'),
