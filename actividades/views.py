@@ -2,7 +2,7 @@
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import IntegrityError, OperationalError, transaction
 from django.http import FileResponse, Http404, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
@@ -12,6 +12,59 @@ from cuentas.validadores import Rol
 from .formularios import FormularioActividad, FormularioCorregir
 from .models import Actividad, Evidencia, Validacion
 from .permisos import exigir_roles
+
+
+@exigir_roles(Rol.DELEGADO)
+@require_http_methods(["GET", "POST"])
+def asignar(request):
+    from .formularios import FormularioAsignacion
+    from .servicios import asignar_actividad
+
+    form = FormularioAsignacion(
+        request.POST if request.method == "POST" else None, delegado=request.user)
+    if request.method == "POST" and form.is_valid():
+        try:
+            actividad = asignar_actividad(request.user, form.save(commit=False))
+        except ValidationError as error:
+            form.add_error(None, " ".join(error.messages))
+        else:
+            messages.success(request, f"Actividad {actividad.codigo} asignada.")
+            return redirect("actividades:asignar")
+    return render(request, "actividades/asignar.html", {"form": form})
+
+
+@exigir_roles(Rol.FUNCIONARIO)
+@require_http_methods(["GET", "POST"])
+def entregar(request, pk):
+    from .formularios import FormularioEntrega
+    from .servicios import entregar_evidencia
+
+    actividad = get_object_or_404(
+        Actividad, pk=pk, funcionario=request.user,
+        asignada_por__isnull=False, evidencia__isnull=True)
+    form = FormularioEntrega(
+        request.POST if request.method == "POST" else None, request.FILES or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            entregar_evidencia(request.user, actividad, form.cleaned_data["foto"])
+        except (IntegrityError, OperationalError) as error:
+            if isinstance(error, OperationalError) and not any(
+                    marca in str(error).lower()
+                    for marca in ("locked", "deadlock", "serialization")):
+                raise
+            form.add_error(None, "La entrega cambió. Recargue antes de reintentar.")
+            return render(request, "actividades/entregar.html", {
+                "form": form, "actividad": actividad}, status=409)
+        except ValidationError as error:
+            form.add_error(None, " ".join(error.messages))
+            if Evidencia.objects.filter(actividad=actividad).exists():
+                return render(request, "actividades/entregar.html", {
+                    "form": form, "actividad": actividad}, status=409)
+        else:
+            messages.success(request, "Evidencia enviada para revisión.")
+            return redirect("actividades:mis_actividades")
+    return render(request, "actividades/entregar.html", {
+        "form": form, "actividad": actividad})
 
 
 # ---------------------------------------------------------------- Funcionario
