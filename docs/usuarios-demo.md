@@ -12,8 +12,15 @@ $env:DJANGO_DEBUG = '1'
 .\.venv\Scripts\python.exe manage.py runserver 127.0.0.1:8000
 ```
 
-El comando se niega a correr sobre `db_equipo_demo.sqlite3`. `--limpiar` reinicia los datos de demostración y
-`--por-cargo N` cambia cuántos funcionarios hay por cargo y delegación (6 por defecto: 324 funcionarios).
+El comando exige `DEBUG=True`, una base vacía exclusiva o una demostración existente, y rechaza siempre
+`db_equipo_demo.sqlite3`. Rechaza datos mixtos antes de escribir o limpiar, incluso catálogos o períodos
+preexistentes sin usuarios. Los correos `@sgr.demo` y los nombres de catálogos de esta demo son reservados;
+no los use para datos reales. `--forzar` sigue reconocido por compatibilidad, pero no omite ninguna protección.
+
+`--limpiar` reinicia únicamente las filas de demostración; no elimina archivos multimedia existentes.
+Cada generación crea una imagen con nombre exclusivo, sin sobrescribir archivos. Los archivos de generaciones
+anteriores se conservan. `--por-cargo N` exige un entero mayor que cero (6 por defecto: 324 funcionarios).
+Sin `--limpiar`, una demo existente produce una advertencia y no cambia datos ni archivos.
 No requiere `makemigrations`: la migración `actividades/0004_cambioactividad` ya viene incluida.
 
 Crea 6 delegaciones, 9 cargos, el trimestre vigente (abierto), la pauta de cada cargo, actividades con evidencias
@@ -21,7 +28,10 @@ aprobadas, pendientes y rechazadas, actividades asignadas por el Delegado sin en
 
 ## Cuentas
 
-Contraseña de **todas**: `SgrDemo-2026`
+Cada generación imprime una contraseña aleatoria fuerte para **todas** las cuentas. Guárdela en privado:
+no comparta la salida ni la incluya en capturas, registros o repositorios. Un reinicio genera otra contraseña.
+El Administrador conserva su rol de aplicación, sin permisos técnicos Django (`is_staff` ni `is_superuser`);
+use la pantalla Usuarios, no `/admin/`, para consultar funcionarios.
 
 | Rol | Delegación | Correo |
 |---|---|---|

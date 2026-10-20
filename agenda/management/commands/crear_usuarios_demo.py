@@ -15,6 +15,8 @@ Uso:  python manage.py crear_usuarios_demo [--limpiar] [--por-cargo N]
 """
 import random
 import re
+import secrets
+from pathlib import Path
 import struct
 import unicodedata
 import zlib
@@ -33,7 +35,6 @@ from organizacion.models import Cargo, Delegacion
 from actividades.historial import CambioActividad
 from actividades.models import Actividad, Evidencia, Validacion
 
-CLAVE_DEMO = "SgrDemo-2026"
 DOMINIO = "sgr.demo"
 
 DELEGACIONES = ["Avenida del Mar", "Centro", "La Antena", "Las Compañías", "La Pampa", "Rural"]
@@ -85,20 +86,75 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--limpiar", action="store_true", help="Borra antes los datos de demostración.")
-        parser.add_argument("--forzar", action="store_true", help="Permite correr sobre la base canónica (no recomendado).")
+        parser.add_argument("--forzar", action="store_true", help="Opción compatible: no omite ninguna protección de datos ni de desarrollo.")
         parser.add_argument("--por-cargo", type=int, default=6, help="Funcionarios por cargo y delegación (6 por defecto).")
 
     def _base_protegida(self):
         nombre = str(settings.DATABASES["default"]["NAME"])
-        return nombre.endswith("db_equipo_demo.sqlite3")
+        seleccionada = Path(nombre)
+        if seleccionada.name.lower() == "db_equipo_demo.sqlite3":
+            return True
+        if nombre == ":memory:":
+            return False
+        base = Path(settings.BASE_DIR)
+        if not seleccionada.is_absolute():
+            seleccionada = base / seleccionada
+        canonica = base / "db_equipo_demo.sqlite3"
+        try:
+            if seleccionada.resolve() == canonica.resolve():
+                return True
+            return seleccionada.exists() and canonica.exists() and seleccionada.samefile(canonica)
+        except OSError:
+            # Si no se puede comprobar la identidad, no autorizar escrituras.
+            return True
+
+    def _items_demo(self):
+        return Item.objects.filter(nombre__in=ITEMS, cargo__nombre__in=PAUTAS,
+                                   delegacion__nombre__in=DELEGACIONES)
+
+    def _verificar_datos(self):
+        User = get_user_model()
+        usuarios = User.objects.filter(email__endswith=f"@{DOMINIO}")
+        items = self._items_demo()
+        actividades = Actividad.objects.filter(funcionario__in=usuarios, item__in=items)
+        # Los nombres reservados solo se reconocen en una demo ya creada; una base
+        # sin cuentas demo no puede aportar catálogos ni períodos que adoptar.
+        hay_demo = usuarios.filter(email=f"administrador@{DOMINIO}").exists()
+        hay_catalogos = any(m.objects.exists() for m in (Delegacion, Cargo, Periodo, Item, MetaItem))
+        ajenos = (
+            User.objects.exclude(pk__in=usuarios).exists()
+            or (not hay_demo and hay_catalogos)
+            or Delegacion.objects.exclude(nombre__in=DELEGACIONES).exists()
+            or Cargo.objects.exclude(nombre__in=PAUTAS).exists()
+            or Item.objects.exclude(pk__in=items).exists()
+            or MetaItem.objects.exclude(item__in=items).exists()
+            or Actividad.objects.exclude(pk__in=actividades).exists()
+            or Evidencia.objects.exclude(actividad__in=actividades).exists()
+            or Validacion.objects.exclude(evidencia__actividad__in=actividades).exists()
+            or CambioActividad.objects.exclude(actividad__in=actividades).exists()
+        )
+        # El comando crea únicamente trimestres calendario usados por sus pautas.
+        for periodo in Periodo.objects.all():
+            trimestre = (periodo.fecha_inicio.month - 1) // 3 + 1
+            siguiente = (date(periodo.fecha_inicio.year + 1, 1, 1) if trimestre == 4
+                         else date(periodo.fecha_inicio.year, trimestre * 3 + 1, 1))
+            if (periodo.nombre != f"Q{trimestre} {periodo.fecha_inicio.year}"
+                    or periodo.fecha_inicio != date(periodo.fecha_inicio.year, trimestre * 3 - 2, 1)
+                    or periodo.fecha_fin != siguiente - timedelta(days=1)
+                    or not MetaItem.objects.filter(item__in=items, periodo=periodo).exists()):
+                ajenos = True
+        if ajenos:
+            raise CommandError("La base contiene datos ajenos a la demostración. Use una base vacía exclusiva.")
 
     def _limpiar(self):
-        CambioActividad.objects.all().delete()  # el borrado masivo es solo para reiniciar la demostración
-        Validacion.objects.all().delete()
-        Evidencia.objects.all().delete()
-        Actividad.objects.all().delete()
-        MetaItem.objects.filter(item__delegacion__nombre__in=DELEGACIONES).delete()
-        Item.objects.filter(delegacion__nombre__in=DELEGACIONES).delete()
+        items = self._items_demo()
+        actividades = Actividad.objects.filter(funcionario__email__endswith=f"@{DOMINIO}", item__in=items)
+        CambioActividad.objects.filter(actividad__in=actividades).delete()
+        Validacion.objects.filter(evidencia__actividad__in=actividades).delete()
+        Evidencia.objects.filter(actividad__in=actividades).delete()
+        actividades.delete()
+        MetaItem.objects.filter(item__in=items).delete()
+        items.delete()
         User = get_user_model()
         for u in User.objects.filter(email__endswith=f"@{DOMINIO}"):
             u.delete()
@@ -106,11 +162,16 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def handle(self, *args, **opciones):
-        if self._base_protegida() and not opciones["forzar"]:
+        if not settings.DEBUG:
+            raise CommandError("Solo se permite crear datos de demostración con DEBUG=True.")
+        if opciones["por_cargo"] <= 0:
+            raise CommandError("--por-cargo debe ser un entero mayor que cero.")
+        if self._base_protegida():
             raise CommandError(
                 "Esta es la base canónica del equipo (db_equipo_demo.sqlite3). Use una base propia: "
-                "defina DJANGO_DB_NAME con otro nombre, o repita con --forzar si sabe lo que hace."
+                "defina DJANGO_DB_NAME con otro nombre."
             )
+        self._verificar_datos()
         User = get_user_model()
         if opciones["limpiar"]:
             self._limpiar()
@@ -120,7 +181,8 @@ class Command(BaseCommand):
 
         rng = random.Random(2026)
         hoy = date.today()
-        clave_hash = make_password(CLAVE_DEMO)
+        clave = secrets.token_urlsafe(32)
+        clave_hash = make_password(clave)
 
         # ---- catálogos
         delegaciones = {n: Delegacion.objects.get_or_create(nombre=n)[0] for n in DELEGACIONES}
@@ -137,17 +199,17 @@ class Command(BaseCommand):
             periodo.full_clean()
             periodo.save()
 
-        def crear(email, nombre, rol, delegacion=None, cargo=None, tecnico=False):
+        def crear(email, nombre, rol, delegacion=None, cargo=None):
             partes = nombre.split()
             u = User(email=email, first_name=partes[0], last_name=" ".join(partes[1:]), rol=rol,
                      delegacion=delegacion, cargo=cargo, password=clave_hash,
-                     is_staff=tecnico, is_superuser=tecnico)
+                     is_staff=False, is_superuser=False)
             u.save()
             return u
 
         # ---- cuentas de gestión
         credenciales = []
-        admin = crear(f"administrador@{DOMINIO}", "Pedro González", Rol.ADMINISTRADOR, tecnico=True)
+        admin = crear(f"administrador@{DOMINIO}", "Pedro González", Rol.ADMINISTRADOR)
         coord = crear(f"coordinador@{DOMINIO}", "Ana Morales", Rol.COORDINADOR)
         credenciales += [(Rol.ADMINISTRADOR, "—", admin.email), (Rol.COORDINADOR, "—", coord.email)]
         delegados = {}
@@ -180,9 +242,17 @@ class Command(BaseCommand):
                     funcionarios.append(crear(correo, nombre, Rol.FUNCIONARIO, delegacion, cargos[nombre_cargo]))
 
         # ---- actividades de ejemplo (modelos canónicos; sin validar fila por fila, solo para la demostración)
-        destino = settings.MEDIA_ROOT / "evidencias"
+        destino = Path(settings.MEDIA_ROOT) / "evidencias"
         destino.mkdir(parents=True, exist_ok=True)
-        (destino / "demo_evidencia.png").write_bytes(_png_demo())
+        # Creación exclusiva: jamás sobrescribir un archivo, ni siquiera en un reset.
+        while True:
+            nombre_archivo = f"demo_{secrets.token_hex(16)}.png"
+            try:
+                with (destino / nombre_archivo).open("xb") as archivo:
+                    archivo.write(_png_demo())
+                break
+            except FileExistsError:
+                continue
 
         dias = max(1, (min(hoy, periodo.fecha_fin) - periodo.fecha_inicio).days)
         filas, tipos = [], []
@@ -227,7 +297,7 @@ class Command(BaseCommand):
                 continue  # asignada por el Delegado, aún sin entrega
             delegado = delegados[a.funcionario.delegacion.nombre]
             evidencias.append(Evidencia(
-                actividad_id=ids[a.codigo], archivo="evidencias/demo_evidencia.png", estado=tipo,
+                actividad_id=ids[a.codigo], archivo=f"evidencias/{nombre_archivo}", estado=tipo,
                 observacion="Foto borrosa: vuelve a subirla" if tipo == "rechazada" else "",
                 validador_id=None if tipo == "pendiente" else delegado.pk,
                 validada_en=ahora if tipo == "aprobada" else None,
@@ -262,8 +332,8 @@ class Command(BaseCommand):
             f"Listo: {len(delegaciones)} delegaciones, {len(cargos)} cargos, {len(funcionarios)} funcionarios y "
             f"{len(filas)} actividades y {len(cambios)} cambios en su historial. Período abierto: {periodo.nombre}."
         ))
-        self.stdout.write(f"\nCONTRASEÑA DE TODAS LAS CUENTAS: {CLAVE_DEMO}\n")
+        self.stdout.write(f"\nCONTRASEÑA DE TODAS LAS CUENTAS: {clave}\n")
         self.stdout.write(f"{'Rol':<14}{'Delegación / cargo':<32}Correo")
         for rol, donde, correo in credenciales:
             self.stdout.write(f"{rol:<14}{donde:<32}{correo}")
-        self.stdout.write("\nEl resto de los funcionarios usa correos <nombre>.<apellidos>.<n>@sgr.demo (ver /admin/ o Usuarios).")
+        self.stdout.write("\nEl resto de los funcionarios usa correos <nombre>.<apellidos>.<n>@sgr.demo (ver Usuarios).")
