@@ -1,148 +1,60 @@
-"""CRUD de ítems, metas y períodos (rama de Joaquín) con autorización por rol."""
-from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
-from django.http import HttpResponseRedirect
-from django.urls import reverse_lazy
-from django.views.generic import CreateView, DeleteView, ListView, UpdateView
-
-from .models import Item, MetaItem, Periodo
-from .permisos import CONSULTA, GESTION, SoloRoles, acotar_por_usuario
-
-
-# --------------------------------------------------------------------- Ítems
-class ItemListView(SoloRoles, ListView):
-    roles_permitidos = CONSULTA
-    template_name = 'indicadores/item_list.html'
-    model = Item
-    context_object_name = 'items'
-    paginate_by = 20
-
-    def get_queryset(self):
-        qs = super().get_queryset().select_related('cargo', 'delegacion').order_by('delegacion__nombre', 'cargo__nombre', 'nombre')
-        return acotar_por_usuario(qs, self.request.user)
+from django.db import DatabaseError
+from django.shortcuts import redirect, render
+from django.views.decorators.http import require_http_methods
+from cuentas.validadores import Rol
+from .formularios import FilasMetas, PeriodoFormulario, SeleccionPauta
+from .models import Periodo
+from .permisos import actor_activo
+from .selectores import metas_del_grupo
+from .servicios import gestionar_periodo, guardar_pauta
 
 
-class ItemCreateView(SoloRoles, CreateView):
-    roles_permitidos = GESTION
-    template_name = 'indicadores/item_form.html'
-    model = Item
-    fields = ['nombre', 'cargo', 'delegacion', 'activo']
-    success_url = reverse_lazy('indicadores:item-list')
-
-
-class ItemUpdateView(SoloRoles, UpdateView):
-    roles_permitidos = GESTION
-    template_name = 'indicadores/item_form.html'
-    model = Item
-    fields = ['nombre', 'cargo', 'delegacion']
-    success_url = reverse_lazy('indicadores:item-list')
-
-
-class ItemDeleteView(SoloRoles, DeleteView):
-    # No borra: desactiva el ítem. La confirmación se hace en el listado.
-    roles_permitidos = GESTION
-    model = Item
-    success_url = reverse_lazy('indicadores:item-list')
-    http_method_names = ['post']
-
-    def form_valid(self, form):
-        self.get_object().desactivar()
-        return HttpResponseRedirect(self.get_success_url())
-
-
-class ItemActivarView(SoloRoles, DeleteView):
-    # Igual que la anterior, pero vuelve a activar el ítem.
-    roles_permitidos = GESTION
-    model = Item
-    success_url = reverse_lazy('indicadores:item-list')
-    http_method_names = ['post']
-
-    def form_valid(self, form):
-        item = self.get_object()
+@login_required
+@require_http_methods(['GET', 'POST'])
+def pautas(request):
+    actor = actor_activo(request.user, Rol.DELEGADO)
+    seleccion = SeleccionPauta(request.POST if request.method == 'POST' else request.GET or None)
+    filas = FilasMetas(prefix='filas')
+    error = None
+    valido = seleccion.is_valid()
+    if request.method == 'POST':
+        filas = FilasMetas(request.POST, prefix='filas')
         try:
-            item.activar()
-        except ValidationError as error:
-            messages.error(self.request, ' '.join(error.messages))
-        return HttpResponseRedirect(self.get_success_url())
+            if (request.POST.get('accion') != 'guardar' or 'delegacion' in request.POST
+                    or not valido or not filas.is_valid()):
+                raise ValidationError('Revise el cargo, período y las filas de la pauta.')
+            guardar_pauta(actor, **seleccion.cleaned_data, datos=request.POST)
+            return redirect('indicadores:pautas')
+        except ValidationError as exc:
+            error = ' '.join(exc.messages)
+        except DatabaseError:
+            error = 'Conflicto al guardar; recargue y vuelva a intentar.'
+    elif valido:
+        filas = FilasMetas(prefix='filas', initial=[{'meta': m.pk, 'nombre': m.item.nombre,
+            'peso': m.peso, 'objetivo': m.objetivo}
+            for m in metas_del_grupo(actor, **seleccion.cleaned_data)])
+    return render(request, 'indicadores/gestion_pautas.html',
+        {'seleccion': seleccion, 'filas': filas, 'error': error}, status=400 if error else 200)
 
 
-# --------------------------------------------------------------------- Metas
-class MetaItemListView(SoloRoles, ListView):
-    roles_permitidos = CONSULTA
-    template_name = 'indicadores/metas.html'
-    model = MetaItem
-    context_object_name = 'metaitems'
-    paginate_by = 20
-
-    def get_queryset(self):
-        qs = super().get_queryset().select_related('item__cargo', 'item__delegacion', 'periodo').order_by('-periodo__fecha_inicio', 'item__delegacion__nombre', 'item__cargo__nombre')
-        return acotar_por_usuario(qs, self.request.user, prefijo='item__')
-
-
-class MetaItemCreateView(SoloRoles, CreateView):
-    roles_permitidos = GESTION
-    template_name = 'indicadores/meta_form.html'
-    model = MetaItem
-    fields = ['item', 'periodo', 'objetivo', 'peso']
-    success_url = reverse_lazy('indicadores:meta-list')
-
-
-class MetaItemUpdateView(SoloRoles, UpdateView):
-    roles_permitidos = GESTION
-    template_name = 'indicadores/meta_form.html'
-    model = MetaItem
-    fields = ['item', 'periodo', 'objetivo', 'peso']
-    success_url = reverse_lazy('indicadores:meta-list')
-
-
-# ------------------------------------------------------------------- Períodos
-class PeriodoListView(SoloRoles, ListView):
-    roles_permitidos = GESTION
-    template_name = 'indicadores/periodos.html'
-    model = Periodo
-    context_object_name = 'periodos'
-    ordering = ['-fecha_inicio']
-    paginate_by = 20
-
-
-class PeriodoCreateView(SoloRoles, CreateView):
-    roles_permitidos = GESTION
-    template_name = 'indicadores/periodo_form.html'
-    model = Periodo
-    fields = ['nombre', 'fecha_inicio', 'fecha_fin']
-    success_url = reverse_lazy('indicadores:periodo-list')
-
-
-class PeriodoUpdateView(SoloRoles, UpdateView):
-    roles_permitidos = GESTION
-    template_name = 'indicadores/periodo_form.html'
-    model = Periodo
-    fields = ['nombre', 'fecha_inicio', 'fecha_fin']
-    success_url = reverse_lazy('indicadores:periodo-list')
-
-
-class PeriodoAbrirView(SoloRoles, DeleteView):
-    # No borra: abre el período. Si ya hay otro abierto, avisa y no cambia nada.
-    roles_permitidos = GESTION
-    model = Periodo
-    success_url = reverse_lazy('indicadores:periodo-list')
-    http_method_names = ['post']
-
-    def form_valid(self, form):
+@login_required
+@require_http_methods(['GET', 'POST'])
+def periodos(request):
+    actor_activo(request.user, Rol.ADMINISTRADOR)
+    formulario = PeriodoFormulario(request.POST if request.method == 'POST' else None)
+    error = None
+    if request.method == 'POST':
+        accion = request.POST.get('accion')
         try:
-            self.get_object().abrir()
-        except ValidationError as error:
-            messages.error(self.request, error.messages[0])
-        return HttpResponseRedirect(self.get_success_url())
-
-
-class PeriodoCerrarView(SoloRoles, DeleteView):
-    # No borra: cierra el período.
-    roles_permitidos = GESTION
-    model = Periodo
-    success_url = reverse_lazy('indicadores:periodo-list')
-    http_method_names = ['post']
-
-    def form_valid(self, form):
-        self.get_object().cerrar()
-        return HttpResponseRedirect(self.get_success_url())
+            if accion == 'crear' and not formulario.is_valid():
+                raise ValidationError([str(e) for errores in formulario.errors.values() for e in errores])
+            gestionar_periodo(request.user, accion, formulario, request.POST.get('periodo'))
+            return redirect('indicadores:periodos')
+        except ValidationError as exc:
+            error = ' '.join(exc.messages)
+        except DatabaseError:
+            error = 'Conflicto al guardar; recargue y vuelva a intentar.'
+    return render(request, 'indicadores/gestion_periodos.html', {'formulario': formulario,
+        'periodos': Periodo.objects.order_by('-fecha_inicio'), 'error': error}, status=400 if error else 200)
