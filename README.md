@@ -1,10 +1,13 @@
 # Sistema de Gestión de Resultados — base EVA 2
 
-Base del equipo para integración local: identidad, catálogos mínimos, acceso por correo, CRUD de usuarios exclusivo de Administrador activo, Mi cuenta y recuperación de contraseña. Los demás módulos y tableros siguen pendientes. **No está preparada ni validada para producción.** EVA 2 sigue como propuesta pendiente de validación del profesor.
+Base del equipo para integración local: identidad, catálogos mínimos, acceso por correo, CRUD de usuarios exclusivo de Administrador activo, Mi cuenta y recuperación de contraseña. Organización e Indicadores están integrados; Actividades conecta registro, evidencia protegida, revisión y corrección. La agenda (antes portal) incorpora tableros calculados y El Tubo de consulta con alcance por rol, con selector de tema claro u oscuro; no incorpora una agenda de escritura nueva. **No está preparada ni validada para producción.** EVA 2 sigue como propuesta pendiente de validación del profesor.
 
 ## Guías activas
 
-- [Agenda: pantallas por rol (diseño de Figma, usuarios de demostración)](docs/agenda.md): pantallas de cada rol y cómo probarlas.
+- [Agenda integrada (antes portal)](docs/agenda-integrada.md): acceso por rol, cálculo, Tubo, tema claro/oscuro y controles deliberadamente ausentes.
+- [Agenda: pantallas de trabajo con el diseño de Figma](docs/agenda-figma.md): perfil, registro, Mis actividades, El Tubo, tablero, ponderaciones, validación y vistas del Coordinador y el Administrador.
+- [Usuarios de demostración](docs/usuarios-demo.md): cuentas por rol y cómo cargarlas en una base propia.
+- [Historial de cambios de actividades](docs/historial-actividades.md): qué se registra, quién lo ve y cómo se alimenta (RF-036).
 - [Arquitectura, datos y roles](docs/arquitectura.md): alcance implementado y propuesto, restricciones y permisos.
 - [Desarrollo en equipo](docs/desarrollo.md): propietarios, tareas, servicios y migraciones.
 - [Plan y evidencia de pruebas](docs/plan-pruebas.md) y [fichas académicas](docs/fichas-pruebas-cuentas.md).
@@ -20,7 +23,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-Usar directamente ese ejecutable evita cambiar políticas de activación. El manifiesto declara Django `>=6.1,<6.2`; la disponibilidad y reproducción se comprueban en cada entorno. No se instalaron paquetes ni se ejecutaron pruebas para esta reorganización documental.
+Usar directamente ese ejecutable evita cambiar políticas de activación. El manifiesto declara Django `>=6.1,<6.2`; la disponibilidad y reproducción se comprueban en cada entorno. Actividades requiere Pillow (declarado en `requirements.txt`) para validar imágenes JPG/PNG/WEBP de hasta 5 MB.
 
 Definir en el proceso `DJANGO_DEBUG='1'`, `DJANGO_ALLOWED_HOSTS='localhost,127.0.0.1'` y una `DJANGO_SECRET_KEY` privada estable. Sin clave y con DEBUG activo se genera una efímera por proceso: reiniciar invalida sesiones; sin DEBUG, la clave es obligatoria. **No se cargan archivos `.env` automáticamente.** No publicar claves, SQLite, entornos ni credenciales.
 
@@ -55,6 +58,10 @@ $env:DJANGO_ALLOWED_HOSTS = 'localhost,127.0.0.1'
 
 El asistente pide contraseña privada; no aceptar una débil. Mantener explícitamente la base propia también en sesiones futuras. Crear otras cuentas ficticias desde Usuarios con ese Administrador. Delegado exige delegación; Funcionario delegación y cargo. La preparación **optativa** de catálogos y sus límites están en [desarrollo](docs/desarrollo.md); no crea usuarios. Coordinador no tiene CRUD de Organización.
 
+## Actividades: acceso por rol
+
+Desde `/cuentas/inicio/`, Funcionario accede a **Registrar actividad** (`/actividades/nueva/`) y **Mis actividades** (`/actividades/mis/`). Delegado accede a **Validación** (`/actividades/validacion/`) e **Historial** (`/actividades/historial/`) de su delegación. Mi cuenta y salida por POST se conservan. Las fotos se sirven con autorización, no mediante un enlace público a media. Los enlaces nuevos conducen a `/agenda/`: perfil propio, tablero del Delegado y resúmenes globales sin identidades para Coordinador/Administrador. El Tubo muestra solo actividades propias o de la delegación según rol; los roles globales reciben conteos. Cumplimiento y semáforo se calculan sobre evidencia canónica aprobada. Delegado conserva asignación y pautas; Administrador, gestión de períodos. Los demás enlaces pendientes mantienen sus marcadores.
+
 ## Verificación aislada en memoria
 
 En una terminal separada del servidor, sin `--keepdb` ni migraciones locales:
@@ -63,6 +70,7 @@ En una terminal separada del servidor, sin `--keepdb` ni migraciones locales:
 $env:DJANGO_DB_NAME = ':memory:'
 $env:DJANGO_DEBUG = '1'
 .\.venv\Scripts\python.exe manage.py test cuentas.tests organizacion --verbosity 1
+.\.venv\Scripts\python.exe manage.py test actividades --verbosity 1
 .\.venv\Scripts\python.exe manage.py test --verbosity 1
 ```
 
