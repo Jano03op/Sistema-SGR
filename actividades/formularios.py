@@ -36,6 +36,29 @@ class FormularioActividad(forms.ModelForm):
         )
 
 
+class FormularioAsignacion(forms.ModelForm):
+    """El Delegado elige destinatario; Actividad valida cargo y período."""
+
+    class Meta:
+        model = Actividad
+        fields = ["funcionario", "item", "fecha", "descripcion", "accion"]
+        widgets = {"fecha": forms.DateInput(attrs={"type": "date"})}
+
+    def __init__(self, *args, delegado, **kwargs):
+        from .selectores import funcionarios_asignables, items_asignables
+
+        super().__init__(*args, **kwargs)
+        self.fields["funcionario"].queryset = funcionarios_asignables(delegado)
+        self.fields["item"].queryset = items_asignables(delegado)
+
+
+class FormularioEntrega(forms.Form):
+    """Primera foto de una actividad asignada; sin campos de aprobación."""
+
+    foto = forms.ImageField(
+        label="Foto de evidencia", validators=[validar_archivo_evidencia])
+
+
 class FormularioCorregir(forms.Form):
     """Reenvío de la foto de una evidencia rechazada."""
 

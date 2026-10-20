@@ -1,16 +1,17 @@
-/* Selector de tema.
- *   Oscuro = la identidad del equipo (granate), tal como está definida en templates/base.html. No se redefine nada.
- *   Claro  = la vista limpia del diseño de Figma: azul marino y blanco.
- * Se carga después de los estilos de base.html para ganar en igualdad de especificidad. */
+/* =====================================================================================
+   Tema claro / oscuro
+   - Oscuro: la identidad granate del equipo, tal como está definida en templates/base.html (no se redefine nada).
+   - Claro:  la vista limpia del diseño de Figma (azul marino y blanco). Solo cambia el aspecto: no toca estructura ni lógica.
+   Se carga después de los estilos de base.html para ganar en igualdad de especificidad.
+   ===================================================================================== */
 
-/* ---- Selector (visible en ambos temas, dentro de la barra superior) ---- */
+/* ---- Selector de tema (barra superior, login y landing) ---- */
 .tema-sw{display:inline-flex;border:1px solid rgba(255,255,255,.4);border-radius:6px;overflow:hidden;margin-right:6px}
 .tema-sw button{background:transparent;border:0;color:#fff;font-size:12px;padding:3px 10px;opacity:.75}
 .tema-sw button:hover{opacity:1}
 .tema-sw button[aria-pressed="true"]{background:rgba(255,255,255,.24);opacity:1;font-weight:600}
-.franja-superior .tema-sw{margin-left:12px}
 
-/* ---- Tema claro (Figma) ---- */
+/* ---- Variables del tema claro ---- */
 :root[data-theme="claro"]{
   --bg:#F9FAFB; --surface:#FFFFFF; --ink:#111827; --muted:#6B7280; --line:#E5E7EB;
   --accent:#14213D; --accent-fg:#FFFFFF; --nav:#14213D; --nav-2:#14213D; --soft:#EEF2F8;
@@ -21,23 +22,113 @@
   --granate:#14213D; --granate-oscuro:#0B1426; --crema:#F9FAFB; --tinta:#111827; --tinta-suave:#6B7280;
   --azul-costero:#2563EB; --linea:#E5E7EB;
 }
-:root[data-theme="claro"] h1,:root[data-theme="claro"] h2,:root[data-theme="claro"] h3{font-weight:600}
-:root[data-theme="claro"] .hero{background:linear-gradient(135deg,#14213D,#1E3461)}
-:root[data-theme="claro"] .btn.lt{background:#FFFFFF;color:#14213D}
-:root[data-theme="claro"] .av{color:#14213D}
-:root[data-theme="claro"] .btn{border-radius:8px}
-:root[data-theme="claro"] .btn.sec{background:#FFFFFF}
+
+/* ---- Tipografía ---- */
+:root[data-theme="claro"] h1,:root[data-theme="claro"] h2,:root[data-theme="claro"] h3{font-weight:600;letter-spacing:-.01em}
+:root[data-theme="claro"] h1{font-size:24px}
+:root[data-theme="claro"] h2{font-size:20px}
+:root[data-theme="claro"] h3{font-size:16px}
+:root[data-theme="claro"] :focus-visible{outline:2px solid #14213D;outline-offset:2px}
+
+/* ---- Barra superior ---- */
+:root[data-theme="claro"] .nav{background:#14213D;min-height:56px;padding:0 16px;gap:4px;position:sticky;top:0;z-index:40;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+:root[data-theme="claro"] .brand{font-family:var(--f-body);font-size:15px;letter-spacing:.02em}
+:root[data-theme="claro"] .brand small{color:#BFDBFE;opacity:1}
+:root[data-theme="claro"] .nav a.l{color:#DBEAFE;opacity:1;padding:6px 12px;border:0;border-radius:6px;font-weight:500;font-size:13.5px;transition:background .15s}
+:root[data-theme="claro"] .nav a.l:hover{background:rgba(255,255,255,.1);color:#fff}
+:root[data-theme="claro"] .nav a.l.on{background:rgba(255,255,255,.15);color:#fff;font-weight:500}
+:root[data-theme="claro"] .me{gap:10px;padding-left:10px;border-left:1px solid rgba(255,255,255,.2)}
+:root[data-theme="claro"] .me a{color:#BFDBFE;text-decoration:none}.me a:hover{color:#fff}
+:root[data-theme="claro"] .av{background:#fff;color:#14213D}
+:root[data-theme="claro"] .rolepill{background:rgba(255,255,255,.15);color:#fff;border-radius:6px;font-weight:500}
+:root[data-theme="claro"] .out{border:0;background:rgba(255,255,255,.1);color:#DBEAFE;border-radius:6px;padding:5px 10px}
+:root[data-theme="claro"] .out:hover{background:rgba(255,255,255,.2);color:#fff}
+
+/* ---- Página y encabezados (el bloque «hero» pasa a ser el título limpio del diseño) ---- */
+:root[data-theme="claro"] .page{max-width:1280px;gap:20px;padding:24px 16px 56px}
+:root[data-theme="claro"] .hero{background:transparent;color:var(--ink);border-radius:0;padding:0;align-items:flex-start}
+:root[data-theme="claro"] .hero h2{color:var(--ink);font-size:24px}
+:root[data-theme="claro"] .hero p{color:var(--muted);opacity:1;font-size:14px;margin-top:2px}
+:root[data-theme="claro"] .hero .tag{background:transparent;color:var(--muted);padding:0;margin-bottom:2px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:600}
+:root[data-theme="claro"] .hero .btn.lt{background:#14213D;color:#fff}
+:root[data-theme="claro"] .hero .btn.lt:hover{background:#1E3461}
+
+/* ---- Tarjetas ---- */
 :root[data-theme="claro"] .card,:root[data-theme="claro"] .rolecard,:root[data-theme="claro"] .cycle{border-radius:12px;box-shadow:0 1px 2px rgba(17,24,39,.05)}
-:root[data-theme="claro"] th{background:#F9FAFB}
-:root[data-theme="claro"] input,:root[data-theme="claro"] select,:root[data-theme="claro"] textarea{border-color:#D1D5DB;border-radius:8px}
-:root[data-theme="claro"] :focus-visible{outline-color:#14213D}
-:root[data-theme="claro"] .banner{border-radius:8px}
-:root[data-theme="claro"] .nav a.l.on{border-bottom-color:#FFFFFF}
-/* landing */
+:root[data-theme="claro"] .card{padding:20px}
+:root[data-theme="claro"] .card.tw{padding:0}
+:root[data-theme="claro"] .card.act:hover{box-shadow:0 8px 20px rgba(17,24,39,.1)}
+:root[data-theme="claro"] .kpi .n{font-family:var(--f-body);font-size:28px;font-weight:700}
+
+/* ---- Botones ---- */
+:root[data-theme="claro"] .btn{border-radius:8px;font-weight:500;padding:8px 16px;transition:background .15s}
+:root[data-theme="claro"] .btn:hover{background:#1E3461}
+:root[data-theme="claro"] .btn.sec{background:#fff;color:#374151;border:1px solid #D1D5DB}
+:root[data-theme="claro"] .btn.sec:hover{background:#F9FAFB}
+:root[data-theme="claro"] .btn.sm{padding:4px 12px;font-size:13px}
+:root[data-theme="claro"] .btn.ok{background:#15803D}.btn.bad{background:#B91C1C}
+:root[data-theme="claro"] .btn.ok:hover{background:#166534}
+:root[data-theme="claro"] .btn.bad:hover{background:#991B1B}
+
+/* ---- Tablas ---- */
+:root[data-theme="claro"] table{font-size:14px}
+:root[data-theme="claro"] th{background:#F9FAFB;color:#6B7280;font-size:11px;font-weight:600;padding:12px 16px;border-bottom:1px solid var(--line)}
+:root[data-theme="claro"] td{padding:12px 16px;border-bottom:1px solid #F3F4F6}
+:root[data-theme="claro"] tbody tr:hover td{background:#FAFBFC}
+:root[data-theme="claro"] caption{caption-side:top;text-align:left;font-size:13px;color:var(--muted);padding:12px 16px}
+:root[data-theme="claro"] .card.tw table:first-child thead th:first-child{border-top-left-radius:12px}
+:root[data-theme="claro"] .card.tw table:first-child thead th:last-child{border-top-right-radius:12px}
+
+/* ---- Insignias y barras ---- */
+:root[data-theme="claro"] .sem{border-radius:6px;border:1px solid color-mix(in srgb,currentColor 30%,transparent);padding:2px 8px}
+:root[data-theme="claro"] .st{border-radius:6px;font-weight:500;background:#F3F4F6;color:#4B5563;border:1px solid #E5E7EB}
+:root[data-theme="claro"] .st.ok{background:#F0FDF4;color:#15803D;border-color:#BBF7D0}
+:root[data-theme="claro"] .st.wa{background:#FFFBEB;color:#B45309;border-color:#FDE68A}
+:root[data-theme="claro"] .st.no{background:#FEF2F2;color:#B91C1C;border-color:#FECACA}
+:root[data-theme="claro"] .st.azul{background:#EFF6FF;color:#1D4ED8;border-color:#BFDBFE}
+:root[data-theme="claro"] .bar{height:6px}
+:root[data-theme="claro"] .banner{border-radius:8px;font-weight:400}
+
+/* ---- Formularios (incluye los que Django arma con as_p) ---- */
+:root[data-theme="claro"] input,:root[data-theme="claro"] select,:root[data-theme="claro"] textarea{border:1px solid #D1D5DB;border-radius:8px;padding:8px 12px;background:#fff}
+:root[data-theme="claro"] input:focus,:root[data-theme="claro"] select:focus,:root[data-theme="claro"] textarea:focus{outline:none;border-color:#14213D;box-shadow:0 0 0 2px rgba(20,33,61,.25)}
+:root[data-theme="claro"] label{font-weight:500;color:#374151}
+:root[data-theme="claro"] form p{display:flex;flex-direction:column;gap:4px;margin:0 0 14px}
+:root[data-theme="claro"] form p label{font-size:13px}
+:root[data-theme="claro"] .helptext{color:var(--muted);font-size:12px;font-weight:400}
+:root[data-theme="claro"] ul.errorlist{list-style:none;margin:0;padding:0;color:var(--bad);font-size:13px;font-weight:500}
+:root[data-theme="claro"] fieldset{border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:0 0 12px;background:#fff}
+:root[data-theme="claro"] legend{font-size:12px;font-weight:600;color:var(--muted);padding:0 6px;text-transform:uppercase;letter-spacing:.06em}
+:root[data-theme="claro"] .card form .btn,:root[data-theme="claro"] .card form button.btn{margin-top:4px}
+
+/* ---- Acceso (login y recuperación): tarjeta blanca sobre fondo azul marino ---- */
+:root[data-theme="claro"] body:has(.card.login){background:#14213D}
+:root[data-theme="claro"] body:has(.card.login) .nav{background:transparent;box-shadow:none;position:static}
+:root[data-theme="claro"] body:has(.card.login) .page{justify-content:center;padding-top:32px}
+:root[data-theme="claro"] body:has(.card.login) .foot{color:#93C5FD}
+:root[data-theme="claro"] .card.login{max-width:400px;border-radius:16px;padding:32px;box-shadow:0 25px 50px rgba(0,0,0,.3);border:0;gap:4px}
+:root[data-theme="claro"] .card.login h2{font-size:18px}
+:root[data-theme="claro"] .card.login .btn{width:100%;text-align:center;padding:10px 16px}
+
+/* ---- Páginas con título y descripción sueltos (formularios del equipo) ---- */
+:root[data-theme="claro"] .page > h1,:root[data-theme="claro"] .page > h2{margin-bottom:-10px}
+:root[data-theme="claro"] .page > h1 + p,:root[data-theme="claro"] .page > h2 + p{color:var(--muted);font-size:14px}
+
+/* ---- Acceso: marca encima de la tarjeta ---- */
+:root[data-theme="claro"] body:has(.card.login) .page::before{content:"SGR · Sistema de Gestión de Resultados";text-align:center;color:#fff;font-weight:700;font-size:20px;letter-spacing:.01em;margin-top:8px}
+
+/* ---- Pie ---- */
+:root[data-theme="claro"] footer.foot{color:#9CA3AF}
+
+/* ---- Landing ---- */
 :root[data-theme="claro"] .franja-superior{color:#E5E9F2}
 :root[data-theme="claro"] .btn-ingresar{border-radius:8px}
 
-/* ---- Paginador (listas largas: 20 por página) ---- */
+/* =====================================================================================
+   Componentes comunes a los dos temas
+   ===================================================================================== */
+
+/* Paginador de listas largas (20 por página) y paginadores simples de las vistas del equipo */
 .pager{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 4px 0;font-size:13px;color:var(--muted)}
 .pager-nums{display:inline-flex;gap:4px;flex-wrap:wrap;align-items:center}
 .pager-nums a,.pager-nums span{min-width:32px;height:32px;padding:0 10px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);text-decoration:none;font-size:13px}
@@ -45,3 +136,68 @@
 .pager-nums .on{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:600}
 .pager-nums .off{opacity:.45}
 .pager-nums .gap{border:0;background:transparent;min-width:20px;padding:0}
+nav.acts[aria-label^="Páginas"]{justify-content:center;font-size:13px;color:var(--muted);padding-top:4px}
+nav.acts[aria-label^="Páginas"] a{border:1px solid var(--line);border-radius:6px;padding:5px 12px;background:var(--surface);text-decoration:none;color:var(--ink)}
+nav.acts[aria-label^="Páginas"] a:hover{border-color:var(--accent);color:var(--accent)}
+
+/* Línea de tiempo del historial de cambios */
+.linea-tiempo{list-style:none;margin:0;padding:0 0 0 18px;border-left:2px solid var(--line);display:flex;flex-direction:column;gap:18px}
+.linea-tiempo li{position:relative}
+.linea-tiempo li::before{content:"";position:absolute;left:-25px;top:4px;width:12px;height:12px;border-radius:50%;background:var(--accent);border:2px solid var(--surface)}
+.linea-tiempo ul{margin:6px 0 0;padding-left:18px}
+.split{display:flex;justify-content:space-between;gap:12px;align-items:center}
+.mini{font-size:12px;color:var(--muted)}
+.volver{font-size:14px;color:var(--muted);text-decoration:none}.volver:hover{color:var(--accent)}
+
+/* Avatar con iniciales (listas de personas) */
+.avatar-mini{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--accent-fg);font-size:11px;font-weight:700;margin-right:6px;vertical-align:middle}
+
+
+/* =====================================================================================
+   Cabecera: marca, menú centrado, campana de avisos, nombre con su rol e icono de salir
+   ===================================================================================== */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.nav .brand{display:flex;flex-direction:column;align-items:flex-start;line-height:1.15;margin-right:8px}
+.nav .brand small{display:block;font-size:10px;font-weight:400}
+.nav .brand + a.l{margin-left:auto}
+.nav .me{margin-left:auto}
+.quien{display:flex;flex-direction:column;align-items:flex-end;line-height:1.2;gap:2px}
+.quien b{font-size:12.5px;font-weight:600}
+.quien .rolepill{font-size:10px;padding:0 8px}
+.micuenta{font-size:12px;opacity:.8}
+.out{display:inline-flex;align-items:center;justify-content:center;padding:5px 7px}
+
+/* Campana de avisos */
+.campana{position:relative}
+.campana-btn{position:relative;background:transparent;border:0;color:inherit;padding:6px;border-radius:6px;display:inline-flex;cursor:pointer}
+.campana-btn:hover{background:rgba(255,255,255,.12)}
+.campana .cnt{position:absolute;top:0;right:0;background:#EF4444;color:#fff;font-size:10px;font-weight:700;border-radius:99px;min-width:16px;height:16px;display:grid;place-items:center;padding:0 3px}
+.campana-panel{position:absolute;right:0;top:calc(100% + 8px);width:320px;max-width:88vw;background:#fff;color:#111827;border:1px solid #E5E7EB;border-radius:10px;box-shadow:0 12px 28px rgba(0,0,0,.2);z-index:60;text-align:left}
+.campana-panel[hidden]{display:none}
+.campana-panel header{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid #F3F4F6;font-weight:600;font-size:14px}
+.campana-panel header button{background:none;border:0;color:#2563EB;font-size:12px;cursor:pointer}
+.campana-panel ul{margin:0;padding:0;max-height:340px;overflow:auto}
+.campana-panel li{list-style:none;display:flex;gap:10px;padding:10px 14px;border-bottom:1px solid #F3F4F6;cursor:pointer;font-size:13px}
+.campana-panel li:last-child{border-bottom:0}
+.campana-panel li:hover{background:#F9FAFB}
+.campana-panel li.leido{opacity:.55}
+.campana-panel p{margin:0}
+.campana-panel .vacio{padding:22px 14px;text-align:center;color:#6B7280;font-size:13px}
+
+/* Tema claro: el bloque de usuario del diseño (sin avatar; el rol como insignia de color) */
+:root[data-theme="claro"] .nav .brand{font-size:14px}
+:root[data-theme="claro"] .nav .me{border-left:0;padding-left:0;gap:12px}
+:root[data-theme="claro"] .nav .av{display:none}
+:root[data-theme="claro"] .quien b{color:#fff}
+:root[data-theme="claro"] .rolepill[data-rol]{background:#F3F4F6;color:#4B5563;font-weight:600}
+:root[data-theme="claro"] .rolepill[data-rol="Administrador"]{background:#F3E8FF;color:#7E22CE}
+:root[data-theme="claro"] .rolepill[data-rol="Coordinador"]{background:#DBEAFE;color:#1D4ED8}
+:root[data-theme="claro"] .rolepill[data-rol="Delegado"]{background:#CCFBF1;color:#0F766E}
+:root[data-theme="claro"] .micuenta{color:#BFDBFE}
+:root[data-theme="claro"] .out{background:transparent;color:#DBEAFE}
+:root[data-theme="claro"] .out:hover{background:rgba(255,255,255,.12);color:#fff}
+@media (max-width:900px){.quien,.micuenta{display:none}.nav .brand small{display:none}}
+
+/* Reglas del tema anterior que se conservan (landing y botones claros) */
+.franja-superior .tema-sw{margin-left:12px}
+:root[data-theme="claro"] .btn.lt{background:#FFFFFF;color:#14213D}

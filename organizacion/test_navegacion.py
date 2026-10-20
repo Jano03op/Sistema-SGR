@@ -75,18 +75,22 @@ class NavegacionOrganizacionTests(TestCase):
                     self.assertIn((destino, etiqueta), enlaces)
                     self.assertEqual(self.client.get(destino).status_code, 200)
 
-    def test_conserva_usuarios_marca_y_conecta_indicadores(self):
+    def test_conserva_usuarios_marca_y_menus_pendientes(self):
         self.client.force_login(self.usuarios[Rol.ADMINISTRADOR])
         enlaces = self.navbar(reverse('cuentas:inicio'))
         for destino, etiqueta in [(reverse('cuentas:usuarios_list'), 'Usuarios'),
-                                   (reverse('cuentas:inicio'), 'SGR Administrador'),
-                                   (reverse('indicadores:item-list'), 'Ítems'),
-                                   (reverse('indicadores:meta-list'), 'Cargos y metas'),
-                                   (reverse('indicadores:periodo-list'), 'Períodos')]:
+                                   (reverse('cuentas:inicio'), 'SGR Administrador')]:
             self.assertIn((destino, etiqueta), enlaces)
             self.assertEqual(self.client.get(destino).status_code, 200)
-        # Ya no quedan enlaces vacíos en el menú.
-        self.assertNotIn('#', [destino for destino, _ in enlaces])
+        for etiqueta in ['Cargos y metas', 'Auditoría']:
+            self.assertIn(('#', etiqueta), enlaces)
+        for nombre, etiqueta in [('indicadores:periodos', 'Períodos'),
+                                 ('agenda:pantallas:panel_admin', 'Panel'),
+                                 ('agenda:pantallas:delegaciones', 'Resumen global'),
+                                 ('agenda:pantallas:tubo', 'El Tubo')]:
+            destino = reverse(nombre)
+            self.assertIn((destino, etiqueta), enlaces)
+            self.assertEqual(self.client.get(destino).status_code, 200)
 
     def test_otros_roles_no_reciben_destinos_de_organizacion(self):
         destinos = {reverse('organizacion:delegacion_list'), reverse('organizacion:cargo_list')}
