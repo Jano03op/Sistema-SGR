@@ -1,10 +1,10 @@
-{# Cargo: Coordinador. Supervisa todas las delegaciones y administra ítems, metas y períodos. #}
+{# Cargo: Coordinador. Supervisa todas las delegaciones; define metas. #}
 <nav class="nav">
-  <a class="brand" href="{% url 'cuentas:inicio' %}">SGR <small>Coordinación</small></a>
-  <a class="l{% if request.resolver_match.url_name == 'delegaciones' %} on{% endif %}" href="{% url 'agenda:delegaciones' %}">Tablero</a>
-  <a class="l{% if request.resolver_match.url_name == 'item-list' %} on{% endif %}" href="{% url 'indicadores:item-list' %}">Ítems</a>
-  <a class="l{% if request.resolver_match.url_name == 'meta-list' %} on{% endif %}" href="{% url 'indicadores:meta-list' %}">Cargos y metas</a>
-  <a class="l{% if request.resolver_match.url_name == 'periodo-list' %} on{% endif %}" href="{% url 'indicadores:periodo-list' %}">Períodos</a>
-  <a class="l{% if request.resolver_match.url_name == 'tubo' %} on{% endif %}" href="{% url 'agenda:tubo' %}">El Tubo</a>
+  <a class="brand" href="{% url 'agenda:pantallas:inicio' %}">SGR <small>Municipalidad de La Serena</small></a>
+  <a class="l" href="{% url 'agenda:pantallas:delegaciones' %}">Tablero</a>
+  <a class="l" href="#">Cargos y metas</a>
+  <a class="l" href="#">Informes</a>
+  <a class="l" href="#">Alertas</a>
+  <a class="l" href="{% url 'agenda:pantallas:tubo' %}">El Tubo</a>
   {% include "includes/_usuario_nav.html" %}
 </nav>

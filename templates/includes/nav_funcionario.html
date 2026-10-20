@@ -1,9 +1,10 @@
-{# Cargo: Funcionario. Registra actividades y evidencias. #}
+{# Cargo: Funcionario. Registra sus actividades, sube evidencias y ve El Tubo. #}
 <nav class="nav">
-  <a class="brand" href="{% url 'cuentas:inicio' %}">SGR <small>Mi ficha</small></a>
-  <a class="l{% if request.resolver_match.url_name == 'perfil' %} on{% endif %}" href="{% url 'agenda:perfil' %}">Mi perfil</a>
-  <a class="l{% if request.resolver_match.url_name == 'actividad_nueva' %} on{% endif %}" href="{% url 'agenda:actividad_nueva' %}">Registrar actividad</a>
-  <a class="l{% if request.resolver_match.url_name == 'actividades' %} on{% endif %}" href="{% url 'agenda:actividades' %}">Mis actividades</a>
-  <a class="l{% if request.resolver_match.url_name == 'tubo' %} on{% endif %}" href="{% url 'agenda:tubo' %}">El Tubo</a>
+  <a class="brand" href="{% url 'agenda:pantallas:inicio' %}">SGR <small>Municipalidad de La Serena</small></a>
+  <a class="l" href="{% url 'agenda:pantallas:perfil' %}">Mi perfil</a>
+  <a class="l" href="{% url 'agenda:pantallas:actividad_nueva' %}">Registrar actividad</a>
+  <a class="l" href="{% url 'agenda:pantallas:actividades' %}">Mis actividades</a>
+  <a class="l" href="{% url 'agenda:pantallas:tubo' %}">El Tubo</a>
+  <a class="l" href="{% url 'actividades:cambios' %}">Historial de cambios</a>
   {% include "includes/_usuario_nav.html" %}
 </nav>

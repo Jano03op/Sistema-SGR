@@ -1,18 +1,44 @@
 {% extends "base.html" %}
+{% load paginacion %}
 {% block title %}Mis actividades · SGR{% endblock %}
 
 {% block content %}
   <div class="hero">
     <div><span class="tag">Funcionario</span><h2>Mis actividades</h2></div>
-    <div class="acts"><a class="btn lt" href="#">+ Registrar actividad</a></div>
+    <div class="acts"><a class="btn lt" href="{% url 'actividades:registrar' %}">+ Registrar actividad</a></div>
   </div>
   <div class="card">
     <div class="tw"><table>
       <thead><tr><th>Código</th><th>Fecha</th><th>Ítem</th><th>Descripción</th><th>Estado</th><th>Acciones</th></tr></thead>
       <tbody>
-        {# TODO: recorrer los objetos con un for de Django #}
+        {% for a in actividades %}
+        <tr>
+          <td class="mono">{{ a.codigo }}</td>
+          <td>{{ a.fecha|date:"d-m-Y" }}</td>
+          <td>{{ a.item.nombre }}</td>
+          <td>{{ a.descripcion|truncatechars:60 }}</td>
+          <td>
+            {% if a.evidencia %}
+              {{ a.evidencia.get_estado_display }}
+              {% if a.evidencia.estado == "rechazada" %}<br><span class="note">{{ a.evidencia.observacion }}</span>{% endif %}
+            {% else %}Sin evidencia{% endif %}
+          </td>
+          <td>
+            {% if a.evidencia %}
+              <a href="{% url 'actividades:archivo_evidencia' a.evidencia.pk %}" target="_blank" rel="noopener">Ver foto</a>
+            {% endif %}
+            {% if a.evidencia.estado == "rechazada" %}
+              · <a href="{% url 'actividades:corregir' a.evidencia.pk %}">Corregir</a>
+            {% endif %}{% if not a.evidencia and a.asignada_por_id %}
+              <a href="{% url 'actividades:entregar' a.pk %}">Entregar evidencia</a>{% endif %}
+            <br><a href="{% url 'actividades:historial_actividad' a.pk %}">Historial</a>
+          </td>
+        </tr>
+        {% empty %}
         <tr><td colspan="6" class="vacio">Sin registros todavía.</td></tr>
+        {% endfor %}
       </tbody>
     </table></div>
+    {% paginador pagina param="pagina" etiqueta="actividades" %}
   </div>
 {% endblock %}

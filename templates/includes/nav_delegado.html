@@ -1,11 +1,13 @@
-{# Cargo: Delegado. Ve solo su delegación: define la pauta de sus cargos y valida las evidencias de su equipo. #}
+{# Cargo: Delegado. Ve solo su delegación: tablero por cargo, ponderaciones, asignación y validación. #}
 <nav class="nav">
-  <a class="brand" href="{% url 'cuentas:inicio' %}">SGR <small>Mi delegación</small></a>
-  <a class="l{% if request.resolver_match.url_name == 'dashboard' %} on{% endif %}" href="{% url 'agenda:dashboard' %}">Tablero</a>
-  <a class="l{% if request.resolver_match.url_name == 'ponderaciones' %} on{% endif %}" href="{% url 'agenda:ponderaciones' %}">Ponderaciones</a>
-  <a class="l{% if request.resolver_match.url_name == 'validacion' %} on{% endif %}" href="{% url 'agenda:validacion' %}">Validación</a>
-  <a class="l" href="{% url 'agenda:validacion' %}#historial">Historial</a>
-  <a class="l{% if request.resolver_match.url_name == 'actividades' %} on{% endif %}" href="{% url 'agenda:actividades' %}">Mis actividades</a>
-  <a class="l{% if request.resolver_match.url_name == 'tubo' %} on{% endif %}" href="{% url 'agenda:tubo' %}">El Tubo</a>
+  <a class="brand" href="{% url 'agenda:pantallas:inicio' %}">SGR <small>Municipalidad de La Serena</small></a>
+  <a class="l" href="{% url 'agenda:pantallas:dashboard' %}">Tablero</a>
+  <a class="l" href="{% url 'agenda:pantallas:ponderaciones' %}">Ponderaciones</a>
+  <a class="l" href="{% url 'agenda:pantallas:actividad_nueva' %}">Asignar actividad</a>
+  <a class="l" href="{% url 'agenda:pantallas:actividades' %}">Mis actividades</a>
+  <a class="l" href="{% url 'agenda:pantallas:validacion' %}">Validación</a>
+  <a class="l" href="{% url 'agenda:pantallas:validacion' %}#historial">Historial</a>
+  <a class="l" href="{% url 'actividades:cambios' %}">Historial de cambios</a>
+  <a class="l" href="{% url 'agenda:pantallas:tubo' %}">El Tubo</a>
   {% include "includes/_usuario_nav.html" %}
 </nav>

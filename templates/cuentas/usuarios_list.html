@@ -1,5 +1,4 @@
 {% extends "base.html" %}
-{% load paginacion %}
 {% block title %}Usuarios · SGR{% endblock %}
 {% block content %}
 <div class="sec-h"><h1>Usuarios</h1><a class="btn" href="{% url 'cuentas:usuario_crear' %}">Crear usuario</a></div>
@@ -27,5 +26,9 @@
     </tbody>
   </table>
 </div>
-{% paginador page_obj param="page" etiqueta="usuarios" %}
+<nav class="acts" aria-label="Páginas de usuarios">
+  {% if page_obj.has_previous %}<a href="?q={{ q|urlencode }}&amp;page={{ page_obj.previous_page_number }}">Anterior</a>{% endif %}
+  <span>Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span>
+  {% if page_obj.has_next %}<a href="?q={{ q|urlencode }}&amp;page={{ page_obj.next_page_number }}">Siguiente</a>{% endif %}
+</nav>
 {% endblock %}

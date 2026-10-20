@@ -1,13 +1,14 @@
 {# Identidad persistida y cierre protegido mediante POST y CSRF. #}
+{% load pantallas_extras %}
 <span class="sp"></span>
 <div class="me">
-  {% include "includes/_tema.html" %}
+  <span class="tema-sw" role="group" aria-label="Tema de la aplicación"><button type="button" data-tema="claro" aria-pressed="false">Claro</button><button type="button" data-tema="oscuro" aria-pressed="false">Oscuro</button></span>
+  {% campana_avisos %}
   <span class="av">{{ request.user.first_name|slice:":2"|upper }}</span>
-  <span>{{ request.user.get_full_name }}</span>
-  <span class="rolepill">{{ request.user.rol }}</span>
-  <a href="{% url 'cuentas:mi_cuenta' %}">Mi cuenta</a>
+  <span class="quien"><b>{{ request.user.get_full_name }}</b><span class="rolepill" data-rol="{{ request.user.rol }}">{{ request.user.rol }}</span></span>
+  <a class="micuenta" href="{% url 'cuentas:mi_cuenta' %}">Mi cuenta</a>
   <form method="post" action="{% url 'cuentas:salir' %}">
     {% csrf_token %}
-    <button class="out" type="submit">Salir</button>
+    <button class="out" type="submit" title="Salir" aria-label="Salir"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg><span class="sr">Salir</span></button>
   </form>
 </div>

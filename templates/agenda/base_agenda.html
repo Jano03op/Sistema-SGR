@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 {% block aviso_desarrollo %}{% endblock %}
-{% block extra_head %}<meta name="csrf-token" content="{{ csrf_token }}"><link rel="stylesheet" href="{% static 'agenda/agenda.css' %}">{% endblock %}
-{% block extra_scripts %}{% block modales %}{% endblock %}<script src="{% static 'agenda/agenda.js' %}"></script>{% block scripts_pagina %}{% endblock %}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'agenda/agenda.css' %}">{% endblock %}
+{% block content %}
+  {% block agenda_content %}{% endblock %}
+{% endblock %}

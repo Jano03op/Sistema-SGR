@@ -1,0 +1,37 @@
+{% extends "agenda/pantallas/base_pantalla.html" %}
+{% load pantallas_extras %}
+{% block title %}Delegaciones · SGR{% endblock %}
+
+{% block content %}
+{% include "agenda/pantallas/partials/cabecera.html" with titulo="Delegaciones por zona" subtitulo="Vista territorial — haz clic en una delegación para ver su detalle" %}
+{% if not periodo %}<div class="banner">No hay un período abierto: los porcentajes aparecen en 0%.</div>{% endif %}
+
+<div class="grid g3">
+  {% for t in tarjetas %}
+  <a class="zona {{ t.color }}{% if not t.delegacion.activa %} off{% endif %}" href="{% url 'agenda:pantallas:delegacion_detalle' t.delegacion.pk %}">
+    <div class="split" style="align-items:flex-start">
+      <div><h3>{{ t.delegacion.nombre }}</h3><p class="mini">Delegación municipal</p></div>
+      <span class="st {% if t.delegacion.activa %}ok{% else %}estado-gris{% endif %}">{% if t.delegacion.activa %}Activa{% else %}Inactiva{% endif %}</span>
+    </div>
+    <div class="split" style="justify-content:flex-start;gap:28px;font-size:14px">
+      <div><p class="mini">Delegado</p><b>{{ t.delegado.get_full_name|default:"Sin delegado" }}</b></div>
+      <div><p class="mini">Funcionarios</p><b>{{ t.n }}</b></div>
+    </div>
+    <div class="split" style="border-top:1px solid rgba(0,0,0,.1);padding-top:10px">
+      <span class="mini">Ver detalle de delegación →</span>
+      {% include "agenda/pantallas/partials/donut.html" with pct=t.pct tam=60 etiqueta=1 fuente=11 %}
+    </div>
+  </a>
+  {% empty %}<div class="card vacio" style="grid-column:1/-1">Aún no hay delegaciones registradas.</div>{% endfor %}
+</div>
+
+<div class="resumen">
+  <h2>Resumen territorial</h2>
+  <div class="grid g4">
+    <div><p class="lab">Total delegaciones</p><p class="big">{{ total }}</p></div>
+    <div><p class="lab">Activas</p><p class="big">{{ activas }}</p></div>
+    <div><p class="lab">Total funcionarios</p><p class="big">{{ total_funcionarios }}</p></div>
+    <div><p class="lab">Período abierto</p><p class="big" style="font-size:20px;line-height:2">{{ periodo.nombre|default:"—" }}</p></div>
+  </div>
+</div>
+{% endblock %}

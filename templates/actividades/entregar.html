@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Entregar evidencia · SGR{% endblock %}
+{% block content %}
+<h2>Entregar evidencia de {{ actividad.codigo }}</h2>
+<p>{{ actividad.descripcion }}</p>
+<p>La fotografía quedará pendiente de revisión por su Delegado.</p>
+<div class="card"><form method="post" enctype="multipart/form-data">
+  {% csrf_token %}{{ form.as_p }}
+  <button class="btn" type="submit">Enviar evidencia</button>
+  <a href="{% url 'actividades:mis_actividades' %}">Volver</a>
+</form></div>
+{% endblock %}

@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% block title %}Períodos · SGR{% endblock %}
+{% block content %}
+<h1>Gestión de períodos</h1>
+<p>Solo puede haber un período abierto. Las fechas no pueden solaparse, incluidos los extremos. Cierre el período actual antes de abrir otro.</p>
+{% if error %}<p class="banner bad" role="alert">No se guardó: {{ error }}</p>{% endif %}
+<form method="post" class="card">{% csrf_token %}
+{{ formulario.as_p }}<button class="btn" name="accion" value="crear">Crear período</button>
+</form>
+{% for periodo in periodos %}
+<section class="card"><h2>{{ periodo.nombre }}</h2>
+<p>{{ periodo.fecha_inicio }} — {{ periodo.fecha_fin }} · {{ periodo.abierto|yesno:'Abierto,Cerrado' }}</p>
+<form method="post">{% csrf_token %}<input type="hidden" name="periodo" value="{{ periodo.pk }}">
+{% if periodo.abierto %}<button class="btn" name="accion" value="cerrar">Cerrar período</button>
+{% else %}<button class="btn" name="accion" value="abrir">Abrir período</button>{% endif %}
+</form></section>
+{% empty %}<p>No hay períodos.</p>{% endfor %}
+{% endblock %}

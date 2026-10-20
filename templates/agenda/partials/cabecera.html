@@ -1,26 +1,3 @@
-{# Variables: titulo, subtitulo, accion_url, accion_texto #}
-<div class="pg-head">
-  <div>
-    <h1>{{ titulo }}</h1>
-    {% if subtitulo %}<p class="pg-sub">{{ subtitulo }}</p>{% endif %}
-  </div>
-  <div class="pg-actions">
-    {% if accion_url %}<a class="btn" href="{{ accion_url }}">{{ accion_texto }}</a>{% endif %}
-    <div class="bell">
-      <button type="button" data-toggle-target="panel-avisos" aria-label="Avisos">🔔 Avisos{% if avisos_sin_leer %}<span id="contador-avisos" class="cnt">{{ avisos_sin_leer }}</span>{% endif %}</button>
-      <div id="panel-avisos" class="panel hidden">
-        <header><span>Avisos</span><button type="button" data-toggle-target="panel-avisos" style="background:none;border:0;color:var(--accent);font-size:12px">Cerrar</button></header>
-        {% if avisos %}
-        <ul>
-          {% for a in avisos %}
-          <li data-aviso-url="{% url 'agenda:aviso_leer' a.pk %}" class="{% if a.leido %}leido{% endif %}">
-            <span>{% if a.tipo == "warning" %}⚠️{% elif a.tipo == "danger" %}🔴{% else %}ℹ️{% endif %}</span>
-            <div><p>{{ a.mensaje }}</p><p class="mini">{{ a.creado|date:"d-m-Y H:i" }}</p></div>
-          </li>
-          {% endfor %}
-        </ul>
-        {% else %}<p class="vacio">Sin avisos</p>{% endif %}
-      </div>
-    </div>
-  </div>
-</div>
+{# Cabecera de la agenda, sin la campana de avisos no autorizada. #}
+<div class="pg-head"><div><h1>{{ titulo }}</h1><p class="pg-sub">{{ subtitulo }}</p></div></div>
+{% include "agenda/partials/periodo.html" %}

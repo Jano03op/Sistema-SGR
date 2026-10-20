@@ -1,0 +1,63 @@
+{% extends "agenda/pantallas/base_pantalla.html" %}
+{% load pantallas_extras paginacion %}
+{% block title %}Validación · SGR{% endblock %}
+
+{% block content %}
+{% include "agenda/pantallas/partials/cabecera.html" with titulo="Validación de evidencias" subtitulo="Actividades de tu delegación en revisión" %}
+
+<div class="card">
+  <div class="sec-h"><h3>Por validar</h3><span class="st wa">{{ cola.paginator.count }}</span></div>
+  <div class="tw"><table>
+    <thead><tr><th>Funcionario</th><th>Código</th><th>Actividad</th><th>Ítem</th><th>Fecha</th><th>Evidencia</th><th>Observación</th><th></th></tr></thead>
+    <tbody>
+      {% for e in cola %}
+      <tr>
+        <td><b style="font-size:13px">{{ e.actividad.funcionario.get_full_name }}</b></td>
+        <td class="mono mini">{{ e.actividad.codigo }}</td>
+        <td style="max-width:220px">{{ e.actividad.descripcion }}</td>
+        <td class="mini">{{ e.actividad.item.nombre }}</td>
+        <td style="white-space:nowrap">{{ e.actividad.fecha|date:"d-m-Y" }}</td>
+        <td><a href="{% url 'agenda:pantallas:evidencia' e.actividad.pk %}" target="_blank"><img class="thumb" src="{% url 'agenda:pantallas:evidencia' e.actividad.pk %}" alt="evidencia"></a></td>
+        <td class="mini" style="max-width:200px">{{ e.actividad.datos_agenda.nota_evidencia|default:"—" }}</td>
+        <td><div class="acts">
+          <form method="post" action="{% url 'agenda:pantallas:validar' e.actividad.pk %}" class="inline">{% csrf_token %}<input type="hidden" name="accion" value="aprobar"><button class="btn ok sm" type="submit">Aprobar</button></form>
+          <button type="button" class="btn bad sm" data-modal-open="modal-rechazo" data-form-action="{% url 'agenda:pantallas:validar' e.actividad.pk %}" data-titulo="{{ e.actividad.codigo }}">Rechazar</button>
+        </div></td>
+      </tr>
+      {% empty %}<tr><td colspan="8" class="vacio">No hay evidencias pendientes de validación.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+  {% paginador cola param="cola" etiqueta="evidencias por validar" %}
+</div>
+
+<div class="card" id="historial">
+  <div class="sec-h"><h3>Historial</h3><p class="note">Decisiones registradas, de la más reciente a la más antigua</p></div>
+  <div class="tw"><table>
+    <thead><tr><th>Fecha</th><th>Funcionario</th><th>Código</th><th>Actividad</th><th>Resultado</th><th>Motivo / nota</th><th>Validó</th></tr></thead>
+    <tbody>
+      {% for r in historial %}
+      <tr>
+        <td style="white-space:nowrap">{{ r.registrada_en|date:"d-m-Y H:i" }}</td>
+        <td>{{ r.evidencia.actividad.funcionario.get_full_name }}</td><td class="mono mini">{{ r.evidencia.actividad.codigo }}</td><td style="max-width:220px">{{ r.evidencia.actividad.descripcion }}</td>
+        <td>{% if r.resultado == "aprobada" %}<span class="st ok">Aprobada</span>{% else %}<span class="st no">Rechazada</span>{% endif %}</td>
+        <td class="mini" style="max-width:220px">{{ r.observacion|default:"—" }}</td>
+        <td class="mini">{{ r.verificador.get_full_name|default:"—" }}</td>
+      </tr>
+      {% empty %}<tr><td colspan="7" class="vacio">Aún no hay decisiones registradas.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+  {% paginador historial param="hist" etiqueta="decisiones" %}
+</div>
+{% endblock %}
+
+{% block modales %}
+<div id="modal-rechazo" class="modal"><div class="caja">
+  <div class="cab"><h3>Rechazar evidencia</h3><button type="button" data-modal-close>✕</button></div>
+  <form method="post" data-dinamico class="cuerpo">
+    {% csrf_token %}<input type="hidden" name="accion" value="rechazar">
+    <p class="note">Actividad <b data-slot="titulo" style="color:var(--ink)">—</b>: vuelve a «En curso» y el funcionario recibe tu motivo.</p>
+    <label>Motivo del rechazo *<textarea name="motivo" rows="3" maxlength="255" required placeholder="Ej: la foto no muestra la reunión"></textarea></label>
+    <div class="acts" style="justify-content:flex-end"><button type="button" class="btn sec" data-modal-close>Cancelar</button><button type="submit" class="btn bad">Rechazar</button></div>
+  </form>
+</div></div>
+{% endblock %}
