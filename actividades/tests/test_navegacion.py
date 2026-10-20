@@ -56,8 +56,9 @@ class NavegacionActividadesTests(BaseActividades):
             "Registrar actividad": "actividades:registrar",
             "Mis actividades": "actividades:mis_actividades",
             "Buscar por código": "actividades:buscar_codigo",
-            "Agenda colectiva": "portal:tubo",
-            "Mi perfil": "portal:perfil",
+            "Agenda colectiva": "agenda:tubo",
+            "Historial de cambios": "actividades:cambios",
+            "Mi perfil": "agenda:perfil",
         }, [])
 
     def test_delegado_accede_a_validacion_e_historial(self):
@@ -65,9 +66,10 @@ class NavegacionActividadesTests(BaseActividades):
             "Validación": "actividades:cola_validacion",
             "Historial": "actividades:historial_validaciones",
             "Buscar por código": "actividades:buscar_codigo",
-            "Tablero": "portal:dashboard",
-            "Agenda": "portal:tubo",
-        }, ["Ítems", "Alertas", "Informes"])
+            "Tablero": "agenda:dashboard",
+            "Agenda": "agenda:tubo",
+            "Historial de cambios": "actividades:cambios",
+        }, ["Alertas", "Informes"])
 
     def comprobar_cuenta_y_salida(self, usuario):
         self.client = Client(enforce_csrf_checks=True)

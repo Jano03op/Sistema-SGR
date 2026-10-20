@@ -1,3 +1,324 @@
-from django.test import TestCase
+"""Contrato HTTP de la agenda canónica: cálculo, alcance y navegación."""
+from datetime import date
+from decimal import Decimal
 
-# Create your tests here.
+from django.apps import apps
+from django.test import SimpleTestCase, override_settings
+from django.test.utils import CaptureQueriesContext
+from django.db import connection
+from django.urls import reverse
+
+from actividades.models import Actividad, Evidencia, Validacion
+from actividades.tests.base import BaseActividades, crear_usuario
+from cuentas.validadores import Rol
+from indicadores.models import Item, MetaItem, Periodo
+
+
+class CalculoTests(SimpleTestCase):
+    def test_ejemplos_y_limites_del_origen(self):
+        from .cumplimiento import (meta_individual, porcentaje_item, ponderado_item,
+                                   redondear, nivel, promedio)
+        pct = porcentaje_item(214, 270)
+        self.assertEqual(redondear(pct), 79)
+        self.assertEqual(ponderado_item(25, pct).quantize(Decimal('.01')), Decimal('19.81'))
+        self.assertEqual(porcentaje_item(400, 270), 100)
+        self.assertEqual(porcentaje_item(1, 0), 0)
+        self.assertEqual(meta_individual(270, 2), 135)
+        self.assertEqual(promedio([]), 0)
+        self.assertEqual(promedio([20, 80]), 50)
+        for valor, esperado in [('79.5', 'verde'), ('59.5', 'ambar'), ('59.4', 'rojo')]:
+            self.assertEqual(nivel(Decimal(valor)), esperado)
+
+
+@override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
+class PortalTests(BaseActividades):
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.funcionario.first_name = 'PropioCentinela'
+        cls.funcionario.save()
+        cls.par = crear_usuario('par@example.com', Rol.FUNCIONARIO, cls.delegacion, cls.cargo)
+        cls.par.first_name = 'ColegaCentinela'
+        cls.par.save()
+        cls.ajeno = crear_usuario('ajeno@example.com', Rol.FUNCIONARIO, cls.otra_delegacion, cls.cargo)
+        cls.ajeno.first_name = 'AjenoCentinela'
+        cls.ajeno.save()
+        cls.meta = MetaItem.objects.create(item=cls.item, periodo=cls.periodo, objetivo=4, peso=100)
+        MetaItem.objects.create(item=cls.item_otra_delegacion, periodo=cls.periodo, objetivo=2, peso=100)
+
+    def setUp(self):
+        self.propia = self.crear_actividad(ingresa_agenda=True, descripcion='DescripcionPropia')
+        self.evidencia = self.crear_evidencia(self.propia)
+        self.colega = self.crear_actividad(funcionario=self.par, ingresa_agenda=True,
+            descripcion='DescripcionColega', contacto='ContactoColega', telefono='+56922222222')
+        self.evidencia_colega = self.crear_evidencia(self.colega)
+        self.ajena = self.crear_actividad(funcionario=self.ajeno, item=self.item_otra_delegacion,
+            ingresa_agenda=True, descripcion='DescripcionAjena', contacto='ContactoAjeno', telefono='+56933333333')
+        self.evidencia_ajena = self.crear_evidencia(self.ajena)
+        self.sin_agenda = self.crear_actividad(descripcion='NoMarcada')
+
+    def estado_dominio(self):
+        return [list(modelo.objects.order_by('pk').values())
+                for modelo in (Actividad, Evidencia, Validacion, Item, MetaItem, Periodo)]
+
+    def abrir(self, usuario, ruta, datos=None):
+        self.client.force_login(usuario)
+        return self.client.get(ruta, datos or {})
+
+    def sin_ajenos(self, respuesta, propios=False):
+        for texto in ['AjenoCentinela', 'DescripcionAjena', 'ContactoAjeno', '+56933333333',
+                      'Visitas B', reverse('actividades:archivo_evidencia', args=[self.evidencia_ajena.pk])]:
+            self.assertNotContains(respuesta, texto)
+        if propios:
+            for texto in ['ColegaCentinela', 'DescripcionColega', 'ContactoColega', '+56922222222',
+                          reverse('actividades:archivo_evidencia', args=[self.evidencia_colega.pk])]:
+                self.assertNotContains(respuesta, texto)
+
+    def test_entrada_por_rol_y_login(self):
+        self.assertEqual(self.client.get('/agenda/').status_code, 302)
+        for usuario, destino in [(self.funcionario, '/agenda/perfil/'),
+                                 (self.delegado, '/agenda/delegado/'),
+                                 (self.coordinador, '/agenda/delegaciones/'),
+                                 (self.administrador, '/agenda/administrador/')]:
+            self.assertRedirects(self.abrir(usuario, '/agenda/'), destino)
+
+    def test_perfil_cuenta_solo_aprobacion_actual_en_periodo(self):
+        respuesta = self.abrir(self.funcionario, '/agenda/perfil/')
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, '<b>0%</b>', html=True)
+        self.assertContains(respuesta, 'Pendientes')
+        self.sin_ajenos(respuesta, propios=True)
+        # La decisión canónica actualiza inmediatamente el cálculo, sin sincronización.
+        self.client.force_login(self.delegado)
+        self.assertEqual(self.client.post(reverse('actividades:validar', args=[self.evidencia.pk]),
+                                         {'accion': 'aprobar'}).status_code, 302)
+        respuesta = self.abrir(self.funcionario, '/agenda/perfil/')
+        self.assertContains(respuesta, '<b>50%</b>', html=True)  # objetivo 4 / dos funcionarios activos
+        self.evidencia_colega.rechazar(self.delegado, 'No corresponde')
+        respuesta = self.abrir(self.delegado, '/agenda/delegado/')
+        self.assertContains(respuesta, '25%')  # promedio 50 y 0
+        self.assertEqual(Validacion.objects.count(), 2)
+        self.assertEqual([m.__name__ for m in apps.get_app_config('agenda').get_models()], [])
+
+    def test_periodo_cerrado_mantiene_identidad_y_avance_tras_editar_meta_actual(self):
+        self.evidencia.aprobar(self.delegado)
+        self.periodo.abierto = False
+        self.periodo.save()
+        nuevo = Periodo.objects.create(nombre='Siguiente', fecha_inicio=date(2027, 1, 1),
+                                       fecha_fin=date(2027, 3, 31), abierto=True)
+        meta_nueva = MetaItem.objects.create(item=self.item, periodo=nuevo, objetivo=80, peso=100)
+        self.client.force_login(self.delegado)
+        self.assertEqual(self.client.post(reverse('indicadores:pautas'), {
+            'accion': 'guardar', 'cargo': self.cargo.pk, 'periodo': nuevo.pk,
+            'filas-TOTAL_FORMS': '1', 'filas-INITIAL_FORMS': '1',
+            'filas-0-meta': meta_nueva.pk, 'filas-0-nombre': self.item.nombre,
+            'filas-0-peso': '100', 'filas-0-objetivo': '40',
+        }).status_code, 302)
+        for usuario, url in [(self.funcionario, '/agenda/perfil/'),
+                             (self.coordinador, '/agenda/delegaciones/')]:
+            respuesta = self.abrir(usuario, url, {'periodo': self.periodo.pk})
+            self.assertContains(respuesta, self.periodo.nombre)
+            self.assertContains(respuesta, '50%' if usuario == self.funcionario else '25%')
+        self.assertContains(self.abrir(self.funcionario, '/agenda/perfil/'), '0%')
+
+    def test_no_periodo_no_convierte_todo_el_historial_en_avance(self):
+        self.evidencia.aprobar(self.delegado)
+        Periodo.objects.update(abierto=False)
+        respuesta = self.abrir(self.funcionario, '/agenda/perfil/')
+        self.assertContains(respuesta, 'No hay un período abierto')
+        self.assertContains(respuesta, '0%')
+        self.assertNotContains(self.abrir(self.funcionario, '/agenda/tubo/'), 'DescripcionPropia')
+
+    def test_limites_inclusivos_y_exclusion_fuera_de_periodo(self):
+        for fecha in [self.periodo.fecha_inicio, self.periodo.fecha_fin]:
+            self.crear_evidencia(self.crear_actividad(fecha=fecha)).aprobar(self.delegado)
+        # Evidencia válida en otro período, sin cambiar el contrato de escritura.
+        anterior = Periodo.objects.create(nombre='Anterior', fecha_inicio=date(2026, 7, 1),
+                                         fecha_fin=date(2026, 9, 30), abierto=False)
+        Periodo.objects.filter(pk=self.periodo.pk).update(abierto=False)
+        Periodo.objects.filter(pk=anterior.pk).update(abierto=True)
+        self.crear_evidencia(self.crear_actividad(fecha=date(2026, 9, 30))).aprobar(self.delegado)
+        respuesta = self.abrir(self.funcionario, '/agenda/perfil/', {'periodo': self.periodo.pk})
+        self.assertContains(respuesta, '100%')
+        self.assertContains(self.abrir(self.funcionario, '/agenda/perfil/'), '0%')
+
+    def test_tubo_funcionario_solo_propias_y_metadatos_del_mismo_alcance(self):
+        respuesta = self.abrir(self.funcionario, '/agenda/tubo/')
+        self.assertContains(respuesta, 'DescripcionPropia')
+        self.assertContains(respuesta, reverse('actividades:archivo_evidencia', args=[self.evidencia.pk]))
+        self.assertNotContains(respuesta, 'NoMarcada')
+        self.sin_ajenos(respuesta, propios=True)
+        respuesta = self.abrir(self.funcionario, '/agenda/tubo/', {'funcionario': self.par.pk})
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertNotContains(respuesta, 'DescripcionPropia')
+        self.sin_ajenos(respuesta, propios=True)
+
+    def test_tubo_delegado_solo_su_delegacion_y_filtros(self):
+        respuesta = self.abrir(self.delegado, '/agenda/tubo/')
+        self.assertContains(respuesta, 'DescripcionColega')
+        self.sin_ajenos(respuesta)
+        filtrado = self.abrir(self.delegado, '/agenda/tubo/', {'funcionario': self.par.pk})
+        self.assertContains(filtrado, 'DescripcionColega')
+        self.assertNotContains(filtrado, 'DescripcionPropia')
+        vacio = self.abrir(self.delegado, '/agenda/tubo/', {'item': self.item_otra_delegacion.pk})
+        self.assertEqual(vacio.status_code, 200)
+        self.sin_ajenos(vacio)
+        self.assertNotContains(vacio, 'DescripcionColega')
+
+    def test_estados_del_tubo_tampoco_filtran_metadatos_ajenos(self):
+        self.evidencia_ajena.aprobar(self.delegado_ajeno)
+        self.evidencia_colega.rechazar(self.delegado, 'Revisar')
+        respuesta = self.abrir(self.funcionario, '/agenda/tubo/')
+        self.assertContains(respuesta, '<option value="pendiente">pendiente</option>', html=True)
+        self.assertNotContains(respuesta, 'value="aprobada"')
+        self.assertNotContains(respuesta, 'value="rechazada"')
+        self.sin_agenda.ingresa_agenda = True
+        self.sin_agenda.save(update_fields=['ingresa_agenda'])
+        respuesta = self.abrir(self.funcionario, '/agenda/tubo/', {'estado': 'sin_evidencia'})
+        self.assertContains(respuesta, 'NoMarcada')
+        self.assertNotContains(respuesta, 'DescripcionPropia')
+        vacio = self.abrir(self.funcionario, '/agenda/tubo/', {'estado': 'aprobada'})
+        self.assertNotContains(vacio, 'DescripcionPropia')
+        self.assertNotContains(vacio, 'NoMarcada')
+        self.sin_ajenos(vacio, propios=True)
+
+    def test_globales_solo_agregados_incluso_tubo_y_detalle_delegacion(self):
+        for usuario in [self.coordinador, self.administrador]:
+            for ruta in ['/agenda/delegaciones/', f'/agenda/delegaciones/{self.delegacion.pk}/', '/agenda/tubo/']:
+                respuesta = self.abrir(usuario, ruta)
+                self.assertEqual(respuesta.status_code, 200)
+                for texto in ['PropioCentinela', 'ColegaCentinela', 'AjenoCentinela',
+                              'DescripcionPropia', 'DescripcionColega', 'DescripcionAjena',
+                              'ContactoColega', 'ContactoAjeno', '+56922222222', '+56933333333',
+                              '/archivo/', '/agenda/delegado/funcionario/', 'name="funcionario"']:
+                    self.assertNotContains(respuesta, texto)
+            self.assertEqual(self.abrir(usuario, '/agenda/tubo/', {'funcionario': self.funcionario.pk}).status_code, 400)
+
+    def test_detalle_delegado_exige_funcionario_y_misma_delegacion(self):
+        ruta = f'/agenda/delegado/funcionario/{self.par.pk}/'
+        respuesta = self.abrir(self.delegado, ruta)
+        self.assertContains(respuesta, 'ColegaCentinela')
+        self.assertContains(respuesta, reverse('actividades:cola_validacion'))
+        self.assertContains(respuesta, reverse('actividades:historial_validaciones'))
+        self.assertContains(respuesta, reverse('indicadores:pautas'))
+        self.assertContains(respuesta, reverse('actividades:asignar'))
+        self.sin_ajenos(respuesta)
+        for pk in [self.ajeno.pk, self.delegado.pk, self.coordinador.pk, 999999]:
+            self.assertEqual(self.abrir(self.delegado, f'/agenda/delegado/funcionario/{pk}/').status_code, 404)
+
+    def test_matriz_roles_directos_y_post_no_escribe(self):
+        rutas = {'/agenda/perfil/': [Rol.FUNCIONARIO], '/agenda/delegado/': [Rol.DELEGADO],
+                 f'/agenda/delegado/funcionario/{self.par.pk}/': [Rol.DELEGADO],
+                 '/agenda/delegaciones/': [Rol.COORDINADOR, Rol.ADMINISTRADOR],
+                 f'/agenda/delegaciones/{self.delegacion.pk}/': [Rol.COORDINADOR, Rol.ADMINISTRADOR],
+                 '/agenda/administrador/': [Rol.ADMINISTRADOR],
+                 '/agenda/tubo/': list(Rol.values), '/agenda/': list(Rol.values)}
+        antes = self.estado_dominio()
+        for usuario in [self.funcionario, self.delegado, self.coordinador, self.administrador]:
+            self.client.force_login(usuario)
+            for ruta, roles in rutas.items():
+                with self.subTest(rol=usuario.rol, ruta=ruta):
+                    respuesta = self.client.get(ruta)
+                    self.assertEqual(respuesta.status_code, (302 if ruta == '/agenda/' else 200)
+                                     if usuario.rol in roles else 403)
+                    self.assertEqual(self.client.post(ruta, {'objetivo': 999}).status_code,
+                                     405 if usuario.rol in roles else 403)
+        self.assertEqual(antes, self.estado_dominio())
+
+    def test_filtros_malformados_y_periodos_solapados_controlados(self):
+        antes = self.estado_dominio()
+        for ruta in ['/agenda/tubo/', '/agenda/perfil/', '/agenda/delegado/', '/agenda/delegaciones/']:
+            usuario = (self.delegado if ruta == '/agenda/delegado/' else
+                       self.coordinador if ruta == '/agenda/delegaciones/' else self.funcionario)
+            for valor in ['abc', '-1', '1.5', '9' * 100, '0']:
+                self.assertEqual(self.abrir(usuario, ruta, {'periodo': valor}).status_code, 400)
+        for campo in ['item', 'funcionario']:
+            for valor in ['abc', '-1', '1.5', '9' * 100]:
+                self.assertEqual(self.abrir(self.delegado, '/agenda/tubo/', {campo: valor}).status_code, 400)
+        self.assertEqual(self.abrir(self.funcionario, '/agenda/tubo/', {'estado': 'inventado'}).status_code, 400)
+        self.assertEqual(self.abrir(self.funcionario, '/agenda/perfil/', {'periodo': 999999}).status_code, 404)
+        Periodo.objects.create(nombre='Solapado', fecha_inicio=self.periodo.fecha_inicio,
+                               fecha_fin=self.periodo.fecha_fin, abierto=False)
+        self.assertEqual(self.abrir(self.funcionario, '/agenda/perfil/').status_code, 400)
+        # El período solapado es una fixture deliberada, no un efecto de GET.
+        despues = self.estado_dominio()
+        despues[-1] = [p for p in despues[-1] if p['id'] == self.periodo.pk]
+        self.assertEqual(antes, despues)
+
+    def test_fotos_siguen_endpoint_canonico_sin_apertura_por_agenda(self):
+        ruta = reverse('actividades:archivo_evidencia', args=[self.evidencia_ajena.pk])
+        for usuario, codigo in [(self.funcionario, 404), (self.delegado, 404),
+                                (self.coordinador, 403), (self.administrador, 403)]:
+            self.assertEqual(self.abrir(usuario, ruta).status_code, codigo)
+        for usuario in [self.funcionario, self.delegado]:
+            respuesta = self.abrir(usuario, reverse('actividades:archivo_evidencia', args=[self.evidencia.pk]))
+            self.assertEqual(respuesta.status_code, 200)
+            respuesta.close()
+        rutas_fuera_de_alcance = [f'/agenda/evidencias/{self.evidencia.pk}/', '/agenda/compromiso/',
+            '/agenda/administrador/parametros/', '/agenda/avisos/1/leer/', '/agenda/actividades/',
+            '/agenda/actividades/nueva/', '/agenda/actividades/1/editar/', '/agenda/actividades/1/evidencia/',
+            '/agenda/actividades/1/tubo/', '/agenda/actividades/1/desactivar/', '/agenda/delegado/ponderaciones/',
+            '/agenda/delegado/validacion/', '/agenda/delegado/validacion/1/', '/agenda/administrador/periodos/']
+        for usuario in [self.funcionario, self.delegado, self.coordinador, self.administrador]:
+            self.client.force_login(usuario)
+            for ruta in rutas_fuera_de_alcance:
+                self.assertEqual(self.client.get(ruta).status_code, 404)
+                self.assertEqual(self.client.post(ruta, {'accion': 'aprobar'}).status_code, 404)
+
+    def test_sesion_revocada_no_accede(self):
+        self.client.force_login(self.funcionario)
+        self.funcionario.is_active = False
+        self.funcionario.save(update_fields=['is_active'])
+        self.funcionario.is_active = True
+        self.funcionario.save(update_fields=['is_active'])
+        self.assertEqual(self.client.get('/agenda/perfil/').status_code, 302)
+
+    def test_navegacion_preserva_operaciones_canonicas(self):
+        for usuario, ruta in [(self.funcionario, 'agenda:perfil'), (self.delegado, 'agenda:dashboard'),
+                                (self.coordinador, 'agenda:delegaciones'), (self.administrador, 'agenda:panel_admin')]:
+            respuesta = self.abrir(usuario, reverse('cuentas:inicio'))
+            self.assertContains(respuesta, reverse(ruta))
+            self.assertContains(respuesta, reverse('agenda:tubo'))
+            self.assertContains(respuesta, reverse('cuentas:mi_cuenta'))
+            self.assertContains(respuesta, reverse('cuentas:salir'))
+        respuesta = self.abrir(self.administrador, '/agenda/administrador/')
+        for nombre in ['cuentas:usuarios_list', 'organizacion:delegacion_list', 'organizacion:cargo_list', 'indicadores:periodos']:
+            self.assertContains(respuesta, reverse(nombre))
+        self.assertNotContains(respuesta, 'acciones de negocio no implementados')
+
+    def test_agregados_promedian_topes_individuales_y_excluyen_inactivos(self):
+        # Una persona supera ampliamente su meta; la otra no tiene aprobaciones.
+        for _ in range(3):
+            self.crear_evidencia().aprobar(self.delegado)
+        self.assertContains(self.abrir(self.delegado, '/agenda/delegado/'), '<b>50%</b>', html=True)
+        respuesta = self.abrir(self.coordinador, f'/agenda/delegaciones/{self.delegacion.pk}/')
+        self.assertContains(respuesta, '<b>50%</b>', html=True)
+        self.assertContains(respuesta, '<span class="sem r">50%</span>', html=True)
+        self.par.is_active = False
+        self.par.save(update_fields=['is_active'])
+        # Solo una persona activa: meta individual cuatro; avance tres = 75%.
+        self.assertContains(self.abrir(self.funcionario, '/agenda/perfil/'), '<b>75%</b>', html=True)
+        self.assertContains(self.abrir(self.delegado, '/agenda/delegado/'), '<b>75%</b>', html=True)
+
+    def test_catalogos_inactivos_conservan_lecturas_historicas(self):
+        self.evidencia.aprobar(self.delegado)
+        self.item.activo = False
+        self.item.save(update_fields=['activo'])
+        self.cargo.desactivar()
+        self.delegacion.desactivar()
+        respuesta = self.abrir(self.funcionario, '/agenda/perfil/')
+        self.assertContains(respuesta, self.item.nombre)
+        self.assertContains(respuesta, '<b>50%</b>', html=True)
+        self.assertContains(self.abrir(self.funcionario, '/agenda/tubo/'), 'DescripcionPropia')
+        self.assertContains(self.abrir(self.coordinador, '/agenda/delegaciones/'), self.delegacion.nombre)
+
+    def test_consultas_no_crecen_por_cada_miembro(self):
+        self.client.force_login(self.delegado)
+        with CaptureQueriesContext(connection) as inicial:
+            self.assertEqual(self.client.get('/agenda/delegado/').status_code, 200)
+        for indice in range(8):
+            crear_usuario(f'carga{indice}@example.com', Rol.FUNCIONARIO, self.delegacion, self.cargo)
+        with CaptureQueriesContext(connection) as ampliado:
+            self.assertEqual(self.client.get('/agenda/delegado/').status_code, 200)
+        self.assertLessEqual(len(ampliado), len(inicial) + 1)
+        self.assertLessEqual(len(ampliado), 20)

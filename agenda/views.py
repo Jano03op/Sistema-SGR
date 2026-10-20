@@ -1,3 +1,81 @@
-from django.shortcuts import render
+"""Vistas de lectura; toda mutación permanece en Actividades e Indicadores."""
+from django.core.paginator import Paginator
+from django.shortcuts import get_object_or_404, redirect
+from django.views.decorators.http import require_GET
 
-# Create your views here.
+from actividades.permisos import exigir_roles
+from cuentas.validadores import Rol
+from organizacion.models import Delegacion
+
+from . import selectores
+from .presentacion import render_agenda
+
+
+@exigir_roles(*Rol.values)
+@require_GET
+def inicio(request):
+    destinos = {Rol.FUNCIONARIO: 'agenda:perfil', Rol.DELEGADO: 'agenda:dashboard',
+                Rol.COORDINADOR: 'agenda:delegaciones', Rol.ADMINISTRADOR: 'agenda:panel_admin'}
+    return redirect(destinos[request.user.rol])
+
+
+@exigir_roles(Rol.FUNCIONARIO)
+@require_GET
+def perfil(request):
+    periodo = selectores.periodo_consulta(request.GET)
+    return render_agenda(request, 'agenda/perfil.html', periodo,
+                         selectores.perfil(request.user, periodo))
+
+
+@exigir_roles(Rol.DELEGADO)
+@require_GET
+def dashboard(request):
+    periodo = selectores.periodo_consulta(request.GET)
+    contexto = selectores.equipo_delegacion(request.user.delegacion_id, periodo)
+    contexto['conteos'] = selectores.conteos(selectores.en_periodo(
+        selectores.actividades_visibles(request.user), periodo))
+    return render_agenda(request, 'agenda/dashboard.html', periodo, contexto)
+
+
+@exigir_roles(Rol.DELEGADO)
+@require_GET
+def funcionario_detalle(request, pk):
+    persona = selectores.funcionario_delegacion(request.user, pk)
+    periodo = selectores.periodo_consulta(request.GET)
+    return render_agenda(request, 'agenda/funcionario_detalle.html', periodo,
+                         selectores.perfil(persona, periodo))
+
+
+@exigir_roles(Rol.COORDINADOR, Rol.ADMINISTRADOR)
+@require_GET
+def delegaciones(request):
+    periodo = selectores.periodo_consulta(request.GET)
+    return render_agenda(request, 'agenda/delegaciones.html', periodo,
+                         {'resumen': selectores.resumen_global(periodo)})
+
+
+@exigir_roles(Rol.COORDINADOR, Rol.ADMINISTRADOR)
+@require_GET
+def delegacion_detalle(request, pk):
+    delegacion = get_object_or_404(Delegacion, pk=pk)
+    periodo = selectores.periodo_consulta(request.GET)
+    return render_agenda(request, 'agenda/delegacion_detalle.html', periodo,
+                         {'resumen': selectores.resumen_global(periodo, delegacion.pk),
+                          'delegacion': delegacion})
+
+
+@exigir_roles(Rol.ADMINISTRADOR)
+@require_GET
+def panel_admin(request):
+    return render_agenda(request, 'agenda/panel_admin.html', selectores.periodo_consulta(request.GET), {})
+
+
+@exigir_roles(*Rol.values)
+@require_GET
+def tubo(request):
+    periodo = selectores.periodo_consulta(request.GET)
+    contexto = selectores.tubo(request.user, periodo, request.GET)
+    if 'actividades' in contexto:  # lista de filas (los roles globales reciben solo agregados)
+        pagina = Paginator(contexto['actividades'], 20).get_page(request.GET.get('pagina'))
+        contexto['actividades'] = contexto['pagina'] = pagina
+    return render_agenda(request, 'agenda/el_tubo.html', periodo, contexto)

@@ -69,7 +69,7 @@ Controles asociados a HU-11: solo valida el Delegado activo de la misma delegaci
 | RF-013 | Verificador, fecha, resultado y comentario en el historial | Cumple con supuesto |
 | RF-014, RN-009 | Solo las aprobadas cuentan; las rechazadas no | Cumple (dato entregado) |
 | RF-022 | Avance por ítem, funcionario y período | Parcial: `Actividad.aprobadas_de`; el cálculo es de medición |
-| RF-036 | Trazabilidad de cambios | Parcial: solo validaciones |
+| RF-036 | Trazabilidad de cambios | Cumple en Actividades: historial de cambios (registro, asignación, modificación, entrega y corrección de evidencia, aprobación y rechazo); ver [historial-actividades.md](historial-actividades.md). No cubre otros módulos |
 | RN-013, CA-10 | Un período cerrado no admite aprobar ni rechazar; reabrirlo lo permite | Cumple en validación; corregir no se bloquea |
 | CA-02 | Rechazo conserva observación y no aporta puntaje hasta corrección y aprobación | Cumple |
 | CA-07 | Un usuario no ve ni modifica datos de otra delegación | Cumple en esta app |
@@ -101,7 +101,7 @@ Controles asociados a HU-11: solo valida el Delegado activo de la misma delegaci
 - Corregir solo reenvía la foto, y está permitido aunque el período esté cerrado: la evidencia queda pendiente sin poder resolverse.
 - El Delegado no tiene un listado general de las actividades de su delegación; consulta por cola de validación, historial de validaciones y búsqueda por código.
 - RNF-017: sin antivirus, metadatos, política de retención ni eliminación segura de fotos.
-- Auditoría limitada al historial de validaciones (RF-036, RNF-008, CA-09 parciales).
+- Auditoría limitada a Actividades: el historial de cambios y el de validaciones (RF-036 cumplido aquí; RNF-008 y CA-09 siguen parciales para el resto del sistema).
 - Sin prueba de concurrencia (RF-034, CA-08, HU-23).
 - Búsqueda disponible desde ambos menús: Funcionario consulta propias y Delegado su delegación. Agenda continúa sin conectarse. Las pruebas de período cerrado fijan HTTP 409 y «El período de esta actividad está cerrado.» para aprobar y rechazar, conservando metadatos, historial y bytes; no añaden restricciones a cancelar o corregir.
 

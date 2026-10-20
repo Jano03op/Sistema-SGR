@@ -85,9 +85,9 @@ class NavegacionOrganizacionTests(TestCase):
         for etiqueta in ['Cargos y metas', 'Auditoría']:
             self.assertIn(('#', etiqueta), enlaces)
         for nombre, etiqueta in [('indicadores:periodos', 'Períodos'),
-                                 ('portal:panel_admin', 'Panel'),
-                                 ('portal:delegaciones', 'Resumen global'),
-                                 ('portal:tubo', 'Agenda')]:
+                                 ('agenda:panel_admin', 'Panel'),
+                                 ('agenda:delegaciones', 'Resumen global'),
+                                 ('agenda:tubo', 'Agenda')]:
             destino = reverse(nombre)
             self.assertIn((destino, etiqueta), enlaces)
             self.assertEqual(self.client.get(destino).status_code, 200)

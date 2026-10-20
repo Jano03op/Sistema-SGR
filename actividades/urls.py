@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views
+from . import views, vistas_historial
 
 app_name = 'actividades'
 urlpatterns = [
@@ -14,4 +14,6 @@ urlpatterns = [
     path('validacion/<int:pk>/', views.validar, name='validar'),
     path('historial/', views.historial_validaciones, name='historial_validaciones'),
     path('buscar/', views.buscar_codigo, name='buscar_codigo'),
+    path('cambios/', vistas_historial.cambios, name='cambios'),
+    path('<int:pk>/historial/', vistas_historial.historial_actividad, name='historial_actividad'),
 ]

@@ -8,7 +8,7 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('', TemplateView.as_view(template_name='landing.html'), name='landing'),
     path('actividades/', include('actividades.urls')),
-    path('portal/', include('portal.urls')),
+    path('agenda/', include('agenda.urls')),
     path('', include('cuentas.urls')),
     path('organizacion/', include('organizacion.urls')),
     path('indicadores/', include('indicadores.urls')),

@@ -1,10 +1,12 @@
 # Sistema de Gestión de Resultados — base EVA 2
 
-Base del equipo para integración local: identidad, catálogos mínimos, acceso por correo, CRUD de usuarios exclusivo de Administrador activo, Mi cuenta y recuperación de contraseña. Organización e Indicadores están integrados; Actividades conecta registro, evidencia protegida, revisión y corrección. El portal incorpora tableros calculados y El Tubo de consulta con alcance por rol; no incorpora una agenda de escritura nueva. **No está preparada ni validada para producción.** EVA 2 sigue como propuesta pendiente de validación del profesor.
+Base del equipo para integración local: identidad, catálogos mínimos, acceso por correo, CRUD de usuarios exclusivo de Administrador activo, Mi cuenta y recuperación de contraseña. Organización e Indicadores están integrados; Actividades conecta registro, evidencia protegida, revisión y corrección. La agenda (antes portal) incorpora tableros calculados y El Tubo de consulta con alcance por rol, con selector de tema claro u oscuro; no incorpora una agenda de escritura nueva. **No está preparada ni validada para producción.** EVA 2 sigue como propuesta pendiente de validación del profesor.
 
 ## Guías activas
 
-- [Portal integrado](docs/portal-integrado.md): acceso por rol, cálculo, Tubo y controles deliberadamente ausentes.
+- [Agenda integrada (antes portal)](docs/agenda-integrada.md): acceso por rol, cálculo, Tubo, tema claro/oscuro y controles deliberadamente ausentes.
+- [Usuarios de demostración](docs/usuarios-demo.md): cuentas por rol y cómo cargarlas en una base propia.
+- [Historial de cambios de actividades](docs/historial-actividades.md): qué se registra, quién lo ve y cómo se alimenta (RF-036).
 - [Arquitectura, datos y roles](docs/arquitectura.md): alcance implementado y propuesto, restricciones y permisos.
 - [Desarrollo en equipo](docs/desarrollo.md): propietarios, tareas, servicios y migraciones.
 - [Plan y evidencia de pruebas](docs/plan-pruebas.md) y [fichas académicas](docs/fichas-pruebas-cuentas.md).
@@ -57,7 +59,7 @@ El asistente pide contraseña privada; no aceptar una débil. Mantener explícit
 
 ## Actividades: acceso por rol
 
-Desde `/cuentas/inicio/`, Funcionario accede a **Registrar actividad** (`/actividades/nueva/`) y **Mis actividades** (`/actividades/mis/`). Delegado accede a **Validación** (`/actividades/validacion/`) e **Historial** (`/actividades/historial/`) de su delegación. Mi cuenta y salida por POST se conservan. Las fotos se sirven con autorización, no mediante un enlace público a media. Los enlaces nuevos conducen a `/portal/`: perfil propio, tablero del Delegado y resúmenes globales sin identidades para Coordinador/Administrador. El Tubo muestra solo actividades propias o de la delegación según rol; los roles globales reciben conteos. Cumplimiento y semáforo se calculan sobre evidencia canónica aprobada. Delegado conserva asignación y pautas; Administrador, gestión de períodos. Los demás enlaces pendientes mantienen sus marcadores.
+Desde `/cuentas/inicio/`, Funcionario accede a **Registrar actividad** (`/actividades/nueva/`) y **Mis actividades** (`/actividades/mis/`). Delegado accede a **Validación** (`/actividades/validacion/`) e **Historial** (`/actividades/historial/`) de su delegación. Mi cuenta y salida por POST se conservan. Las fotos se sirven con autorización, no mediante un enlace público a media. Los enlaces nuevos conducen a `/agenda/`: perfil propio, tablero del Delegado y resúmenes globales sin identidades para Coordinador/Administrador. El Tubo muestra solo actividades propias o de la delegación según rol; los roles globales reciben conteos. Cumplimiento y semáforo se calculan sobre evidencia canónica aprobada. Delegado conserva asignación y pautas; Administrador, gestión de períodos. Los demás enlaces pendientes mantienen sus marcadores.
 
 ## Verificación aislada en memoria
 

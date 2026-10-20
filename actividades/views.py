@@ -1,6 +1,7 @@
 """Vistas de Actividades."""
 
 from django.contrib import messages
+from django.core.paginator import Paginator
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, OperationalError, transaction
 from django.http import FileResponse, Http404, HttpResponseBadRequest
@@ -67,6 +68,11 @@ def entregar(request, pk):
         "form": form, "actividad": actividad})
 
 
+def _pagina(request, consulta, parametro="pagina", por_pagina=20):
+    """Página pedida en la URL; un número inválido muestra la primera o la última."""
+    return Paginator(consulta, por_pagina).get_page(request.GET.get(parametro))
+
+
 # ---------------------------------------------------------------- Funcionario
 
 @exigir_roles(Rol.FUNCIONARIO)
@@ -76,8 +82,9 @@ def mis_actividades(request):
         .select_related("item", "evidencia")
         .order_by("-fecha", "-pk")
     )
+    pagina = _pagina(request, actividades)
     return render(
-        request, "actividades/mis_actividades.html", {"actividades": actividades})
+        request, "actividades/mis_actividades.html", {"actividades": pagina, "pagina": pagina})
 
 
 @exigir_roles(Rol.FUNCIONARIO)
@@ -148,10 +155,11 @@ def cola_validacion(request):
     pendientes = (
         _evidencias_de_mi_delegacion(request)
         .filter(estado=Evidencia.Estado.PENDIENTE)
-        .order_by("subida_en")
+        .order_by("subida_en", "pk")
     )
+    pagina = _pagina(request, pendientes)
     return render(
-        request, "actividades/cola_validacion.html", {"evidencias": pendientes})
+        request, "actividades/cola_validacion.html", {"evidencias": pagina, "pagina": pagina})
 
 
 @exigir_roles(Rol.DELEGADO)
@@ -197,10 +205,11 @@ def historial_validaciones(request):
             "evidencia__actividad__funcionario",
             "evidencia__actividad__item",
             "verificador")
-        .order_by("-registrada_en")
+        .order_by("-registrada_en", "-pk")
     )
+    pagina = _pagina(request, registros)
     return render(
-        request, "actividades/historial_validaciones.html", {"registros": registros})
+        request, "actividades/historial_validaciones.html", {"registros": pagina, "pagina": pagina})
 
 
 # ------------------------------------------------------------- Foto protegida

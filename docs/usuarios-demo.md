@@ -1,0 +1,54 @@
+# Usuarios de demostración
+
+Datos ficticios para recorrer cada rol. **Solo para desarrollo**; no usar con datos reales.
+
+## Preparar una base de prueba (PowerShell)
+
+```powershell
+$env:DJANGO_DB_NAME = 'db_agenda.sqlite3'     # base propia: NO usar db_equipo_demo.sqlite3
+$env:DJANGO_DEBUG = '1'
+.\.venv\Scripts\python.exe manage.py migrate
+.\.venv\Scripts\python.exe manage.py crear_usuarios_demo
+.\.venv\Scripts\python.exe manage.py runserver 127.0.0.1:8000
+```
+
+El comando se niega a correr sobre `db_equipo_demo.sqlite3`. `--limpiar` reinicia los datos de demostración y
+`--por-cargo N` cambia cuántos funcionarios hay por cargo y delegación (6 por defecto: 324 funcionarios).
+No requiere `makemigrations`: la migración `actividades/0004_cambioactividad` ya viene incluida.
+
+Crea 6 delegaciones, 9 cargos, el trimestre vigente (abierto), la pauta de cada cargo, actividades con evidencias
+aprobadas, pendientes y rechazadas, actividades asignadas por el Delegado sin entregar y el historial de cambios.
+
+## Cuentas
+
+Contraseña de **todas**: `SgrDemo-2026`
+
+| Rol | Delegación | Correo |
+|---|---|---|
+| Administrador | — | `administrador@sgr.demo` |
+| Coordinador | — | `coordinador@sgr.demo` |
+| Delegado | Avenida del Mar | `delegado.avenida.del.mar@sgr.demo` |
+| Delegado | Centro | `delegado.centro@sgr.demo` |
+| Delegado | La Antena | `delegado.la.antena@sgr.demo` |
+| Delegado | Las Compañías | `delegado.las.companias@sgr.demo` |
+| Delegado | La Pampa | `delegado.la.pampa@sgr.demo` |
+| Delegado | Rural | `delegado.rural@sgr.demo` |
+| Funcionario | Avenida del Mar (cargo Rural) | `funcionario.avenida.del.mar@sgr.demo` |
+| Funcionario | Centro (cargo Rural) | `funcionario.centro@sgr.demo` |
+| Funcionario | La Antena (cargo Rural) | `funcionario.la.antena@sgr.demo` |
+| Funcionario | Las Compañías (cargo Rural) | `funcionario.las.companias@sgr.demo` |
+| Funcionario | La Pampa (cargo Rural) | `funcionario.la.pampa@sgr.demo` |
+| Funcionario | Rural (cargo Rural) | `funcionario.rural@sgr.demo` |
+
+Los demás funcionarios usan `<nombre>.<apellidos>.<n>@sgr.demo` (se ven en Usuarios, con el Administrador).
+
+## Qué ve cada rol
+
+| Rol | Pantallas |
+|---|---|
+| Funcionario | Mi perfil, Registrar actividad, Mis actividades, Historial de cambios, Buscar por código, Agenda colectiva |
+| Delegado | Tablero, Pautas y metas, Asignar actividad, Validación, Historial, Historial de cambios, Buscar por código, Agenda |
+| Coordinador | Tablero de delegaciones (agregados) y Agenda |
+| Administrador | Panel, Resumen global, Agenda, Delegaciones, Cargos, Usuarios, Períodos |
+
+El selector **Claro / Oscuro** está en la barra superior (y en la landing y el login).

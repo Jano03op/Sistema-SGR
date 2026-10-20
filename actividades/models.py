@@ -245,3 +245,6 @@ class Validacion(models.Model):
 
     def delete(self, *args, **kwargs):
         raise ValidationError("Los registros de validación no se pueden eliminar.")
+
+
+from .historial import CambioActividad  # noqa: E402,F401  (historial de cambios, RF-036)

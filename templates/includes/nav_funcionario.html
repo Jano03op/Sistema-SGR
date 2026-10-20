@@ -1,10 +1,11 @@
 {# Cargo: Funcionario. Registra actividades y evidencias. #}
 <nav class="nav">
-  <a class="brand" href="{% url 'portal:inicio' %}">SGR <small>Mi ficha</small></a>
-  <a class="l" href="{% url 'portal:perfil' %}">Mi perfil</a>
+  <a class="brand" href="{% url 'agenda:inicio' %}">SGR <small>Mi ficha</small></a>
+  <a class="l" href="{% url 'agenda:perfil' %}">Mi perfil</a>
   <a class="l" href="{% url 'actividades:registrar' %}">Registrar actividad</a>
   <a class="l" href="{% url 'actividades:mis_actividades' %}">Mis actividades</a>
   <a class="l" href="{% url 'actividades:buscar_codigo' %}">Buscar por código</a>
-  <a class="l" href="{% url 'portal:tubo' %}">Agenda colectiva</a>
+  <a class="l" href="{% url 'actividades:cambios' %}">Historial de cambios</a>
+  <a class="l" href="{% url 'agenda:tubo' %}">Agenda colectiva</a>
   {% include "includes/_usuario_nav.html" %}
 </nav>

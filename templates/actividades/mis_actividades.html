@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load paginacion %}
 {% block title %}Mis actividades · SGR{% endblock %}
 
 {% block content %}
@@ -30,6 +31,7 @@
               · <a href="{% url 'actividades:corregir' a.evidencia.pk %}">Corregir</a>
             {% endif %}{% if not a.evidencia and a.asignada_por_id %}
               <a href="{% url 'actividades:entregar' a.pk %}">Entregar evidencia</a>{% endif %}
+            <br><a href="{% url 'actividades:historial_actividad' a.pk %}">Historial</a>
           </td>
         </tr>
         {% empty %}
@@ -37,5 +39,6 @@
         {% endfor %}
       </tbody>
     </table></div>
+    {% paginador pagina param="pagina" etiqueta="actividades" %}
   </div>
 {% endblock %}

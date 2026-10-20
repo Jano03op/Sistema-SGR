@@ -105,7 +105,7 @@ Las etiquetas siguientes permiten localizar las reglas sin mantener aquí otra c
 | `cuentas.tests.test_recuperacion` | Recuperación, tokens, contraseña y sesiones; consultar el comportamiento y límites en [recuperación/SMTP](recuperacion-contrasena.md). |
 | `cuentas.tests.test_config_base` | Selección aislada de base y contrato del predeterminado `db_equipo_demo.sqlite3`, con precedencia del entorno y protección de la base anterior. |
 | `actividades.tests.test_navegacion` | Inicio HTTP de Funcionario/Delegado, enlaces canónicos y del portal, marcadores aún pendientes, Mi cuenta y salida por POST con CSRF para ambos roles. |
-| `portal` | Aritmética Decimal, evidencia aprobada dentro del período, catálogos históricos, promedio de topes individuales, perfiles por rol, Tubo acotado y metadatos del mismo queryset; sin identidades/contactos/fotos en globales, filtros malformados, POST rechazados, sesión revocada y consultas sin crecimiento por miembro. Ver [contrato del portal](portal-integrado.md). |
+| `agenda` | Aritmética Decimal, evidencia aprobada dentro del período, catálogos históricos, promedio de topes individuales, perfiles por rol, Tubo acotado y metadatos del mismo queryset; sin identidades/contactos/fotos en globales, filtros malformados, POST rechazados, sesión revocada y consultas sin crecimiento por miembro. Ver [contrato del portal](agenda-integrada.md). |
 | `actividades.tests.test_busqueda` | GET `actividades:buscar_codigo`: propias para Funcionario, delegación para Delegado; acceso requerido, 403 para otros roles y no divulgación de códigos ajenos. |
 | `actividades.tests.test_browser_runner` | Seis pruebas sin navegador: backup SQLite independiente/read-only, misma ruta y fuente ausente rechazadas, ayuda sin efectos y callbacks ORM fuera del bucle con cierre de conexiones ante éxito/error. |
 | `actividades.tests.test_periodo_cerrado` | Aprobar y rechazar con fecha sin período abierto: HTTP 409 y mensaje exacto, metadatos, historial y bytes intactos; reapertura y aprobaciones previas. No impone restricciones nuevas a cancelar o corregir. |
@@ -118,8 +118,8 @@ Los detalles originales de USR-U, USR-D, USR-A y USR-P, y la cronología complet
 ## Portal integrado: alcance de la verificación
 
 T3 incorpora pruebas HTTP y estructurales, no un recorrido visual. Ejecutar
-`manage.py test portal --verbosity 1` antes de la integración
-`manage.py test portal actividades indicadores organizacion cuentas --verbosity 1`,
+`manage.py test agenda --verbosity 1` antes de la integración
+`manage.py test agenda actividades indicadores organizacion cuentas --verbosity 1`,
 con el entorno efímero documentado arriba. T4 ejecutó Chromium 156.0.8078.4
 con bases nuevas sintéticas, sin copiar datos de equipo. Tras corregir el
 selector ambiguo del segundo intento, la única ejecución adicional autorizada
@@ -130,7 +130,7 @@ Terminó con salida 1: la sonda esperaba 400 al asignar en período cerrado y
 recibió 200, consistente con el renderizado de errores de esa vista; no alcanzó
 a comprobar mensaje y ausencia de efectos. Esa prueba y la evaluación final
 de consola quedaron pendientes en ese intento. Véanse cronología, comando,
-reportes y capturas en [evidencia parcial de T4](portal-integrado.md#evidencia-parcial-de-navegador-de-t4).
+reportes y capturas en [evidencia parcial de T4](agenda-integrada.md#evidencia-parcial-de-navegador-de-t4).
 El padre inspeccionó cuatro muestras sin bloqueantes visuales; no certifica
 accesibilidad. También reportó suite completa de 409 pruebas en 128,040 s,
 salida 0, no repetida por la sonda.
