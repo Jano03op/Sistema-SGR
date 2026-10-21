@@ -31,7 +31,7 @@ from .validadores import Rol
 class VistaDeAcceso(LoginView):
     template_name = "cuentas/login.html"
     authentication_form = FormularioDeAcceso
-    next_page = reverse_lazy("cuentas:inicio")
+    next_page = reverse_lazy("agenda:inicio")
 
     def form_valid(self, form):
         # Django rota la sesión anónima, pero no un reingreso de la misma cuenta.
@@ -57,17 +57,10 @@ def limpiar_sesion_invalida(vista):
 @limpiar_sesion_invalida
 @login_required(login_url="cuentas:login")
 def inicio(request):
-    """Mostrar el inicio del rol persistido, sin conceder permisos operativos."""
-    plantillas = {
-        Rol.ADMINISTRADOR: "cuentas/home_administrador.html",
-        Rol.COORDINADOR: "cuentas/home_coordinador.html",
-        Rol.DELEGADO: "cuentas/home_delegado.html",
-        Rol.FUNCIONARIO: "cuentas/home_funcionario.html",
-    }
-    plantilla = plantillas.get(request.user.rol)
-    if plantilla is None:
+    """Conservar el enlace histórico; Agenda resuelve el inicio operativo por rol."""
+    if not request.user.is_active or request.user.rol not in Rol.values:
         return HttpResponseForbidden("La cuenta no tiene un rol válido.")
-    return render(request, plantilla)
+    return redirect("agenda:inicio")
 
 
 def solo_administrador(vista):

@@ -73,7 +73,8 @@ class RevocacionSesionTests(TestCase):
         with override_settings(SECRET_KEY="anterior", SECRET_KEY_FALLBACKS=[]):
             cliente = self.cliente_autenticado()
         with override_settings(SECRET_KEY="actual", SECRET_KEY_FALLBACKS=["anterior"]):
-            self.assertEqual(cliente.get("/cuentas/inicio/").status_code, 200)
+            self.assertRedirects(cliente.get("/cuentas/inicio/"), "/agenda/",
+                                 fetch_redirect_response=False)
 
     def test_desactivar_revoca_en_siguiente_peticion(self):
         cliente = self.cliente_autenticado()
@@ -91,8 +92,9 @@ class RevocacionSesionTests(TestCase):
                 self.reproducir_cookie(cookie)
         nuevo = Client()
         respuesta = nuevo.post("/login/", {"username": self.usuario.email, "password": self.clave})
-        self.assertRedirects(respuesta, "/cuentas/inicio/", fetch_redirect_response=False)
-        self.assertEqual(nuevo.get("/cuentas/inicio/").status_code, 200)
+        self.assertRedirects(respuesta, "/agenda/", fetch_redirect_response=False)
+        self.assertRedirects(nuevo.get("/cuentas/inicio/"), "/agenda/",
+                                 fetch_redirect_response=False)
 
     def test_cookie_con_secret_anterior_no_elude_revocacion(self):
         with override_settings(SECRET_KEY="anterior", SECRET_KEY_FALLBACKS=[]):
@@ -245,7 +247,8 @@ class RevocacionSesionTests(TestCase):
         self.usuario.refresh_from_db()
         self.assertTrue(self.usuario.is_active)
         self.assertEqual(self.version(), inicial)
-        self.assertEqual(cliente.get("/cuentas/inicio/").status_code, 200)
+        self.assertRedirects(cliente.get("/cuentas/inicio/"), "/agenda/",
+                                 fetch_redirect_response=False)
 
     def test_guardado_obsoleto_no_reactiva_estado_cambiado(self):
         obsoleto = get_user_model().objects.get(pk=self.usuario.pk)

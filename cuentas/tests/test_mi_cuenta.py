@@ -91,7 +91,7 @@ class PruebasMiCuenta(TestCase):
                 for campo in ("email", "rol", "delegacion", "cargo", "is_active"):
                     self.assertNotContains(respuesta, f'name="{campo}"')
                 self.assertEqual(self.estado(usuario), antes)
-                self.assertContains(self.client.get(reverse("cuentas:inicio")),
+                self.assertContains(self.client.get(reverse("cuentas:inicio"), follow=True),
                                     f'href="{self.ruta()}"')
 
     def test_cambio_propio_para_cuatro_roles_sin_otros_campos(self):

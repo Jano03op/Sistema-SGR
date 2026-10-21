@@ -40,7 +40,7 @@ class PruebasPreparacionEquipo(TestCase):
     def ingresar(self):
         respuesta = self.client.post(reverse("cuentas:login"),
                                      {"username": self.actor.email, "password": self.clave})
-        self.assertRedirects(respuesta, reverse("cuentas:inicio"), fetch_redirect_response=False)
+        self.assertRedirects(respuesta, reverse("agenda:inicio"), fetch_redirect_response=False)
 
     def test_formulario_vacio_advierte_sin_ocultar_roles_ni_agregar_campos(self):
         formulario = FormularioCrearUsuario()
@@ -77,7 +77,9 @@ class PruebasPreparacionEquipo(TestCase):
         respuesta = self.client.get(reverse("cuentas:usuario_crear"))
         self.assertContains(respuesta, self.aviso_delegacion)
         self.assertContains(respuesta, self.aviso_cargo)
-        self.assertContains(respuesta, "docs/integracion-cuentas.md")
+        self.assertContains(respuesta, "docs/guia-equipo.md")
+        self.assertContains(respuesta, "Cree delegaciones y cargos desde Organización.")
+        self.assertNotContains(respuesta, "todavía no está implementada")
         for rol in (Rol.ADMINISTRADOR, Rol.COORDINADOR):
             with self.subTest(rol=rol):
                 respuesta = self.client.post(reverse("cuentas:usuario_crear"), self.datos(rol))

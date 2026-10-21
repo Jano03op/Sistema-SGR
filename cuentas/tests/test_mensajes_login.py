@@ -157,5 +157,5 @@ class MensajesLoginTests(TestCase):
                     delegacion=delegation, cargo=position,
                 )
                 response = self.post("  " + user.email.upper() + "  ", "  " + self.password + "  ")
-                self.assertRedirects(response, "/cuentas/inicio/", fetch_redirect_response=False)
+                self.assertRedirects(response, "/agenda/", fetch_redirect_response=False)
                 self.assertEqual(self.client.session["_auth_user_id"], str(user.pk))

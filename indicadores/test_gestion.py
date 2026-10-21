@@ -183,7 +183,7 @@ class GestionTests(TestCase):
         duplicada = MetaItem(item=item, periodo=self.p, peso=1, objetivo=1)
         with self.assertRaisesMessage(ValidationError, 'Este ítem ya tiene una meta'):
             duplicada.full_clean()
-        respuesta = self.client.get(reverse('cuentas:inicio'))
+        respuesta = self.client.get(reverse('cuentas:inicio'), follow=True)
         self.assertContains(respuesta, reverse('actividades:asignar'))
         self.assertContains(respuesta, reverse('indicadores:pautas'))
         self.assertEqual(self.client.get(reverse('indicadores:pautas')).status_code, 200)
