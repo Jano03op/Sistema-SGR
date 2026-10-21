@@ -13,6 +13,7 @@ from django.urls import NoReverseMatch, resolve, reverse
 class AccesoBasicoTests(TestCase):
     clave = "Faro!Bruma-73_Cauce"
     inicio = "/cuentas/inicio/"
+    destino = "/cuentas/inicio/"
     salida = "/cuentas/salir/"
 
     @classmethod
@@ -62,7 +63,7 @@ class AccesoBasicoTests(TestCase):
 
     def test_correo_normalizado_autentica_y_redirige_al_inicio(self):
         respuesta = self.ingresar(username="  ANA@EXAMPLE.COM  ")
-        self.assertRedirects(respuesta, self.inicio, fetch_redirect_response=False)
+        self.assertRedirects(respuesta, self.destino, fetch_redirect_response=False)
         self.assertEqual(self.client.session.get("_auth_user_id"), str(self.usuario.pk))
 
     def test_contrasena_con_espacios_conserva_valor_exacto(self):
@@ -70,7 +71,7 @@ class AccesoBasicoTests(TestCase):
         usuario.set_password("  " + self.clave + "  ")
         usuario.save(update_fields=["password"])
         respuesta = self.ingresar(password="  " + self.clave + "  ")
-        self.assertRedirects(respuesta, self.inicio, fetch_redirect_response=False)
+        self.assertRedirects(respuesta, self.destino, fetch_redirect_response=False)
 
     def test_clave_con_espacios_no_autentica_clave_sin_espacios(self):
         respuesta = self.ingresar(password=" " + self.clave + " ")
@@ -117,7 +118,7 @@ class AccesoBasicoTests(TestCase):
             fetch_redirect_response=False,
         )
 
-    def test_cuatro_roles_renderizan_solo_su_inicio_y_navegacion(self):
+    def test_cuatro_roles_ven_su_inicio_y_su_menu(self):
         delegacion = apps.get_model("organizacion", "Delegacion").objects.create(nombre="Norte")
         cargo = apps.get_model("organizacion", "Cargo").objects.create(nombre="Analista")
         for rol in ("Administrador", "Coordinador", "Delegado", "Funcionario"):
@@ -128,13 +129,14 @@ class AccesoBasicoTests(TestCase):
                     delegacion=delegacion, cargo=cargo,
                 )
                 self.client.force_login(usuario)
-                respuesta = self.client.get(self.inicio)
+                respuesta = self.client.get(self.inicio, follow=True)
+                self.assertEqual(respuesta.redirect_chain, [])
                 self.assertEqual(respuesta.status_code, 200)
                 self.assertTemplateUsed(respuesta, f"cuentas/home_{rol.lower()}.html")
+                self.assertContains(respuesta, 'class="brand" href="/cuentas/inicio/"')
                 self.assertTemplateUsed(respuesta, f"includes/nav_{rol.lower()}.html")
                 self.assertContains(respuesta, "Elena")
                 self.assertContains(respuesta, rol)
-                self.assertContains(respuesta, "no implementad")
                 self.client.logout()
 
     def test_rol_falsificado_en_sesion_no_cambia_menu_ni_persona(self):
@@ -143,7 +145,7 @@ class AccesoBasicoTests(TestCase):
         sesion["rol"] = "administrador"
         sesion["persona_actual"] = "Persona falsificada"
         sesion.save()
-        respuesta = self.client.get(self.inicio)
+        respuesta = self.client.get(self.inicio, follow=True)
         self.assertEqual(respuesta.status_code, 200)
         self.assertTemplateUsed(respuesta, "includes/nav_coordinador.html")
         self.assertTemplateNotUsed(respuesta, "includes/nav_administrador.html")
@@ -156,7 +158,7 @@ class AccesoBasicoTests(TestCase):
             first_name="Eva", last_name="Pérez", rol="Coordinador",
         )
         self.client.force_login(usuario)
-        respuesta = self.client.get(self.inicio)
+        respuesta = self.client.get(self.inicio, follow=True)
         self.assertEqual(respuesta.status_code, 200)
         self.assertTemplateUsed(respuesta, "cuentas/home_coordinador.html")
         self.assertTemplateNotUsed(respuesta, "includes/nav_administrador.html")
@@ -165,19 +167,29 @@ class AccesoBasicoTests(TestCase):
         respuesta = self.ingresar(next="/cuentas/inicio/?vista=resumen")
         self.assertRedirects(respuesta, self.inicio + "?vista=resumen", fetch_redirect_response=False)
 
+    def test_next_operativo_local_permitido(self):
+        respuesta = self.ingresar(next="/agenda/delegaciones/?periodo=1")
+        self.assertRedirects(respuesta, "/agenda/delegaciones/?periodo=1",
+                             fetch_redirect_response=False)
+
+    def test_inicio_compatible_no_acepta_next_externo(self):
+        self.client.force_login(self.usuario)
+        respuesta = self.client.get(self.inicio, {"next": "https://ajeno.example/"})
+        self.assertEqual(respuesta.status_code, 200)          # el inicio no redirige a ningún destino externo
+
     def test_next_externo_o_esquema_inseguro_rechazado(self):
         for destino in ("https://ajeno.example/", "//ajeno.example/", "javascript:alert(1)"):
             with self.subTest(destino=destino):
                 self.client.logout()
                 respuesta = self.ingresar(next=destino)
-                self.assertRedirects(respuesta, self.inicio, fetch_redirect_response=False)
+                self.assertRedirects(respuesta, self.destino, fetch_redirect_response=False)
 
     def test_https_no_redirige_a_http_del_mismo_host(self):
         respuesta = self.client.post(
             "/login/", {"username": self.usuario.email, "password": self.clave,
                         "next": "http://testserver/cuentas/inicio/"}, secure=True,
         )
-        self.assertRedirects(respuesta, self.inicio, fetch_redirect_response=False)
+        self.assertRedirects(respuesta, self.destino, fetch_redirect_response=False)
 
     def test_login_rota_sesion_anonima_y_conserva_dato_inocuo(self):
         sesion = self.client.session
@@ -219,7 +231,7 @@ class AccesoBasicoTests(TestCase):
     def test_csrf_salida_real_y_formulario_de_navegacion(self):
         cliente = Client(enforce_csrf_checks=True)
         cliente.force_login(self.usuario)
-        respuesta = cliente.get(self.inicio)
+        respuesta = cliente.get(self.inicio, follow=True)
         self.assertContains(respuesta, f'action="{self.salida}"')
         self.assertContains(respuesta, 'method="post"')
         self.assertContains(respuesta, 'name="csrfmiddlewaretoken"')

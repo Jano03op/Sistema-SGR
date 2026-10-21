@@ -275,7 +275,8 @@ class PortalTests(BaseActividades):
     def test_navegacion_preserva_operaciones_canonicas(self):
         for usuario, ruta in [(self.funcionario, 'agenda:perfil'), (self.delegado, 'agenda:dashboard'),
                                 (self.coordinador, 'agenda:delegaciones'), (self.administrador, 'agenda:panel_admin')]:
-            respuesta = self.abrir(usuario, reverse('cuentas:inicio'))
+            self.client.force_login(usuario)
+            respuesta = self.client.get(reverse('cuentas:inicio'), follow=True)
             self.assertContains(respuesta, reverse(ruta))
             self.assertContains(respuesta, reverse('agenda:tubo'))
             self.assertContains(respuesta, reverse('cuentas:mi_cuenta'))

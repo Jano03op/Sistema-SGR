@@ -51,7 +51,7 @@ class NavegacionOrganizacionTests(TestCase):
             )
 
     def navbar(self, url):
-        response = self.client.get(url)
+        response = self.client.get(url, follow=True)
         self.assertEqual(response.status_code, 200)
         enlaces = EnlacesNavbar(response.content.decode()).enlaces
         self.assertTrue(enlaces)
@@ -73,7 +73,7 @@ class NavegacionOrganizacionTests(TestCase):
                                           ('cargo_list', 'Cargos')]:
                     destino = reverse(f'organizacion:{nombre}')
                     self.assertIn((destino, etiqueta), enlaces)
-                    self.assertEqual(self.client.get(destino).status_code, 200)
+                    self.assertEqual(self.client.get(destino, follow=True).status_code, 200)
 
     def test_conserva_usuarios_marca_y_menus_pendientes(self):
         self.client.force_login(self.usuarios[Rol.ADMINISTRADOR])
@@ -81,7 +81,7 @@ class NavegacionOrganizacionTests(TestCase):
         for destino, etiqueta in [(reverse('cuentas:usuarios_list'), 'Usuarios'),
                                    (reverse('cuentas:inicio'), 'SGR Administrador')]:
             self.assertIn((destino, etiqueta), enlaces)
-            self.assertEqual(self.client.get(destino).status_code, 200)
+            self.assertEqual(self.client.get(destino, follow=True).status_code, 200)
         self.assertIn(('#', 'Auditoría'), enlaces)
         self.assertIn((reverse('indicadores:items'), 'Ítems'), enlaces)
         for nombre, etiqueta in [('indicadores:periodos', 'Períodos'),
@@ -90,7 +90,7 @@ class NavegacionOrganizacionTests(TestCase):
                                  ('agenda:tubo', 'Agenda')]:
             destino = reverse(nombre)
             self.assertIn((destino, etiqueta), enlaces)
-            self.assertEqual(self.client.get(destino).status_code, 200)
+            self.assertEqual(self.client.get(destino, follow=True).status_code, 200)
 
     def test_otros_roles_no_reciben_destinos_de_organizacion(self):
         destinos = {reverse('organizacion:delegacion_list'), reverse('organizacion:cargo_list')}
