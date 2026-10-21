@@ -58,7 +58,7 @@ class NavegacionActividadesTests(BaseActividades):
             "Buscar por código": "actividades:buscar_codigo",
             "Agenda colectiva": "agenda:tubo",
             "Historial de cambios": "actividades:cambios",
-            "Mi perfil": "agenda:perfil",
+            "Mi cumplimiento": "agenda:perfil",
         }, [])
 
     def test_delegado_accede_a_validacion_e_historial(self):
@@ -74,8 +74,8 @@ class NavegacionActividadesTests(BaseActividades):
     def comprobar_cuenta_y_salida(self, usuario):
         self.client = Client(enforce_csrf_checks=True)
         menu = self.abrir_inicio(usuario)
-        self.assertEqual(menu.enlaces["Mi cuenta"], reverse("cuentas:mi_cuenta"))
-        self.assertEqual(self.client.get(menu.enlaces["Mi cuenta"]).status_code, 200)
+        self.assertEqual(menu.enlaces["Mi perfil"], reverse("cuentas:mi_cuenta"))
+        self.assertEqual(self.client.get(menu.enlaces["Mi perfil"]).status_code, 200)
         formulario = next(f for f in menu.formularios
                           if f.get("action") == reverse("cuentas:salir"))
         self.assertEqual(formulario["method"].lower(), "post")

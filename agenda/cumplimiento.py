@@ -1,7 +1,8 @@
 """Aritmética pura de la agenda validada; no consulta ni modifica modelos.
 
-Meta individual = objetivo del cargo / personal activo. El agregado es el
-promedio de los totales individuales (con el tope aplicado antes de promediar).
+El cumplimiento es el del cargo en su delegación: evidencias aprobadas de cada ítem
+contra la meta del ítem, con tope de 100 % y multiplicado por su ponderador. Es el mismo
+cálculo de la pantalla Metas; todos los funcionarios de un cargo comparten el resultado.
 """
 from dataclasses import dataclass
 from decimal import Decimal, ROUND_HALF_UP
@@ -22,8 +23,16 @@ def ponderado_item(peso, porcentaje):
     return Decimal(peso) * Decimal(porcentaje) / CIEN
 
 
-def meta_individual(objetivo_cargo, n_funcionarios):
-    return Decimal(objetivo_cargo) / Decimal(max(1, n_funcionarios))
+def cumplimiento_item(peso, objetivo, avance):
+    """LA fórmula del sistema, en un solo lugar. Devuelve (porcentaje, aporte al total).
+
+    porcentaje = avance / objetivo × 100, con tope de 100.
+    aporte     = peso × porcentaje / 100.
+    Ejemplo: peso 25, objetivo 4, avance 1 → 25 %, aporte 6,25.
+    Si cambia la regla (otro tope, otro redondeo), se cambia solo aquí.
+    """
+    porcentaje = porcentaje_item(avance, objetivo)
+    return porcentaje, ponderado_item(peso, porcentaje)
 
 
 def nivel(porcentaje):
@@ -50,15 +59,14 @@ class FilaCumplimiento:
         return max(CERO, self.meta - self.avance)
 
 
-def calcular_filas(metas, avances, n_funcionarios):
+def calcular_filas(metas, avances):
     """Recibe pautas y conteos ya acotados por el selector, nunca querysets."""
     filas = []
     for meta in metas:
-        objetivo = meta_individual(meta.objetivo, n_funcionarios)
+        objetivo = Decimal(meta.objetivo)
         avance = avances.get(meta.item_id, 0)
-        porcentaje = porcentaje_item(avance, objetivo)
-        filas.append(FilaCumplimiento(meta.item, meta.peso, objetivo, avance,
-                                      porcentaje, ponderado_item(meta.peso, porcentaje)))
+        porcentaje, aporte = cumplimiento_item(meta.peso, objetivo, avance)
+        filas.append(FilaCumplimiento(meta.item, meta.peso, objetivo, avance, porcentaje, aporte))
     return filas
 
 

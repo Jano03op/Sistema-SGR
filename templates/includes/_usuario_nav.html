@@ -5,7 +5,7 @@
   <span class="av">{{ request.user.first_name|slice:":2"|upper }}</span>
   <span>{{ request.user.get_full_name }}</span>
   <span class="rolepill">{{ request.user.rol }}</span>
-  <a href="{% url 'cuentas:mi_cuenta' %}">Mi cuenta</a>
+  <a class="perfil" href="{% url 'cuentas:mi_cuenta' %}">Mi perfil</a>
   <form method="post" action="{% url 'cuentas:salir' %}">
     {% csrf_token %}
     <button class="out" type="submit">Salir</button>

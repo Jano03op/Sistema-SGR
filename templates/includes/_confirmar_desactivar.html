@@ -6,6 +6,7 @@
     url     dirección del POST
     accion  "desactivar" o "activar"
     clase   color del botón de confirmar: "bad" (desactivar) u "ok" (activar)
+    campo1, valor1, campo2, valor2   (opcionales) campos ocultos que el POST necesita, p. ej. accion y periodo
   Se abre con un botón:  <button type="button" popovertarget="conf-{{ id }}">...</button>
   Ponerlo FUERA de cualquier <form> (no se pueden anidar formularios).
   La ruta debe aceptar solo POST.
@@ -13,6 +14,8 @@
 <div id="conf-{{ id }}" popover class="dlg">
   <form method="post" action="{{ url }}">
     {% csrf_token %}
+    {% if campo1 %}<input type="hidden" name="{{ campo1 }}" value="{{ valor1 }}">{% endif %}
+    {% if campo2 %}<input type="hidden" name="{{ campo2 }}" value="{{ valor2 }}">{% endif %}
     <h3>¿Estás seguro?</h3>
     <p class="muted" style="margin-top:8px">
       Vas a {{ accion }} <strong>{{ nombre }}</strong>.

@@ -1,19 +1,32 @@
 {% extends "base.html" %}
+{% load agenda_extras %}
 {% block title %}Tablero de mi delegación · SGR{% endblock %}
 
 {% block content %}
-  <div class="hero"><div><span class="tag">Delegado</span><h2>Tablero de mi delegación</h2></div></div>
+  <div class="hero">
+    <div><span class="tag">Delegado</span><h2>Tablero de mi delegación</h2>
+      <p>{% if periodo %}{{ periodo.nombre }} · {{ periodo.fecha_inicio|date:"d-m-Y" }} al {{ periodo.fecha_fin|date:"d-m-Y" }}{% else %}No hay un período abierto.{% endif %}</p></div>
+    <div class="acts"><a class="btn lt" href="{% url 'actividades:cola_validacion' %}">Validar evidencias</a></div>
+  </div>
   <div class="grid g4">
-    <div class="card kpi"><div class="n">—</div><div class="l">Resultado de mi equipo</div></div>
-    <div class="card kpi"><div class="n">—</div><div class="l">Funcionarios atrasados</div></div>
-    <div class="card kpi"><div class="n">—</div><div class="l">Evidencias por validar</div></div>
-    <div class="card kpi"><div class="n">—</div><div class="l">Compromisos vencidos</div></div>
+    <div class="card kpi"><div class="n">{{ total|entero }}%</div><div class="l">Resultado de mi equipo</div></div>
+    <div class="card kpi"><div class="n">{{ atrasados }}</div><div class="l">Funcionarios atrasados</div></div>
+    <div class="card kpi"><div class="n">{{ conteos.pendientes }}</div><div class="l">Evidencias por validar</div></div>
+    <div class="card kpi"><div class="n">{{ conteos.sin_evidencia }}</div><div class="l">Asignadas sin evidencia</div></div>
   </div>
   <div class="card">
-    <h3 style="margin-bottom:8px">Mi equipo</h3>
+    <div class="sec-h"><h3>Mi equipo</h3><a href="{% url 'agenda:dashboard' %}">Ver detalle</a></div>
     <div class="tw"><table>
-      <thead><tr><th>Funcionario</th><th>Cargo</th><th>Cumplimiento ponderado</th><th>Semáforo</th><th>Último ingreso</th></tr></thead>
-      <tbody><tr><td colspan="5" class="vacio">Sin datos todavía.</td></tr></tbody>
+      <thead><tr><th>Funcionario</th><th>Cargo</th><th>Cumplimiento ponderado</th><th>Semáforo</th></tr></thead>
+      <tbody>
+        {% for e in equipo %}
+        <tr><td><a href="{% url 'agenda:funcionario_detalle' e.funcionario.pk %}">{{ e.funcionario.get_full_name }}</a></td>
+          <td>{{ e.funcionario.cargo.nombre }}</td><td>{{ e.total|entero }}%</td>
+          <td>{% include "agenda/partials/semaforo.html" with pct=e.total %}</td></tr>
+        {% empty %}
+        <tr><td colspan="4" class="vacio">Tu delegación no tiene funcionarios activos.</td></tr>
+        {% endfor %}
+      </tbody>
     </table></div>
   </div>
 {% endblock %}

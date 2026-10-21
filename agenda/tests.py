@@ -16,14 +16,13 @@ from indicadores.models import Item, MetaItem, Periodo
 
 class CalculoTests(SimpleTestCase):
     def test_ejemplos_y_limites_del_origen(self):
-        from .cumplimiento import (meta_individual, porcentaje_item, ponderado_item,
+        from .cumplimiento import (porcentaje_item, ponderado_item,
                                    redondear, nivel, promedio)
         pct = porcentaje_item(214, 270)
         self.assertEqual(redondear(pct), 79)
         self.assertEqual(ponderado_item(25, pct).quantize(Decimal('.01')), Decimal('19.81'))
         self.assertEqual(porcentaje_item(400, 270), 100)
         self.assertEqual(porcentaje_item(1, 0), 0)
-        self.assertEqual(meta_individual(270, 2), 135)
         self.assertEqual(promedio([]), 0)
         self.assertEqual(promedio([20, 80]), 50)
         for valor, esperado in [('79.5', 'verde'), ('59.5', 'ambar'), ('59.4', 'rojo')]:
@@ -93,10 +92,10 @@ class PortalTests(BaseActividades):
         self.assertEqual(self.client.post(reverse('actividades:validar', args=[self.evidencia.pk]),
                                          {'accion': 'aprobar'}).status_code, 302)
         respuesta = self.abrir(self.funcionario, '/agenda/perfil/')
-        self.assertContains(respuesta, '<b>50%</b>', html=True)  # objetivo 4 / dos funcionarios activos
+        self.assertContains(respuesta, '<b>25%</b>', html=True)  # 1 aprobada de meta 4 en el cargo
         self.evidencia_colega.rechazar(self.delegado, 'No corresponde')
         respuesta = self.abrir(self.delegado, '/agenda/delegado/')
-        self.assertContains(respuesta, '25%')  # promedio 50 y 0
+        self.assertContains(respuesta, '25%')  # el cargo comparte el resultado
         self.assertEqual(Validacion.objects.count(), 2)
         self.assertEqual([m.__name__ for m in apps.get_app_config('agenda').get_models()], [])
 
@@ -118,7 +117,7 @@ class PortalTests(BaseActividades):
                              (self.coordinador, '/agenda/delegaciones/')]:
             respuesta = self.abrir(usuario, url, {'periodo': self.periodo.pk})
             self.assertContains(respuesta, self.periodo.nombre)
-            self.assertContains(respuesta, '50%' if usuario == self.funcionario else '25%')
+            self.assertContains(respuesta, '25%')
         self.assertContains(self.abrir(self.funcionario, '/agenda/perfil/'), '0%')
 
     def test_no_periodo_no_convierte_todo_el_historial_en_avance(self):
@@ -200,7 +199,7 @@ class PortalTests(BaseActividades):
         self.assertContains(respuesta, 'ColegaCentinela')
         self.assertContains(respuesta, reverse('actividades:cola_validacion'))
         self.assertContains(respuesta, reverse('actividades:historial_validaciones'))
-        self.assertContains(respuesta, reverse('indicadores:pautas'))
+        self.assertContains(respuesta, reverse('indicadores:metas'))
         self.assertContains(respuesta, reverse('actividades:asignar'))
         self.sin_ajenos(respuesta)
         for pk in [self.ajeno.pk, self.delegado.pk, self.coordinador.pk, 999999]:
@@ -286,17 +285,17 @@ class PortalTests(BaseActividades):
             self.assertContains(respuesta, reverse(nombre))
         self.assertNotContains(respuesta, 'acciones de negocio no implementados')
 
-    def test_agregados_promedian_topes_individuales_y_excluyen_inactivos(self):
-        # Una persona supera ampliamente su meta; la otra no tiene aprobaciones.
+    def test_el_cargo_comparte_resultado_y_inactivos_no_lo_cambian(self):
+        # El resultado es del cargo: no depende de quién hizo las actividades.
         for _ in range(3):
             self.crear_evidencia().aprobar(self.delegado)
-        self.assertContains(self.abrir(self.delegado, '/agenda/delegado/'), '<b>50%</b>', html=True)
+        self.assertContains(self.abrir(self.delegado, '/agenda/delegado/'), '<b>75%</b>', html=True)
         respuesta = self.abrir(self.coordinador, f'/agenda/delegaciones/{self.delegacion.pk}/')
-        self.assertContains(respuesta, '<b>50%</b>', html=True)
-        self.assertContains(respuesta, '<span class="sem r">50%</span>', html=True)
+        self.assertContains(respuesta, '<b>75%</b>', html=True)
+        self.assertContains(respuesta, '<span class="sem a">75%</span>', html=True)
         self.par.is_active = False
         self.par.save(update_fields=['is_active'])
-        # Solo una persona activa: meta individual cuatro; avance tres = 75%.
+        # Desactivar a una persona no cambia el resultado del cargo: 3 de 4 = 75%.
         self.assertContains(self.abrir(self.funcionario, '/agenda/perfil/'), '<b>75%</b>', html=True)
         self.assertContains(self.abrir(self.delegado, '/agenda/delegado/'), '<b>75%</b>', html=True)
 
@@ -308,7 +307,7 @@ class PortalTests(BaseActividades):
         self.delegacion.desactivar()
         respuesta = self.abrir(self.funcionario, '/agenda/perfil/')
         self.assertContains(respuesta, self.item.nombre)
-        self.assertContains(respuesta, '<b>50%</b>', html=True)
+        self.assertContains(respuesta, '<b>25%</b>', html=True)
         self.assertContains(self.abrir(self.funcionario, '/agenda/tubo/'), 'DescripcionPropia')
         self.assertContains(self.abrir(self.coordinador, '/agenda/delegaciones/'), self.delegacion.nombre)
 

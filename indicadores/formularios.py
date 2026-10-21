@@ -1,7 +1,8 @@
 from django import forms
 from django.forms import BaseFormSet, formset_factory
-from organizacion.models import Cargo
-from .models import Periodo
+from cuentas.validadores import Rol
+from organizacion.models import Cargo, Delegacion
+from .models import Item, Periodo
 
 
 class SeleccionPauta(forms.Form):
@@ -43,3 +44,47 @@ class PeriodoFormulario(forms.ModelForm):
         fields = ['nombre', 'fecha_inicio', 'fecha_fin', 'abierto']
         widgets = {campo: forms.DateInput(attrs={'type': 'date'})
                    for campo in ('fecha_inicio', 'fecha_fin')}
+
+
+class ItemFormulario(forms.ModelForm):
+    """Alta y edición de ítems. El Delegado trabaja siempre en su delegación; el Administrador elige la delegación.
+
+    El cargo y la delegación no se cambian al editar: así el historial de actividades y metas conserva su sentido.
+    """
+    delegacion = forms.ModelChoiceField(queryset=Delegacion.objects.filter(activa=True), required=False)
+
+    class Meta:
+        model = Item
+        fields = ['nombre', 'cargo']
+
+    def __init__(self, *args, usuario=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.usuario = usuario
+        self.fields['cargo'].queryset = Cargo.objects.filter(activo=True).order_by('nombre')
+        self.fields['nombre'].widget.attrs['maxlength'] = 60
+        if self.instance.pk:
+            del self.fields['cargo'], self.fields['delegacion']
+        elif usuario.rol == Rol.DELEGADO:
+            del self.fields['delegacion']
+            self.instance.delegacion = usuario.delegacion      # antes de validar el modelo
+        else:
+            self.fields['delegacion'].required = True
+
+    def clean(self):
+        datos = super().clean()
+        nombre = (datos.get('nombre') or '').strip()
+        if self.instance.pk:
+            cargo, delegacion = self.instance.cargo, self.instance.delegacion
+        else:
+            cargo = datos.get('cargo')
+            delegacion = datos.get('delegacion') or self.instance.delegacion_id and self.instance.delegacion
+        if nombre and cargo and delegacion:
+            repetido = Item.objects.filter(cargo=cargo, delegacion=delegacion, nombre__iexact=nombre)
+            if repetido.exclude(pk=self.instance.pk).exists():
+                raise forms.ValidationError('Ya existe un ítem con ese nombre en este cargo y delegación.')
+        return datos
+
+    def _post_clean(self):
+        if not self.instance.pk and self.fields.get('delegacion') is not None and self.cleaned_data.get('delegacion'):
+            self.instance.delegacion = self.cleaned_data['delegacion']
+        super()._post_clean()

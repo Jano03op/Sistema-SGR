@@ -185,8 +185,8 @@ class GestionTests(TestCase):
             duplicada.full_clean()
         respuesta = self.client.get(reverse('cuentas:inicio'))
         self.assertContains(respuesta, reverse('actividades:asignar'))
-        self.assertContains(respuesta, reverse('indicadores:pautas'))
-        self.assertEqual(self.client.get(reverse('indicadores:pautas')).status_code, 200)
+        self.assertContains(respuesta, reverse('indicadores:metas'))
+        self.assertEqual(self.client.get(reverse('indicadores:metas')).status_code, 200)
 
     def test_periodos(self):
         url = reverse('indicadores:periodos')

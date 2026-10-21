@@ -15,7 +15,7 @@ from cuentas.validadores import Rol
 from indicadores.models import MetaItem, Periodo
 from organizacion.models import Cargo, Delegacion
 
-from .cumplimiento import calcular_filas, promedio, total_filas
+from .cumplimiento import calcular_filas, nivel, promedio, total_filas
 
 
 def identificador(valor):
@@ -81,6 +81,16 @@ def avances_aprobados(queryset, periodo):
     return resultado
 
 
+def avances_cargo(delegacion_id, periodo):
+    """Evidencias aprobadas por (delegación, cargo) e ítem: el avance que comparte todo el cargo."""
+    filas = en_periodo(Actividad.objects.filter(item__delegacion_id=delegacion_id) if delegacion_id is not None
+                       else Actividad.objects.all(), periodo).filter(evidencia__estado=Evidencia.Estado.APROBADA)
+    resultado = defaultdict(dict)
+    for fila in filas.values('item__delegacion_id', 'item__cargo_id', 'item_id').annotate(n=Count('pk')):
+        resultado[(fila['item__delegacion_id'], fila['item__cargo_id'])][fila['item_id']] = fila['n']
+    return resultado
+
+
 def conteos(queryset):
     estados = dict(queryset.values('evidencia__estado').annotate(n=Count('pk')).values_list('evidencia__estado', 'n'))
     return {'total': sum(estados.values()), 'aprobadas': estados.get(Evidencia.Estado.APROBADA, 0),
@@ -91,24 +101,21 @@ def conteos(queryset):
 
 def perfil(funcionario, periodo):
     grupo = (funcionario.delegacion_id, funcionario.cargo_id)
-    numero = personal_activo(funcionario.delegacion_id).filter(cargo_id=funcionario.cargo_id).count()
     actividades = Actividad.objects.filter(funcionario=funcionario)
-    avances = avances_aprobados(actividades, periodo)
-    filas = calcular_filas(pautas(periodo, funcionario.delegacion_id).get(grupo, []),
-                           avances.get(funcionario.pk, {}), numero)
+    avances = avances_cargo(funcionario.delegacion_id, periodo)
+    filas = calcular_filas(pautas(periodo, funcionario.delegacion_id).get(grupo, []), avances.get(grupo, {}))
     return {'persona': funcionario, 'filas': filas, 'total': total_filas(filas),
             'conteos': conteos(en_periodo(actividades, periodo))}
 
 
 def equipo_delegacion(delegacion_id, periodo):
     personal = list(personal_activo(delegacion_id).select_related('cargo').order_by('first_name', 'last_name', 'pk'))
-    numeros = Counter(u.cargo_id for u in personal)
     metas = pautas(periodo, delegacion_id)
-    avances = avances_aprobados(Actividad.objects.filter(funcionario__delegacion_id=delegacion_id), periodo)
+    avances = avances_cargo(delegacion_id, periodo)
     equipo = []
     for persona in personal:
-        filas = calcular_filas(metas.get((delegacion_id, persona.cargo_id), []),
-                               avances.get(persona.pk, {}), numeros[persona.cargo_id])
+        grupo = (delegacion_id, persona.cargo_id)
+        filas = calcular_filas(metas.get(grupo, []), avances.get(grupo, {}))
         equipo.append({'funcionario': persona, 'total': total_filas(filas)})
     return {'equipo': equipo, 'total': promedio(e['total'] for e in equipo)}
 
@@ -116,20 +123,16 @@ def equipo_delegacion(delegacion_id, periodo):
 def resumen_global(periodo, delegacion_id=None):
     """Carga mínima de claves, no nombres/correos; devuelve solo grupos y cifras.
 
-    Promedia el mismo cálculo individual del perfil, no el porcentaje de la
-    suma del cargo, que daría otro resultado cuando alguien supera su meta.
+    Cada cargo tiene un solo resultado por delegación (el de la pantalla Metas); la
+    delegación promedia el de cada funcionario activo.
     """
     personal = list(personal_activo(delegacion_id).values('pk', 'delegacion_id', 'cargo_id'))
-    numeros = Counter((u['delegacion_id'], u['cargo_id']) for u in personal)
     metas = pautas(periodo, delegacion_id)
-    qs = Actividad.objects.all()
-    if delegacion_id is not None:
-        qs = qs.filter(funcionario__delegacion_id=delegacion_id)
-    avances = avances_aprobados(qs, periodo)
+    avances = avances_cargo(delegacion_id, periodo)
     totales = defaultdict(list)
     for persona in personal:
         grupo = (persona['delegacion_id'], persona['cargo_id'])
-        filas = calcular_filas(metas.get(grupo, []), avances.get(persona['pk'], {}), numeros[grupo])
+        filas = calcular_filas(metas.get(grupo, []), avances.get(grupo, {}))
         totales[grupo].append(total_filas(filas))
     delegaciones = Delegacion.objects.order_by('nombre', 'pk')
     if delegacion_id is not None:

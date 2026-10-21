@@ -1,36 +1,72 @@
 {% extends "base.html" %}
 {% block title %}Mi cuenta · SGR{% endblock %}
+{% block extra_head %}
+<style>
+  .mcu{display:grid;grid-template-columns:minmax(280px,380px) 1fr;gap:16px;align-items:start}
+  @media (max-width:820px){.mcu{grid-template-columns:1fr}}
+  .mcu-id{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:22px 18px 18px}
+  .mcu-av{width:84px;height:84px;border-radius:50%;background:var(--accent);color:var(--accent-fg);display:grid;place-items:center;font-family:var(--f-display);font-size:30px;font-weight:700;letter-spacing:.02em}
+  .mcu-id h3{font-size:21px;margin-top:6px}
+  .mcu-mail{color:var(--muted);font-size:14px;word-break:break-all}
+  .mcu-datos{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;margin:14px 0 0;padding:0}
+  .mcu-datos div{background:var(--soft);border-radius:10px;padding:10px 12px;text-align:left}
+  .mcu-datos dt{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+  .mcu-datos dd{margin:2px 0 0;font-weight:600;font-size:14.5px}
+  .mcu-datos .ancho{grid-column:1 / -1}
+  .mcu-nota{margin-top:12px;font-size:12.5px;color:var(--muted)}
+  .mcu-clave h3{font-size:20px}
+  .mcu-clave .form{grid-template-columns:1fr;max-width:460px}
+  .mcu-clave .form label{font-size:13.5px}
+  .mcu-clave .ayuda ul{margin:6px 0 0;padding-left:18px}
+  .mcu-clave .ayuda{font-size:12.5px;color:var(--muted);background:var(--soft);border-radius:10px;padding:8px 12px 8px 8px;margin-top:6px}
+</style>
+{% endblock %}
+
 {% block content %}
-<h1>Mi cuenta</h1>
-<section class="card" aria-labelledby="perfil-titulo">
-  <h2 id="perfil-titulo">Perfil</h2>
-  <p class="note">Estos datos son de consulta. Para corregirlos, contacte a un Administrador.</p>
-  <dl>
-    <dt>Nombre completo</dt><dd>{{ request.user.get_full_name }}</dd>
-    <dt>Correo electrónico</dt><dd>{{ request.user.email }}</dd>
-    <dt>Rol</dt><dd>{{ request.user.get_rol_display }}</dd>
-    <dt>Delegación</dt><dd>{{ request.user.delegacion|default:"Sin asignar" }}</dd>
-    <dt>Cargo</dt><dd>{{ request.user.cargo|default:"Sin asignar" }}</dd>
-  </dl>
-</section>
-<h2>Cambiar contraseña</h2>
-<p class="note">Ingrese su contraseña actual. Se conservará esta sesión y las otras se cerrarán en su próxima solicitud.</p>
-<form method="post" action="{% url 'cuentas:cambiar_contrasena' %}" class="card" novalidate>
-  {% csrf_token %}
-  {% if form.non_field_errors %}<div class="banner bad" role="alert">{{ form.non_field_errors }}</div>{% endif %}
-  <div class="form">
-    {% for campo in form %}
-    <div>
-      {{ campo.label_tag }}
-      {{ campo }}
-      {% if campo.help_text %}<div class="note" id="{{ campo.auto_id }}_helptext">{{ campo.help_text|safe }}</div>{% endif %}
-      {% if campo.errors %}<div class="emsg" role="alert">{{ campo.errors }}</div>{% endif %}
-    </div>
-    {% endfor %}
-  </div>
-  <div class="acts" style="margin-top:16px">
-    <button class="btn" type="submit">Cambiar contraseña</button>
-    <a href="{% url 'cuentas:inicio' %}">Volver al inicio</a>
-  </div>
-</form>
+{% with usuario=request.user %}
+<div class="hero">
+  <div><span class="tag">{{ usuario.get_rol_display }}</span><h2>Mi cuenta</h2>
+    <p>Consulta los datos de tu cuenta y cambia tu contraseña.</p></div>
+  <div class="acts"><a class="btn lt" href="{% url 'cuentas:inicio' %}">Volver al inicio</a></div>
+</div>
+
+<div class="mcu">
+  <section class="card mcu-id" aria-labelledby="cuenta-titulo">
+    <span class="mcu-av" aria-hidden="true">{{ usuario.first_name|slice:":1" }}{{ usuario.last_name|slice:":1" }}</span>
+    <h3 id="cuenta-titulo">{{ usuario.get_full_name }}</h3>
+    <span class="mcu-mail">{{ usuario.email }}</span>
+    <span class="rolepill" style="background:var(--soft);color:var(--accent)">{{ usuario.get_rol_display }}</span>
+    <dl class="mcu-datos">
+      <div><dt>Rol</dt><dd>{{ usuario.get_rol_display }}</dd></div>
+      <div><dt>Estado</dt><dd>{% if usuario.is_active %}Activa{% else %}Inactiva{% endif %}</dd></div>
+      <div class="ancho"><dt>Delegación</dt><dd>{{ usuario.delegacion|default:"Sin asignar" }}</dd></div>
+      <div class="ancho"><dt>Cargo</dt><dd>{{ usuario.cargo|default:"Sin asignar" }}</dd></div>
+    </dl>
+    <p class="mcu-nota">Estos datos son de consulta. Para corregirlos, contacta a un Administrador.</p>
+  </section>
+
+  <section class="card mcu-clave" aria-labelledby="clave-titulo">
+    <h3 id="clave-titulo">Cambiar contraseña</h3>
+    <p class="note">Ingrese su contraseña actual. Se conservará esta sesión y las otras se cerrarán en su próxima solicitud.</p>
+    <form method="post" action="{% url 'cuentas:cambiar_contrasena' %}" novalidate style="margin-top:12px">
+      {% csrf_token %}
+      {% if form.non_field_errors %}<div class="banner bad" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+      <div class="form">
+        {% for campo in form %}
+        <div>
+          {{ campo.label_tag }}
+          {{ campo }}
+          {% if campo.help_text %}<div class="ayuda" id="{{ campo.auto_id }}_helptext">{{ campo.help_text|safe }}</div>{% endif %}
+          {% if campo.errors %}<div class="emsg" role="alert">{{ campo.errors }}</div>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      <div class="acts" style="margin-top:16px">
+        <button class="btn" type="submit">Cambiar contraseña</button>
+        <a class="btn sec" href="{% url 'cuentas:inicio' %}">Cancelar</a>
+      </div>
+    </form>
+  </section>
+</div>
+{% endwith %}
 {% endblock %}

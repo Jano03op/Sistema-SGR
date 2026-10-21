@@ -82,8 +82,8 @@ class NavegacionOrganizacionTests(TestCase):
                                    (reverse('cuentas:inicio'), 'SGR Administrador')]:
             self.assertIn((destino, etiqueta), enlaces)
             self.assertEqual(self.client.get(destino).status_code, 200)
-        for etiqueta in ['Cargos y metas', 'Auditoría']:
-            self.assertIn(('#', etiqueta), enlaces)
+        self.assertIn(('#', 'Auditoría'), enlaces)
+        self.assertIn((reverse('indicadores:items'), 'Ítems'), enlaces)
         for nombre, etiqueta in [('indicadores:periodos', 'Períodos'),
                                  ('agenda:panel_admin', 'Panel'),
                                  ('agenda:delegaciones', 'Resumen global'),

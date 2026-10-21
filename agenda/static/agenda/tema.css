@@ -1,7 +1,33 @@
 /* Selector de tema.
- *   Oscuro = la identidad del equipo (granate), tal como está definida en templates/base.html. No se redefine nada.
- *   Claro  = la vista limpia del diseño de Figma: azul marino y blanco.
+ *   Oscuro = fondo oscuro neutro con barra, portada y botones en granate; define sus propias variables, así que no depende de la
+ *            preferencia del sistema operativo (antes, "Oscuro" solo se veía oscuro si el equipo ya lo estaba).
+ *   Claro  = la identidad granate de base.html con fondo blanco.
+ * Toda la interfaz lee estas variables (--bg, --surface, --ink, --accent...), por eso cambiar el tema cambia todas las pantallas.
  * Se carga después de los estilos de base.html para ganar en igualdad de especificidad. */
+
+/* ---- Tema oscuro ---- */
+:root[data-theme="oscuro"]{
+  --bg:#121212; --surface:#1C1C1F; --ink:#ECECEE; --muted:#A3A3AB; --line:#2E2E33;
+  --accent:#E58A90; --accent-fg:#FFFFFF; --nav:#7A1B1E; --nav-2:#591314; --soft:#2A1A1C;
+  --faro-a:#E58A90; --faro-b:#5DB4C0; --faro-c:#ECECEE; --faro-l:#2A1A1C;
+  --ok:#5FCB8A; --warn:#E5B35A; --bad:#F0827A; --ok-bg:#16301F; --warn-bg:#33290F; --bad-bg:#3A1B19;
+  --trazo:#2E2E33; color-scheme:dark;
+  /* variables propias de la landing */
+  --granate:#9B2226; --granate-oscuro:#591314; --crema:#121212; --tinta:#ECECEE; --tinta-suave:#A3A3AB;
+  --azul-costero:#5DB4C0; --linea:#2E2E33;
+}
+:root[data-theme="oscuro"] .hero{background:linear-gradient(135deg,#591314,#7A1B1E)}
+:root[data-theme="oscuro"] .btn:not(.sec):not(.lt){background:#9B2226;color:#FFFFFF}
+:root[data-theme="oscuro"] .btn.lt{background:#F6F2EA;color:#591314}
+:root[data-theme="oscuro"] .av{background:#FFFFFF;color:#591314}
+:root[data-theme="oscuro"] .btn.sec{background:transparent}
+:root[data-theme="oscuro"] .card,:root[data-theme="oscuro"] .rolecard{box-shadow:0 1px 2px rgba(0,0,0,.4)}
+:root[data-theme="oscuro"] tbody tr:hover{background:var(--soft)}
+:root[data-theme="oscuro"] .page a:not(.btn){color:#F2A3A8}
+:root[data-theme="oscuro"] .avatar,:root[data-theme="oscuro"] .persona .id .avatar{background:#9B2226;color:#FFFFFF}
+:root[data-theme="oscuro"] ::placeholder{color:#767680}
+:root[data-theme="oscuro"] .mcu-av{background:#9B2226;color:#FFFFFF}
+:root[data-theme="oscuro"] .mc-tabs a.on,:root[data-theme="oscuro"] .pager-nums .on{background:#9B2226;border-color:#9B2226;color:#FFFFFF}
 
 /* ---- Selector (visible en ambos temas, dentro de la barra superior) ---- */
 .tema-sw{display:inline-flex;border:1px solid rgba(255,255,255,.4);border-radius:6px;overflow:hidden;margin-right:6px}
@@ -9,33 +35,25 @@
 .tema-sw button:hover{opacity:1}
 .tema-sw button[aria-pressed="true"]{background:rgba(255,255,255,.24);opacity:1;font-weight:600}
 .franja-superior .tema-sw{margin-left:12px}
+/* "Mi cuenta" usaba el color de acento (granate) y se perdía sobre la barra granate */
+.nav .me a:not(.out){color:#fff;opacity:.9}
+.nav .me a:not(.out):hover{opacity:1}
+.nav .me a.perfil{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.55);border-radius:4px;padding:3px 12px;font-size:12px;font-weight:600;text-decoration:none;opacity:1}
+.nav .me a.perfil:hover{background:#fff;color:var(--nav);border-color:#fff}
+/* Las iniciales de los avatares heredaban el gris de ".id span" y no se leían sobre el granate */
+.persona .id .avatar{color:var(--accent-fg)}
 
-/* ---- Tema claro (Figma) ---- */
+/* ---- Tema claro: la identidad granate de siempre; lo único que cambia es el fondo, que pasa a blanco ---- */
 :root[data-theme="claro"]{
-  --bg:#F9FAFB; --surface:#FFFFFF; --ink:#111827; --muted:#6B7280; --line:#E5E7EB;
-  --accent:#14213D; --accent-fg:#FFFFFF; --nav:#14213D; --nav-2:#14213D; --soft:#EEF2F8;
-  --faro-a:#14213D; --faro-b:#2563EB; --faro-c:#111827; --faro-l:#EEF2F8;
-  --ok:#15803D; --warn:#B45309; --bad:#B91C1C; --ok-bg:#DCFCE7; --warn-bg:#FEF3C7; --bad-bg:#FEE2E2;
-  --f-display:'Inter',system-ui,sans-serif; --trazo:#D1D5DB; color-scheme:light;
+  --bg:#FFFFFF; --surface:#FFFFFF; --ink:#1F2A33; --muted:#4A5560; --line:#E2DACB;
+  --accent:#7A1B1E; --accent-fg:#FFFFFF; --nav:#7A1B1E; --nav-2:#591314; --soft:#F6E9E7;
+  --faro-a:#7A1B1E; --faro-b:#0E5C68; --faro-c:#1F2A33; --faro-l:#F6E9E7;
+  --ok:#166534; --warn:#92400E; --bad:#991B1B; --ok-bg:#DCFCE7; --warn-bg:#FEF3C7; --bad-bg:#FEE2E2;
+  color-scheme:light;
   /* variables propias de la landing */
-  --granate:#14213D; --granate-oscuro:#0B1426; --crema:#F9FAFB; --tinta:#111827; --tinta-suave:#6B7280;
-  --azul-costero:#2563EB; --linea:#E5E7EB;
+  --granate:#7A1B1E; --granate-oscuro:#591314; --crema:#FFFFFF; --tinta:#1F2A33; --tinta-suave:#4A5560;
+  --azul-costero:#0E5C68; --linea:#E2DACB;
 }
-:root[data-theme="claro"] h1,:root[data-theme="claro"] h2,:root[data-theme="claro"] h3{font-weight:600}
-:root[data-theme="claro"] .hero{background:linear-gradient(135deg,#14213D,#1E3461)}
-:root[data-theme="claro"] .btn.lt{background:#FFFFFF;color:#14213D}
-:root[data-theme="claro"] .av{color:#14213D}
-:root[data-theme="claro"] .btn{border-radius:8px}
-:root[data-theme="claro"] .btn.sec{background:#FFFFFF}
-:root[data-theme="claro"] .card,:root[data-theme="claro"] .rolecard,:root[data-theme="claro"] .cycle{border-radius:12px;box-shadow:0 1px 2px rgba(17,24,39,.05)}
-:root[data-theme="claro"] th{background:#F9FAFB}
-:root[data-theme="claro"] input,:root[data-theme="claro"] select,:root[data-theme="claro"] textarea{border-color:#D1D5DB;border-radius:8px}
-:root[data-theme="claro"] :focus-visible{outline-color:#14213D}
-:root[data-theme="claro"] .banner{border-radius:8px}
-:root[data-theme="claro"] .nav a.l.on{border-bottom-color:#FFFFFF}
-/* landing */
-:root[data-theme="claro"] .franja-superior{color:#E5E9F2}
-:root[data-theme="claro"] .btn-ingresar{border-radius:8px}
 
 /* ---- Paginador (listas largas: 20 por página) ---- */
 .pager{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 4px 0;font-size:13px;color:var(--muted)}
@@ -45,3 +63,27 @@
 .pager-nums .on{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:600}
 .pager-nums .off{opacity:.45}
 .pager-nums .gap{border:0;background:transparent;min-width:20px;padding:0}
+
+/* ---- Alertas emergentes (estilo SweetAlert, solo HTML y CSS) ----
+ * Se muestran con <dialog open>; el botón OK las cierra y, si no se pulsa, se desvanecen solas. */
+.swal-pila{position:fixed;bottom:20px;right:18px;z-index:2000;display:flex;flex-direction:column-reverse;gap:10px;width:min(380px,calc(100vw - 36px));pointer-events:none}
+dialog.swal{position:static;display:flex;align-items:center;gap:14px;margin:0;padding:14px 16px;width:100%;max-width:none;
+  background:var(--surface);color:var(--ink);border:1px solid var(--line);border-left:5px solid var(--ok);border-radius:12px;
+  box-shadow:0 12px 32px rgba(0,0,0,.28);pointer-events:auto;
+  animation:swal-entrar .3s ease-out,swal-salir .5s ease-in 5s forwards}
+dialog.swal:not([open]){display:none}
+dialog.swal.swal-error{border-left-color:var(--bad)}
+dialog.swal.swal-warning{border-left-color:var(--warn)}
+dialog.swal.swal-info{border-left-color:var(--faro-b)}
+.swal-icono{flex:0 0 38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:20px;color:#fff;background:var(--ok)}
+.swal-icono::before{content:"✓"}
+.swal-error .swal-icono{background:var(--bad)}.swal-error .swal-icono::before{content:"✕"}
+.swal-warning .swal-icono{background:var(--warn)}.swal-warning .swal-icono::before{content:"!"}
+.swal-info .swal-icono{background:var(--faro-b)}.swal-info .swal-icono::before{content:"i"}
+.swal-texto{flex:1;min-width:0}
+.swal-texto strong{display:block;font-size:15px}
+.swal-texto p{margin:2px 0 0;font-size:13.5px;color:var(--muted)}
+.swal-ok{background:var(--accent);color:var(--accent-fg);border:0;border-radius:8px;padding:7px 14px;font-weight:600;font-size:13px;cursor:pointer}
+@keyframes swal-entrar{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes swal-salir{to{opacity:0;transform:translateX(24px);visibility:hidden;pointer-events:none}}
+@media (prefers-reduced-motion:reduce){dialog.swal{animation:swal-salir .01s linear 7s forwards}}

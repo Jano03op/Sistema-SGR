@@ -15,7 +15,7 @@
   --ok:#166534; --warn:#92400E; --bad:#991B1B; --ok-bg:#DCFCE7; --warn-bg:#FEF3C7; --bad-bg:#FEE2E2;
   --f-display:'Fraunces',Georgia,serif; --f-body:'Inter',system-ui,sans-serif; --f-mono:'JetBrains Mono',ui-monospace,monospace;
 }
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+@media (prefers-color-scheme:dark){:root:not([data-theme]){
   --bg:#1A1413; --surface:#251D1C; --ink:#F3ECE4; --muted:#B5A9A0; --line:#3B2F2D;
   --accent:#D9777A; --accent-fg:#2A0A0B; --nav:#591314; --nav-2:#3E0D0E; --soft:#3A2223;
   --faro-a:#D9777A; --faro-b:#5DB4C0; --faro-c:#F3ECE4; --faro-l:#3A2223;
@@ -122,9 +122,19 @@ footer.foot{text-align:center;color:var(--muted);font-size:12px;padding:24px 0 3
   {% endif %}
   {% endblock %}
   {% if messages %}
+    {# Alertas emergentes (sin JavaScript): <dialog open> con botón OK; se ocultan solas a los pocos segundos. #}
+    <div class="swal-pila" aria-live="polite">
     {% for message in messages %}
-      <div class="banner {% if message.tags == 'success' %}ok{% elif message.tags == 'error' %}bad{% endif %}">{{ message }}</div>
+      <dialog open class="swal swal-{{ message.level_tag }}" role="alert">
+        <span class="swal-icono" aria-hidden="true"></span>
+        <div class="swal-texto">
+          <strong>{% if message.level_tag == 'success' %}¡Listo!{% elif message.level_tag == 'error' %}No se pudo completar{% elif message.level_tag == 'warning' %}Atención{% else %}Aviso{% endif %}</strong>
+          <p>{{ message }}</p>
+        </div>
+        <form method="dialog"><button class="swal-ok" type="submit">OK</button></form>
+      </dialog>
     {% endfor %}
+    </div>
   {% endif %}
   {% block content %}{% endblock %}
 </main>
