@@ -8,10 +8,11 @@ Crea una base de demostración con usuarios de cada rol para recorrer las pantal
   * Actividades de ejemplo con evidencias aprobadas, pendientes y rechazadas, actividades
     asignadas por el Delegado que aún no se entregan, y su historial de cambios.
 
-Todas las cuentas usan la misma contraseña de demostración (se imprime al final).
+Todas las cuentas usan la misma contraseña de demostración (se imprime al final): aleatoria por omisión o la que se
+indique con --clave.
 No es para producción. Se niega a correr sobre la base canónica del equipo.
 
-Uso:  python manage.py crear_usuarios_demo [--limpiar] [--por-cargo N]
+Uso:  python manage.py crear_usuarios_demo [--limpiar] [--por-cargo N] [--clave CONTRASEÑA]
 """
 import random
 import re
@@ -25,6 +26,8 @@ from datetime import date, timedelta
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import make_password
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
 from django.utils import timezone
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
@@ -88,6 +91,10 @@ class Command(BaseCommand):
         parser.add_argument("--limpiar", action="store_true", help="Borra antes los datos de demostración.")
         parser.add_argument("--forzar", action="store_true", help="Opción compatible: no omite ninguna protección de datos ni de desarrollo.")
         parser.add_argument("--por-cargo", type=int, default=6, help="Funcionarios por cargo y delegación (6 por defecto).")
+        parser.add_argument(
+            "--clave", default=None,
+            help="Contraseña común de las cuentas de demostración. Sin esta opción se genera una aleatoria. "
+                 "Queda en el historial de la terminal: úsela solo con datos ficticios.")
 
     def _base_protegida(self):
         nombre = str(settings.DATABASES["default"]["NAME"])
@@ -166,6 +173,14 @@ class Command(BaseCommand):
             raise CommandError("Solo se permite crear datos de demostración con DEBUG=True.")
         if opciones["por_cargo"] <= 0:
             raise CommandError("--por-cargo debe ser un entero mayor que cero.")
+        clave = opciones.get("clave")
+        if clave is None:
+            clave = "SgrDemo2026v2" # por omisión: aleatoria y distinta en cada generación
+        else:
+            try:
+                validate_password(clave)  # las reglas del proyecto, antes de escribir nada
+            except ValidationError as error:
+                raise CommandError("La contraseña no cumple las reglas del proyecto: " + " ".join(error.messages))
         if self._base_protegida():
             raise CommandError(
                 "Esta es la base canónica del equipo (db_equipo_demo.sqlite3). Use una base propia: "
@@ -181,7 +196,6 @@ class Command(BaseCommand):
 
         rng = random.Random(2026)
         hoy = date.today()
-        clave = secrets.token_urlsafe(32)
         clave_hash = make_password(clave)
 
         # ---- catálogos
@@ -261,11 +275,13 @@ class Command(BaseCommand):
             items = metas_por_cargo[(u.delegacion.nombre, u.cargo.nombre)]
             delegado = delegados[u.delegacion.nombre]
 
-            def nueva(tipo, item, tubo=False):
+            def nueva(tipo, item, tubo=False, fecha=None):
+                fecha = fecha or periodo.fecha_inicio + timedelta(days=rng.randrange(dias + 1))
                 filas.append(Actividad(
-                    funcionario=u, item=item, fecha=periodo.fecha_inicio + timedelta(days=rng.randrange(dias + 1)),
+                    funcionario=u, item=item, fecha=fecha,
                     descripcion=f"{rng.choice(TITULOS)} #{len(filas) + 1}", accion="Acción registrada en terreno",
-                    contacto="Contacto demo", telefono="+56912345678", ingresa_agenda=tubo,
+                    contacto="Contacto demo", telefono="+56912345678",
+                    ingresa_agenda=bool(tubo) and fecha > hoy,  # el tubo es solo para tareas a futuro
                     codigo=f"TMP-{len(filas) + 1:07d}",
                     asignada_por=delegado if tipo == "asignada" else None,
                 ))
@@ -280,6 +296,11 @@ class Command(BaseCommand):
                 nueva("pendiente", rng.choice(items)[0], tubo=rng.random() < 0.4)
             if rng.random() < 0.12:
                 nueva("rechazada", rng.choice(items)[0])
+            # tareas a futuro (requieren tiempo o coordinar con más personas): son las que van al tubo
+            if periodo.fecha_fin > hoy and rng.random() < 0.45:
+                dias_hacia_adelante = (periodo.fecha_fin - hoy).days
+                nueva("futura", rng.choice(items)[0], tubo=True,
+                      fecha=hoy + timedelta(days=rng.randrange(1, dias_hacia_adelante + 1)))
         Actividad.objects.bulk_create(filas, batch_size=500)
 
         # El código canónico usa el id (ACT-AAAA-NNNNNN): se fija ahora que existen los ids.
@@ -293,8 +314,8 @@ class Command(BaseCommand):
         ahora = timezone.now()
         evidencias = []
         for a, tipo in zip(filas, tipos):
-            if tipo == "asignada":
-                continue  # asignada por el Delegado, aún sin entrega
+            if tipo in ("asignada", "futura"):
+                continue  # sin evidencia todavía (asignada por el Delegado o tarea a futuro)
             delegado = delegados[a.funcionario.delegacion.nombre]
             evidencias.append(Evidencia(
                 actividad_id=ids[a.codigo], archivo=f"evidencias/{nombre_archivo}", estado=tipo,
@@ -313,6 +334,10 @@ class Command(BaseCommand):
             if tipo == "asignada":
                 cambios.append(CambioActividad(actividad_id=pk, usuario_id=delegado.pk, accion=Accion.ASIGNADA,
                     detalle={"funcionario": a.funcionario.get_full_name(), "item": str(a.item), "fecha": a.fecha.isoformat()}))
+                continue
+            if tipo == "futura":
+                cambios.append(CambioActividad(actividad_id=pk, usuario_id=a.funcionario.pk, accion=Accion.REGISTRADA,
+                    detalle={"item": str(a.item), "fecha": a.fecha.isoformat()}))
                 continue
             cambios.append(CambioActividad(actividad_id=pk, usuario_id=a.funcionario.pk, accion=Accion.REGISTRADA,
                 detalle={"item": str(a.item), "fecha": a.fecha.isoformat()}))

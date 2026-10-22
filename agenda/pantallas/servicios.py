@@ -12,6 +12,7 @@ ese modelo no tiene (desactivar y la nota del funcionario).
 from django import forms
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Q
+from django.utils import timezone
 
 from actividades.models import Actividad, Evidencia, Validacion
 from actividades.servicios import asignar_actividad
@@ -29,6 +30,32 @@ CAMPOS_FORMULARIO = {
     "descripcion": "actividad", "telefono": "fono", "fecha": "fecha", "item": "item",
     "accion": "accion", "contacto": "contacto",
 }
+
+
+MENSAJE_TUBO = ("Solo las tareas a futuro pueden ir al tubo: elige una fecha posterior a hoy "
+                "o desactiva el interruptor.")
+MENSAJE_TUBO_ALTERNAR = "Solo las tareas con fecha posterior a hoy pueden ir al tubo."
+
+
+def hoy():
+    """La fecha de hoy en la zona horaria del proyecto (America/Santiago)."""
+    return timezone.localdate()
+
+
+def es_futura(fecha):
+    return fecha is not None and fecha > hoy()
+
+
+def _validar_tubo(datos, actividad=None):
+    """El tubo es para tareas a futuro (requieren tiempo o contactar a más personas), no para lo que se hace hoy.
+
+    Una actividad que ya estaba en el tubo con la misma fecha conserva su marca aunque esa fecha ya haya llegado.
+    """
+    if not datos.get("tubo") or es_futura(datos.get("fecha")):
+        return
+    if actividad is not None and actividad.ingresa_agenda and actividad.fecha == datos.get("fecha"):
+        return
+    raise ReglaDeNegocio(MENSAJE_TUBO, {"fecha": MENSAJE_TUBO})
 
 
 class ReglaDeNegocio(Exception):
@@ -102,6 +129,7 @@ class VistaActividad:
         self.nota = _nota(actividad)
         self.estado = estado_de(actividad)
         self.editable = not self.bloqueada and not self.verificada
+        self.fecha_futura = es_futura(actividad.fecha)
 
 
 def vistas(queryset, numeros=None):
@@ -203,6 +231,7 @@ def _aplicar(actividad, datos):
 def crear_actividad(creador, datos, asignado=None):
     """Un Funcionario la crea para sí («En curso»). Un Delegado la asigna a un funcionario de su
     delegación con la operación canónica de asignación («Por hacer»)."""
+    _validar_tubo(datos)
     if creador.rol == Rol.DELEGADO:
         if asignado is None:
             raise ReglaDeNegocio("Selecciona el funcionario al que asignarás la actividad.")
@@ -229,6 +258,7 @@ def editar_actividad(usuario, actividad, datos):
     _exigir_dueno(usuario, actividad)
     if not actividad.puede_editar(usuario):
         raise ReglaDeNegocio("La actividad está en revisión o ya fue aprobada: es de solo lectura.")
+    _validar_tubo(datos, actividad)
     _aplicar(actividad, datos)
     try:
         actividad.save()
@@ -244,6 +274,8 @@ def alternar_tubo(usuario, actividad):
     if ev is not None and ev.estado == E.PENDIENTE:
         raise ReglaDeNegocio("La actividad está en revisión y es de solo lectura.")
     nuevo = not actividad.ingresa_agenda
+    if nuevo and not es_futura(actividad.fecha):
+        raise ReglaDeNegocio(MENSAJE_TUBO_ALTERNAR)  # retirarla del tubo siempre se puede
     Actividad.objects.filter(pk=actividad.pk).update(ingresa_agenda=nuevo)
     actividad.ingresa_agenda = nuevo
     return actividad

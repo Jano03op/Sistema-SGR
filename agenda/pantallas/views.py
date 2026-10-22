@@ -192,7 +192,7 @@ def _contexto_formulario(request, existente, datos=None, errores=None):
         "actividad": existente,
         "codigo": existente.codigo if existente else "Se genera al guardar",
         "valores": datos or {
-            "fecha_texto": (existente.fecha if existente else date.today()).isoformat(),
+            "fecha_texto": (existente.fecha if existente else servicios.hoy()).isoformat(),
             "actividad": existente.actividad if existente else "", "accion": existente.accion if existente else "",
             "contacto": existente.contacto if existente else "", "fono": existente.fono if existente else "",
             "item_id": str(existente.item_id) if existente else "",
@@ -200,6 +200,7 @@ def _contexto_formulario(request, existente, datos=None, errores=None):
         },
         "errores": errores or {},
         "es_delegado": yo.rol == Rol.DELEGADO and existente is None,
+        "hoy": servicios.hoy().isoformat(),
     }
     if contexto["es_delegado"]:
         equipo = list(selectores.personal_activo(yo.delegacion_id).select_related("cargo").order_by("first_name", "last_name", "pk"))
