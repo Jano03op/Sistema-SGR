@@ -12,7 +12,7 @@
     {% if errores.general %}<div class="banner bad">{{ errores.general }}</div>{% endif %}
 
     <div class="form">
-      <label class="{% if errores.fecha %}campo-error{% endif %}">Fecha *<input type="date" name="fecha" value="{{ valores.fecha_texto }}">{% if errores.fecha %}<span class="emsg">{{ errores.fecha }}</span>{% endif %}</label>
+      <label class="{% if errores.fecha %}campo-error{% endif %}">Fecha *<input type="date" name="fecha" id="campo-fecha" data-hoy="{{ hoy }}" value="{{ valores.fecha_texto }}">{% if errores.fecha %}<span class="emsg">{{ errores.fecha }}</span>{% endif %}</label>
       <label>Código (automático)<input readonly value="{{ codigo }}" class="mono"></label>
     </div>
     <label class="{% if errores.actividad %}campo-error{% endif %}">Actividad / Solicitud / Problema *<input name="actividad" maxlength="255" value="{{ valores.actividad }}" placeholder="Describe la actividad realizada…">{% if errores.actividad %}<span class="emsg">{{ errores.actividad }}</span>{% endif %}</label>
@@ -45,9 +45,9 @@
     {% endif %}
 
     <div class="interruptor">
-      <div><b>Ingreso al tubo</b><span>Marcar para compartir en el tablero grupal</span></div>
+      <div><b>Ingreso al tubo</b><span id="nota-tubo">Solo para tareas a futuro: las que requieren tiempo o contactar a más personas. Elige una fecha posterior a hoy.</span></div>
       <input type="hidden" id="campo-tubo" name="tubo" value="{% if valores.tubo %}1{% else %}0{% endif %}">
-      <button type="button" class="toggle" role="switch" data-input="campo-tubo" aria-checked="{% if valores.tubo %}true{% else %}false{% endif %}"></button>
+      <button type="button" class="toggle" id="boton-tubo" role="switch" data-input="campo-tubo" aria-checked="{% if valores.tubo %}true{% else %}false{% endif %}"></button>
     </div>
 
     <div class="acciones-pie">
@@ -72,6 +72,31 @@
 {% endblock %}
 
 {% block scripts_pagina %}
+<script>
+(function () {
+    // El tubo es para tareas a futuro: el interruptor solo se puede activar si la fecha es posterior a hoy.
+    var fecha = document.getElementById('campo-fecha'), boton = document.getElementById('boton-tubo'),
+        campo = document.getElementById('campo-tubo'), nota = document.getElementById('nota-tubo');
+    if (!fecha || !boton || !campo) { return; }
+    var hoy = fecha.getAttribute('data-hoy'), fechaInicial = fecha.value, estabaMarcada = campo.value === '1';
+    var textoBase = nota.textContent;
+    function actualizar() {
+        var futura = fecha.value > hoy;  // AAAA-MM-DD: la comparación de texto es la de fechas
+        var conserva = estabaMarcada && fecha.value === fechaInicial;  // una tarea que ya estaba en el tubo puede retirarse
+        boton.disabled = !(futura || conserva);
+        if (!futura && !conserva) {
+            boton.setAttribute('aria-checked', 'false');
+            campo.value = '0';
+            nota.textContent = 'Esta fecha no es a futuro: solo las tareas posteriores a hoy pueden ir al tubo.';
+        } else {
+            nota.textContent = textoBase;
+        }
+    }
+    fecha.addEventListener('input', actualizar);
+    fecha.addEventListener('change', actualizar);
+    actualizar();
+})();
+</script>
 {% if es_delegado %}
 <script>
 (function () {

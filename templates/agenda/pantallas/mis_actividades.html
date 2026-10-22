@@ -22,7 +22,7 @@
       <td class="mini">{{ act.fono }}</td>
       <td>
         <form method="post" action="{% url 'agenda:pantallas:actividad_tubo' act.pk %}" class="inline">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}">
-          <button class="toggle" type="submit" role="switch" aria-checked="{% if act.ingreso_al_tubo %}true{% else %}false{% endif %}" {% if act.bloqueada or act.funcionario_id != request.user.id %}disabled{% endif %}></button>
+          <button class="toggle" type="submit" role="switch" aria-checked="{% if act.ingreso_al_tubo %}true{% else %}false{% endif %}" {% if act.bloqueada or act.funcionario_id != request.user.id or not act.ingreso_al_tubo and not act.fecha_futura %}disabled{% endif %}{% if not act.ingreso_al_tubo and not act.fecha_futura %} title="Solo las tareas a futuro pueden ir al tubo"{% endif %}></button>
         </form>
       </td>
       <td style="max-width:170px" class="mini">{{ act.item.nombre }}</td>
