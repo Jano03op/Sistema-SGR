@@ -1,10 +1,13 @@
 """Pantallas de la agenda (diseño de Figma): perfil, registro y asignación, Mis actividades, El Tubo, tablero,
 ponderaciones, validación, Coordinador y Administrador, sobre las operaciones de Actividades e Indicadores."""
 
+from datetime import date
+from unittest.mock import patch
+
 from django.urls import reverse
 
 from actividades.models import Actividad, Evidencia
-from actividades.tests.base import BaseActividades, crear_usuario, imagen_png
+from actividades.tests.base import HOY, BaseActividades, crear_usuario, imagen_png
 from cuentas.validadores import Rol
 from indicadores.models import Item, MetaItem
 
@@ -13,6 +16,14 @@ from .models import Aviso, ConfirmacionMetas, DatosActividad
 
 
 class PantallasBase(BaseActividades):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        # «Hoy» fijo (igual que la fecha de las actividades de prueba): la regla del tubo compara con hoy.
+        parche = patch("agenda.pantallas.servicios.hoy", return_value=HOY)
+        parche.start()
+        cls.addClassCleanup(parche.stop)
+
     @classmethod
     def setUpTestData(cls):
         super().setUpTestData()
@@ -25,7 +36,7 @@ class PantallasBase(BaseActividades):
 
     def datos(self, **cambios):
         datos = {"fecha": "2026-10-15", "actividad": "Visita a un vecino (ficticio)", "accion": "Se orientó al vecino",
-                 "contacto": "Vecino Demo", "fono": "+56912345678", "item": self.item.pk, "tubo": "1"}
+                 "contacto": "Vecino Demo", "fono": "+56912345678", "item": self.item.pk, "tubo": ""}
         datos.update(cambios)
         return datos
 
@@ -36,10 +47,10 @@ class PantallasBase(BaseActividades):
 class RegistroYEvidenciaTests(PantallasBase):
     def test_el_funcionario_registra_sin_foto_y_queda_en_curso(self):
         self.entrar(self.funcionario)
-        r = self.client.post(reverse("agenda:pantallas:actividad_nueva"), self.datos())
+        r = self.client.post(reverse("agenda:pantallas:actividad_nueva"), self.datos(fecha="2026-10-20", tubo="1"))
         self.assertRedirects(r, reverse("agenda:pantallas:actividades"), fetch_redirect_response=False)
         actividad = Actividad.objects.get(funcionario=self.funcionario)
-        self.assertTrue(actividad.ingresa_agenda)
+        self.assertTrue(actividad.ingresa_agenda)  # es una tarea a futuro: puede ir al tubo
         self.assertFalse(Evidencia.objects.exists())
         self.assertEqual(self.estado(actividad), "En curso")
         pagina = self.client.get(reverse("agenda:pantallas:actividades"))
@@ -90,7 +101,7 @@ class RegistroYEvidenciaTests(PantallasBase):
         self.assertEqual(self.client.get(reverse("agenda:pantallas:actividad_editar", args=[actividad.pk])).status_code, 404)
 
     def test_alternar_tubo_solo_el_dueno(self):
-        actividad = self.crear_actividad(ingresa_agenda=False)
+        actividad = self.crear_actividad(ingresa_agenda=False, fecha=date(2026, 10, 20))
         self.entrar(self.companero)
         self.client.post(reverse("agenda:pantallas:actividad_tubo", args=[actividad.pk]))
         self.assertFalse(Actividad.objects.get(pk=actividad.pk).ingresa_agenda)
@@ -408,3 +419,88 @@ class TableroPorCargoTests(PantallasBase):
             self.assertContains(detalle, columna)
         self.assertContains(detalle, self.item.nombre)
         self.assertContains(detalle, "50%")
+
+
+class TuboSoloConTareasAFuturoTests(PantallasBase):
+    """El tubo es para tareas a futuro (requieren tiempo o contactar a más personas), no para lo que se hace hoy."""
+
+    FUTURA, PASADA = "2026-10-20", "2026-10-10"
+
+    def registrar(self, usuario=None, **cambios):
+        self.entrar(usuario or self.funcionario)
+        return self.client.post(reverse("agenda:pantallas:actividad_nueva"), self.datos(**cambios))
+
+    def test_una_tarea_de_hoy_no_puede_ir_al_tubo(self):
+        for fecha in ("2026-10-15", self.PASADA):  # hoy y una fecha pasada
+            with self.subTest(fecha=fecha):
+                r = self.registrar(fecha=fecha, tubo="1")
+                self.assertEqual(r.status_code, 200)  # vuelve al formulario con el mensaje
+                self.assertContains(r, "Solo las tareas a futuro pueden ir al tubo")
+                self.assertFalse(Actividad.objects.exists())
+
+    def test_una_tarea_a_futuro_si_puede_ir_al_tubo(self):
+        r = self.registrar(fecha=self.FUTURA, tubo="1")
+        self.assertRedirects(r, reverse("agenda:pantallas:actividades"), fetch_redirect_response=False)
+        self.assertTrue(Actividad.objects.get().ingresa_agenda)
+
+    def test_una_tarea_de_hoy_sin_tubo_se_registra_normal(self):
+        r = self.registrar(fecha="2026-10-15", tubo="")
+        self.assertRedirects(r, reverse("agenda:pantallas:actividades"), fetch_redirect_response=False)
+        self.assertFalse(Actividad.objects.get().ingresa_agenda)
+
+    def test_el_delegado_tampoco_asigna_al_tubo_una_tarea_de_hoy(self):
+        r = self.registrar(self.delegado, cargo=self.cargo.pk, funcionario=self.funcionario.pk, fecha="2026-10-15", tubo="1")
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(Actividad.objects.exists())
+        r = self.registrar(self.delegado, cargo=self.cargo.pk, funcionario=self.funcionario.pk, fecha=self.FUTURA, tubo="1")
+        self.assertRedirects(r, reverse("agenda:pantallas:actividades"), fetch_redirect_response=False)
+        self.assertTrue(Actividad.objects.get().ingresa_agenda)
+
+    def test_editar_no_permite_mover_al_tubo_una_tarea_de_hoy(self):
+        actividad = self.crear_actividad(fecha=date(2026, 10, 20), ingresa_agenda=True)
+        self.entrar(self.funcionario)
+        r = self.client.post(reverse("agenda:pantallas:actividad_editar", args=[actividad.pk]),
+                             self.datos(fecha="2026-10-15", tubo="1"))
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Solo las tareas a futuro pueden ir al tubo")
+        self.assertEqual(Actividad.objects.get(pk=actividad.pk).fecha, date(2026, 10, 20))
+        # sacarla del tubo y adelantarla a hoy sí se puede
+        r = self.client.post(reverse("agenda:pantallas:actividad_editar", args=[actividad.pk]),
+                             self.datos(fecha="2026-10-15", tubo=""))
+        self.assertRedirects(r, reverse("agenda:pantallas:actividades"), fetch_redirect_response=False)
+        self.assertFalse(Actividad.objects.get(pk=actividad.pk).ingresa_agenda)
+
+    def test_una_tarea_ya_en_el_tubo_conserva_su_marca_si_la_fecha_no_cambia(self):
+        actividad = self.crear_actividad(fecha=date(2026, 10, 10), ingresa_agenda=True)  # marcada cuando era futura
+        self.entrar(self.funcionario)
+        r = self.client.post(reverse("agenda:pantallas:actividad_editar", args=[actividad.pk]),
+                             self.datos(fecha=self.PASADA, tubo="1", actividad="Descripción ajustada"))
+        self.assertRedirects(r, reverse("agenda:pantallas:actividades"), fetch_redirect_response=False)
+        self.assertTrue(Actividad.objects.get(pk=actividad.pk).ingresa_agenda)
+
+    def test_el_interruptor_de_mis_actividades_respeta_la_regla(self):
+        de_hoy = self.crear_actividad(descripcion="De hoy")
+        futura = self.crear_actividad(descripcion="Futura", fecha=date(2026, 10, 20))
+        self.entrar(self.funcionario)
+        self.client.post(reverse("agenda:pantallas:actividad_tubo", args=[de_hoy.pk]))
+        self.assertFalse(Actividad.objects.get(pk=de_hoy.pk).ingresa_agenda)  # no sube
+        self.client.post(reverse("agenda:pantallas:actividad_tubo", args=[futura.pk]))
+        self.assertTrue(Actividad.objects.get(pk=futura.pk).ingresa_agenda)   # sube
+        self.client.post(reverse("agenda:pantallas:actividad_tubo", args=[futura.pk]))
+        self.assertFalse(Actividad.objects.get(pk=futura.pk).ingresa_agenda)  # retirar siempre se puede
+
+    def test_retirar_del_tubo_una_tarea_cuya_fecha_ya_llego_si_se_puede(self):
+        marcada = self.crear_actividad(fecha=date(2026, 10, 10), ingresa_agenda=True)
+        self.entrar(self.funcionario)
+        self.client.post(reverse("agenda:pantallas:actividad_tubo", args=[marcada.pk]))
+        self.assertFalse(Actividad.objects.get(pk=marcada.pk).ingresa_agenda)
+
+    def test_las_pantallas_explican_la_regla_y_bloquean_el_interruptor(self):
+        self.crear_actividad(descripcion="De hoy")
+        self.entrar(self.funcionario)
+        formulario = self.client.get(reverse("agenda:pantallas:actividad_nueva"))
+        self.assertContains(formulario, 'data-hoy="2026-10-15"')
+        self.assertContains(formulario, "Solo para tareas a futuro")
+        lista = self.client.get(reverse("agenda:pantallas:actividades"))
+        self.assertContains(lista, 'title="Solo las tareas a futuro pueden ir al tubo"')
+        self.assertContains(self.client.get(reverse("agenda:pantallas:tubo")), "tareas a futuro")
