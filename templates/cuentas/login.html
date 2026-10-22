@@ -3,7 +3,6 @@
 {% block auth_titulo %}Iniciar sesión{% endblock %}
 
 {% block auth_contenido %}
-  <p class="note">Acceso básico de desarrollo. No está preparado para producción.</p>
   <form method="post" action="{% url 'cuentas:login' %}" novalidate>
     {% csrf_token %}
     {% if form.non_field_errors %}<div class="banner bad" role="alert">{{ form.non_field_errors }}</div>{% endif %}
@@ -20,5 +19,4 @@
     </div>
   </form>
   <p><a href="{% url 'cuentas:recuperar_contrasena' %}">¿Olvidaste tu contraseña?</a></p>
-  <p class="note" style="margin-top:14px">Los datos y las acciones de negocio no están implementados.</p>
 {% endblock %}

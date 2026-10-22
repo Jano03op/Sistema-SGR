@@ -116,11 +116,7 @@ footer.foot{text-align:center;color:var(--muted);font-size:12px;padding:24px 0 3
 {% endblock %}
 
 <main class="page">
-  {% block aviso_desarrollo %}
-  {% if request.user.is_authenticated %}
-    <p class="banner" role="status">Desarrollo: cuentas, Organización, actividades, pautas, períodos y agenda de consulta disponibles según rol. Avisos, compromisos y auditoría general no implementados. No está preparado para producción.</p>
-  {% endif %}
-  {% endblock %}
+  {% block aviso_desarrollo %}{% endblock %}
   {% if messages %}
     {# Alertas emergentes (sin JavaScript): <dialog open> con botón OK; se ocultan solas a los pocos segundos. #}
     <div class="swal-pila" aria-live="polite">
