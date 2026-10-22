@@ -1,6 +1,8 @@
 # Plan de pruebas — Evaluación 2
 
-Dos casos prioritarios por aplicación; los demás se registran solo en las matrices. Se recupera la estructura del **Formato de Plan de Pruebas Unitarias.docx**. El formato académico incluye cobertura integrada, identificada explícitamente: una prueba HTTP no es una unidad aislada.
+Dos casos prioritarios por aplicación; los demás se registran solo en las matrices. El plan anterior declara recuperar la estructura del **Formato de Plan de Pruebas Unitarias.docx**; la plantilla docente original no está disponible para cotejo y su conformidad exacta queda sin confirmar. El formato académico incluye cobertura integrada, identificada explícitamente: una prueba HTTP no es una unidad aislada.
+
+La revisión se integra en el [informe](informe.md), la [matriz de veinte dimensiones](matriz-cumplimiento.md) y la [arquitectura 4+1](arquitectura.md). El informe propone responsables por ficha a partir de los propietarios originales de módulos; su asignación requiere confirmación del equipo y no acredita ejecución humana.
 
 ## Identificación, objetivo y alcance
 
@@ -218,6 +220,8 @@ Resultados de ejecución automatizada del 20/10/2026, sin atribuir ejecución a 
 | Observaciones | `agenda.tests.PortalTests.test_matriz_roles_directos_y_post_no_escribe`. Los IDs de detalle se obtienen de la fixture; no son valores fijos. La comparación no incluye todas las tablas del sistema. |
 
 ## Evidencia común de ejecución
+
+**Alcance histórico:** las fichas, conteos por aplicación y JSON siguientes corresponden a los 442 métodos del 20/10/2026, no a cobertura final. El coordinador comunica una instantánea posterior de preparación EC2/bootstrap: job-36, salida 0, 449 pruebas en 177,993 s, incluidas cuatro CLI; ejecutor agente automatizado. La configuración corregida anterior tuvo 445 pruebas aprobadas. La instantánea de 449 precede a una corrección separada del preflight detectada por verificación independiente; no valida esa corrección. No se reemplaza ni amplía artificialmente el JSON histórico. No hay build AWS, pruebas MySQL reales, TLS desplegado ni demostración CRUD en navegador. Véanse los límites y pendientes en el informe.
 
 | Dato | Registro |
 |---|---|
