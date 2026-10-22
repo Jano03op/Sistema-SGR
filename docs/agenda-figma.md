@@ -35,6 +35,21 @@ Actividades (`asignar_actividad`, `Evidencia.aprobar/rechazar/corregir`) e Indic
 - **Coordinador:** Tablero (delegaciones) · El Tubo, más los pendientes del equipo. **Administrador:** Panel · Resumen global · El Tubo y sus mantenedores.
 - «Buscar por código» ya no está en los menús (la ruta del equipo sigue existiendo).
 
+## El Tubo: solo tareas a futuro
+
+El tubo es para tareas que **no se pueden hacer hoy**: requieren tiempo o contactar a más personas (por ejemplo, pedir tres lomos de toro en
+una avenida exige hablar con constructores). Lo que se hace el mismo día (por ejemplo, ir a una junta de vecinos) no va al tubo.
+
+- Una actividad solo puede marcarse para el tubo si su **fecha es posterior a hoy** (zona horaria America/Santiago). Vale al registrar, al
+  asignar (Delegado), al editar y con el interruptor de Mis actividades.
+- En el formulario, el interruptor se desactiva solo mientras la fecha sea hoy o anterior, y explica por qué. El servidor lo vuelve a validar.
+- **Retirar** una tarea del tubo siempre se puede. Una tarea que ya estaba en el tubo conserva su marca aunque su fecha llegue, y puede
+  editarse sin tocar la fecha.
+- La regla vive en las pantallas de la agenda (`agenda/pantallas/servicios.py`, `es_futura` y `_validar_tubo`). **No** está en el modelo
+  de Actividades: el formulario del equipo (`/actividades/nueva/`, que ya no está en los menús) y la consulta `/agenda/tubo/` no la aplican.
+  Si el equipo quiere la regla en todo el sistema, hay que agregarla en `Actividad.clean` y ajustar sus pruebas.
+- Los datos de demostración marcan para el tubo solo tareas con fecha futura dentro del período abierto.
+
 ## Estados de una actividad (se derivan de la evidencia)
 
 **Por hacer** (asignada por un Delegado, sin evidencia) · **En curso** (propia sin evidencia, o rechazada: se ve el motivo y se corrige subiendo

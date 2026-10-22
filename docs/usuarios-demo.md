@@ -33,6 +33,16 @@ no comparta la salida ni la incluya en capturas, registros o repositorios. Un re
 El Administrador conserva su rol de aplicación, sin permisos técnicos Django (`is_staff` ni `is_superuser`);
 use la pantalla Usuarios, no `/admin/`, para consultar funcionarios.
 
+Para una demostración con una contraseña conocida por quien presenta, indíquela al crear las cuentas:
+
+```powershell
+python manage.py crear_usuarios_demo --clave SGRDEMO_2026v1
+```
+
+Sirve para los cuatro roles. Debe cumplir las reglas del proyecto (se valida antes de escribir) y queda en el historial de la
+terminal: úsela solo con datos ficticios y no en un servidor al que acceda gente ajena a la demostración. Sin `--clave`, la
+contraseña sigue siendo aleatoria.
+
 | Rol | Delegación | Correo |
 |---|---|---|
 | Administrador | — | `administrador@sgr.demo` |
