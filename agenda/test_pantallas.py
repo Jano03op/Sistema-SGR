@@ -118,7 +118,7 @@ class ValidacionYAsignacionTests(PantallasBase):
         self.assertContains(self.client.get(reverse("agenda:pantallas:validacion")), actividad.codigo)
         self.client.post(reverse("agenda:pantallas:validar", args=[actividad.pk]), {"accion": "aprobar"})
         self.assertEqual(self.estado(actividad), "Finalizado")
-        # objetivo 4 / 2 funcionarios activos = meta individual 2: una aprobada es 50% para uno y 0% para el otro
+        # Meta individual = objetivo 4 / 2 funcionarios activos = 2: una aprobada es 50% para uno y 0% para el otro
         tablero = self.client.get(reverse("agenda:pantallas:dashboard"))
         self.assertContains(tablero, "25%")
         self.assertContains(self.client.get(reverse("agenda:pantallas:validacion")), "Aprobada")
@@ -370,7 +370,8 @@ class CoordinadorYAdministradorTests(PantallasBase):
     def test_panel_del_administrador_enlaza_los_mantenedores(self):
         self.entrar(self.administrador)
         r = self.client.get(reverse("agenda:pantallas:panel_admin"))
-        for nombre in ("cuentas:usuarios_list", "organizacion:delegacion_list", "organizacion:cargo_list", "indicadores:periodos"):
+        for nombre in ("cuentas:usuarios_list", "organizacion:delegacion_list", "organizacion:cargo_list", "indicadores:periodos",
+                       "indicadores:items", "indicadores:metas"):
             self.assertContains(r, reverse(nombre))
 
     def test_inicio_redirige_por_rol(self):

@@ -17,7 +17,7 @@ class IntegracionActividades(BaseVistas):
 
     def entrar_con_csrf(self, usuario):
         self.client.force_login(usuario)
-        self.assertEqual(self.client.get("/cuentas/inicio/").status_code, 200)
+        self.assertEqual(self.client.get("/cuentas/inicio/", follow=True).status_code, 200)
         return self.client.cookies["csrftoken"].value
 
     def comprobar_foto(self, evidencia, contenido):

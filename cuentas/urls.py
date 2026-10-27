@@ -5,7 +5,7 @@ from django.urls import path
 
 from .recuperacion import ConfirmarRecuperacion, SolicitarRecuperacion
 
-from . import views
+from . import views, views_gestion
 
 app_name = 'cuentas'
 urlpatterns = [
@@ -22,4 +22,12 @@ urlpatterns = [
     path('cuentas/usuarios/nuevo/', views.usuario_crear, name='usuario_crear'),
     path('cuentas/usuarios/<int:pk>/editar/', views.usuario_editar, name='usuario_editar'),
     path('cuentas/usuarios/<int:pk>/eliminar/', views.usuario_eliminar, name='usuario_eliminar'),
+
+    # Gestión de usuarios del Coordinador (cuentas que no son de Administrador) y del Delegado (Funcionarios de su delegación)
+    path('cuentas/gestion/usuarios/', views_gestion.gestion_usuarios_list, name='gestion_usuarios_list'),
+    path('cuentas/gestion/usuarios/nuevo/', views_gestion.gestion_usuario_crear, name='gestion_usuario_crear'),
+    path('cuentas/gestion/usuarios/<int:pk>/editar/', views_gestion.gestion_usuario_editar, name='gestion_usuario_editar'),
+    path('cuentas/gestion/usuarios/<int:pk>/desactivar/', views_gestion.gestion_usuario_desactivar, name='gestion_usuario_desactivar'),
+    path('cuentas/gestion/usuarios/<int:pk>/activar/', views_gestion.gestion_usuario_activar, name='gestion_usuario_activar'),
+    path('cuentas/gestion/usuarios/<int:pk>/eliminar/', views_gestion.gestion_usuario_eliminar, name='gestion_usuario_eliminar'),
 ]

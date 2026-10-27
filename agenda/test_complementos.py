@@ -189,13 +189,16 @@ class UsuariosDeDemostracionTests(TestCase):
         self.assertEqual(antes, self.instantanea())
         segunda = self.ejecutar(limpiar=True, forzar=True)
         self.assertIn("Datos de demostración anteriores eliminados.\nListo:", segunda)
-        self.assertNotEqual(primera.split("CONTRASEÑA")[1], segunda.split("CONTRASEÑA")[1])
+        # La contraseña de demostración es predefinida y común (no se genera una nueva en cada reinicio).
+        for salida in (primera, segunda):
+            self.assertIn("CONTRASEÑA DE TODAS LAS CUENTAS: Sgr_Demo2026v2", salida)
         self.assertEqual(Usuario.objects.count(), 62)
         self.assertEqual((self.media / "ajeno.txt").read_bytes(), b"conservar")
         self.assertEqual((self.media / "evidencias" / "demo_evidencia.png").read_bytes(), b"imagen ajena")
         comando = load_command_class("agenda", "crear_usuarios_demo")
         ayuda = comando.create_parser("manage.py", "crear_usuarios_demo").format_help()
-        for opcion in ("--limpiar", "--por-cargo", "--forzar"):
+        for opcion in ("--limpiar", "--por-cargo", "--forzar", "--clave", "--correo-coordinador",
+                       "--correo-delegado", "--correo-funcionario"):
             self.assertIn(opcion, ayuda)
         self.assertIn("no omite", ayuda)
 
@@ -205,7 +208,7 @@ class UsuariosDeDemostracionTests(TestCase):
             with self.subTest(tipo=tipo), override_settings(MEDIA_ROOT=tipo(self.media)):
                 salida = self.ejecutar(limpiar=Usuario.objects.exists())
                 clave = salida.split("CONTRASEÑA DE TODAS LAS CUENTAS: ")[1].splitlines()[0]
-                self.assertGreaterEqual(len(clave), 32)
+                self.assertEqual(clave, "Sgr_Demo2026v2")
                 admin = Usuario.objects.get(email="administrador@sgr.demo")
                 self.assertFalse(admin.is_staff)
                 self.assertFalse(admin.is_superuser)

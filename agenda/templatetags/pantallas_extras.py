@@ -55,9 +55,11 @@ def iniciales(usuario):
 @register.inclusion_tag("includes/_campana.html", takes_context=True)
 def campana_avisos(context):
     """Campana del menú superior: los avisos del usuario y cuántos le faltan por leer."""
-    from agenda.pantallas.avisos import avisos_de, sin_leer
+    from agenda.pantallas.avisos import LIMITE, avisos_de, sin_leer
 
     usuario = getattr(context.get("request"), "user", None)
     if usuario is None or not usuario.is_authenticated:
         return {"avisos": [], "sin_leer": 0}
-    return {"avisos": avisos_de(usuario), "sin_leer": sin_leer(usuario)}
+    avisos = avisos_de(usuario, LIMITE)  # una sola consulta en el caso normal (se muestra en cada página)
+    pendientes = sum(1 for a in avisos if not a.leido) if len(avisos) < LIMITE else sin_leer(usuario)
+    return {"avisos": avisos, "sin_leer": pendientes}

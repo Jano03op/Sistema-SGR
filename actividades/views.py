@@ -192,7 +192,7 @@ def validar(request, pk):
         contexto["error"] = " ".join(error.messages)
         return render(request, plantilla, contexto, status=409)
 
-    messages.success(request, "Decisión registrada.")
+    messages.success(request, "Evidencia aprobada." if accion == "aprobar" else "Evidencia rechazada.")
     return redirect("actividades:cola_validacion")
 
 

@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% load paginacion %}
+{% block title %}{{ titulo }} · SGR{% endblock %}
+{% block content %}
+<div class="hero">
+  <div>
+    <span class="tag">{% if es_delegado %}Delegado{% else %}Coordinador{% endif %}</span>
+    <h2>{{ titulo }}</h2>
+    <p>{{ subtitulo }}</p>
+  </div>
+  <div class="acts"><a class="btn lt" href="{% url 'cuentas:gestion_usuario_crear' %}">{% if es_delegado %}+ Nuevo funcionario{% else %}+ Crear usuario{% endif %}</a></div>
+</div>
+
+<form method="get" class="card acts">
+  <label for="consulta">Buscar por correo, nombres o apellidos</label>
+  <input id="consulta" name="q" value="{{ q }}" maxlength="100" type="search">
+  <button class="btn" type="submit">Buscar</button>
+  <a href="{% url 'cuentas:gestion_usuarios_list' %}">Limpiar búsqueda</a>
+</form>
+
+<div class="card tw">
+  <table>
+    <caption>Usuarios encontrados: {{ page_obj.paginator.count }}</caption>
+    <thead><tr><th scope="col">Nombre</th><th scope="col">Correo</th><th scope="col">Rol</th><th scope="col">Delegación · Cargo</th><th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead>
+    <tbody>
+    {% for usuario in page_obj %}
+      <tr>
+        <td><span class="avatar-mini" aria-hidden="true">{{ usuario.first_name|slice:":1" }}{{ usuario.last_name|slice:":1" }}</span> {{ usuario.get_full_name }}</td>
+        <td>{{ usuario.email }}</td>
+        <td><span class="st">{{ usuario.rol }}</span></td>
+        <td>{{ usuario.delegacion.nombre|default:"—" }}{% if usuario.cargo %} · {{ usuario.cargo.nombre }}{% endif %}</td>
+        <td>{% if usuario.is_active %}<span class="st ok">Activa</span>{% else %}<span class="st no">Inactiva</span>{% endif %}</td>
+        <td class="acts">
+          <a class="btn sm sec" href="{% url 'cuentas:gestion_usuario_editar' usuario.pk %}" aria-label="Editar {{ usuario.email }}">Editar</a>
+          {% if usuario.is_active %}
+            <button type="button" class="btn sm bad" popovertarget="conf-{{ usuario.pk }}" aria-label="Desactivar {{ usuario.email }}">Desactivar</button>
+            {% url 'cuentas:gestion_usuario_desactivar' usuario.pk as url_estado %}
+            {% include "includes/_confirmar_desactivar.html" with id=usuario.pk nombre=usuario.get_full_name url=url_estado accion="desactivar" clase="bad" %}
+          {% else %}
+            <button type="button" class="btn sm ok" popovertarget="conf-{{ usuario.pk }}" aria-label="Reactivar {{ usuario.email }}">Reactivar</button>
+            {% url 'cuentas:gestion_usuario_activar' usuario.pk as url_estado %}
+            {% include "includes/_confirmar_desactivar.html" with id=usuario.pk nombre=usuario.get_full_name url=url_estado accion="activar" clase="ok" %}
+          {% endif %}
+          {% if puede_eliminar %}<a class="btn sm sec" href="{% url 'cuentas:gestion_usuario_eliminar' usuario.pk %}" aria-label="Eliminar {{ usuario.email }}">Eliminar</a>{% endif %}
+        </td>
+      </tr>
+    {% empty %}<tr><td colspan="6" class="vacio">No hay usuarios para esta búsqueda.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  {% paginador page_obj param="page" etiqueta="usuarios" %}
+</div>
+{% endblock %}

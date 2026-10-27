@@ -172,3 +172,6 @@ if modo_correo == 'smtp':
     }}
 
 PASSWORD_RESET_TIMEOUT = 3600
+
+# Quien llega sin sesión a una pantalla protegida va al acceso real (antes iba a /accounts/login/, que no existe).
+LOGIN_URL = 'cuentas:login'

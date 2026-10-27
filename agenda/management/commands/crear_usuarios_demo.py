@@ -8,11 +8,16 @@ Crea una base de demostración con usuarios de cada rol para recorrer las pantal
   * Actividades de ejemplo con evidencias aprobadas, pendientes y rechazadas, actividades
     asignadas por el Delegado que aún no se entregan, y su historial de cambios.
 
-Todas las cuentas usan la misma contraseña de demostración (se imprime al final): aleatoria por omisión o la que se
-indique con --clave.
+Todas las cuentas usan la MISMA contraseña de demostración (se imprime al final): la predefinida
+(Sgr_Demo2026v2) o la que se indique con --clave. Es una contraseña conocida: sirve para probar con datos ficticios y
+el comando solo corre con DEBUG activo.
+
+Correos reales para probar la recuperación de contraseña: --correo-coordinador, --correo-delegado y --correo-funcionario
+reemplazan el correo @sgr.demo de esas tres cuentas (coordinador, delegado de Centro y funcionario de Centro · Rural).
 No es para producción. Se niega a correr sobre la base canónica del equipo.
 
 Uso:  python manage.py crear_usuarios_demo [--limpiar] [--por-cargo N] [--clave CONTRASEÑA]
+        [--correo-coordinador X] [--correo-delegado X] [--correo-funcionario X]
 """
 import random
 import re
@@ -30,7 +35,9 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 from django.core.management.base import BaseCommand, CommandError
+from django.core.validators import validate_email
 from django.db import transaction
+from django.db.models import Q
 
 from cuentas.validadores import Rol
 from indicadores.models import Item, MetaItem, Periodo
@@ -39,6 +46,7 @@ from actividades.historial import CambioActividad
 from actividades.models import Actividad, Evidencia, Validacion
 
 DOMINIO = "sgr.demo"
+CLAVE_PREDEFINIDA = "Sgr_Demo2026v2"  # la misma para todas las cuentas de demostración (administrador incluido)
 
 DELEGACIONES = ["Avenida del Mar", "Centro", "La Antena", "Las Compañías", "La Pampa", "Rural"]
 JEFES = ["Carlos Reyes", "Lucía Vega", "Diego Herrera", "Patricia Núñez", "Roberto Silva", "Sandra Castro"]
@@ -93,8 +101,13 @@ class Command(BaseCommand):
         parser.add_argument("--por-cargo", type=int, default=6, help="Funcionarios por cargo y delegación (6 por defecto).")
         parser.add_argument(
             "--clave", default=None,
-            help="Contraseña común de las cuentas de demostración. Sin esta opción se genera una aleatoria. "
-                 "Queda en el historial de la terminal: úsela solo con datos ficticios.")
+            help="Contraseña común de las cuentas de demostración. Sin esta opción se usa la predefinida "
+                 f"({CLAVE_PREDEFINIDA}). Es una contraseña conocida: úsela solo con datos ficticios.")
+        for rol in ("coordinador", "delegado", "funcionario"):
+            parser.add_argument(
+                f"--correo-{rol}", default=None, metavar="CORREO",
+                help=f"Correo real para la cuenta de {rol} de la demostración (en vez de su correo @{DOMINIO}); "
+                     "sirve para probar la recuperación de contraseña. Repítalo igual al usar --limpiar.")
 
     def _base_protegida(self):
         nombre = str(settings.DATABASES["default"]["NAME"])
@@ -119,9 +132,31 @@ class Command(BaseCommand):
         return Item.objects.filter(nombre__in=ITEMS, cargo__nombre__in=PAUTAS,
                                    delegacion__nombre__in=DELEGACIONES)
 
-    def _verificar_datos(self):
+    def _correos_reales(self, opciones):
+        """Correos reales indicados para el coordinador, el delegado de Centro y el funcionario de Centro · Rural."""
+        correos = {}
+        for rol in ("coordinador", "delegado", "funcionario"):
+            valor = (opciones.get(f"correo_{rol}") or "").strip().lower()
+            if not valor:
+                continue
+            try:
+                validate_email(valor)
+            except Exception:
+                raise CommandError(f"--correo-{rol}: «{valor}» no es un correo válido.")
+            if valor.endswith(f"@{DOMINIO}"):
+                raise CommandError(f"--correo-{rol}: use un correo real, no uno @{DOMINIO}.")
+            correos[rol] = valor
+        if len(set(correos.values())) != len(correos):
+            raise CommandError("Los correos indicados deben ser distintos entre sí.")
+        return correos
+
+    def _usuarios_demo(self, extras=()):
+        """Cuentas de la demostración: las del dominio demo y los correos reales que se indicaron explícitamente."""
+        return get_user_model().objects.filter(Q(email__endswith=f"@{DOMINIO}") | Q(email__in=list(extras)))
+
+    def _verificar_datos(self, extras=()):
         User = get_user_model()
-        usuarios = User.objects.filter(email__endswith=f"@{DOMINIO}")
+        usuarios = self._usuarios_demo(extras)
         items = self._items_demo()
         actividades = Actividad.objects.filter(funcionario__in=usuarios, item__in=items)
         # Los nombres reservados solo se reconocen en una demo ya creada; una base
@@ -153,9 +188,9 @@ class Command(BaseCommand):
         if ajenos:
             raise CommandError("La base contiene datos ajenos a la demostración. Use una base vacía exclusiva.")
 
-    def _limpiar(self):
+    def _limpiar(self, extras=()):
         items = self._items_demo()
-        actividades = Actividad.objects.filter(funcionario__email__endswith=f"@{DOMINIO}", item__in=items)
+        actividades = Actividad.objects.filter(funcionario__in=self._usuarios_demo(extras), item__in=items)
         CambioActividad.objects.filter(actividad__in=actividades).delete()
         Validacion.objects.filter(evidencia__actividad__in=actividades).delete()
         Evidencia.objects.filter(actividad__in=actividades).delete()
@@ -163,7 +198,7 @@ class Command(BaseCommand):
         MetaItem.objects.filter(item__in=items).delete()
         items.delete()
         User = get_user_model()
-        for u in User.objects.filter(email__endswith=f"@{DOMINIO}"):
+        for u in self._usuarios_demo(extras):
             u.delete()
         self.stdout.write("Datos de demostración anteriores eliminados.")
 
@@ -173,23 +208,22 @@ class Command(BaseCommand):
             raise CommandError("Solo se permite crear datos de demostración con DEBUG=True.")
         if opciones["por_cargo"] <= 0:
             raise CommandError("--por-cargo debe ser un entero mayor que cero.")
-        clave = opciones.get("clave")
-        if clave is None:
-            clave = "SgrDemo2026v2" # por omisión: aleatoria y distinta en cada generación
-        else:
-            try:
-                validate_password(clave)  # las reglas del proyecto, antes de escribir nada
-            except ValidationError as error:
-                raise CommandError("La contraseña no cumple las reglas del proyecto: " + " ".join(error.messages))
+        clave = opciones.get("clave") or CLAVE_PREDEFINIDA  # predefinida y conocida: nada aleatorio
+        try:
+            validate_password(clave)  # las reglas del proyecto, antes de escribir nada
+        except ValidationError as error:
+            raise CommandError("La contraseña no cumple las reglas del proyecto: " + " ".join(error.messages))
+        correos = self._correos_reales(opciones)
+        extras = list(correos.values())
         if self._base_protegida():
             raise CommandError(
                 "Esta es la base canónica del equipo (db_equipo_demo.sqlite3). Use una base propia: "
                 "defina DJANGO_DB_NAME con otro nombre."
             )
-        self._verificar_datos()
+        self._verificar_datos(extras)
         User = get_user_model()
         if opciones["limpiar"]:
-            self._limpiar()
+            self._limpiar(extras)
         elif User.objects.filter(email=f"administrador@{DOMINIO}").exists():
             self.stdout.write(self.style.WARNING("Ya hay datos de demostración. Use --limpiar para reiniciarlos."))
             return
@@ -224,11 +258,14 @@ class Command(BaseCommand):
         # ---- cuentas de gestión
         credenciales = []
         admin = crear(f"administrador@{DOMINIO}", "Pedro González", Rol.ADMINISTRADOR)
-        coord = crear(f"coordinador@{DOMINIO}", "Ana Morales", Rol.COORDINADOR)
+        coord = crear(correos.get("coordinador", f"coordinador@{DOMINIO}"), "Ana Morales", Rol.COORDINADOR)
         credenciales += [(Rol.ADMINISTRADOR, "—", admin.email), (Rol.COORDINADOR, "—", coord.email)]
         delegados = {}
         for nombre, jefe in zip(DELEGACIONES, JEFES):
-            d = crear(f"delegado.{_slug(nombre)}@{DOMINIO}", jefe, Rol.DELEGADO, delegaciones[nombre])
+            correo_delegado = f"delegado.{_slug(nombre)}@{DOMINIO}"
+            if nombre == "Centro":
+                correo_delegado = correos.get("delegado", correo_delegado)
+            d = crear(correo_delegado, jefe, Rol.DELEGADO, delegaciones[nombre])
             delegados[nombre] = d
             credenciales.append((Rol.DELEGADO, nombre, d.email))
 
@@ -250,6 +287,8 @@ class Command(BaseCommand):
                             break
                     if k == 0 and nombre_cargo == "Rural":
                         correo = f"funcionario.{_slug(nombre_del)}@{DOMINIO}"  # acceso fácil de recordar
+                        if nombre_del == "Centro":
+                            correo = correos.get("funcionario", correo)
                         credenciales.append((Rol.FUNCIONARIO, f"{nombre_del} · {nombre_cargo}", correo))
                     else:
                         correo = f"{_slug(nombre)}.{n:03d}@{DOMINIO}"

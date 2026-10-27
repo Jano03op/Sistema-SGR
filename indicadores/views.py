@@ -1,11 +1,20 @@
 from django.contrib.auth.decorators import login_required
+from django.contrib import messages
+from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
+from django.contrib.messages.views import SuccessMessageMixin
+from django.http import HttpResponseRedirect
+from django.urls import reverse, reverse_lazy
+from django.views.generic import CreateView, DeleteView, ListView, UpdateView
 from django.core.exceptions import ValidationError
 from django.db import DatabaseError
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 from cuentas.validadores import Rol
-from .formularios import FilasMetas, PeriodoFormulario, SeleccionPauta
-from .models import Periodo
+from organizacion.models import Cargo
+from .formularios import FilasMetas, ItemFormulario, PeriodoFormulario, SeleccionPauta
+from .models import Item, Periodo
+from organizacion.models import Delegacion
+from .ponderaciones import FormularioMetas, actor_de_metas, armar_filas, guardar_metas, items_del_grupo, metas_del_periodo
 from .permisos import actor_activo
 from .selectores import metas_del_grupo
 from .servicios import gestionar_periodo, guardar_pauta
@@ -26,6 +35,7 @@ def pautas(request):
                     or not valido or not filas.is_valid()):
                 raise ValidationError('Revise el cargo, período y las filas de la pauta.')
             guardar_pauta(actor, **seleccion.cleaned_data, datos=request.POST)
+            messages.success(request, 'Pauta guardada correctamente.')
             return redirect('indicadores:pautas')
         except ValidationError as exc:
             error = ' '.join(exc.messages)
@@ -51,6 +61,9 @@ def periodos(request):
             if accion == 'crear' and not formulario.is_valid():
                 raise ValidationError([str(e) for errores in formulario.errors.values() for e in errores])
             gestionar_periodo(request.user, accion, formulario, request.POST.get('periodo'))
+            texto = {'crear': 'Período creado correctamente.', 'abrir': 'Período abierto.', 'cerrar': 'Período cerrado.'}
+            if accion in texto:
+                messages.success(request, texto[accion])
             return redirect('indicadores:periodos')
         except ValidationError as exc:
             error = ' '.join(exc.messages)
@@ -58,3 +71,145 @@ def periodos(request):
             error = 'Conflicto al guardar; recargue y vuelva a intentar.'
     return render(request, 'indicadores/gestion_periodos.html', {'formulario': formulario,
         'periodos': Periodo.objects.order_by('-fecha_inicio'), 'error': error}, status=400 if error else 200)
+
+
+# ----------------------------------------------------------------------------- mantenedor de Ítems
+class GestorItemsMixin(LoginRequiredMixin, UserPassesTestMixin):
+    """Administra ítems el Administrador (todas las delegaciones) y el Delegado activo (solo la suya)."""
+
+    def test_func(self):
+        usuario = self.request.user
+        if not usuario.is_active:
+            return False
+        if usuario.rol == Rol.ADMINISTRADOR:
+            return True
+        return usuario.rol == Rol.DELEGADO and bool(usuario.delegacion_id) and usuario.delegacion.activa
+
+    def items_visibles(self):
+        consulta = Item.objects.select_related('cargo', 'delegacion')
+        if self.request.user.rol == Rol.ADMINISTRADOR:
+            return consulta
+        return consulta.filter(delegacion_id=self.request.user.delegacion_id)
+
+
+class ItemListView(GestorItemsMixin, ListView):
+    template_name = 'indicadores/items_lista.html'
+    context_object_name = 'items'
+
+    def get_queryset(self):
+        consulta = self.items_visibles()
+        q = self.request.GET.get('q', '').strip()
+        cargo = self.request.GET.get('cargo', '')
+        estado = self.request.GET.get('estado', '')
+        if q:
+            consulta = consulta.filter(nombre__icontains=q)
+        if cargo.isdecimal():
+            consulta = consulta.filter(cargo_id=int(cargo))
+        if estado in ('activo', 'inactivo'):
+            consulta = consulta.filter(activo=estado == 'activo')
+        return consulta.order_by('delegacion__nombre', 'cargo__nombre', 'nombre', 'pk')
+
+    def get_context_data(self, **kwargs):
+        contexto = super().get_context_data(**kwargs)
+        contexto.update(cargos=Cargo.objects.order_by('nombre'), q=self.request.GET.get('q', ''),
+                        f_cargo=self.request.GET.get('cargo', ''), f_estado=self.request.GET.get('estado', ''),
+                        es_admin=self.request.user.rol == Rol.ADMINISTRADOR)
+        return contexto
+
+
+class ItemCreateView(GestorItemsMixin, SuccessMessageMixin, CreateView):
+    template_name = 'indicadores/items_form.html'
+    form_class = ItemFormulario
+    success_url = reverse_lazy('indicadores:items')
+    success_message = 'Ítem «%(nombre)s» creado correctamente.'
+
+    def get_form_kwargs(self):
+        return {**super().get_form_kwargs(), 'usuario': self.request.user}
+
+    def get_initial(self):
+        cargo = self.request.GET.get('cargo', '')
+        return {'cargo': int(cargo)} if cargo.isdecimal() else {}
+
+
+class ItemUpdateView(GestorItemsMixin, SuccessMessageMixin, UpdateView):
+    template_name = 'indicadores/items_form.html'
+    form_class = ItemFormulario
+    success_url = reverse_lazy('indicadores:items')
+    success_message = 'Ítem «%(nombre)s» actualizado correctamente.'
+
+    def get_queryset(self):
+        return self.items_visibles()
+
+    def get_form_kwargs(self):
+        return {**super().get_form_kwargs(), 'usuario': self.request.user}
+
+
+class ItemEstadoView(GestorItemsMixin, DeleteView):
+    """Desactiva o activa un ítem; nunca lo borra, porque sus metas y actividades conservan el historial."""
+    http_method_names = ['post']
+    success_url = reverse_lazy('indicadores:items')
+    activar = False
+
+    def get_queryset(self):
+        return self.items_visibles()
+
+    def form_valid(self, form):
+        item = self.get_object()
+        item.activo = self.activar
+        item.save(update_fields=['activo'])
+        messages.success(self.request, f'Ítem «{item.nombre}» {"activado" if self.activar else "desactivado"}.')
+        return HttpResponseRedirect(self.get_success_url())
+
+
+# ----------------------------------------------------------------------------- metas por cargo (Delegado y Administrador)
+@login_required
+@require_http_methods(['GET', 'POST'])
+def metas(request):
+    es_admin = request.user.rol == Rol.ADMINISTRADOR
+    if es_admin:
+        actor_activo(request.user, Rol.ADMINISTRADOR)
+    else:
+        actor_activo(request.user, Rol.DELEGADO)
+    datos = request.POST if request.method == 'POST' else request.GET
+    delegaciones = list(Delegacion.objects.filter(activa=True).order_by('nombre')) if es_admin else []
+    if es_admin:
+        delegacion = next((d for d in delegaciones if str(d.pk) == datos.get('delegacion', '')),
+                          delegaciones[0] if delegaciones else None)
+    else:
+        delegacion = request.user.delegacion       # el Delegado trabaja siempre en la suya
+    cargos = list(Cargo.objects.filter(activo=True).order_by('nombre'))
+    cargo = next((c for c in cargos if str(c.pk) == datos.get('cargo', '')), cargos[0] if cargos else None)
+    seleccion = datos.get('periodo', '')
+    abiertos = list(Periodo.objects.filter(abierto=True)[:2])
+    periodo = (Periodo.objects.filter(pk=int(seleccion)).first() if seleccion.isdecimal()
+               else (abiertos[0] if len(abiertos) == 1 else None))
+    editable = bool(delegacion and cargo and periodo and periodo.abierto)
+    formulario = error = None
+    if delegacion and cargo and periodo:
+        items_activos = [i for i in items_del_grupo(delegacion.pk, cargo) if i.activo]
+        if editable:
+            formulario = FormularioMetas(items_activos, metas_del_periodo(items_activos, periodo),
+                                         request.POST if request.method == 'POST' else None)
+        if request.method == 'POST':
+            try:
+                if not editable:
+                    raise ValidationError('Solo se pueden editar las metas de un período abierto.')
+                if not formulario.is_valid():
+                    raise ValidationError([e for errores in formulario.errors.values() for e in errores])
+                guardar_metas(request.user, cargo, periodo, formulario.valores, delegacion)
+                messages.success(request, f'Metas de «{cargo.nombre}» guardadas correctamente.')
+                destino = f'{reverse("indicadores:metas")}?cargo={cargo.pk}&periodo={periodo.pk}'
+                return redirect(destino + (f'&delegacion={delegacion.pk}' if es_admin else ''))
+            except ValidationError as exc:
+                error = ' '.join(exc.messages)
+            except DatabaseError:
+                error = 'Conflicto al guardar; recargue y vuelva a intentar.'
+    hay = bool(delegacion and cargo and periodo)
+    filas, total_peso, total = armar_filas(delegacion, cargo, periodo, formulario) if hay else ([], 0, 0)
+    from agenda.cumplimiento import nivel, redondear
+    return render(request, 'indicadores/metas_cargo.html', {
+        'cargos': cargos, 'cargo': cargo, 'periodo': periodo, 'periodos': Periodo.objects.order_by('-fecha_inicio'),
+        'editable': editable, 'formulario': formulario, 'filas': filas, 'total_peso': total_peso,
+        'total': total, 'total_pct': redondear(total), 'total_nivel': nivel(total), 'error': error,
+        'delegacion': delegacion, 'delegaciones': delegaciones, 'es_admin': es_admin},
+        status=400 if error else 200)

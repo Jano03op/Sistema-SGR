@@ -15,7 +15,7 @@ from cuentas.validadores import Rol
 from indicadores.models import MetaItem, Periodo
 from organizacion.models import Cargo, Delegacion
 
-from .cumplimiento import calcular_filas, promedio, total_filas
+from .cumplimiento import calcular_filas, nivel, promedio, total_filas
 
 
 def identificador(valor):
@@ -78,6 +78,16 @@ def avances_aprobados(queryset, periodo):
     resultado = defaultdict(dict)
     for fila in filas.values('funcionario_id', 'item_id').annotate(n=Count('pk')):
         resultado[fila['funcionario_id']][fila['item_id']] = fila['n']
+    return resultado
+
+
+def avances_cargo(delegacion_id, periodo):
+    """Evidencias aprobadas por (delegación, cargo) e ítem: el avance que comparte todo el cargo."""
+    filas = en_periodo(Actividad.objects.filter(item__delegacion_id=delegacion_id) if delegacion_id is not None
+                       else Actividad.objects.all(), periodo).filter(evidencia__estado=Evidencia.Estado.APROBADA)
+    resultado = defaultdict(dict)
+    for fila in filas.values('item__delegacion_id', 'item__cargo_id', 'item_id').annotate(n=Count('pk')):
+        resultado[(fila['item__delegacion_id'], fila['item__cargo_id'])][fila['item_id']] = fila['n']
     return resultado
 
 

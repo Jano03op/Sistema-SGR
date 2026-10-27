@@ -220,7 +220,7 @@ class PruebasCrudUsuarios(TestCase):
         self.acceder()
         respuesta = self.client.post(self.ruta("editar", self.actor),
                                     self.datos(self.actor, rol=Rol.COORDINADOR))
-        self.assertRedirects(respuesta, reverse("cuentas:inicio"))
+        self.assertRedirects(respuesta, reverse("cuentas:inicio"), fetch_redirect_response=False)
         self.actor.refresh_from_db()
         self.assertEqual(self.actor.rol, Rol.COORDINADOR)
         self.assertEqual(self.client.get(self.ruta("lista")).status_code, 403)
@@ -508,7 +508,7 @@ class PruebasCrudUsuarios(TestCase):
         clave = "Clave-propia-renovada!73892"
         respuesta = self.client.post(self.ruta("editar", self.actor),
             self.datos(self.actor, contrasena1=clave, contrasena2=clave))
-        self.assertRedirects(respuesta, reverse("cuentas:inicio"))
+        self.assertRedirects(respuesta, reverse("cuentas:inicio"), fetch_redirect_response=False)
         self.assertEqual(self.client.get(self.ruta("lista")).status_code, 200)
         self.assertEqual(capturada.get(reverse("cuentas:inicio")).status_code, 302)
         self.assertEqual(otro.get(reverse("cuentas:inicio")).status_code, 302)

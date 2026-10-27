@@ -1,4 +1,4 @@
-{# Organización y cuentas mantienen sus rutas; la agenda solo agrega consultas. #}
+{# Administrador: pantallas de la agenda y los mantenedores del equipo (Organización, Cuentas e Indicadores). #}
 <nav class="nav">
   <a class="brand" href="{% url 'cuentas:inicio' %}">SGR <small>Administrador</small></a>
   <a class="l" href="{% url 'agenda:pantallas:panel_admin' %}">Panel</a>
@@ -7,7 +7,8 @@
   <a class="l" href="{% url 'organizacion:delegacion_list' %}">Delegaciones</a>
   <a class="l" href="{% url 'organizacion:cargo_list' %}">Cargos</a>
   <a class="l" href="{% url 'cuentas:usuarios_list' %}">Usuarios</a>
-  <a class="l" href="#">Cargos y metas</a>
+  <a class="l" href="{% url 'indicadores:items' %}">Ítems</a>
+  <a class="l" href="{% url 'indicadores:metas' %}">Metas</a>
   <a class="l" href="{% url 'indicadores:periodos' %}">Períodos</a>
   <a class="l" href="#">Auditoría</a>
   {% include "includes/_usuario_nav.html" %}

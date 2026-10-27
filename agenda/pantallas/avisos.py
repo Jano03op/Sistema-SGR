@@ -8,7 +8,10 @@ def avisar(destinatarios, mensaje, tipo=Aviso.Tipo.INFO, actividad=None):
     ]
 
 
-def avisos_de(usuario, limite=12):
+LIMITE = 12
+
+
+def avisos_de(usuario, limite=LIMITE):
     return list(Aviso.objects.filter(destinatario=usuario).order_by("-creado", "-id")[:limite])
 
 

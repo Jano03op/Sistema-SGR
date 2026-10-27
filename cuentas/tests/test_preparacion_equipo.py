@@ -77,7 +77,9 @@ class PruebasPreparacionEquipo(TestCase):
         respuesta = self.client.get(reverse("cuentas:usuario_crear"))
         self.assertContains(respuesta, self.aviso_delegacion)
         self.assertContains(respuesta, self.aviso_cargo)
-        self.assertContains(respuesta, "docs/integracion-cuentas.md")
+        self.assertContains(respuesta, "docs/guia-equipo.md")
+        self.assertContains(respuesta, "Cree delegaciones y cargos desde Organización.")
+        self.assertNotContains(respuesta, "todavía no está implementada")
         for rol in (Rol.ADMINISTRADOR, Rol.COORDINADOR):
             with self.subTest(rol=rol):
                 respuesta = self.client.post(reverse("cuentas:usuario_crear"), self.datos(rol))

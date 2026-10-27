@@ -1,5 +1,0 @@
-{% extends "base.html" %}
-{% load static %}
-{% block aviso_desarrollo %}{% endblock %}
-{% block extra_head %}<meta name="csrf-token" content="{{ csrf_token }}"><link rel="stylesheet" href="{% static 'portal/portal.css' %}">{% endblock %}
-{% block extra_scripts %}{% block modales %}{% endblock %}<script src="{% static 'portal/portal.js' %}"></script>{% block scripts_pagina %}{% endblock %}{% endblock %}

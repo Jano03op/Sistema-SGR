@@ -1,8 +1,9 @@
-{# Cargo: Delegado. Ve solo su delegación: tablero por cargo, ponderaciones, asignación y validación. #}
+{# Cargo: Delegado. Ve solo su delegación: tablero por cargo, ponderaciones, su equipo, asignación y validación. #}
 <nav class="nav">
   <a class="brand" href="{% url 'agenda:pantallas:inicio' %}">SGR <small>Municipalidad de La Serena</small></a>
   <a class="l" href="{% url 'agenda:pantallas:dashboard' %}">Tablero</a>
   <a class="l" href="{% url 'agenda:pantallas:ponderaciones' %}">Ponderaciones</a>
+  <a class="l" href="{% url 'cuentas:gestion_usuarios_list' %}">Funcionarios</a>
   <a class="l" href="{% url 'agenda:pantallas:actividad_nueva' %}">Asignar actividad</a>
   <a class="l" href="{% url 'agenda:pantallas:actividades' %}">Mis actividades</a>
   <a class="l" href="{% url 'agenda:pantallas:validacion' %}">Validación</a>

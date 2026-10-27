@@ -1,36 +1,57 @@
 {% extends "base.html" %}
 {% block title %}Mi cuenta · SGR{% endblock %}
 {% block content %}
-<h1>Mi cuenta</h1>
-<section class="card" aria-labelledby="perfil-titulo">
-  <h2 id="perfil-titulo">Perfil</h2>
-  <p class="note">Estos datos son de consulta. Para corregirlos, contacte a un Administrador.</p>
-  <dl>
-    <dt>Nombre completo</dt><dd>{{ request.user.get_full_name }}</dd>
-    <dt>Correo electrónico</dt><dd>{{ request.user.email }}</dd>
-    <dt>Rol</dt><dd>{{ request.user.get_rol_display }}</dd>
-    <dt>Delegación</dt><dd>{{ request.user.delegacion|default:"Sin asignar" }}</dd>
-    <dt>Cargo</dt><dd>{{ request.user.cargo|default:"Sin asignar" }}</dd>
-  </dl>
-</section>
-<h2>Cambiar contraseña</h2>
-<p class="note">Ingrese su contraseña actual. Se conservará esta sesión y las otras se cerrarán en su próxima solicitud.</p>
-<form method="post" action="{% url 'cuentas:cambiar_contrasena' %}" class="card" novalidate>
-  {% csrf_token %}
-  {% if form.non_field_errors %}<div class="banner bad" role="alert">{{ form.non_field_errors }}</div>{% endif %}
-  <div class="form">
-    {% for campo in form %}
-    <div>
-      {{ campo.label_tag }}
-      {{ campo }}
-      {% if campo.help_text %}<div class="note" id="{{ campo.auto_id }}_helptext">{{ campo.help_text|safe }}</div>{% endif %}
-      {% if campo.errors %}<div class="emsg" role="alert">{{ campo.errors }}</div>{% endif %}
-    </div>
-    {% endfor %}
+<div class="hero">
+  <div>
+    <span class="tag">Cuenta</span>
+    <h2>Mi cuenta</h2>
+    <p>Tus datos de acceso y la seguridad de tu cuenta.</p>
   </div>
-  <div class="acts" style="margin-top:16px">
-    <button class="btn" type="submit">Cambiar contraseña</button>
-    <a href="{% url 'cuentas:inicio' %}">Volver al inicio</a>
+</div>
+
+<div class="mcu">
+  <section class="card mcu-perfil" aria-label="Resumen de la cuenta">
+    <span class="mcu-av">{{ request.user.first_name|slice:":1"|upper }}{{ request.user.last_name|slice:":1"|upper }}</span>
+    <h3 class="mcu-nombre">{{ request.user.get_full_name }}</h3>
+    <span class="mcu-rol">{{ request.user.get_rol_display }}</span>
+    <p class="mcu-correo">{{ request.user.email }}</p>
+  </section>
+
+  <div class="mcu-col">
+    <section class="card" aria-labelledby="datos-titulo">
+      <h3 id="datos-titulo">Datos de la cuenta</h3>
+      <p class="note">Estos datos son de consulta. Para corregirlos, contacte a quien administra su cuenta.</p>
+      <dl class="mcu-datos">
+        <div><dt>Nombre completo</dt><dd>{{ request.user.get_full_name }}</dd></div>
+        <div><dt>Correo electrónico</dt><dd>{{ request.user.email }}</dd></div>
+        <div><dt>Rol</dt><dd>{{ request.user.get_rol_display }}</dd></div>
+        <div><dt>Delegación</dt><dd>{{ request.user.delegacion|default:"Sin asignar" }}</dd></div>
+        <div><dt>Cargo</dt><dd>{{ request.user.cargo|default:"Sin asignar" }}</dd></div>
+      </dl>
+    </section>
+
+    <section class="card" aria-labelledby="clave-titulo">
+      <h3 id="clave-titulo">Cambiar contraseña</h3>
+      <p class="note">Ingrese su contraseña actual. Se conservará esta sesión y las otras se cerrarán en su próxima solicitud.</p>
+      <form method="post" action="{% url 'cuentas:cambiar_contrasena' %}" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}<div class="banner bad" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+        <div class="form">
+          {% for campo in form %}
+          <div>
+            {{ campo.label_tag }}
+            {{ campo }}
+            {% if campo.help_text %}<div class="note" id="{{ campo.auto_id }}_helptext">{{ campo.help_text|safe }}</div>{% endif %}
+            {% if campo.errors %}<div class="emsg" role="alert">{{ campo.errors }}</div>{% endif %}
+          </div>
+          {% endfor %}
+        </div>
+        <div class="acts" style="margin-top:16px">
+          <button class="btn" type="submit">Cambiar contraseña</button>
+          <a class="btn sec" href="{% url 'cuentas:inicio' %}">Volver al inicio</a>
+        </div>
+      </form>
+    </section>
   </div>
-</form>
+</div>
 {% endblock %}

@@ -1,4 +1,13 @@
 /* Adaptado del diseño visual validado (3b95112), ahora en la app agenda. Paleta y tipografía: base.html. */
+/* Keep the filter action aligned with its field, not the field label. */
+.periodo-filtro{align-items:flex-end}
+.periodo-filtro select,.periodo-filtro .btn{min-height:40px}
+.periodo-filtro .btn{display:inline-flex;align-items:center;justify-content:center;align-self:flex-end}
+
+/* Equal button geometry, including outlined actions and wrapped labels. */
+.perfil-actividades .btn{display:flex;align-items:center;justify-content:center;min-height:44px;border:1px solid var(--accent);text-align:center;line-height:1.5;white-space:normal;overflow-wrap:anywhere}
+.perfil-actividades .btn:hover{box-shadow:0 0 0 1px var(--accent)}
+
 .pg-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
 .pg-head h1{font-size:28px}.pg-sub{color:var(--muted);font-size:14px;margin-top:3px}
 .pg-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}

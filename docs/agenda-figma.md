@@ -32,7 +32,8 @@ Actividades (`asignar_actividad`, `Evidencia.aprobar/rechazar/corregir`) e Indic
 - Cabecera: marca «SGR · Municipalidad de La Serena», campana de avisos con contador, nombre con la insignia del rol e icono de salir.
 - **Funcionario:** Mi perfil · Registrar actividad · Mis actividades · El Tubo · Historial de cambios.
 - **Delegado:** Tablero · Ponderaciones · Asignar actividad · Mis actividades · Validación · Historial · Historial de cambios · El Tubo.
-- **Coordinador:** Tablero (delegaciones) · El Tubo, más los pendientes del equipo. **Administrador:** Panel · Resumen global · El Tubo y sus mantenedores.
+- **Coordinador:** Tablero (delegaciones) · El Tubo, más los pendientes del equipo.
+- **Administrador:** Panel · Resumen global · El Tubo · Delegaciones · Cargos · Usuarios · Ítems · Metas · Períodos (los mantenedores son del equipo).
 - «Buscar por código» ya no está en los menús (la ruta del equipo sigue existiendo).
 
 ## El Tubo: solo tareas a futuro
@@ -76,8 +77,21 @@ sus avisos, compromisos y datos extra se borran con ellos (así `crear_usuarios_
   disponible pero ya no está en el menú.
 - El semáforo usa los cortes del equipo (verde desde 80, ámbar desde 60); no hay umbral editable.
 
+- **Cálculo:** el cumplimiento es **del funcionario**, como exige la Guía del proyecto (RF-022: el avance se cuenta «por ítem, funcionario,
+  delegación y período»; RF-024: «total ponderado personal»; HU-06 y HU-08: cada funcionario ve su avance y el Delegado, el desempeño
+  individual y grupal). La meta guardada es la del cargo en la delegación; la **meta individual** es ese objetivo dividido entre el
+  personal activo del cargo (`agenda.cumplimiento.meta_individual`). Cada ítem se topa en 100 % antes de ponderar y los agregados
+  (cargo, delegación) son el promedio de los totales individuales. Dos funcionarios del mismo cargo pueden tener resultados distintos.
+  Las pantallas de Metas y Ponderaciones muestran, a propósito, el avance del **cargo completo** contra la meta del cargo.
+- **Ponderaciones y Metas:** `/indicadores/metas/` e `/indicadores/items/` son el mantenedor del equipo (Delegado y Administrador). La pantalla
+  Ponderaciones de la agenda guarda ítems, ponderadores y metas por su cuenta (quitar un ítem lo desactiva; un nombre nuevo crea otro ítem) con las
+  validaciones del modelo. Conviene que el equipo decida si conviven o si Ponderaciones pasa a llamar a su servicio de metas.
+- Después del login se entra por `/cuentas/inicio/` (el inicio de cada rol, del equipo); desde su menú se llega a estas pantallas.
+
 ## Archivos del equipo que se tocaron (para el merge)
 
 `agenda/urls.py` (2 líneas), `agenda/apps.py` (conectar señales), `agenda/models.py` y `admin.py` (estaban vacíos), `agenda/static/agenda/tema.css`
-(estilos de cabecera y campana), los menús `templates/includes/nav_*.html` y `_usuario_nav.html`, y tres pruebas que fijaban los destinos de los
-menús (`actividades/tests/test_navegacion.py`, `agenda/tests.py`, `organizacion/test_navegacion.py`). Todo lo demás es archivo nuevo.
+(el tema claro pasa a ser el del Figma y se agregan los estilos de cabecera y campana; el tema oscuro y las alertas del equipo se conservan),
+`agenda/management/commands/crear_usuarios_demo.py` (contraseña predefinida y correos reales opcionales), los menús `templates/includes/nav_*.html`,
+y las pruebas que fijaban los menús, el modelo de la agenda y la contraseña aleatoria (`actividades/tests/test_navegacion.py`, `agenda/tests.py`,
+`agenda/test_complementos.py`, `organizacion/test_navegacion.py`). Todo lo demás es archivo nuevo.

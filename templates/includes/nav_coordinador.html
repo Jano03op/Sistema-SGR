@@ -1,7 +1,9 @@
-{# Cargo: Coordinador. Supervisa todas las delegaciones; define metas. #}
+{# Cargo: Coordinador. Supervisa todas las delegaciones, administra usuarios y delegaciones; define metas. #}
 <nav class="nav">
   <a class="brand" href="{% url 'agenda:pantallas:inicio' %}">SGR <small>Municipalidad de La Serena</small></a>
   <a class="l" href="{% url 'agenda:pantallas:delegaciones' %}">Tablero</a>
+  <a class="l" href="{% url 'cuentas:gestion_usuarios_list' %}">Usuarios</a>
+  <a class="l" href="{% url 'organizacion:delegacion_list' %}">Delegaciones</a>
   <a class="l" href="#">Cargos y metas</a>
   <a class="l" href="#">Informes</a>
   <a class="l" href="#">Alertas</a>

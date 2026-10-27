@@ -67,7 +67,67 @@ def inicio(request):
     plantilla = plantillas.get(request.user.rol)
     if plantilla is None:
         return HttpResponseForbidden("La cuenta no tiene un rol válido.")
-    return render(request, plantilla)
+    resumenes = {Rol.ADMINISTRADOR: lambda u: resumen_administrador(),
+                 Rol.COORDINADOR: resumen_coordinador,
+                 Rol.DELEGADO: resumen_delegado,
+                 Rol.FUNCIONARIO: resumen_funcionario}
+    return render(request, plantilla, resumenes[request.user.rol](request.user))
+
+
+# Los resúmenes de cada inicio reutilizan los selectores de la agenda: así el inicio
+# muestra exactamente las mismas cifras que las pantallas de detalle.
+# Las importaciones van dentro de cada función para no crear ciclos entre aplicaciones.
+
+def resumen_funcionario(usuario):
+    from agenda import selectores
+    periodo = selectores.periodo_consulta({})
+    datos = selectores.perfil(usuario, periodo)
+    return {"periodo": periodo, "total": datos["total"], "filas": datos["filas"],
+            "conteos": datos["conteos"]}
+
+
+def resumen_delegado(usuario):
+    from agenda import selectores
+    periodo = selectores.periodo_consulta({})
+    datos = selectores.equipo_delegacion(usuario.delegacion_id, periodo)
+    conteos = selectores.conteos(selectores.en_periodo(selectores.actividades_visibles(usuario), periodo))
+    atrasados = sum(1 for e in datos["equipo"] if selectores.nivel(e["total"]) == "rojo")
+    return {"periodo": periodo, "total": datos["total"], "equipo": datos["equipo"],
+            "atrasados": atrasados, "conteos": conteos}
+
+
+def resumen_coordinador(usuario):
+    from actividades.models import Actividad
+    from agenda import selectores
+    periodo = selectores.periodo_consulta({})
+    delegaciones = selectores.resumen_global(periodo)
+    personas = sum(d["numero"] for d in delegaciones)
+    atrasados = sum(c["numero"] for d in delegaciones for c in d["cargos"] if selectores.nivel(c["total"]) == "rojo")
+    total = (sum(d["total"] * d["numero"] for d in delegaciones) / personas) if personas else 0
+    conteos = selectores.conteos(selectores.en_periodo(Actividad.objects.all(), periodo))
+    return {"periodo": periodo, "delegaciones": delegaciones, "total": total,
+            "atrasados": atrasados, "conteos": conteos}
+
+
+def resumen_administrador():
+    """Cifras del panel del Administrador y los últimos cambios registrados.
+
+    Las importaciones van aquí adentro para no crear ciclos entre las aplicaciones.
+    """
+    from actividades.historial import CambioActividad
+    from indicadores.models import Periodo
+    from organizacion.models import Cargo, Delegacion
+
+    return {
+        "delegaciones_activas": Delegacion.objects.filter(activa=True).count(),
+        "delegaciones_total": Delegacion.objects.count(),
+        "usuarios_activos": Usuario.objects.filter(is_active=True).count(),
+        "usuarios_total": Usuario.objects.count(),
+        "cargos_activos": Cargo.objects.filter(activo=True).count(),
+        "cargos_total": Cargo.objects.count(),
+        "periodo_abierto": Periodo.objects.filter(abierto=True).first(),
+        "cambios": CambioActividad.objects.select_related("actividad", "usuario")[:10],
+    }
 
 
 def solo_administrador(vista):

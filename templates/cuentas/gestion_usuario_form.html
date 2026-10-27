@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}{{ titulo }} · SGR{% endblock %}
+{% block content %}
+<div class="hero">
+  <div>
+    <span class="tag">{% if es_delegado %}Delegado{% else %}Coordinador{% endif %}</span>
+    <h2>{{ titulo }}</h2>
+    <p>{% if es_delegado %}Rol Funcionario y su delegación quedan fijos. Para desactivar o reactivar, use los botones de la lista.{% else %}El rol determina la autoridad del producto. El cargo no concede permisos.{% endif %}</p>
+  </div>
+</div>
+{% with advertencias=form.advertencias_catalogos %}
+{% if advertencias %}
+<div class="banner" role="status"><ul>{% for advertencia in advertencias %}<li>{{ advertencia }}</li>{% endfor %}</ul></div>
+{% endif %}
+{% endwith %}
+<form method="post" class="card" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="banner bad" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+  <div class="form">
+    {% for campo in form %}
+    <div>
+      {{ campo.label_tag }}
+      {{ campo }}
+      {% if campo.help_text %}<p class="note" id="{{ campo.auto_id }}_helptext">{{ campo.help_text }}</p>{% endif %}
+      {% if campo.errors %}<div class="emsg" role="alert">{{ campo.errors }}</div>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  <div class="acts" style="margin-top:16px">
+    <button class="btn" type="submit">Guardar usuario</button>
+    <a class="btn sec" href="{% url 'cuentas:gestion_usuarios_list' %}">Cancelar</a>
+  </div>
+</form>
+{% endblock %}

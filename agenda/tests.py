@@ -202,7 +202,7 @@ class PortalTests(BaseActividades):
         self.assertContains(respuesta, 'ColegaCentinela')
         self.assertContains(respuesta, reverse('actividades:cola_validacion'))
         self.assertContains(respuesta, reverse('actividades:historial_validaciones'))
-        self.assertContains(respuesta, reverse('indicadores:pautas'))
+        self.assertContains(respuesta, reverse('indicadores:metas'))
         self.assertContains(respuesta, reverse('actividades:asignar'))
         self.sin_ajenos(respuesta)
         for pk in [self.ajeno.pk, self.delegado.pk, self.coordinador.pk, 999999]:
@@ -280,7 +280,8 @@ class PortalTests(BaseActividades):
         for usuario, ruta in [(self.funcionario, 'agenda:pantallas:perfil'), (self.delegado, 'agenda:pantallas:dashboard'),
                               (self.coordinador, 'agenda:pantallas:delegaciones'),
                               (self.administrador, 'agenda:pantallas:panel_admin')]:
-            respuesta = self.abrir(usuario, reverse('cuentas:inicio'))
+            self.client.force_login(usuario)
+            respuesta = self.client.get(reverse('cuentas:inicio'), follow=True)
             self.assertContains(respuesta, reverse(ruta))
             self.assertContains(respuesta, reverse('agenda:pantallas:tubo'))
             self.assertContains(respuesta, reverse('cuentas:mi_cuenta'))

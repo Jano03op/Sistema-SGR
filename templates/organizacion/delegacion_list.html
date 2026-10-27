@@ -16,7 +16,18 @@
           <td>{{delegacion.nombre}}</td>
           <td>{% if delegacion.activa %}	<span class="st ok">Activa</span>{% else %}<span class="st no">Inactiva</span>{% endif %}</td>
           <td>{{delegacion.funcionarios.count}}</td>
-          <td><a class="btn sm" href="{% url 'organizacion:delegacion_update' pk=delegacion.pk %}">Editar</a></td>
+          <td class="acts">
+            <a class="btn sm" href="{% url 'organizacion:delegacion_update' pk=delegacion.pk %}">Editar</a>
+            {% if delegacion.activa %}
+              <button type="button" class="btn sm bad" popovertarget="conf-{{ delegacion.pk }}">Desactivar</button>
+              {% url 'organizacion:delegacion_delete' pk=delegacion.pk as url_estado %}
+              {% include "includes/_confirmar_desactivar.html" with id=delegacion.pk nombre=delegacion.nombre url=url_estado accion="desactivar" clase="bad" %}
+            {% else %}
+              <button type="button" class="btn sm ok" popovertarget="conf-{{ delegacion.pk }}">Activar</button>
+              {% url 'organizacion:delegacion_activar' pk=delegacion.pk as url_estado %}
+              {% include "includes/_confirmar_desactivar.html" with id=delegacion.pk nombre=delegacion.nombre url=url_estado accion="activar" clase="ok" %}
+            {% endif %}
+          </td>
         </tr>
         {% empty %}
         <tr><td colspan="4" class="vacio">Sin registros todavía.</td></tr>

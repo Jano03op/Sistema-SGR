@@ -21,7 +21,7 @@ from cuentas.validadores import Rol
 from indicadores.models import Item, Periodo
 from organizacion.models import Cargo, Delegacion
 from .. import selectores
-from ..cumplimiento import CERO, ponderado_item, porcentaje_item, promedio, redondear
+from ..cumplimiento import CERO, cumplimiento_item, promedio, redondear
 
 from . import servicios
 from .avisos import marcar_leido
@@ -406,16 +406,17 @@ def _filas_borrador(post):
 
 
 def _filas_del_cargo(delegacion_id, cargo, periodo):
-    """Pauta vigente del cargo con el avance del cargo completo (suma de sus funcionarios activos)."""
+    """Pauta vigente del cargo con el avance del cargo completo (todas las aprobadas de sus funcionarios) contra la
+    meta del cargo: es la vista para editar la pauta. El cumplimiento de cada persona sale de `agenda.selectores`."""
     metas = [m for m in selectores.pautas(periodo, delegacion_id).get((delegacion_id, cargo.pk), []) if m.item.activo]
     personal = list(selectores.personal_activo(delegacion_id).filter(cargo_id=cargo.pk))
-    avances = selectores.avances_aprobados(Actividad.objects.filter(funcionario__delegacion_id=delegacion_id), periodo)
+    avances = selectores.avances_cargo(delegacion_id, periodo).get((delegacion_id, cargo.pk), {})
     filas = []
     for meta in metas:
-        avance = sum(avances.get(u.pk, {}).get(meta.item_id, 0) for u in personal)
-        pct = porcentaje_item(avance, meta.objetivo)
+        avance = avances.get(meta.item_id, 0)
+        pct, aporte = cumplimiento_item(meta.peso, meta.objetivo, avance)
         filas.append({"nombre": meta.item.nombre, "peso": meta.peso, "meta": meta.objetivo, "avance": avance,
-                      "cum": redondear(pct), "pond": ponderado_item(meta.peso, pct)})
+                      "cum": redondear(pct), "pond": aporte})
     return filas, len(personal)
 
 

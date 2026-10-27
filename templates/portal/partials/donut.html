@@ -1,8 +1,0 @@
-{% load portal_extras %}
-<div class="donut" style="width:{{ tam }}px;height:{{ tam }}px" title="Cumplimiento {{ pct }}%">
-  <svg viewBox="0 0 100 100">
-    <circle cx="50" cy="50" r="40" fill="none" stroke="var(--line)" stroke-width="14"/>
-    <circle cx="50" cy="50" r="40" fill="none" stroke-width="14" stroke-linecap="round" style="stroke: var(--{% if pct|sem == 'v' %}ok{% elif pct|sem == 'a' %}warn{% else %}bad{% endif %})" stroke-dasharray="{{ pct|trazo:'251.33' }} 251.33"/>
-  </svg>
-  {% if etiqueta %}<span class="t" style="font-size:{{ fuente }}px;color:var(--{% if pct|sem == 'v' %}ok{% elif pct|sem == 'a' %}warn{% else %}bad{% endif %})">{{ pct }}%</span>{% endif %}
-</div>

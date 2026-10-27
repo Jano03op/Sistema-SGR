@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Eliminar usuario · SGR{% endblock %}
+{% block content %}
+<div class="hero"><div><span class="tag">Coordinador</span><h2>Eliminar usuario</h2></div></div>
+<div class="card">
+  <p>¿Desea eliminar de forma permanente la cuenta {{ objetivo.email }}?</p>
+  <p class="note">Si tiene referencias históricas o protegidas, debe desactivarla. No puede eliminar su propia cuenta.</p>
+  {% if error %}<div class="banner bad" role="alert">{{ error }}</div>{% endif %}
+  <form method="post" class="acts" style="margin-top:16px">
+    {% csrf_token %}
+    <button type="submit" class="btn bad">Confirmar eliminación</button>
+    <a class="btn sec" href="{% url 'cuentas:gestion_usuarios_list' %}">Cancelar</a>
+  </form>
+</div>
+{% endblock %}

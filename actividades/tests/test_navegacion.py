@@ -38,7 +38,7 @@ class Menu(HTMLParser):
 class NavegacionActividadesTests(BaseActividades):
     def abrir_inicio(self, usuario):
         self.client.force_login(usuario)
-        respuesta = self.client.get("/cuentas/inicio/")
+        respuesta = self.client.get("/cuentas/inicio/", follow=True)
         self.assertEqual(respuesta.status_code, 200)
         return Menu(respuesta.content.decode())
 
@@ -67,6 +67,7 @@ class NavegacionActividadesTests(BaseActividades):
         self.comprobar_destinos(self.delegado, {
             "Tablero": "agenda:pantallas:dashboard",
             "Ponderaciones": "agenda:pantallas:ponderaciones",
+            "Funcionarios": "cuentas:gestion_usuarios_list",
             "Asignar actividad": "agenda:pantallas:actividad_nueva",
             "Mis actividades": "agenda:pantallas:actividades",
             "Validación": "agenda:pantallas:validacion",
@@ -89,7 +90,7 @@ class NavegacionActividadesTests(BaseActividades):
         self.assertTrue(menu.campos["csrfmiddlewaretoken"])
         self.assertEqual(self.client.get(formulario["action"]).status_code, 405)
         self.assertEqual(self.client.post(formulario["action"]).status_code, 403)
-        self.assertEqual(self.client.get("/cuentas/inicio/").status_code, 200)
+        self.assertEqual(self.client.get("/cuentas/inicio/", follow=True).status_code, 200)
         respuesta = self.client.post(formulario["action"], {
             "csrfmiddlewaretoken": menu.campos["csrfmiddlewaretoken"],
         })
