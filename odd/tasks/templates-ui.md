@@ -9,13 +9,16 @@ Delivery: auto-chain / feature-branch-chain, local work-unit commits only. Forec
 - S3: "tambien agrega los mensajes, modales y alertas". Check semantic colors, accessible persistent messages and confirmation behavior.
 - S4: "bien apruebo el diseño" and "Carbón cálido y granate (recomendado)". Define warm dark tokens, preserve contrast and implement the approved design.
 - S5: "Cadena sobre fix/templates (recomendado)". Keep reviewable local work units on the integrator; publishing requires a separate decision.
+- S6: "para el boton de claro y oscuro puedes usar un icono mejor"; "cambia el selector por un boton que cambie el icono activo". Check one accessible toggle, current-theme icon and persisted preference.
+- S7: "ya valide visualmente esta correcto". Record human visual approval without claiming an automated accessibility audit.
 
 ## Tasks
 
 - T1 | S1,S2,S4 | delegated (context backstop) | done | Exact palettes and board defined; contrast checks pass; commit 979ca221fb8818cf2c1b2a9f4a12c744bac59db9.
 - T2 | S1,S2,S4,S5 | delegated (context backstop) | done | Shared CSS extracted and themes unified; RED then GREEN: 9 focused tests and Django check pass; commit 66240712296550d06c913d47b9f4b9ffa414f6b2.
 - T3 | S3,S5 | delegated (context backstop) | done | Persistent semantic messages and native confirmations; RED then GREEN: 13 focused tests and Django check pass; commit 66240712296550d06c913d47b9f4b9ffa414f6b2.
-- T4 | S1-S5 | inline + independent verification (Risk item 3: shared UI affects other modules) | blocked | 519 tests pass and independent blocker closed; waiting for human decision on unavailable browser proof after timeout. No automatic retry.
+- T4 | S1-S5,S7 | inline + independent verification (Risk item 3: shared UI affects other modules) | done | Independent blocker closed, 522 full-suite tests pass, human visual approval recorded. Evidence includes commit 2f28ec6dd7ed97cd45e4933c11ad1ed2353d8c91; no automatic browser retry.
+- T5 | S6,S7 | inline (small follow-up) | done | Single theme toggle and active icon; RED then GREEN: 14 focused tests and 522 full-suite tests pass; commit 2f28ec6dd7ed97cd45e4933c11ad1ed2353d8c91.
 
 ## Log
 
@@ -33,3 +36,7 @@ L11: Disposable preview uses in-memory SQLite and rendered public/admin pages, s
 L12: Final full suite job-2 exited0:519 tests in184.393s, OK, no system-check issues. Disposable test database destroyed. B1 independent recheck passed. Browser proof remains unavailable, not a pass.
 L13: Implementation commit66240712296550d06c913d47b9f4b9ffa414f6b2 holds T2-T3 and regression fixes (1005 authored diff lines; much is CSS moved out of templates). Kept this shared cascade/load-order/feedback unit together instead of artificial file-type splits. Local chain boundaries: main → fix/templates-design at979ca221fb8818cf2c1b2a9f4a12c744bac59db9 → fix/templates-ui at66240712296550d06c913d47b9f4b9ffa414f6b2; integrator fix/templates. No push or PR. ASSESS for implementation range: nativeRisk medium, reviewDue false / under_budget, independent verifier required by explicit item3 and already completed; no native lineage started.
 L14: T4 blocked pending human disposition of missing visual/native-interaction proof. Offer manual review of isolated preview or keep the branch pending until browser is available; do not repeat timed-out automation automatically. Required remaining proof: both themes at320/390/768/1280, zoom200%, keyboard focus/Escape/return and dialog fallback. Guide records functional proof separately from visual proof.
+L15: Follow-up user requests, verbatim: "para el boton de claro y oscuro puedes usar un icono mejor"; "cambia el selector por un boton que cambie el icono activo". Implemented one button with active-theme sun/moon SVG, stable accessible name, pressed state and action tooltip. Preserved claro/oscuro and sgr-tema. Tests cover both initial themes, both directions, nested SVG clicks, unrelated clicks and blocked storage. Earlier icon-only suite passed520 tests before the single-toggle follow-up.
+L16: User validation, verbatim: "ya valide visualmente esta correcto". T4 unblocked by human visual approval. This does not assert automated screen-reader, native-focus, zoom or viewport-matrix evidence. No automatic browser retry.
+L17: Toggle RED: public markup, active-icon rules and DOM event contract failed before implementation. First combined runner job-7 failed on nonexistent test class SelectorTemaTests (invocation error only), corrected to TemaTests. Final job-8 exited0:14 focused tests in0.482s and522 full-suite tests in203.799s; test DB destroyed, system check clean. No failed checks remain; automated browser matrix remains unavailable and is not represented as passed.
+L18: Commit2f28ec6dd7ed97cd45e4933c11ad1ed2353d8c91 holds T5 with tests and updated guide (223 authored lines). This is the next local slice after fix/templates-ui; only fix/templates advances. No push, PR, merge or changes to outer working tree. Feature implementation and accepted verification are complete; optional deeper accessibility audit is not a completed check.
