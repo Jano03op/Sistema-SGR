@@ -33,7 +33,7 @@ class TemaCssTests(SimpleTestCase):
                     self.assertIn(f'{variable}:', bloque)
 
     def test_preferencia_del_sistema_solo_aplica_sin_tema_elegido(self):
-        base = (Path(settings.BASE_DIR) / 'templates' / 'base.html').read_text(encoding='utf-8')
+        base = CSS.read_text(encoding='utf-8')
         self.assertIn(':root:not([data-theme]){', base)
         self.assertNotIn('data-theme="light"', base)
 

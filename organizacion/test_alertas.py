@@ -71,8 +71,21 @@ class AlertasTests(TestCase):
         self.assertContains(primera, 'class="swal swal-success"')
         self.assertNotContains(segunda, 'class="swal ')
 
-    def test_la_alerta_tiene_boton_ok_y_no_requiere_javascript(self):
+    def test_el_aviso_es_persistente_no_modal_y_visible_sin_javascript(self):
         self.client.post(reverse('organizacion:cargo_delete', args=[self.cargo.pk]))
-        html = self.client.get(reverse('organizacion:cargo_list')).content.decode()
-        self.assertIn('<dialog open class="swal swal-success" role="alert">', html)
-        self.assertIn('<form method="dialog"><button class="swal-ok" type="submit">OK</button></form>', html)
+        response = self.client.get(reverse('organizacion:cargo_list'))
+        self.alerta(response, 'Cargo «Gestor» desactivado.')
+        html = response.content.decode()
+        self.assertIn('<div class="swal swal-success">', html)
+        self.assertEqual(html.count('role="status"'), 1)
+        self.assertNotIn('role="alert"', html)
+        self.assertNotIn('<dialog open', html)
+        self.assertNotIn('<form method="dialog">', html)
+        # Only the enhancement's close control is hidden; the notice is server-rendered.
+        self.assertIn('type="button" data-feedback-close aria-label="Cerrar aviso" hidden', html)
+        self.assertNotIn('class="swal swal-success" hidden', html)
+        self.assertNotIn('class="swal swal-success" style=', html)
+        # The action still transitions to inactive and exposes the original POST reversal.
+        self.assertContains(response, 'Inactivo')
+        self.assertIn(f'method="post" action="{reverse("organizacion:cargo_activar", args=[self.cargo.pk])}"', html)
+        self.assertIn('name="csrfmiddlewaretoken"', html)

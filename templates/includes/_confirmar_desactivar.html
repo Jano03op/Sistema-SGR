@@ -1,43 +1,19 @@
 {% comment %}
-  Aviso de confirmación (activar o desactivar): solo HTML (atributo popover), sin JavaScript.
-  Parámetros:
-    id      número del objeto
-    nombre  texto a mostrar
-    url     dirección del POST
-    accion  "desactivar" o "activar"
-    clase   color del botón de confirmar: "bad" (desactivar) u "ok" (activar)
-    campo1, valor1, campo2, valor2   (opcionales) campos ocultos que el POST necesita, p. ej. accion y periodo
-  Se abre con un botón:  <button type="button" popovertarget="conf-{{ id }}">...</button>
-  Ponerlo FUERA de cualquier <form> (no se pueden anidar formularios).
-  La ruta debe aceptar solo POST.
+  Mantiene popovertarget y POST para todos los consumidores. Sin JS usa popover
+  manual; feedback.js lo convierte en modal nativo al abrir. Incluir fuera de forms.
 {% endcomment %}
-<div id="conf-{{ id }}" popover class="dlg">
+<dialog id="conf-{{ id }}" popover="manual" class="dlg" aria-labelledby="conf-{{ id }}-title" aria-describedby="conf-{{ id }}-description">
   <form method="post" action="{{ url }}">
     {% csrf_token %}
     {% if campo1 %}<input type="hidden" name="{{ campo1 }}" value="{{ valor1 }}">{% endif %}
     {% if campo2 %}<input type="hidden" name="{{ campo2 }}" value="{{ valor2 }}">{% endif %}
-    <h3>¿Estás seguro?</h3>
-    <p class="muted" style="margin-top:8px">
+    <h3 id="conf-{{ id }}-title">¿Estás seguro?</h3>
+    <p class="muted dlg-description" id="conf-{{ id }}-description">
       Vas a {{ accion }} <strong>{{ nombre }}</strong>.
     </p>
-    <div class="acts" style="margin-top:16px;justify-content:flex-end">
-      <button type="button" class="btn sec" popovertarget="conf-{{ id }}" popovertargetaction="hide">Cancelar</button>
-      <button type="submit" class="btn {{ clase }}">Sí, {{ accion }}</button>
+    <div class="acts dlg-actions">
+      <button type="button" class="btn sec" autofocus popovertarget="conf-{{ id }}" popovertargetaction="hide">Cancelar</button>
+      <button type="submit" class="btn {{ clase }}">{{ accion|capfirst }} {{ nombre }}</button>
     </div>
   </form>
-</div>
-
-<style>
-  .dlg {
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    background: var(--surface);
-    color: var(--ink);
-    padding: 20px 24px;
-    max-width: 420px;
-    width: 90%;
-    margin: 40px auto auto;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, .35);
-  }
-  .dlg::backdrop { background: rgba(0, 0, 0, .5); }
-</style>
+</dialog>

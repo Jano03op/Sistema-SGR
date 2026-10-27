@@ -15,6 +15,9 @@ class AlertasDelProyectoTests(BaseActividades):
     def alerta(self, respuesta, texto):
         self.assertContains(respuesta, 'class="swal swal-success"')
         self.assertContains(respuesta, texto)
+        self.assertNotContains(respuesta, '<dialog open')
+        self.assertContains(respuesta, 'role="status"')
+        self.assertContains(respuesta, 'aria-label="Cerrar aviso"')
 
     def test_usuarios_crear_y_editar(self):
         self.client.force_login(self.administrador)
@@ -62,7 +65,7 @@ class AlertasDelProyectoTests(BaseActividades):
         self.alerta(r, 'registrada.')
 
     def test_toda_baja_pide_confirmacion(self):
-        """Cada botón que desactiva, cierra o elimina abre el aviso «¿Estás seguro?» (sin JavaScript)."""
+        """Cada consumidor conserva el disparador y la confirmación con fallback sin JS."""
         self.client.force_login(self.administrador)
         for nombre in ('cuentas:usuarios_list', 'organizacion:delegacion_list', 'organizacion:cargo_list',
                        'indicadores:items', 'indicadores:periodos'):
@@ -70,3 +73,7 @@ class AlertasDelProyectoTests(BaseActividades):
                 html = self.client.get(reverse(nombre)).content.decode()
                 self.assertIn('popovertarget="conf-', html)
                 self.assertIn('¿Estás seguro?', html)
+                self.assertIn('<dialog id="conf-', html)
+                self.assertIn('popover="manual" class="dlg" aria-labelledby=', html)
+                self.assertIn('autofocus popovertarget=', html)
+                self.assertIn('name="csrfmiddlewaretoken"', html)
