@@ -4,7 +4,7 @@
 
 El modo **claro** usa **crema, marfil y granate**; el modo **oscuro** aprobado usa **carbón cálido y granate**. No hay una variante azul y blanca para agenda. Las dos paletas se implementan con tokens explícitos, no mediante inversión automática.
 
-Este documento define el sistema implementado en los estilos compartidos. T3 implementa mensajes persistentes en el flujo y confirmaciones con mejora progresiva a diálogo modal nativo; el comportamiento de foco requiere todavía comprobación en navegador. No se cambian rutas, permisos ni lógica de negocio. La guía local anterior se tomó como referencia, conservando sus convenciones útiles y eliminando la excepción de identidad azul.
+Este documento define el sistema implementado en los estilos compartidos. T3 implementa mensajes persistentes en el flujo y confirmaciones con mejora progresiva a diálogo modal nativo. El usuario validó visualmente el resultado; esta aprobación manual no equivale a una auditoría automatizada de accesibilidad. No se cambian rutas, permisos ni lógica de negocio. La guía local anterior se tomó como referencia, conservando sus convenciones útiles y eliminando la excepción de identidad azul.
 
 ### Cómo usar esta guía
 
@@ -145,7 +145,7 @@ No exigir un banner granate grande en cada pantalla. Usarlo cuando aporte contex
 | Avatar / persona | Iniciales legibles, nombre y rol visibles; no incluir datos privados innecesarios. |
 | Archivos / evidencia | Tipos y límites visibles, estado seleccionado, errores y acción de quitar; carga usable sin arrastrar. |
 | Árbol de delegación | Nombres y cargos legibles, zoom y navegación accesibles; no dejar información disponible solo mediante arrastre. |
-| Selector de tema | Etiquetas Claro / Oscuro, estado seleccionado accesible; recordar preferencia y evitar destellos. Ambas paletas definidas; conservar `claro` / `oscuro` y `sgr-tema`. |
+| Selector de tema | Un único botón alterna entre claro y oscuro. Muestra solo el icono del tema activo: sol en claro, luna en oscuro; SVG locales de 20 px en un área mínima de 44 × 44 px. Nombre accesible estable “Modo oscuro”, `aria-pressed` verdadero solo en oscuro y `title` actualizado con el tema actual y la acción siguiente. SVG decorativos con `aria-hidden="true"` y `focusable="false"`; CSS sincroniza el icono con `data-theme` sin destellos. Un include para portada y navegación; conservar `claro` / `oscuro` y `sgr-tema`, y el cambio local aunque se bloquee el almacenamiento. |
 
 ## Mensajes, alertas y modales
 
@@ -262,7 +262,7 @@ T2 extrae estructura y componentes a `base.css`; `tema.css` conserva solo tokens
 - [x] Claro definido como crema, marfil y granate, sin identidad azul alternativa.
 - [x] Tipografía, geometría, componentes y reglas UX documentados.
 - [x] Paleta y estados del nuevo oscuro definidos con comprobación automática de contraste.
-- [ ] Validación visual del oscuro implementado en navegador.
+- [x] Validación visual manual del resultado: el usuario confirmó “ya valide visualmente esta correcto”.
 - [x] Dirección visual aprobada: crema/granate y carbón cálido/granate.
 - [ ] Comparación en navegador con el tablero actualizado.
 
@@ -272,12 +272,13 @@ T2 extrae estructura y componentes a `base.css`; `tema.css` conserva solo tokens
 - [ ] Aprobar y eliminar conservan su semántica visual.
 - [ ] Formularios, navegación, filtros y acciones siguen funcionando por rol.
 - [ ] Teclado, contraste, zoom y responsive comprobados.
-- [x] Suite Django: 519 pruebas aprobadas con base efímera, sin modificar la base compartida.
+- [x] Suite Django final: 522 pruebas aprobadas con base efímera, sin modificar la base compartida; 14 pruebas focalizadas del tema también aprobadas.
 - [x] Revisión independiente de navegación por rol, payloads POST y contratos de estilos; regresión de foco de portada corregida y revalidada.
-- [ ] Comprobaciones visuales y de interacción en navegador: bloqueadas por timeout de la herramienta, sin reintento automático.
+- [x] Aprobación visual manual del usuario tras el cambio a botón único con icono activo.
+- [ ] Auditoría automática completa de interacción nativa y accesibilidad: no realizada; no se presenta como cubierta por la aprobación visual.
 
-La suite inicial falló por una expectativa obsoleta de alerta modal y porque faltaba la carpeta temporal `.venv` del worktree. Ambas causas fueron corregidas antes del resultado de 519 pruebas aprobadas. La prueba visual no se considera pasada: el navegador expiró al enviar un clic, antes de completar la matriz de temas y tamaños.
+La suite inicial falló por una expectativa obsoleta de alerta modal y porque faltaba la carpeta temporal `.venv` del worktree. Ambas causas fueron corregidas antes del resultado de 519 pruebas aprobadas. La matriz automática de temas y tamaños no se considera pasada: el navegador expiró al enviar un clic. Después, el usuario validó visualmente el resultado de forma manual, sin reintento de la herramienta.
 
 ## Siguiente paso
 
-T3 implementado sin cambios de permisos o negocio: una región status para avisos ordinarios y alertas de error separadas, sin foco automático. Cancelar recibe foco inicial en la confirmación; Escape usa cancelación nativa y el cierre devuelve el foco. Sin JavaScript se conserva popover manual (no modal); no hay cierre por fondo. T4: comprobar estos comportamientos nativos, lector de pantalla, revisión por rol, teclado, zoom 200% y anchos 320/390/768/1280 px. La extracción compartida requiere comprobar otros módulos (riesgo 3).
+Implementación funcional y validación visual manual completadas. El botón único conserva el tema en el navegador y actualiza el icono activo; sus pruebas cubren ambas direcciones, clics desde el SVG y almacenamiento bloqueado. Mensajes y confirmaciones conservan POST y CSRF. La revisión independiente de la base compartida y las 522 pruebas Django pasaron. No se publicaron cambios. Una auditoría adicional de lector de pantalla, zoom y matriz completa de tamaños sigue fuera de la evidencia obtenida; no se afirma que esas comprobaciones automáticas hayan pasado.

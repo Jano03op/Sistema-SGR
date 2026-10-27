@@ -39,8 +39,8 @@ class TemaTests(TestCase):
     def test_landing_y_login_ofrecen_el_selector(self):
         for ruta in ("/", reverse("cuentas:login")):
             respuesta = self.client.get(ruta)
-            self.assertContains(respuesta, 'data-tema="claro"')
-            self.assertContains(respuesta, 'data-tema="oscuro"')
+            self.assertContains(respuesta, 'data-tema-toggle', count=1)
+            self.assertContains(respuesta, 'data-tema-icon="oscuro"')
             self.assertContains(respuesta, "agenda/tema.css")
 
 

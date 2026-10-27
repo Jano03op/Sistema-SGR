@@ -97,5 +97,5 @@ class VisualSystemTests(SimpleTestCase):
         response = self.client.get(reverse('cuentas:login'))
         self.assertContains(response, 'agenda/tema.css')
         self.assertContains(response, 'agenda/base.css')
-        self.assertContains(response, 'data-tema="claro"')
-        self.assertContains(response, 'data-tema="oscuro"')
+        self.assertContains(response, 'data-tema-toggle', count=1)
+        self.assertContains(response, 'data-tema-icon="oscuro"')

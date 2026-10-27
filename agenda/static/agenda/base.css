@@ -24,7 +24,16 @@
 @media(max-width:480px){.dlg{padding:16px}.dlg-actions .btn{flex:1}}
 
 .tema-sw{display:inline-flex;border:1px solid rgba(255,255,255,.4);border-radius:6px;overflow:hidden;margin-right:6px}
-.tema-sw button{background:transparent;border:0;color:#fff;font-size:12px;padding:3px 10px;opacity:.75}.tema-sw button:hover{opacity:1}.tema-sw button[aria-pressed="true"]{background:rgba(255,255,255,.24);opacity:1;font-weight:600}
+.tema-sw button{display:inline-flex;align-items:center;justify-content:center;background:transparent;border:0;color:#fff;font-size:12px;padding:8px;opacity:.75}
+.tema-sw svg{display:block;width:20px;height:20px;pointer-events:none}
+.tema-sw [data-tema-icon="oscuro"]{display:none}
+:root[data-theme="oscuro"] [data-tema-icon="claro"]{display:none}
+:root[data-theme="oscuro"] [data-tema-icon="oscuro"]{display:block}
+.tema-sw button:hover{opacity:1}
+.tema-sw button[aria-pressed="true"]{background:rgba(255,255,255,.24);opacity:1}
+.landing-actions .tema-sw{border-color:var(--control-border)}
+.landing-actions .tema-sw button{color:var(--tinta)}
+.landing-actions .tema-sw button[aria-pressed="true"]{background:var(--soft);color:var(--accent)}
 .franja-superior .tema-sw{margin-left:12px}.nav .me a:not(.out){color:#fff;opacity:.9}.nav .me a:not(.out):hover{opacity:1}
 .nav .me a.perfil{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.55);border-radius:4px;padding:3px 12px;font-size:12px;font-weight:600;text-decoration:none;opacity:1;display:inline-flex;align-items:center}.nav .me a.perfil:hover{background:#fff;color:var(--nav);border-color:#fff}
 .persona .id .avatar{color:var(--accent-fg)}

@@ -26,7 +26,7 @@
     <div class="container flex-entre">
         <div class="marca">Sistema<span>MUN</span></div>
         <div class="landing-actions">
-            <span class="tema-sw" style="border-color:var(--linea)" role="group" aria-label="Tema de la aplicación"><button type="button" data-tema="claro" aria-pressed="false" style="color:var(--tinta)">Claro</button><button type="button" data-tema="oscuro" aria-pressed="false" style="color:var(--tinta)">Oscuro</button></span>
+            {% include "includes/_tema.html" %}
             <a href="{% url 'cuentas:login' %}" class="btn-ingresar">Ingresar</a>
         </div>
     </div>
