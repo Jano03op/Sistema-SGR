@@ -21,15 +21,6 @@
           {% endif %}
           <td>
             <a class="btn sm" href="{% url 'organizacion:cargo_update' cargo.pk %}">Editar</a>
-            {% if cargo.activo %}
-              <button type="button" class="btn sm" popovertarget="conf-{{ cargo.pk }}">Desactivar</button>
-              {% url 'organizacion:cargo_delete' cargo.pk as url_estado %}
-              {% include "includes/_confirmar_desactivar.html" with id=cargo.pk nombre=cargo.nombre url=url_estado accion="desactivar" clase="bad" %}
-            {% else %}
-              <button type="button" class="btn sm ok" popovertarget="conf-{{ cargo.pk }}">Activar</button>
-              {% url 'organizacion:cargo_activar' cargo.pk as url_estado %}
-              {% include "includes/_confirmar_desactivar.html" with id=cargo.pk nombre=cargo.nombre url=url_estado accion="activar" clase="ok" %}
-            {% endif %}
           </td>
         </tr>
       {% empty %}

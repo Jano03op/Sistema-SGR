@@ -7,7 +7,7 @@
 {% for zona in resumen %}<a class="card zona{% if not zona.delegacion.activa %} off{% endif %}" href="{% url 'agenda:delegacion_detalle' zona.delegacion.pk %}{% if periodo %}?periodo={{ periodo.pk }}{% endif %}">
   <h2>{{ zona.delegacion.nombre }}{% if not zona.delegacion.activa %} · inactiva{% endif %}</h2>
   {% include "agenda/partials/semaforo.html" with pct=zona.total %}
-  <p class="mini">{{ zona.numero }} funcionarios activos · promedio del equipo</p>
+  <p class="mini">{{ zona.numero }} funcionarios activos · promedio individual</p>
 </a>{% empty %}<p class="vacio">No hay delegaciones.</p>{% endfor %}
 </div>
 {% endblock %}

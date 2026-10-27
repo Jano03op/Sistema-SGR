@@ -1,0 +1,10 @@
+{# Variables: titulo, subtitulo, accion_url, accion_texto #}
+<div class="pg-head">
+  <div>
+    <h1>{{ titulo }}</h1>
+    {% if subtitulo %}<p class="pg-sub">{{ subtitulo }}</p>{% endif %}
+  </div>
+  <div class="pg-actions">
+    {% if accion_url %}<a class="btn" href="{{ accion_url }}">{{ accion_texto }}</a>{% endif %}
+  </div>
+</div>

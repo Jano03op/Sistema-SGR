@@ -1,0 +1,38 @@
+{% extends "agenda/pantallas/base_pantalla.html" %}
+{% load pantallas_extras %}
+{% block title %}{{ delegacion.nombre }} · SGR{% endblock %}
+
+{% block content %}
+<a class="volver" href="{% url 'agenda:pantallas:delegaciones' %}">← Delegaciones</a>
+{% include "agenda/pantallas/partials/cabecera.html" with titulo="Delegación "|add:delegacion.nombre subtitulo="Cargos, funcionarios y su cumplimiento" %}
+{% if not periodo %}<div class="banner">No hay un período abierto: los porcentajes aparecen en 0%.</div>{% endif %}
+
+<div class="card">
+  <div class="split" style="justify-content:flex-start;gap:28px">
+    {% include "agenda/pantallas/partials/donut.html" with pct=pct tam=120 etiqueta=1 fuente=18 %}
+    <div>
+      <p class="eyebrow">Delegado</p><h3>{{ delegado.get_full_name|default:"Sin delegado" }}</h3>
+      <p class="mini">{{ n_funcionarios }} funcionario{{ n_funcionarios|pluralize }} activo{{ n_funcionarios|pluralize }} · {{ grupos|length }} cargo{{ grupos|length|pluralize }}</p>
+    </div>
+  </div>
+</div>
+
+<div class="grid g3">
+  {% for g in grupos %}
+  <div class="card stack">
+    <div class="split">
+      <div><h3>{{ g.cargo.nombre }}</h3><p class="mini">{{ g.miembros|length }} funcionario{{ g.miembros|length|pluralize }}</p></div>
+      {% include "agenda/pantallas/partials/semaforo.html" with pct=g.pct %}
+    </div>
+    {% for m in g.miembros %}
+    <div class="split" style="border-top:1px solid var(--line);padding-top:8px">
+      <a href="{% url 'agenda:pantallas:funcionario_detalle' m.funcionario.pk %}" style="display:flex;align-items:center;gap:8px;text-decoration:none;color:inherit"><span class="avatar sm">{{ m.funcionario|iniciales }}</span><span style="font-size:14px">{{ m.funcionario.get_full_name }}</span></a>
+      {% include "agenda/pantallas/partials/semaforo.html" with pct=m.pct %}
+    </div>
+    {% endfor %}
+  </div>
+  {% empty %}
+  <div class="card vacio" style="grid-column:1/-1">Esta delegación aún no tiene funcionarios activos.</div>
+  {% endfor %}
+</div>
+{% endblock %}

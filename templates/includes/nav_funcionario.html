@@ -1,11 +1,10 @@
-{# Cargo: Funcionario. Registra actividades y evidencias. #}
+{# Cargo: Funcionario. Registra sus actividades, sube evidencias y ve El Tubo. #}
 <nav class="nav">
-  <a class="brand" href="{% url 'cuentas:inicio' %}">SGR <small>Mi ficha</small></a>
-  <a class="l" href="{% url 'agenda:perfil' %}">Mi cumplimiento</a>
-  <a class="l" href="{% url 'actividades:registrar' %}">Registrar actividad</a>
-  <a class="l" href="{% url 'actividades:mis_actividades' %}">Mis actividades</a>
-  <a class="l" href="{% url 'actividades:buscar_codigo' %}">Buscar por código</a>
+  <a class="brand" href="{% url 'agenda:pantallas:inicio' %}">SGR <small>Municipalidad de La Serena</small></a>
+  <a class="l" href="{% url 'agenda:pantallas:perfil' %}">Mi perfil</a>
+  <a class="l" href="{% url 'agenda:pantallas:actividad_nueva' %}">Registrar actividad</a>
+  <a class="l" href="{% url 'agenda:pantallas:actividades' %}">Mis actividades</a>
+  <a class="l" href="{% url 'agenda:pantallas:tubo' %}">El Tubo</a>
   <a class="l" href="{% url 'actividades:cambios' %}">Historial de cambios</a>
-  <a class="l" href="{% url 'agenda:tubo' %}">Agenda colectiva</a>
   {% include "includes/_usuario_nav.html" %}
 </nav>

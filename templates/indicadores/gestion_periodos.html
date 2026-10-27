@@ -10,12 +10,9 @@
 {% for periodo in periodos %}
 <section class="card"><h2>{{ periodo.nombre }}</h2>
 <p>{{ periodo.fecha_inicio }} — {{ periodo.fecha_fin }} · {{ periodo.abierto|yesno:'Abierto,Cerrado' }}</p>
-{% if periodo.abierto %}
-<button type="button" class="btn" popovertarget="conf-{{ periodo.pk }}">Cerrar período</button>
-{% include "includes/_confirmar_desactivar.html" with id=periodo.pk nombre=periodo.nombre url=request.path accion="cerrar" clase="bad" campo1="accion" valor1="cerrar" campo2="periodo" valor2=periodo.pk %}
-{% else %}
-<button type="button" class="btn" popovertarget="conf-{{ periodo.pk }}">Abrir período</button>
-{% include "includes/_confirmar_desactivar.html" with id=periodo.pk nombre=periodo.nombre url=request.path accion="abrir" clase="ok" campo1="accion" valor1="abrir" campo2="periodo" valor2=periodo.pk %}
-{% endif %}</section>
+<form method="post">{% csrf_token %}<input type="hidden" name="periodo" value="{{ periodo.pk }}">
+{% if periodo.abierto %}<button class="btn" name="accion" value="cerrar">Cerrar período</button>
+{% else %}<button class="btn" name="accion" value="abrir">Abrir período</button>{% endif %}
+</form></section>
 {% empty %}<p>No hay períodos.</p>{% endfor %}
 {% endblock %}

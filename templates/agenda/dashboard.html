@@ -3,10 +3,10 @@
 {% block title %}Tablero · SGR{% endblock %}
 {% block agenda_content %}
 {% include "agenda/partials/cabecera.html" with titulo=request.user.delegacion.nombre subtitulo="Delegado · cumplimiento del equipo activo" %}
-<div class="acts"><a class="btn" href="{% url 'actividades:asignar' %}">Asignar actividad</a><a class="btn sec" href="{% url 'actividades:cola_validacion' %}">Validación</a><a class="btn sec" href="{% url 'actividades:historial_validaciones' %}">Historial</a><a class="btn sec" href="{% url 'indicadores:metas' %}">Metas</a></div>
+<div class="acts"><a class="btn" href="{% url 'actividades:asignar' %}">Asignar actividad</a><a class="btn sec" href="{% url 'actividades:cola_validacion' %}">Validación</a><a class="btn sec" href="{% url 'actividades:historial_validaciones' %}">Historial</a><a class="btn sec" href="{% url 'indicadores:pautas' %}">Pautas y metas</a></div>
 {% include "agenda/partials/conteos.html" %}
 <div class="grid g-4-1">
-  <div class="card center">{% include "agenda/partials/medidor.html" with pct=total %}<div><p class="eyebrow">Delegación</p><h3>{{ request.user.delegacion.nombre }}</h3><p class="mini">{{ equipo|length }} funcionarios activos · promedio del equipo</p></div></div>
+  <div class="card center">{% include "agenda/partials/medidor.html" with pct=total %}<div><p class="eyebrow">Delegación</p><h3>{{ request.user.delegacion.nombre }}</h3><p class="mini">{{ equipo|length }} funcionarios activos · promedio individual</p></div></div>
   <div class="grid g3">
     {% for emp in equipo %}<div class="card persona">
       <div class="id"><span class="avatar sm">{{ emp.funcionario|iniciales }}</span><div><b>{{ emp.funcionario.get_full_name }}</b><span>{{ emp.funcionario.cargo.nombre }}</span></div></div>

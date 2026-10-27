@@ -19,9 +19,7 @@
         <td>{% if usuario.is_active %}Activa{% else %}Inactiva{% endif %}</td>
         <td class="acts">
           <a href="{% url 'cuentas:usuario_editar' usuario.pk %}" aria-label="Editar {{ usuario.email }}">Editar</a>
-          <button type="button" class="btn sm bad" popovertarget="conf-{{ usuario.pk }}" aria-label="Eliminar {{ usuario.email }}">Eliminar</button>
-          {% url 'cuentas:usuario_eliminar' usuario.pk as url_eliminar %}
-          {% include "includes/_confirmar_desactivar.html" with id=usuario.pk nombre=usuario.email url=url_eliminar accion="eliminar" clase="bad" %}
+          <a href="{% url 'cuentas:usuario_eliminar' usuario.pk %}" aria-label="Eliminar {{ usuario.email }}">Eliminar</a>
         </td>
       </tr>
     {% empty %}<tr><td colspan="5" class="vacio">No hay usuarios para esta búsqueda.</td></tr>{% endfor %}

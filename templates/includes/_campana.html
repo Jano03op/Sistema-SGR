@@ -1,0 +1,46 @@
+{# Campana de avisos del menú superior. Marca como leído con POST (CSRF por cookie). #}
+<div class="campana" data-campana>
+  <button type="button" class="campana-btn" aria-label="Avisos" aria-expanded="false" data-campana-toggle>
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 17h5l-1.4-1.4A2 2 0 0 1 18 14.2V11a6 6 0 0 0-4-5.7V5a2 2 0 1 0-4 0v.3C7.7 6.2 6 8.4 6 11v3.2c0 .5-.2 1-.6 1.4L4 17h5m6 0v1a3 3 0 1 1-6 0v-1m6 0H9"/></svg>
+    {% if sin_leer %}<span class="cnt" data-campana-cnt>{{ sin_leer }}</span>{% endif %}
+  </button>
+  <div class="campana-panel" hidden>
+    <header><span>Avisos</span><button type="button" data-campana-toggle>Cerrar</button></header>
+    {% if avisos %}
+    <ul>
+      {% for a in avisos %}
+      <li data-aviso-url="{% url 'agenda:pantallas:aviso_leer' a.pk %}" class="{% if a.leido %}leido{% endif %}">
+        <span>{% if a.tipo == "warning" %}⚠️{% elif a.tipo == "danger" %}🔴{% else %}ℹ️{% endif %}</span>
+        <div><p>{{ a.mensaje }}</p><p class="mini">{{ a.creado|date:"d-m-Y H:i" }}</p></div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="vacio">Sin avisos</p>{% endif %}
+  </div>
+</div>
+<script>
+(function () {
+  var cont = document.currentScript.previousElementSibling;
+  if (!cont || cont.dataset.listo) { return; }
+  cont.dataset.listo = '1';
+  var panel = cont.querySelector('.campana-panel');
+  function cookie(n) { var m = document.cookie.match('(?:^|; )' + n + '=([^;]*)'); return m ? decodeURIComponent(m[1]) : ''; }
+  cont.addEventListener('click', function (e) {
+    if (e.target.closest('[data-campana-toggle]')) {
+      panel.hidden = !panel.hidden;
+      cont.querySelector('.campana-btn').setAttribute('aria-expanded', String(!panel.hidden));
+      return;
+    }
+    var fila = e.target.closest('[data-aviso-url]');
+    if (fila && !fila.classList.contains('leido')) {
+      fetch(fila.dataset.avisoUrl, {method: 'POST', headers: {'X-CSRFToken': cookie('csrftoken')}, credentials: 'same-origin'})
+        .then(function (r) { if (r.ok) {
+          fila.classList.add('leido');
+          var c = cont.querySelector('[data-campana-cnt]');
+          if (c) { var n = parseInt(c.textContent, 10) - 1; if (n > 0) { c.textContent = n; } else { c.remove(); } }
+        } });
+    }
+  });
+  document.addEventListener('click', function (e) { if (!cont.contains(e.target)) { panel.hidden = true; } });
+})();
+</script>

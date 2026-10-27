@@ -1,31 +1,19 @@
 {% extends "base.html" %}
-{% load agenda_extras %}
 {% block title %}Mi ficha personal · SGR{% endblock %}
 
 {% block content %}
-  <div class="hero">
-    <div><span class="tag">Funcionario</span><h2>Mi ficha personal</h2>
-      <p>{% if periodo %}{{ periodo.nombre }} · {{ periodo.fecha_inicio|date:"d-m-Y" }} al {{ periodo.fecha_fin|date:"d-m-Y" }}{% else %}No hay un período abierto.{% endif %}</p></div>
-    <div class="acts"><a class="btn lt" href="{% url 'actividades:registrar' %}">Registrar actividad</a></div>
-  </div>
+  <div class="hero"><div><span class="tag">Funcionario</span><h2>Mi ficha personal</h2></div></div>
   <div class="grid g4">
-    <div class="card kpi"><div class="n">{{ total|entero }}%</div><div class="l">Cumplimiento ponderado</div></div>
-    <div class="card kpi"><div class="n">{% include "agenda/partials/semaforo.html" with pct=total %}</div><div class="l">Semáforo de hoy</div></div>
-    <div class="card kpi"><div class="n">{{ conteos.pendientes }}</div><div class="l">Actividades por validar</div></div>
-    <div class="card kpi"><div class="n">{{ conteos.rechazadas }}</div><div class="l">Evidencias a corregir</div></div>
+    <div class="card kpi"><div class="n">—</div><div class="l">Cumplimiento ponderado</div></div>
+    <div class="card kpi"><div class="n">—</div><div class="l">Semáforo de hoy</div></div>
+    <div class="card kpi"><div class="n">—</div><div class="l">Actividades por validar</div></div>
+    <div class="card kpi"><div class="n">—</div><div class="l">Evidencias a corregir</div></div>
   </div>
   <div class="card">
-    <div class="sec-h"><h3>Mis metas del trimestre</h3><a href="{% url 'agenda:perfil' %}">Ver mi perfil completo</a></div>
+    <h3 style="margin-bottom:8px">Mis metas del trimestre</h3>
     <div class="tw"><table>
-      <thead><tr><th>Ítem</th><th class="r">Ponderador</th><th class="r">Meta</th><th class="r">Avance validado</th><th>Cumplimiento</th></tr></thead>
-      <tbody>
-        {% for f in filas %}
-        <tr><td>{{ f.item.nombre }}</td><td class="r">{{ f.peso }}%</td><td class="r">{{ f.meta|floatformat:"-1" }}</td><td class="r">{{ f.avance }}</td>
-          <td>{% include "agenda/partials/semaforo.html" with pct=f.porcentaje %}</td></tr>
-        {% empty %}
-        <tr><td colspan="5" class="vacio">Todavía no hay metas definidas para tu cargo en este período.</td></tr>
-        {% endfor %}
-      </tbody>
+      <thead><tr><th>Ítem</th><th>Ponderador</th><th>Meta</th><th>Avance validado</th><th>Por validar</th><th>Cumplimiento</th></tr></thead>
+      <tbody><tr><td colspan="6" class="vacio">Sin datos todavía.</td></tr></tbody>
     </table></div>
   </div>
 {% endblock %}
