@@ -266,13 +266,17 @@ T2 extrae estructura y componentes a `base.css`; `tema.css` conserva solo tokens
 - [x] Dirección visual aprobada: crema/granate y carbón cálido/granate.
 - [ ] Comparación en navegador con el tablero actualizado.
 
-### Verificación posterior, todavía no ejecutada
+### Verificación posterior
 
 - [ ] Todas las pantallas usan los mismos tokens y jerarquía en ambos temas.
 - [ ] Aprobar y eliminar conservan su semántica visual.
 - [ ] Formularios, navegación, filtros y acciones siguen funcionando por rol.
 - [ ] Teclado, contraste, zoom y responsive comprobados.
-- [ ] Pruebas Django y comprobaciones visuales pasan sin usar ni modificar la base compartida.
+- [x] Suite Django: 519 pruebas aprobadas con base efímera, sin modificar la base compartida.
+- [x] Revisión independiente de navegación por rol, payloads POST y contratos de estilos; regresión de foco de portada corregida y revalidada.
+- [ ] Comprobaciones visuales y de interacción en navegador: bloqueadas por timeout de la herramienta, sin reintento automático.
+
+La suite inicial falló por una expectativa obsoleta de alerta modal y porque faltaba la carpeta temporal `.venv` del worktree. Ambas causas fueron corregidas antes del resultado de 519 pruebas aprobadas. La prueba visual no se considera pasada: el navegador expiró al enviar un clic, antes de completar la matriz de temas y tamaños.
 
 ## Siguiente paso
 
