@@ -2,7 +2,8 @@
 <nav class="nav">
   <a class="brand" href="{% url 'cuentas:inicio' %}">SGR <small>Coordinación</small></a>
   <a class="l" href="{% url 'agenda:delegaciones' %}">Tablero</a>
-  <a class="l" href="#">Cargos y metas</a>
+  <a class="l" href="{% url 'organizacion:delegacion_list' %}">Delegaciones</a>
+  <a class="l" href="{% url 'cuentas:delegados_list' %}">Delegados</a>
   <a class="l" href="#">Informes</a>
   <a class="l" href="#">Alertas</a>
   <a class="l" href="{% url 'agenda:tubo' %}">Agenda</a>

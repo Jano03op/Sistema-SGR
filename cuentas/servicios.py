@@ -21,7 +21,7 @@ class ConflictoUsuario(Exception):
 
 
 @contextmanager
-def administracion_serializada(actor):
+def _identidad_serializada(actor):
     if not actor.is_authenticated or not actor.pk:
         raise PermissionDenied("La cuenta no está autorizada.")
     with transaction.atomic():
@@ -37,6 +37,12 @@ def administracion_serializada(actor):
         vigente = Usuario.objects.filter(pk=actor.pk).first()
         if vigente is None:
             raise PermissionDenied("La cuenta no está autorizada.")
+        yield vigente
+
+
+@contextmanager
+def administracion_serializada(actor):
+    with _identidad_serializada(actor) as vigente:
         exigir_administrador(vigente)
         yield vigente
 

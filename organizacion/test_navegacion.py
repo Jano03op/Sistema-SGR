@@ -98,4 +98,12 @@ class NavegacionOrganizacionTests(TestCase):
             with self.subTest(rol=rol):
                 self.client.force_login(self.usuarios[rol])
                 enlaces = self.navbar(reverse('cuentas:inicio'))
-                self.assertTrue(destinos.isdisjoint(url for url, _ in enlaces))
+                visibles = {url for url, _ in enlaces}
+                if rol == Rol.COORDINADOR:
+                    self.assertIn(reverse('organizacion:delegacion_list'), visibles)
+                    self.assertIn((reverse('cuentas:delegados_list'), 'Delegados'), enlaces)
+                    self.assertNotIn(reverse('organizacion:cargo_list'), visibles)
+                else:
+                    self.assertTrue(destinos.isdisjoint(visibles))
+                    if rol == Rol.DELEGADO:
+                        self.assertIn((reverse('cuentas:funcionarios_list'), 'Funcionarios'), enlaces)

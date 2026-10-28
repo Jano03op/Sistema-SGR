@@ -1,0 +1,29 @@
+# Scoped role management
+Enable the requested Coordinator and Delegado management screens on `fix/templates`; preserve existing Administrator behavior and historical records.
+Delivery: local feature-branch-chain work unit; forecast ~900 authored lines, security unit kept together. No publishing. Runner: outer `.venv/Scripts/python.exe`, ephemeral Django test DB; EC2 tests remain explicitly deferred.
+
+## Specs
+
+- S1: "antes de seguir al coordinador le falta la vista para el crud de delagaciones y delegados. y en delegado falta que el delegado pueda administrar sus funcionarios."
+- S2: "Activar/desactivar, sin borrar (recomendado)". User-selected consequence: "Permitir crear, listar y editar; las bajas desactivan la cuenta y conservan sus referencias e historial."
+
+## Tasks
+
+- T1 | S1-S2 | delegated (context backstop; one shared scoped workflow) | done | Scoped services/forms/HTTP screens/navigation and Coordinator delegation CRUD implemented. RED then GREEN:108 tests and Django check pass; whitespace check corrected and clean. Risk: item 2 (authorization). Commit pending.
+- T2 | S1-S2 | inline + independent verify | done | 539 tests pass excluding explicitly deferred EC2 module; independent108 and extra probes pass, baseline/candidate JSON identical; parent spotcheck108 passes. Commit pending.
+- T3 | S1-S2 | parent | in_progress | Final runtime/UI probe, assessment and local security work-unit commit. Commit pending.
+
+## Log
+
+L1: Original user request, verbatim: "antes de seguir al coordinador le falta la vista para el crud de delagaciones y delegados. y en delegado falta que el delegado pueda administrar sus funcionarios."
+L2: User selected "Activar/desactivar, sin borrar (recomendado)" after a focused question about account removals. No physical deletion in these new workflows.
+L3: Parent explained intended bounds before the choice: Coordinator manages delegations and Delegado accounts, not other user roles; Delegado manages only FUNCIONARIO accounts in their own delegation, with no role promotion or transfer. These are implementation guardrails derived from the requested role scopes. Existing Administrator routes/services remain compatible, and new workflows must authorize in the server, not only hide navigation.
+L4: Existing services recheck persisted actor within a serialized transaction. Preserve that pattern, session revocation after deactivation, inactive-catalog rules, validation and protected history. No schema migration expected. Coordinator currently supervises all delegations and does not have a delegation identity; their new management scope is global Delegado accounts, not global access to other roles. Delegado list must include inactive own staff so reactivation is possible.
+L5: Worktree .venv/fix-templates, branch fix/templates. Preserve unrelated uncommitted Agenda UI and theme-cache fixes, including design.md and their tests. Do not bundle them into the security commit. Demo runtime uses .venv/demo-populated.sqlite3 and .venv/demo-media; original bases remain untouched. Credentials stay in excluded local file, never in feature docs or memory. Current server job-23.
+L6: EC2 had two subprocess timeouts in a previous unrelated full run; user explicitly chose to defer investigation and continue product screens. Do not silently report a full project pass or retry those tests. Run accounts/organization/role/agenda/activities regressions excluding the named EC2 module explicitly, with the exclusion disclosed.
+L7: One shared policy/service/form/view flow is required for both account scopes; these are not independent writers because they share authorization and transaction boundaries. Use one bounded writer, then one independent security verifier. Work-unit size is advisory; no artificial split by file type, and no weakening checks to fit ~400 lines. A security work unit must be its own local commit, separate from pending visual changes.
+L8: Worker implemented S1-S2 and observed RED for absent routes/services/Coordinator403, then GREEN108 tests in2.476s and Django check0. Returned partial solely for missing baseline/candidate command; that comparison belongs to T2 and is now explicitly assigned to independent verifier. No functional command failed. Parent found/corrected trailing blank line; tracked/staged diff whitespace checks now pass. New modules and taskdoc staged as intended. ASSESS native medium/reviewDue false, explicit security item2 escalation requires independent verification. Current assessment includes unrelated pending visual changes; security commit must exclude them.
+L9: Plan refined so independent read-only review and the broad regression command can run together under T2; T3 remains final runtime proof and commit. No additional writer or product scope added.
+L10: Parent job-25 passed539 tests in134.105s, exit0, system check clean and ephemeral DB destroyed. Explicitly excluded cuentas.tests.test_config_ec2 by user decision; not a claim of complete project-suite success.
+L11: Independent verifier found no S1/S2 technical/security blockers. Ran108 focused tests (3.431s) and9 scratch tests including8 rediscovered fixture tests, all exit0. Independent CSRF, unchanged data/SQLite counters on rejects, unique confirmation targets/no nested forms, state idempotence and sessions checked. Exact baseline/candidate public-admin HTTP observable JSON matched (8014bytes each, both subprocesses exit0/stderr empty); intentional new navigation/permissions excluded from comparison. Own-password/session and old admin guards preserved. Scratch-only probe is auxiliary evidence, not copied as redundant production tests. Native browser appearance/interaction still unverified.
+L12: Parent repeated exact108-test focused command: exit0,2.496s; both unstaged and staged diff whitespace checks pass. No security correction required.
