@@ -1,4 +1,4 @@
-"""Contrato HTTP: código exacto dentro del alcance y antes de agregar/paginar."""
+"""Contrato HTTP: fragmentos de código dentro del alcance antes de agregar/paginar."""
 from datetime import date
 
 from django.apps import apps
@@ -37,14 +37,14 @@ class BusquedaAgendaTests(base.BaseActividades):
                 for app in ('actividades', 'indicadores')
                 for model in apps.get_app_config(app).get_models()}
 
-    def test_normalizada_exacta_para_cada_rol_sin_detalles_globales(self):
+    def test_codigo_completo_normalizado_para_cada_rol_sin_detalles_globales(self):
         for usuario in (self.funcionario, self.delegado, self.coordinador, self.administrador):
             respuesta = self.abrir(usuario, codigo='  ' + self.propia.codigo.lower() + '  ')
             self.assertEqual(respuesta.status_code, 200)
             self.assertContains(respuesta, 'Código de la actividad')
             self.assertContains(respuesta, 'name="codigo"')
             self.assertContains(respuesta, 'maxlength="20"')
-            self.assertContains(respuesta, 'placeholder="ACT-AAAA-NNNNNN"')
+            self.assertContains(respuesta, 'placeholder="Código o fragmento"')
             self.assertContains(respuesta, f'value="{self.propia.codigo}"')
             self.assertNotContains(respuesta, 'ColegaCentinela')
             if usuario.rol in (Rol.COORDINADOR, Rol.ADMINISTRADOR):
@@ -67,10 +67,37 @@ class BusquedaAgendaTests(base.BaseActividades):
                 else:
                     self.assertNotContains(respuesta, enlace)
 
+    def test_fragmentos_antes_de_agregar_respetan_los_cuatro_alcances(self):
+        antes = self.estado()
+        for usuario, pks in ((self.funcionario, {self.propia.pk}),
+                             (self.delegado, {self.propia.pk, self.colega.pk}),
+                             (self.coordinador, {self.propia.pk, self.colega.pk, self.ajena.pk}),
+                             (self.administrador, {self.propia.pk, self.colega.pk, self.ajena.pk})):
+            for fragmento in (self.propia.codigo[:-6], self.propia.codigo[2:-1]):
+                respuesta = self.abrir(usuario, codigo='  ' + fragmento.lower() + '  ')
+                self.assertEqual(respuesta.status_code, 200)
+                self.assertEqual(respuesta.context['codigo'], fragmento.upper())
+                if respuesta.context['globales']:
+                    self.assertEqual(respuesta.context['conteos']['total'], len(pks))
+                    self.assertEqual(sum(g['numero'] for g in respuesta.context['grupos']), len(pks))
+                    self.assertNotIn('actividades', respuesta.context)
+                    self.assertEqual(respuesta.context['funcionarios'], [])
+                    for texto in ('PropiaCentinela', 'ColegaCentinela', 'AjenaCentinela',
+                                  self.funcionario.email, '/archivo/', '/validacion/'):
+                        self.assertNotContains(respuesta, texto)
+                else:
+                    self.assertEqual({a.pk for a in respuesta.context['pagina']}, pks)
+                    self.assertEqual(respuesta.context['pagina'].paginator.count, len(pks))
+            respuesta = self.abrir(usuario, codigo=self.propia.codigo[-6:])
+            self.assertEqual(respuesta.status_code, 200)
+            self.assertEqual(respuesta.context['conteos']['total'] if respuesta.context['globales']
+                             else respuesta.context['pagina'].paginator.count, 1)
+        self.assertEqual(antes, self.estado())
+
     def test_alcances_sin_match_son_indistinguibles_y_no_mutan(self):
         antes = self.estado()
         for usuario in (self.funcionario, self.delegado, self.coordinador, self.administrador):
-            codigos = [self.propia.codigo[:-1], self.propia.codigo + 'X' * 30,
+            codigos = [self.propia.codigo + 'X' * 30,
                        'ACT-2026-999999', self.no_agenda.codigo]
             if usuario == self.funcionario:
                 codigos += [self.colega.codigo, self.ajena.codigo]

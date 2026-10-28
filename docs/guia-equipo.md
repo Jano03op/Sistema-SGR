@@ -115,13 +115,13 @@ pautas, registro/asignación, entrega inicial y validación; las consultas sigue
 |---|---|---|
 | `/actividades/asignar/` | Formulario: asignar | Delegado |
 | `/actividades/pk/entregar/` | Formulario: entrega inicial de actividad asignada | Funcionario dueño, sin evidencia previa |
-| `/actividades/mis/` | Lectura: actividades propias; filtro exacto `codigo` | Funcionario |
+| `/actividades/mis/` | Lectura: actividades propias; filtro parcial `codigo` | Funcionario |
 | `/actividades/nueva/` | Formulario: registrar actividad con foto | Funcionario |
 | `/actividades/evidencia/pk/corregir/` | Formulario: reenviar foto rechazada | Funcionario dueño |
 | `/actividades/evidencia/pk/archivo/` | Lectura: archivo protegido | Dueño o Delegado de su delegación |
 | `/actividades/validacion/` | Lectura: cola pendiente | Delegado |
 | `/actividades/validacion/pk/` | GET muestra; POST aprueba/rechaza | Delegado de la delegación |
-| `/actividades/historial/` | Lectura: decisiones de validación; filtro exacto `codigo` | Delegado de la delegación |
+| `/actividades/historial/` | Lectura: decisiones de validación; filtro parcial `codigo` | Delegado de la delegación |
 | `/actividades/cambios/` | GET: cambios; filtros `codigo`, `accion` | Funcionario propio / Delegado de la delegación |
 | `/actividades/pk/historial/` | GET: trazabilidad de una actividad | Funcionario propio / Delegado de la delegación |
 
@@ -143,11 +143,11 @@ Todas estas vistas exigen GET y una cuenta activa con un rol permitido.
 | `/agenda/delegaciones/` | Resumen global | Coordinador, Administrador |
 | `/agenda/delegaciones/pk/` | Resumen de delegación | Coordinador, Administrador |
 | `/agenda/administrador/` | Accesos administrativos | Administrador |
-| `/agenda/tubo/` | Seguimiento según alcance; filtro exacto `codigo` y filtros de período/ítem/estado/funcionario | Los cuatro roles; globales ven agregados |
+| `/agenda/tubo/` | Seguimiento según alcance; filtro parcial `codigo` y filtros de período/ítem/estado/funcionario | Los cuatro roles; globales ven agregados |
 
 ### Buscar una actividad en su contexto
 
-- **Funcionario:** abra Mis actividades e ingrese el código completo en «Código de la actividad».
+- **Funcionario:** abra Mis actividades e ingrese el código completo o un fragmento en «Código de la actividad».
   Conserva acceso a foto, corrección, entrega e historial según el estado.
 - **Delegado:** abra Agenda, seleccione primero el período y filtre por código.
   «Revisar» abre la evidencia de su delegación; un período cerrado permite consultar,
@@ -156,8 +156,10 @@ Todas estas vistas exigen GET y una cuenta activa con un rol permitido.
 - **Coordinador y Administrador:** el mismo filtro en Agenda devuelve únicamente
   conteos y grupos agregados, nunca datos personales, detalles de actividades ni fotos.
 
-Los tres buscadores usan GET y coincidencia exacta del código completo: quitan espacios
-al inicio/final y convierten a mayúsculas. No admiten prefijos ni recortan códigos largos.
+Los tres buscadores usan GET y buscan cualquier fragmento del código: prefijo, parte
+intermedia o terminación. También aceptan el código completo; quitan espacios al
+inicio/final y convierten a mayúsculas. No recortan la consulta. Por ejemplo, puede
+buscar `ACT-`, el año o los últimos dígitos. El alcance por rol no cambia.
 Un código vacío conserva la consulta habitual; un código inexistente o fuera de alcance
 muestra el mismo resultado vacío. Agenda conserva los demás filtros al buscar y el código
 al cambiar de período. «Limpiar filtros» mantiene el período y quita código y página;

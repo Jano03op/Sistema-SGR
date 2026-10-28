@@ -1,4 +1,4 @@
-"""Búsqueda exacta integrada, sin ampliar permisos ni modificar datos."""
+"""Búsqueda parcial integrada, sin ampliar permisos ni modificar datos."""
 from django.apps import apps
 from django.test import override_settings
 from django.urls import NoReverseMatch, reverse
@@ -40,7 +40,7 @@ class BusquedaIntegradaTests(fixtures.BaseVistas):
         with self.assertRaises(NoReverseMatch):
             reverse('actividades:buscar_codigo')
 
-    def test_exacta_normalizada_en_ambas_listas_y_formulario(self):
+    def test_codigo_completo_normalizado_en_ambas_listas_y_formulario(self):
         for usuario, nombre, clave in ((self.funcionario, 'mis_actividades', 'actividades'),
                                        (self.delegado, 'historial_validaciones', 'registros')):
             respuesta = self.abrir(usuario, nombre, codigo='  ' + self.propia.codigo.lower() + '  ')
@@ -52,7 +52,7 @@ class BusquedaIntegradaTests(fixtures.BaseVistas):
             self.assertContains(respuesta, 'method="get"')
             self.assertContains(respuesta, 'name="codigo"')
             self.assertContains(respuesta, 'maxlength="20"')
-            self.assertContains(respuesta, 'placeholder="ACT-AAAA-NNNNNN"')
+            self.assertContains(respuesta, 'placeholder="Código o fragmento"')
             self.assertContains(respuesta, f'value="{self.propia.codigo}"')
             self.assertContains(respuesta, f'href="{fixtures.url(nombre)}">Limpiar búsqueda</a>')
             self.assertContains(respuesta, fixtures.url('historial_actividad', self.propia.pk))
@@ -63,12 +63,31 @@ class BusquedaIntegradaTests(fixtures.BaseVistas):
         self.assertContains(self.abrir(self.funcionario, 'mis_actividades', codigo=self.otra.codigo),
                             fixtures.url('entregar', self.otra.pk))
 
-    def test_prefijo_inexistente_largo_y_ajeno_son_vacios_sin_mutaciones(self):
+    def test_fragmentos_normalizados_respetan_alcance_sin_mutaciones(self):
+        antes = self.estado()
+        for usuario, nombre, clave, todos, uno in (
+                (self.funcionario, 'mis_actividades', 'actividades',
+                 {self.propia.pk, self.otra.pk}, {self.propia.pk}),
+                (self.delegado, 'historial_validaciones', 'registros',
+                 {self.ev.validaciones.get().pk, self.ev_par.validaciones.get().pk},
+                 {self.ev.validaciones.get().pk})):
+            for fragmento, esperados in ((self.propia.codigo[:-6], todos),
+                                         (self.propia.codigo[2:-1], todos),
+                                         (self.propia.codigo[-6:], uno)):
+                respuesta = self.abrir(usuario, nombre, codigo='  ' + fragmento.lower() + '  ')
+                self.assertEqual(respuesta.status_code, 200)
+                self.assertEqual({r.pk for r in respuesta.context[clave]}, esperados)
+                self.assertEqual(respuesta.context[clave].paginator.count, len(esperados))
+                self.assertContains(respuesta, f'value="{fragmento.upper()}"')
+                self.assertNotContains(respuesta, self.ajena.actividad.descripcion)
+        self.assertEqual(antes, self.estado())
+
+    def test_inexistente_largo_y_ajeno_son_vacios_sin_mutaciones(self):
         antes = self.estado()
         for usuario, nombre, clave, prohibido in (
                 (self.funcionario, 'mis_actividades', 'actividades', self.par.codigo),
                 (self.delegado_ajeno, 'historial_validaciones', 'registros', self.propia.codigo)):
-            for codigo in (self.propia.codigo[:-1], self.propia.codigo + 'X' * 30,
+            for codigo in (self.propia.codigo + 'X' * 30,
                            'ACT-2026-999999', prohibido):
                 respuesta = self.abrir(usuario, nombre, codigo=codigo, pagina=9)
                 self.assertEqual(respuesta.status_code, 200)

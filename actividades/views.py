@@ -84,7 +84,7 @@ def mis_actividades(request):
     )
     codigo = request.GET.get("codigo", "").strip().upper()
     if codigo:
-        actividades = actividades.filter(codigo=codigo)
+        actividades = actividades.filter(codigo__icontains=codigo)
     pagina = _pagina(request, actividades)
     return render(
         request, "actividades/mis_actividades.html",
@@ -213,7 +213,7 @@ def historial_validaciones(request):
     )
     codigo = request.GET.get("codigo", "").strip().upper()
     if codigo:
-        registros = registros.filter(evidencia__actividad__codigo=codigo)
+        registros = registros.filter(evidencia__actividad__codigo__icontains=codigo)
     pagina = _pagina(request, registros)
     return render(
         request, "actividades/historial_validaciones.html",

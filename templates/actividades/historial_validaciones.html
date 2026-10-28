@@ -9,7 +9,7 @@
   </div>
   <form method="get" class="card" action="{% url 'actividades:historial_validaciones' %}">
     <label for="codigo">Código de la actividad</label>
-    <input id="codigo" name="codigo" value="{{ codigo }}" maxlength="20" placeholder="ACT-AAAA-NNNNNN">
+    <input id="codigo" name="codigo" value="{{ codigo }}" maxlength="20" placeholder="Código o fragmento">
     <button class="btn" type="submit">Buscar</button>
     {% if codigo %}<a class="btn sec" href="{% url 'actividades:historial_validaciones' %}">Limpiar búsqueda</a>{% endif %}
   </form>

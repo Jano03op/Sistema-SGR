@@ -176,7 +176,7 @@ def tubo(usuario, periodo, parametros):
     codigo = parametros.get('codigo', '').strip().upper()
     filtrado = base
     if codigo:
-        filtrado = filtrado.filter(codigo=codigo)
+        filtrado = filtrado.filter(codigo__icontains=codigo)
     if item:
         filtrado = filtrado.filter(item_id=item)
     if funcionario:
