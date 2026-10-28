@@ -1,8 +1,14 @@
 """Selector de tema Claro/Oscuro: el oscuro define sus propias variables y el navbar muestra el selector."""
 from pathlib import Path
+import re
 
 from django.conf import settings
-from django.test import SimpleTestCase, TestCase, override_settings
+from django.contrib.auth.models import AnonymousUser
+from django.contrib.staticfiles import finders
+from django.contrib.staticfiles.views import serve
+from django.templatetags.static import static
+from django.template.loader import render_to_string
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from cuentas.models import Usuario
@@ -33,9 +39,69 @@ class TemaCssTests(SimpleTestCase):
                     self.assertIn(f'{variable}:', bloque)
 
     def test_preferencia_del_sistema_solo_aplica_sin_tema_elegido(self):
-        base = (Path(settings.BASE_DIR) / 'templates' / 'base.html').read_text(encoding='utf-8')
+        ruta = finders.find('agenda/base.css')
+        self.assertIsNotNone(ruta, 'El CSS global debe ser un recurso estático localizable.')
+        base = Path(ruta).read_text(encoding='utf-8')
         self.assertIn(':root:not([data-theme]){', base)
         self.assertNotIn('data-theme="light"', base)
+
+    def test_base_carga_estilos_globales_antes_del_tema_y_del_modulo(self):
+        request = RequestFactory().get('/')
+        request.user = AnonymousUser()
+        html = render_to_string('agenda/base_agenda.html', request=request)
+        enlaces = [f'href="{static(nombre)}' for nombre in (
+            'agenda/base.css', 'agenda/tema.css', 'agenda/agenda.css')]
+        for enlace in enlaces:
+            self.assertIn(enlace, html)
+        self.assertLess(html.index(enlaces[0]), html.index(enlaces[1]))
+        self.assertLess(html.index(enlaces[1]), html.index(enlaces[2]))
+        self.assertNotIn('<style>', html)
+
+    @override_settings(DEBUG=True)
+    def test_componentes_compartidos_tienen_una_definicion_canonica(self):
+        respuesta = serve(RequestFactory().get('/static/agenda/agenda.css'), 'agenda/agenda.css')
+        try:
+            self.assertEqual(respuesta.status_code, 200)
+            self.assertEqual(respuesta['Content-Type'].split(';')[0], 'text/css')
+            css = b''.join(respuesta.streaming_content).decode('utf-8')
+            css = re.sub(r'/\*.*?\*/', '', css, flags=re.S)
+            selectores = re.findall(r'([^{}]+)\{', css)
+            selectores = [selector.strip() for selector in selectores]
+            componentes = (
+                '.pg-head', '.pg-head h1', '.pg-sub', '.pg-actions', '.volver',
+                '.volver:hover', '.stack', '.center', '.split', '.sep', '.mini',
+                '.num-ok', '.num-bad', '.num-warn', '.pills', '.pill', '.pill:hover',
+                '.pill.on', '.avatar', '.avatar.lg', '.avatar.sm', '.meter',
+                '.meter svg', '.meter .num', '.meter .num b', '.meter .num span',
+                '.meter circle.arco', '.cum', '.cum .track', '.cum .fill', '.fill.v',
+                '.fill.a', '.fill.r', '.cum .txt', '.cum .txt b', 'td.r,th.r',
+                '.cargo-pond', '.persona', '.persona .id', '.persona .id b',
+                '.persona .id span', '.persona .linea', '.zona', '.zona:hover',
+                '.zona.off', '.resumen', '.resumen h2', '.resumen .big', '.resumen .lab',
+            )
+            for selector in componentes:
+                with self.subTest(selector=selector):
+                    self.assertEqual(selectores.count(selector), 1)
+            self.assertEqual(selectores.count('.grid.g-4-1'), 2)
+            self.assertEqual(len(re.findall(r'@media\s*\(max-width:900px\)', css)), 1)
+            self.assertIn('.periodo-filtro{align-items:flex-end}', css)
+            self.assertIn('.perfil-actividades .btn:hover{box-shadow:0 0 0 1px var(--accent)}', css)
+        finally:
+            respuesta.close()
+
+    @override_settings(DEBUG=True)
+    def test_css_global_se_sirve_como_archivo_estatico(self):
+        request = RequestFactory().get('/static/agenda/base.css')
+        respuesta = serve(request, 'agenda/base.css')
+        try:
+            self.assertEqual(respuesta.status_code, 200)
+            self.assertEqual(respuesta['Content-Type'].split(';')[0], 'text/css')
+            contenido = b''.join(respuesta.streaming_content).decode('utf-8')
+            self.assertIn('--bg:#F6F2EA', contenido)
+            self.assertIn('.btn.ok{', contenido)
+            self.assertIn('.btn.bad{', contenido)
+        finally:
+            respuesta.close()
 
 
 @override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
