@@ -42,3 +42,13 @@ DJANGO_DB_NAME=:memory: DJANGO_DEBUG=1 python manage.py check
 ```
 
 Verifique además en navegador los enlaces por rol, las etiquetas y errores del formulario, la confirmación de baja y la reactivación desde el listado. Los tests ejercen HTTP y la API de servicios para comprobar ámbitos, datos forjados e identidades obsoletas. No se requiere migración ni credenciales en la documentación.
+
+### Evidencia de esta implementación
+
+- 108 pruebas focalizadas y `manage.py check` aprobados; el padre repitió las 108 pruebas.
+- 539 pruebas de regresión aprobadas, excluyendo explícitamente `cuentas.tests.test_config_ec2` por decisión del usuario. No se afirma que la suite completa del proyecto haya pasado.
+- Verificación independiente de seguridad sin bloqueos: ámbitos, CSRF, contraseñas, sesiones, historia y ausencia de cambios ante solicitudes rechazadas. Los flujos administrativos existentes produjeron el mismo resultado observable en la comparación base/candidato.
+- Navegador real: listados y formularios de Coordinador/Delegado, temas claro/oscuro, ausencia de desbordamiento de página a 320 y 1280 px, foco inicial en Cancelar, Escape y retorno al botón que abrió la confirmación.
+- La comprobación del Delegado confirmó que todas las filas pertenecían a su propia delegación. Los formularios no expusieron campos de autoridad protegidos.
+- No se ejecutaron altas, ediciones o cambios de estado sobre las cuentas de la demo durante la prueba de navegador; los logins y sus sesiones se usaron normalmente.
+- Las capturas no están disponibles porque la ventana estaba minimizada. El fallo de esa captura auxiliar no representa un fallo funcional ni una revisión visual mediante imágenes aprobada.
