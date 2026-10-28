@@ -31,6 +31,21 @@ Los estilos particulares se cargan desde sus pantallas: `landing.css` (portada),
 
 Al cambiar estilos compartidos, conservar el orden de carga y comprobar los módulos consumidores. Evitar copiar reglas globales dentro de cada template; los estilos particulares de una pantalla deben mantener un alcance específico.
 
+## Auditoría de referencias tras integrar `fix/templates`
+
+Los siguientes archivos no tienen referencias entrantes estáticas en las vistas, herencia, includes, configuración o tags revisados:
+
+| Candidato | Observación |
+|---|---|
+| `agenda/agenda_list.html` | Prototipo de compromisos con enlaces y tabla pendientes. |
+| `agenda/compromiso_detail.html`, `agenda/compromiso_form.html` | Prototipos; no hay una ruta de compromisos activa en Agenda. |
+| `indicadores/item_list.html`, `indicadores/item_form.html` | Mockups; las vistas activas utilizan `items_lista.html` e `items_form.html`. |
+| `includes/_hero.html` | Solo se encontró su ejemplo de uso en un comentario, no un include ejecutable. |
+
+Se conservan: la ausencia de referencias estáticas no descarta consumidores externos o carga dinámica. Antes de retirarlos, confirmar que no deban preservarse como referencias de trabajo.
+
+No duplicar los componentes ya compartidos: `agenda/partials/cabecera.html`, `includes/_paginador.html` (también mediante el tag `paginador`) e `includes/_confirmar_desactivar.html`. Los formularios de Actividades, Organización e Indicadores no son intercambiables: sus campos, validaciones, archivos y restricciones históricas difieren.
+
 ## Verificación
 
 Con el entorno del proyecto configurado y `DJANGO_DB_NAME=':memory:'`, ejecutar `python manage.py test agenda.test_tema` desde la raíz del proyecto. Estas pruebas comprueban variables de tema, orden de las hojas de estilo, disponibilidad del CSS global y selector de tema. No sustituyen una revisión visual en navegador.
