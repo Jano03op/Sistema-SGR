@@ -20,6 +20,12 @@ Este documento define el sistema implementado en los estilos compartidos. T3 imp
 - Azul costero se reserva para información secundaria; nunca sustituye al granate como marca o acción principal.
 - No renombrar ni intercambiar todavía los valores públicos `claro` y `oscuro`, ni la preferencia `sgr-tema` almacenada en el navegador.
 
+### Caché de los recursos del tema
+
+`templates/base.html` y `templates/landing.html` cargan `agenda/base.css`, `agenda/tema.css` y `agenda/tema.js` con la misma versión explícita: `?v=theme-toggle-1`, después de resolver cada ruta con `{% static %}`. Esto evita reutilizar los recursos antiguos sin versión junto al botón único nuevo y conserva un `STATIC_URL` personalizado.
+
+Cuando cambie el contrato entre el marcado del selector y su JavaScript/CSS, actualizar juntos los seis valores de versión en ambas plantillas. La versión identifica recursos, no el tema elegido: no cambia `sgr-tema`, no borra datos del navegador ni desactiva la caché.
+
 ## Colores: claro objetivo
 
 Valores implementados en `agenda/static/agenda/tema.css`.
@@ -279,6 +285,14 @@ T2 extrae estructura y componentes a `base.css`; `tema.css` conserva solo tokens
 
 La suite inicial falló por una expectativa obsoleta de alerta modal y porque faltaba la carpeta temporal `.venv` del worktree. Ambas causas fueron corregidas antes del resultado de 519 pruebas aprobadas. La matriz automática de temas y tamaños no se considera pasada: el navegador expiró al enviar un clic. Después, el usuario validó visualmente el resultado de forma manual, sin reintento de la herramienta.
 
+## Agenda · El Tubo
+
+La pantalla conserva los temas aprobados y carga `agenda/tubo.css?v=agenda-screen-1` después del CSS de agenda. Los estilos quedan dentro de `.agenda-tubo`: filtros en cuadrícula adaptable, acciones alineadas, tablas con desplazamiento propio y estados con texto y tokens semánticos. La tabla local agrupa descripción, ítem y código; los detalles nativos conservan acción, contacto y teléfono sin JavaScript.
+
+Los parámetros `item`, `estado`, `funcionario`, `periodo` y la paginación de 20 filas mantienen sus contratos. Limpiar filtros aparece solo al filtrar y conserva el período, descartando los filtros y la página. Sin resultados se distingue de una agenda vacía. Funcionario y delegado conservan alcance y enlaces protegidos; coordinador y administrador solo reciben agregados, nunca datos personales ni imágenes.
+
+Comprobación funcional: 26 pruebas focalizadas (`agenda.test_tubo_ui`, `agenda.tests` y `agenda.test_complementos.TuboPaginadoTests`) aprobadas; 263 pruebas de Agenda, Actividades, Indicadores y Organización aprobadas en base efímera; `manage.py check` sin problemas. EC2 no se repitió por decisión del usuario y no se afirma que la suite completa del proyecto haya pasado. La comprobación de navegador no devolvió evidencia y se detuvo; queda pendiente la revisión visual manual de ambos temas, teclado, detalles, zoom y anchos de 320, 390, 768 y 1280 px. Las aserciones renderizadas no prueban ausencia de desbordamiento visual.
+
 ## Siguiente paso
 
-Implementación funcional y validación visual manual completadas. El botón único conserva el tema en el navegador y actualiza el icono activo; sus pruebas cubren ambas direcciones, clics desde el SVG y almacenamiento bloqueado. Mensajes y confirmaciones conservan POST y CSRF. La revisión independiente de la base compartida y las 522 pruebas Django pasaron. No se publicaron cambios. Una auditoría adicional de lector de pantalla, zoom y matriz completa de tamaños sigue fuera de la evidencia obtenida; no se afirma que esas comprobaciones automáticas hayan pasado.
+La base visual compartida y el botón único tienen validación visual manual previa; la nueva composición de Agenda aún requiere aprobación visual. El botón único conserva el tema en el navegador y actualiza el icono activo; sus pruebas cubren ambas direcciones, clics desde el SVG y almacenamiento bloqueado. Mensajes y confirmaciones conservan POST y CSRF. La revisión independiente de la base compartida y las 522 pruebas Django pasaron. No se publicaron cambios. Una auditoría adicional de lector de pantalla, zoom y matriz completa de tamaños sigue fuera de la evidencia obtenida; no se afirma que esas comprobaciones automáticas hayan pasado.

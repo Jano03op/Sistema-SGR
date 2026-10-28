@@ -23,6 +23,14 @@ Los formularios permiten correo, nombres, apellidos, cargo y contraseña. Coordi
 
 La contraseña es obligatoria al crear y se valida con las reglas del sistema. En edición, dejar ambos campos vacíos conserva exactamente la contraseña actual; completarlos cambia la contraseña y revoca las sesiones anteriores. Nunca se muestran contraseñas guardadas.
 
+## Apariencia y acciones del listado
+
+Funcionarios y Delegados comparten una presentación acotada a `.gestion-cuentas`, con estilos propios versionados que consumen los tokens crema, marfil y granate del tema claro y respetan los del oscuro. La búsqueda agrupa campo y acciones; la tabla conserva todas las columnas con desplazamiento horizontal propio en móvil, insignias Activa/Inactiva y paginación con el filtro vigente.
+
+**Editar** es una acción secundaria. **Desactivar** usa borde y fondo suave de peligro, mientras **Activar** usa verde; ambos conservan sus etiquetas y nombres accesibles que identifican la cuenta. La confirmación compartida mantiene Cancelar, POST y CSRF, con botón final rojo para desactivar y verde para activar. No hay eliminación física.
+
+El ajuste visual pasó 14 pruebas focalizadas y 296 pruebas de Cuentas/Organización y contratos visuales; EC2 sigue explícitamente excluido. En navegador se comprobaron ambos temas a 320 y 1280 px, celdas de tabla normales, botones de 44 px, ausencia de desbordamiento de página y Cancelar/Escape/retorno del foco. Se inspeccionaron capturas locales del listado en claro y del modal de desactivación. No se realizaron cambios de estado en la demo; el zoom de 200 % no se verificó en esta pasada.
+
 ## Protecciones y catálogos
 
 - No hay botón ni ruta de eliminación física en los nuevos flujos. Las referencias de actividades y registros históricos conservan sus identificadores.
@@ -43,7 +51,7 @@ DJANGO_DB_NAME=:memory: DJANGO_DEBUG=1 python manage.py check
 
 Verifique además en navegador los enlaces por rol, las etiquetas y errores del formulario, la confirmación de baja y la reactivación desde el listado. Los tests ejercen HTTP y la API de servicios para comprobar ámbitos, datos forjados e identidades obsoletas. No se requiere migración ni credenciales en la documentación.
 
-### Evidencia de esta implementación
+### Evidencia del cambio de permisos
 
 - 108 pruebas focalizadas y `manage.py check` aprobados; el padre repitió las 108 pruebas.
 - 539 pruebas de regresión aprobadas, excluyendo explícitamente `cuentas.tests.test_config_ec2` por decisión del usuario. No se afirma que la suite completa del proyecto haya pasado.
@@ -51,4 +59,4 @@ Verifique además en navegador los enlaces por rol, las etiquetas y errores del 
 - Navegador real: listados y formularios de Coordinador/Delegado, temas claro/oscuro, ausencia de desbordamiento de página a 320 y 1280 px, foco inicial en Cancelar, Escape y retorno al botón que abrió la confirmación.
 - La comprobación del Delegado confirmó que todas las filas pertenecían a su propia delegación. Los formularios no expusieron campos de autoridad protegidos.
 - No se ejecutaron altas, ediciones o cambios de estado sobre las cuentas de la demo durante la prueba de navegador; los logins y sus sesiones se usaron normalmente.
-- Las capturas no están disponibles porque la ventana estaba minimizada. El fallo de esa captura auxiliar no representa un fallo funcional ni una revisión visual mediante imágenes aprobada.
+- En la comprobación inicial de permisos no hubo capturas porque la ventana estaba minimizada. Para el ajuste visual posterior de Funcionarios se restauró la ventana de la tarea y se inspeccionaron el listado en claro y su modal; esto no convierte en aprobadas las capturas que faltaron en la comprobación anterior.

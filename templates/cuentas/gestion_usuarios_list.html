@@ -1,28 +1,39 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}{{ titulo }} · SGR{% endblock %}
+{% block extra_head %}{{ block.super }}
+<link rel="stylesheet" href="{% static 'cuentas/gestion.css' %}?v=gestion-cuentas-1">
+{% endblock %}
 {% block content %}
-<div class="sec-h"><h1>{{ titulo }}</h1><a class="btn" href="{{ url_crear }}">Crear cuenta</a></div>
+<section class="gestion-cuentas">
+<header class="gestion-cabecera"><h1>{{ titulo }}</h1><a class="btn" href="{{ url_crear }}">Crear cuenta</a></header>
 <p class="note">Solo cuentas de su ámbito. Las cuentas inactivas se conservan para permitir su reactivación; no se eliminan.</p>
-<form method="get" class="card acts">
-  <label for="consulta">Buscar por correo, nombres o apellidos</label>
-  <input id="consulta" name="q" value="{{ q }}" maxlength="100" type="search">
-  <button class="btn" type="submit">Buscar</button><a href="{{ url_lista }}">Limpiar búsqueda</a>
+<form method="get" class="gestion-busqueda">
+  <div class="gestion-campo"><label for="consulta">Buscar por correo, nombres o apellidos</label>
+  <input id="consulta" name="q" value="{{ q }}" maxlength="100" type="search"></div>
+  <div class="gestion-filtros"><button class="btn" type="submit">Buscar</button><a class="btn sec" href="{{ url_lista }}">Limpiar búsqueda</a></div>
 </form>
-<div class="card tw"><table>
+<div class="gestion-tabla"><table>
   <caption>Cuentas encontradas: {{ page_obj.paginator.count }}</caption>
-  <thead><tr><th>Correo</th><th>Nombre</th><th>Delegación</th><th>Estado</th><th>Acciones</th></tr></thead>
+  <thead><tr><th scope="col">Correo</th><th scope="col">Nombre</th><th scope="col">Delegación</th><th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead>
   <tbody>{% for usuario in page_obj %}
   <tr><td>{{ usuario.email }}</td><td>{{ usuario.get_full_name }}</td><td>{{ usuario.delegacion }}</td>
-    <td>{% if usuario.is_active %}Activa{% else %}Inactiva{% endif %}</td>
-    <td class="acts"><a href="{{ usuario.url_editar }}">Editar</a>
-      <button type="button" class="btn sm" popovertarget="conf-{{ usuario.pk }}">{{ usuario.accion|capfirst }}</button>
-      {% include "includes/_confirmar_desactivar.html" with id=usuario.pk nombre=usuario.email url=usuario.url_estado accion=usuario.accion clase="sec" %}
+    <td>{% if usuario.is_active %}<span class="gestion-insignia activa">Activa</span>{% else %}<span class="gestion-insignia inactiva">Inactiva</span>{% endif %}</td>
+    <td><div class="gestion-acciones"><a class="btn sec" href="{{ usuario.url_editar }}" aria-label="Editar {{ usuario.email }}">Editar</a>
+      <button type="button" class="btn gestion-estado {% if usuario.is_active %}bad{% else %}ok{% endif %}" popovertarget="conf-{{ usuario.pk }}" aria-label="{{ usuario.accion|capfirst }} {{ usuario.email }}">{{ usuario.accion|capfirst }}</button>
+      </div>
+      {% if usuario.is_active %}
+        {% include "includes/_confirmar_desactivar.html" with id=usuario.pk nombre=usuario.email url=usuario.url_estado accion=usuario.accion clase="bad" %}
+      {% else %}
+        {% include "includes/_confirmar_desactivar.html" with id=usuario.pk nombre=usuario.email url=usuario.url_estado accion=usuario.accion clase="ok" %}
+      {% endif %}
     </td></tr>
   {% empty %}<tr><td colspan="5" class="vacio">No hay cuentas para esta búsqueda.</td></tr>{% endfor %}</tbody>
 </table></div>
-<nav class="acts" aria-label="Páginas de cuentas">
-  {% if page_obj.has_previous %}<a href="?q={{ q|urlencode }}&amp;page={{ page_obj.previous_page_number }}">Anterior</a>{% endif %}
-  <span>Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span>
-  {% if page_obj.has_next %}<a href="?q={{ q|urlencode }}&amp;page={{ page_obj.next_page_number }}">Siguiente</a>{% endif %}
+<nav class="gestion-paginacion" aria-label="Páginas de cuentas">
+  {% if page_obj.has_previous %}<a class="btn sec" href="?q={{ q|urlencode }}&amp;page={{ page_obj.previous_page_number }}">Anterior</a>{% endif %}
+  <span aria-current="page">Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span>
+  {% if page_obj.has_next %}<a class="btn sec" href="?q={{ q|urlencode }}&amp;page={{ page_obj.next_page_number }}">Siguiente</a>{% endif %}
 </nav>
+</section>
 {% endblock %}
