@@ -121,7 +121,7 @@ pautas, registro/asignación, entrega inicial y validación; las consultas sigue
 | `/actividades/evidencia/pk/archivo/` | Lectura: archivo protegido | Dueño o Delegado de su delegación |
 | `/actividades/validacion/` | Lectura: cola pendiente | Delegado |
 | `/actividades/validacion/pk/` | GET muestra; POST aprueba/rechaza | Delegado de la delegación |
-| `/actividades/historial/` | Lectura: decisiones; filtros `codigo` parcial, `periodo`, `item`, `funcionario`, `resultado` | Delegado de la delegación |
+| `/actividades/historial/` | Lectura: decisiones; filtros `codigo` parcial, `periodo`, `cargo`, `item`, `funcionario`, `resultado` | Delegado de la delegación |
 | `/actividades/cambios/` | GET: cambios; filtros `codigo`, `accion` | Funcionario propio / Delegado de la delegación |
 | `/actividades/pk/historial/` | GET: trazabilidad de una actividad | Funcionario propio / Delegado de la delegación |
 
@@ -167,9 +167,12 @@ al cambiar de período. En Agenda, «Limpiar filtros» mantiene el período y qu
 La paginación conserva los filtros activos.
 
 En **Historial de validaciones**, puede combinar el código parcial con período de actividad,
-ítem, funcionario y resultado. El período usa la fecha de la actividad, no la fecha de la
+cargo del ítem, ítem, funcionario y resultado. Las opciones de ítem muestran **nombre — cargo · ID**:
+el identificador permite distinguir incluso dos ítems con igual nombre en el mismo cargo.
+El filtro `cargo` usa el cargo asociado al ítem, no el cargo actual del funcionario.
+No se renombran los ítems guardados ni sus etiquetas en otras pantallas. El período usa la fecha de la actividad, no la fecha de la
 decisión, e incluye períodos cerrados. Sin selección se muestra todo el historial de su
-delegación. Ítems y funcionarios se ofrecen solo cuando tienen registros en ese historial.
+delegación. Cargos, ítems y funcionarios se ofrecen solo cuando tienen registros en ese historial.
 «Resultado» filtra la decisión guardada (**aprobada/rechazada**), aunque el estado actual
 de la evidencia haya cambiado; no hay una decisión «pendiente». Se conservan las selecciones
 y los filtros al paginar de a 20. En esta pantalla, «Limpiar filtros» elimina todas las

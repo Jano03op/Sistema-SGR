@@ -5,7 +5,9 @@ from unittest.mock import patch
 from django.test import override_settings
 
 from indicadores.models import Item, Periodo
-from .base import imagen_png
+from organizacion.models import Cargo
+from cuentas.validadores import Rol
+from .base import crear_usuario, imagen_png
 from .test_vistas import BaseVistas, url
 
 
@@ -84,7 +86,7 @@ class FiltrosHistorialTests(BaseVistas):
             if n < 20:
                 ev.corregir(self.funcionario, imagen_png(f'foto{n}.png'))
         params = dict(codigo=actividad.codigo[-6:], periodo=self.periodo.pk,
-                      item=self.item.pk, funcionario=self.funcionario.pk, resultado='rechazada')
+                      item=self.item.pk, cargo=self.cargo.pk, funcionario=self.funcionario.pk, resultado='rechazada')
         paginas = [self.abrir(**params, pagina=n) for n in (1, 2)]
         for respuesta, cantidad in zip(paginas, (20, 1)):
             self.assertEqual(respuesta.status_code, 200)
@@ -119,3 +121,62 @@ class FiltrosHistorialTests(BaseVistas):
             self.assertNotContains(respuesta, self.ajena.actividad.codigo, status_code=400)
             self.assertNotContains(respuesta, 'Visitas B', status_code=400)
         self.assertEqual(self.ids(self.abrir()), esperados)
+
+    def duplicados(self):
+        persona = crear_usuario('otro-cargo-local@example.test', Rol.FUNCIONARIO,
+                                self.delegacion, self.otro_cargo)
+        otro = Item.objects.create(nombre=self.item.nombre, cargo=self.otro_cargo,
+                                   delegacion=self.delegacion)
+        copia = Item.objects.create(nombre=self.item.nombre, cargo=self.cargo,
+                                    delegacion=self.delegacion)
+        ev_otro = self.crear_evidencia(self.crear_actividad(funcionario=persona, item=otro))
+        ev_copia = self.crear_evidencia(self.crear_actividad(item=copia))
+        ev_otro.aprobar(self.delegado)
+        ev_copia.aprobar(self.delegado)
+        return persona, otro, copia, ev_otro, ev_copia
+
+    def test_items_repetidos_distinguen_cargo_e_id_sin_renombrar_modelo(self):
+        _, otro, copia, _, _ = self.duplicados()
+        respuesta = self.abrir()
+        self.assertEqual(respuesta.status_code, 200)
+        for item in (self.item, otro, copia):
+            self.assertContains(respuesta, f'{item.nombre} — {item.cargo.nombre} · ID {item.pk}')
+        self.assertEqual(str(self.item), self.item.nombre)
+
+    def test_cargo_del_item_no_cargo_actual_combina_y_conserva_seleccion(self):
+        persona, otro, _, ev_otro, ev_copia = self.duplicados()
+        self.funcionario.cargo = self.otro_cargo
+        self.funcionario.save(update_fields=['cargo'])
+        respuesta = self.abrir(cargo=self.cargo.pk)
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(self.ids(respuesta), {self.rechazo.pk, self.aprobacion.pk,
+                         self.par.validaciones.get().pk, self.otro.validaciones.get().pk,
+                         ev_copia.validaciones.get().pk})
+        params = dict(cargo=self.otro_cargo.pk, item=otro.pk, funcionario=persona.pk,
+                      periodo=self.periodo.pk, resultado='aprobada', codigo=ev_otro.actividad.codigo[-6:])
+        filtrada = self.abrir(**params)
+        self.assertEqual(filtrada.status_code, 200)
+        self.assertEqual(self.ids(filtrada), {ev_otro.validaciones.get().pk})
+        self.assertEqual(filtrada.context['filtros']['cargo'].value(), str(self.otro_cargo.pk))
+        incompatible = self.abrir(cargo=self.otro_cargo.pk, item=self.item.pk)
+        self.assertEqual(incompatible.status_code, 200)
+        self.assertEqual(incompatible.context['registros'].paginator.count, 0)
+
+    def test_cargo_solo_opciones_del_historial_local_y_forjados400(self):
+        extranjero = Cargo.objects.create(nombre='Cargo ajeno centinela')
+        persona = crear_usuario('cargo-ajeno@example.test', Rol.FUNCIONARIO,
+                                self.otra_delegacion, extranjero)
+        item = Item.objects.create(nombre='Ítem ajeno centinela', cargo=extranjero,
+                                   delegacion=self.otra_delegacion)
+        self.crear_evidencia(self.crear_actividad(funcionario=persona, item=item)).aprobar(self.delegado_ajeno)
+        antes = self.abrir()
+        opciones = antes.content.decode().split('name="cargo"', 1)[1].split('</select>', 1)[0]
+        self.assertNotIn(f'value="{extranjero.pk}"', opciones)
+        self.assertNotContains(antes, 'Cargo ajeno centinela')
+        for valor in (extranjero.pk, 'inexistente', '0', '-1'):
+            respuesta = self.abrir(cargo=valor)
+            self.assertEqual(respuesta.status_code, 400)
+            self.assertEqual(respuesta.context['registros'].paginator.count, 0)
+            self.assertTrue(respuesta.context['filtros'].errors)
+            self.assertNotContains(respuesta, 'Cargo ajeno centinela', status_code=400)
+        self.assertEqual(self.ids(self.abrir()), self.ids(antes))
