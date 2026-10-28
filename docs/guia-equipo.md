@@ -121,7 +121,7 @@ pautas, registro/asignación, entrega inicial y validación; las consultas sigue
 | `/actividades/evidencia/pk/archivo/` | Lectura: archivo protegido | Dueño o Delegado de su delegación |
 | `/actividades/validacion/` | Lectura: cola pendiente | Delegado |
 | `/actividades/validacion/pk/` | GET muestra; POST aprueba/rechaza | Delegado de la delegación |
-| `/actividades/historial/` | Lectura: decisiones de validación; filtro parcial `codigo` | Delegado de la delegación |
+| `/actividades/historial/` | Lectura: decisiones; filtros `codigo` parcial, `periodo`, `item`, `funcionario`, `resultado` | Delegado de la delegación |
 | `/actividades/cambios/` | GET: cambios; filtros `codigo`, `accion` | Funcionario propio / Delegado de la delegación |
 | `/actividades/pk/historial/` | GET: trazabilidad de una actividad | Funcionario propio / Delegado de la delegación |
 
@@ -162,9 +162,19 @@ inicio/final y convierten a mayúsculas. No recortan la consulta. Por ejemplo, p
 buscar `ACT-`, el año o los últimos dígitos. El alcance por rol no cambia.
 Un código vacío conserva la consulta habitual; un código inexistente o fuera de alcance
 muestra el mismo resultado vacío. Agenda conserva los demás filtros al buscar y el código
-al cambiar de período. «Limpiar filtros» mantiene el período y quita código y página;
+al cambiar de período. En Agenda, «Limpiar filtros» mantiene el período y quita código y página;
 «Limpiar búsqueda» en las otras listas vuelve al listado sin filtros ni página anterior.
 La paginación conserva los filtros activos.
+
+En **Historial de validaciones**, puede combinar el código parcial con período de actividad,
+ítem, funcionario y resultado. El período usa la fecha de la actividad, no la fecha de la
+decisión, e incluye períodos cerrados. Sin selección se muestra todo el historial de su
+delegación. Ítems y funcionarios se ofrecen solo cuando tienen registros en ese historial.
+«Resultado» filtra la decisión guardada (**aprobada/rechazada**), aunque el estado actual
+de la evidencia haya cambiado; no hay una decisión «pendiente». Se conservan las selecciones
+y los filtros al paginar de a 20. En esta pantalla, «Limpiar filtros» elimina todas las
+selecciones y la página. Una selección inválida responde 400 con el formulario de errores
+y sin registros; nunca vuelve silenciosamente al listado completo.
 
 La antigua ruta `/actividades/buscar/` fue retirada (404); no hay un menú independiente.
 Historial de cambios (`/actividades/cambios/`) mantiene su búsqueda **parcial** por código

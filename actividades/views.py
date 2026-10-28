@@ -11,6 +11,7 @@ from django.views.decorators.http import require_http_methods
 from cuentas.validadores import Rol
 
 from .formularios import FormularioActividad, FormularioCorregir
+from .filtros_historial import FiltrosHistorialValidaciones
 from .models import Actividad, Evidencia, Validacion
 from .permisos import exigir_roles
 
@@ -211,13 +212,19 @@ def historial_validaciones(request):
             "verificador")
         .order_by("-registrada_en", "-pk")
     )
+    filtros = FiltrosHistorialValidaciones(request.GET, registros=registros)
+    validos = filtros.is_valid()
+    registros = filtros.aplicar(registros) if validos else registros.none()
     codigo = request.GET.get("codigo", "").strip().upper()
     if codigo:
         registros = registros.filter(evidencia__actividad__codigo__icontains=codigo)
     pagina = _pagina(request, registros)
+    filtros_activos = any(request.GET.get(campo, "") for campo in filtros.fields)
     return render(
         request, "actividades/historial_validaciones.html",
-        {"registros": pagina, "pagina": pagina, "codigo": codigo})
+        {"registros": pagina, "pagina": pagina, "codigo": codigo,
+         "filtros": filtros, "filtros_activos": filtros_activos},
+        status=200 if validos else 400)
 
 
 # ------------------------------------------------------------- Foto protegida
