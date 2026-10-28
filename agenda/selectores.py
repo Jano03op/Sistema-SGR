@@ -173,14 +173,19 @@ def tubo(usuario, periodo, parametros):
     funcionarios = [] if globales else list(base.order_by('funcionario__first_name', 'funcionario_id').values(
         'funcionario_id', 'funcionario__first_name', 'funcionario__last_name').distinct())
     estados = list(base.order_by().values_list('evidencia__estado', flat=True).distinct())
+    codigo = parametros.get('codigo', '').strip().upper()
     filtrado = base
+    if codigo:
+        filtrado = filtrado.filter(codigo=codigo)
     if item:
         filtrado = filtrado.filter(item_id=item)
     if funcionario:
         filtrado = filtrado.filter(funcionario_id=funcionario)
     if estado:
         filtrado = filtrado.filter(evidencia__estado=None if estado == 'sin_evidencia' else estado)
-    contexto = {'globales': globales, 'items': items, 'funcionarios': funcionarios,
+    contexto = {'globales': globales, 'codigo': codigo,
+                'es_delegado': usuario.rol == Rol.DELEGADO,
+                'items': items, 'funcionarios': funcionarios,
                 'estados': [e or 'sin_evidencia' for e in estados],
                 'f_item': str(item or ''), 'f_funcionario': str(funcionario or ''), 'f_estado': estado}
     if globales:

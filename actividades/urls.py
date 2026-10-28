@@ -13,7 +13,6 @@ urlpatterns = [
     path('validacion/', views.cola_validacion, name='cola_validacion'),
     path('validacion/<int:pk>/', views.validar, name='validar'),
     path('historial/', views.historial_validaciones, name='historial_validaciones'),
-    path('buscar/', views.buscar_codigo, name='buscar_codigo'),
     path('cambios/', vistas_historial.cambios, name='cambios'),
     path('<int:pk>/historial/', vistas_historial.historial_actividad, name='historial_actividad'),
 ]

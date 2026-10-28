@@ -7,6 +7,12 @@
     <div><span class="tag">Delegado</span><h2>Historial de validaciones</h2></div>
         <div class="acts"><a class="btn lt" href="{% url 'actividades:cola_validacion' %}">← Cola de validación</a></div>
   </div>
+  <form method="get" class="card" action="{% url 'actividades:historial_validaciones' %}">
+    <label for="codigo">Código de la actividad</label>
+    <input id="codigo" name="codigo" value="{{ codigo }}" maxlength="20" placeholder="ACT-AAAA-NNNNNN">
+    <button class="btn" type="submit">Buscar</button>
+    {% if codigo %}<a class="btn sec" href="{% url 'actividades:historial_validaciones' %}">Limpiar búsqueda</a>{% endif %}
+  </form>
   <div class="card">
     <div class="tw"><table>
       <thead><tr><th>Código</th><th>Funcionario</th><th>Ítem</th><th>Resultado</th><th>Fecha</th><th>Observación</th><th>Evidencia</th></tr></thead>
@@ -22,7 +28,7 @@
           <td><a href="{% url 'actividades:validar' r.evidencia.pk %}">Ver</a> · <a href="{% url 'actividades:historial_actividad' r.evidencia.actividad_id %}">Historial</a></td>
         </tr>
         {% empty %}
-        <tr><td colspan="7" class="vacio">Sin registros todavía.</td></tr>
+        <tr><td colspan="7" class="vacio">{% if codigo %}No hay registros con ese código.{% else %}Sin registros todavía.{% endif %}</td></tr>
         {% endfor %}
       </tbody>
     </table></div>
