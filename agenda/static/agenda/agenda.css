@@ -1,7 +1,7 @@
-/* Adaptado del diseño visual validado (3b95112), ahora en la app agenda. Paleta y tipografía: base.css. */
+/* Componentes de agenda. Paleta: tema.css; tipografía y estructura: base.css. */
 /* Keep the filter action aligned with its field, not the field label. */
 .periodo-filtro{align-items:flex-end}
-.periodo-filtro select,.periodo-filtro .btn{min-height:40px}
+.periodo-filtro select,.periodo-filtro .btn{min-height:44px}
 .periodo-filtro .btn{display:inline-flex;align-items:center;justify-content:center;align-self:flex-end}
 
 /* Equal button geometry, including outlined actions and wrapped labels. */
@@ -9,7 +9,7 @@
 .perfil-actividades .btn:hover{box-shadow:0 0 0 1px var(--accent)}
 
 /* ---- Componentes adicionales del diseño de Figma (avisos, tarjetas, árbol, modales, interruptor, formularios) ---- */
-/* Primitivas compartidas de Agenda y Actividades (cambios e historial); paleta de base.css. */
+/* Primitivas compartidas de Agenda y Actividades (cambios e historial); paleta de tema.css. */
 .pg-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
 .pg-head h1{font-size:28px}
 .pg-sub{color:var(--muted);font-size:14px;margin-top:3px}
@@ -28,7 +28,7 @@
 /* Avisos (campana) */
 .bell{position:relative}
 .bell>button{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:6px 12px;font-size:14px;color:var(--ink)}
-.bell .cnt{position:absolute;top:-6px;right:-6px;background:var(--bad);color:#fff;font-size:11px;font-weight:700;border-radius:99px;min-width:18px;height:18px;display:grid;place-items:center;padding:0 4px}
+.bell .cnt{position:absolute;top:-6px;right:-6px;background:var(--bad-action);color:#fff;font-size:11px;font-weight:700;border-radius:99px;min-width:18px;height:18px;display:grid;place-items:center;padding:0 4px}
 .bell .panel{position:absolute;right:0;top:calc(100% + 6px);width:320px;max-width:86vw;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 24px rgba(0,0,0,.18);z-index:30}
 .bell .panel header{display:flex;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--line);font-weight:600;font-size:14px}
 .bell .panel li{list-style:none;display:flex;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);cursor:pointer;font-size:13px}
@@ -37,11 +37,11 @@
 
 /* Pestañas de cargo */
 .pills{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
-.pill{padding:6px 14px;border-radius:99px;border:1px solid var(--line);background:var(--surface);color:var(--muted);font-size:14px;font-weight:600;text-decoration:none;white-space:nowrap}
-.pill:hover{border-color:var(--accent)}.pill.on{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.pill{display:inline-flex;align-items:center;min-height:44px;padding:6px 14px;border-radius:99px;border:1px solid var(--control-border);background:var(--surface);color:var(--muted);font-size:14px;font-weight:600;text-decoration:none;white-space:nowrap}
+.pill:hover{border-color:var(--accent)}.pill.on{background:var(--action);color:var(--accent-fg);border-color:var(--action)}
 
 /* Avatares, medidores y barras */
-.avatar{width:36px;height:36px;border-radius:50%;background:var(--accent);color:var(--accent-fg);display:grid;place-items:center;font-weight:700;font-size:13px;flex-shrink:0}
+.avatar{width:36px;height:36px;border-radius:50%;background:var(--action);color:var(--accent-fg);display:grid;place-items:center;font-weight:700;font-size:13px;flex-shrink:0}
 .avatar.lg{width:64px;height:64px;font-size:22px}.avatar.sm{width:28px;height:28px;font-size:11px}
 .meter{position:relative;width:112px;height:112px}
 .meter svg{width:100%;height:100%}
@@ -51,9 +51,9 @@
 .cum{display:flex;align-items:center;gap:8px;min-width:190px}
 .cum .track{height:8px;background:var(--line);border-radius:99px;flex:1;overflow:hidden}
 .cum .fill{height:100%;border-radius:99px;display:block}
-.fill.v{background:var(--ok)}.fill.a{background:#D97706}.fill.r{background:var(--bad)}
+.fill.v{background:var(--ok)}.fill.a{background:var(--warn)}.fill.r{background:var(--bad)}
 .cum .txt{font-size:12px;color:var(--muted);white-space:nowrap;text-align:right;min-width:92px}.cum .txt b{color:var(--ink)}
-.st.azul{background:#DBEAFE;color:#1D4ED8}
+.st.azul{background:var(--soft);color:var(--faro-b)}
 .estado-gris{background:var(--line);color:var(--muted)}
 td.r,th.r{text-align:right}
 .cargo-pond{font-weight:700;color:var(--accent)}
@@ -65,17 +65,17 @@ td.r,th.r{text-align:right}
 .persona .linea{display:flex;align-items:center;gap:10px}
 .zona{border:2px solid var(--line);border-radius:8px;padding:16px;text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:12px;transition:box-shadow .15s}
 .zona:hover{box-shadow:0 8px 20px rgba(0,0,0,.12)}
-.zona.c1{background:#F6E9E7;border-color:#E8C9C5}.zona.c2{background:#E3EEF0;border-color:#BCD6DA}.zona.c3{background:#EFEAF6;border-color:#D6CBE8}
-.zona.c4{background:#E4F1E8;border-color:#BFDCC8}.zona.c5{background:#FBF1DA;border-color:#EBD79F}.zona.c6{background:#F9E8DA;border-color:#EBC9A5}
+.zona.c1,.zona.c2,.zona.c3{background:var(--soft);border-color:var(--line)}
+.zona.c4{background:var(--ok-bg);border-color:var(--line)}.zona.c5{background:var(--warn-bg);border-color:var(--line)}.zona.c6{background:var(--bad-bg);border-color:var(--line)}
 .zona.off{opacity:.6}
 .resumen{background:linear-gradient(135deg,var(--nav-2),var(--nav));color:#fff;border-radius:8px;padding:20px 24px}
 .resumen h2{color:#fff;margin-bottom:12px}
 .resumen .big{font-family:var(--f-display);font-size:32px;font-weight:700}.resumen .lab{font-size:13px;opacity:.8}
 
 /* Interruptor */
-.toggle{position:relative;width:38px;height:22px;border-radius:99px;border:0;background:var(--line);padding:0;transition:background .15s;flex-shrink:0}
-.toggle::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s;box-shadow:0 1px 2px rgba(0,0,0,.3)}
-.toggle[aria-checked="true"]{background:var(--accent)}.toggle[aria-checked="true"]::after{transform:translateX(16px)}
+.toggle{position:relative;width:44px;height:44px;border-radius:99px;border:0;background:var(--line);padding:0;transition:background .15s;flex-shrink:0}
+.toggle::after{content:"";position:absolute;top:14px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.toggle[aria-checked="true"]{background:var(--action)}.toggle[aria-checked="true"]::after{transform:translateX(16px)}
 .toggle:disabled{opacity:.55;cursor:not-allowed}
 form.inline{display:inline}
 

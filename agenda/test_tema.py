@@ -19,6 +19,76 @@ VARIABLES = ('--bg', '--surface', '--ink', '--muted', '--line', '--accent', '--a
              '--nav', '--nav-2', '--soft', '--ok', '--warn', '--bad')
 
 
+class TemaIconTests(SimpleTestCase):
+    def test_public_pages_render_accessible_theme_icons(self):
+        from html.parser import HTMLParser
+
+        class SelectorParser(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.buttons = []
+                self.current = None
+
+            def handle_starttag(self, tag, attrs):
+                attrs = dict(attrs)
+                if tag == 'button' and 'data-tema-toggle' in attrs:
+                    self.current = {'attrs': attrs, 'icons': [], 'text': ''}
+                    self.buttons.append(self.current)
+                elif tag == 'svg' and self.current is not None:
+                    self.current['icons'].append(attrs)
+
+            def handle_data(self, data):
+                if self.current is not None:
+                    self.current['text'] += data.strip()
+
+            def handle_endtag(self, tag):
+                if tag == 'button':
+                    self.current = None
+
+        for url in ('/', reverse('cuentas:login')):
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 200)
+                parser = SelectorParser()
+                parser.feed(response.content.decode())
+                self.assertEqual(len(parser.buttons), 1)
+                button = parser.buttons[0]
+                self.assertEqual(button['attrs']['type'], 'button')
+                self.assertEqual(button['attrs']['aria-label'], 'Modo oscuro')
+                self.assertEqual(button['attrs']['title'], 'Tema claro. Cambiar a oscuro')
+                self.assertEqual(button['attrs']['aria-pressed'], 'false')
+                self.assertEqual(button['text'], '')
+                self.assertEqual(len(button['icons']), 2)
+                self.assertEqual([icon['data-tema-icon'] for icon in button['icons']], ['claro', 'oscuro'])
+                for icon in button['icons']:
+                    self.assertEqual(icon['aria-hidden'], 'true')
+                    self.assertEqual(icon['focusable'], 'false')
+                self.assertContains(response, 'agenda/tema.js')
+
+
+class TemaToggleTests(SimpleTestCase):
+    def test_toggle_behavior_through_dom_events(self):
+        import shutil
+        import subprocess
+        node = shutil.which('node')
+        if not node:
+            self.skipTest('Node.js is unavailable for DOM event contract tests')
+        result = subprocess.run(
+            [node, '--test', 'agenda/test_tema_ui.cjs'], cwd=settings.BASE_DIR,
+            capture_output=True, text=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stderr, '')
+
+    def test_styles_display_only_the_active_icon(self):
+        css = (Path(settings.BASE_DIR) / 'agenda/static/agenda/base.css').read_text(encoding='utf-8')
+        for rule in (
+            '[data-tema-icon="oscuro"]{display:none}',
+            ':root[data-theme="oscuro"] [data-tema-icon="claro"]{display:none}',
+            ':root[data-theme="oscuro"] [data-tema-icon="oscuro"]{display:block}',
+        ):
+            self.assertIn(rule, css)
+
+
 class TemaCssTests(SimpleTestCase):
     def test_oscuro_define_todas_las_variables_sin_depender_del_sistema(self):
         css = CSS.read_text(encoding='utf-8')
@@ -39,8 +109,8 @@ class TemaCssTests(SimpleTestCase):
                     self.assertIn(f'{variable}:', bloque)
 
     def test_preferencia_del_sistema_solo_aplica_sin_tema_elegido(self):
-        ruta = finders.find('agenda/base.css')
-        self.assertIsNotNone(ruta, 'El CSS global debe ser un recurso estático localizable.')
+        ruta = finders.find('agenda/tema.css')
+        self.assertIsNotNone(ruta, 'El CSS de tema debe ser un recurso estático localizable.')
         base = Path(ruta).read_text(encoding='utf-8')
         self.assertIn(':root:not([data-theme]){', base)
         self.assertNotIn('data-theme="light"', base)
@@ -64,6 +134,15 @@ class TemaCssTests(SimpleTestCase):
             self.assertEqual(respuesta.status_code, 200)
             self.assertEqual(respuesta['Content-Type'].split(';')[0], 'text/css')
             css = b''.join(respuesta.streaming_content).decode('utf-8')
+            # Count final definitions across the shared stylesheets actually served.
+            for nombre in ('agenda/base.css', 'agenda/tema.css'):
+                compartida = serve(RequestFactory().get(f'/static/{nombre}'), nombre)
+                try:
+                    self.assertEqual(compartida.status_code, 200)
+                    self.assertEqual(compartida['Content-Type'].split(';')[0], 'text/css')
+                    css += '\n' + b''.join(compartida.streaming_content).decode('utf-8')
+                finally:
+                    compartida.close()
             css = re.sub(r'/\*.*?\*/', '', css, flags=re.S)
             selectores = re.findall(r'([^{}]+)\{', css)
             selectores = [selector.strip() for selector in selectores]
@@ -97,7 +176,7 @@ class TemaCssTests(SimpleTestCase):
             self.assertEqual(respuesta.status_code, 200)
             self.assertEqual(respuesta['Content-Type'].split(';')[0], 'text/css')
             contenido = b''.join(respuesta.streaming_content).decode('utf-8')
-            self.assertIn('--bg:#F6F2EA', contenido)
+            self.assertIn("--f-body:'Inter'", contenido)
             self.assertIn('.btn.ok{', contenido)
             self.assertIn('.btn.bad{', contenido)
         finally:
@@ -107,12 +186,13 @@ class TemaCssTests(SimpleTestCase):
 @override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class TemaNavbarTests(TestCase):
     def test_selector_visible_en_la_pagina_publica_y_en_cada_rol(self):
-        self.assertContains(self.client.get(reverse('cuentas:login')), 'data-tema="oscuro"')
+        self.assertContains(self.client.get(reverse('cuentas:login')), 'data-tema-toggle', count=1)
         for rol in (Rol.ADMINISTRADOR, Rol.COORDINADOR):
             usuario = Usuario.objects.create_user(
                 f'{rol.lower()}@example.com', 'Prueba!Segura-73', first_name='Ana', last_name='Pérez', rol=rol)
             with self.subTest(rol=rol):
                 self.client.force_login(usuario)
                 respuesta = self.client.get(reverse('cuentas:inicio'), follow=True)
-                self.assertContains(respuesta, 'data-tema="claro"')
-                self.assertContains(respuesta, 'data-tema="oscuro"')
+                self.assertContains(respuesta, 'data-tema-toggle', count=1)
+                self.assertContains(respuesta, 'data-tema-icon="claro"')
+                self.assertContains(respuesta, 'data-tema-icon="oscuro"')

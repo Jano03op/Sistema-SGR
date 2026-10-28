@@ -50,7 +50,9 @@ class OrganizacionIntegrationTests(TestCase):
             )
             self.client.force_login(user)
             before = self.snapshot()
-            for _, _, url in self.routes():
+            for prefix, _, url in self.routes():
+                if role == Rol.COORDINADOR and prefix == 'delegacion':
+                    continue  # Autorización nueva cubierta por test_gestion_coordinador.
                 for method in ['get', 'post']:
                     with self.subTest(role=role, active=active, url=url, method=method):
                         response = getattr(self.client, method)(url, {'nombre': 'Intrusión'})

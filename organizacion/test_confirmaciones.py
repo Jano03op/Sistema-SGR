@@ -1,4 +1,4 @@
-"""Las acciones que cambian datos piden confirmación con el aviso emergente (popover, sin JavaScript)."""
+"""Confirmación compartida: modal progresivo y fallback popover sin JavaScript."""
 from datetime import date
 
 from django.contrib.auth import get_user_model
@@ -37,7 +37,8 @@ class ConfirmacionesTests(TestCase):
         for delegacion, vista in ((self.delegacion, 'delegacion_delete'), (self.inactiva, 'delegacion_activar')):
             with self.subTest(delegacion=delegacion.nombre):
                 self.assertIn(f'popovertarget="conf-{delegacion.pk}"', html)
-                self.assertIn(f'id="conf-{delegacion.pk}" popover', html)
+                self.assertIn(f'<dialog id="conf-{delegacion.pk}" popover="manual"', html)
+                self.assertIn(f'{"Desactivar" if delegacion.activa else "Activar"} {delegacion.nombre}</button>', html)
                 self.assertIn(f'action="{reverse("organizacion:" + vista, args=[delegacion.pk])}"', html)
 
     def test_cargos_piden_confirmar_desactivar_y_activar(self):

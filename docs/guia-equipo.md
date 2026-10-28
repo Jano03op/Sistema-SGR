@@ -115,18 +115,17 @@ pautas, registro/asignación, entrega inicial y validación; las consultas sigue
 |---|---|---|
 | `/actividades/asignar/` | Formulario: asignar | Delegado |
 | `/actividades/pk/entregar/` | Formulario: entrega inicial de actividad asignada | Funcionario dueño, sin evidencia previa |
-| `/actividades/mis/` | Lectura: actividades propias | Funcionario |
+| `/actividades/mis/` | Lectura: actividades propias; filtro parcial `codigo` | Funcionario |
 | `/actividades/nueva/` | Formulario: registrar actividad con foto | Funcionario |
 | `/actividades/evidencia/pk/corregir/` | Formulario: reenviar foto rechazada | Funcionario dueño |
 | `/actividades/evidencia/pk/archivo/` | Lectura: archivo protegido | Dueño o Delegado de su delegación |
 | `/actividades/validacion/` | Lectura: cola pendiente | Delegado |
 | `/actividades/validacion/pk/` | GET muestra; POST aprueba/rechaza | Delegado de la delegación |
-| `/actividades/historial/` | Lectura: decisiones de validación | Delegado de la delegación |
-| `/actividades/buscar/` | Lectura: búsqueda por `codigo` | Funcionario propio / Delegado de la delegación |
+| `/actividades/historial/` | Lectura: decisiones; filtros `codigo` parcial, `periodo`, `cargo`, `item`, `funcionario`, `resultado` | Delegado de la delegación |
 | `/actividades/cambios/` | GET: cambios; filtros `codigo`, `accion` | Funcionario propio / Delegado de la delegación |
 | `/actividades/pk/historial/` | GET: trazabilidad de una actividad | Funcionario propio / Delegado de la delegación |
 
-Las lecturas `mis`, `archivo`, `validacion/`, `historial/` y `buscar` no restringen
+Las lecturas `mis`, `archivo`, `validacion/` e `historial/` no restringen
 explícitamente el método a GET; eso no las convierte en operaciones de escritura.
 El rechazo exige motivo. Corregir vuelve a revisión; no borra decisiones anteriores.
 Las fotos no tienen una URL pública de medios: se sirven mediante la vista protegida.
@@ -144,7 +143,45 @@ Todas estas vistas exigen GET y una cuenta activa con un rol permitido.
 | `/agenda/delegaciones/` | Resumen global | Coordinador, Administrador |
 | `/agenda/delegaciones/pk/` | Resumen de delegación | Coordinador, Administrador |
 | `/agenda/administrador/` | Accesos administrativos | Administrador |
-| `/agenda/tubo/` | Seguimiento según alcance del rol | Los cuatro roles; globales ven agregados |
+| `/agenda/tubo/` | Seguimiento según alcance; filtro parcial `codigo` y filtros de período/ítem/estado/funcionario | Los cuatro roles; globales ven agregados |
+
+### Buscar una actividad en su contexto
+
+- **Funcionario:** abra Mis actividades e ingrese el código completo o un fragmento en «Código de la actividad».
+  Conserva acceso a foto, corrección, entrega e historial según el estado.
+- **Delegado:** abra Agenda, seleccione primero el período y filtre por código.
+  «Revisar» abre la evidencia de su delegación; un período cerrado permite consultar,
+  pero no aprobar ni rechazar. En Historial de validaciones, el código conserva todas
+  las decisiones anteriores, paginadas de a 20.
+- **Coordinador y Administrador:** el mismo filtro en Agenda devuelve únicamente
+  conteos y grupos agregados, nunca datos personales, detalles de actividades ni fotos.
+
+Los tres buscadores usan GET y buscan cualquier fragmento del código: prefijo, parte
+intermedia o terminación. También aceptan el código completo; quitan espacios al
+inicio/final y convierten a mayúsculas. No recortan la consulta. Por ejemplo, puede
+buscar `ACT-`, el año o los últimos dígitos. El alcance por rol no cambia.
+Un código vacío conserva la consulta habitual; un código inexistente o fuera de alcance
+muestra el mismo resultado vacío. Agenda conserva los demás filtros al buscar y el código
+al cambiar de período. En Agenda, «Limpiar filtros» mantiene el período y quita código y página;
+«Limpiar búsqueda» en las otras listas vuelve al listado sin filtros ni página anterior.
+La paginación conserva los filtros activos.
+
+En **Historial de validaciones**, puede combinar el código parcial con período de actividad,
+cargo del ítem, ítem, funcionario y resultado. Las opciones de ítem muestran **nombre — cargo · ID**:
+el identificador permite distinguir incluso dos ítems con igual nombre en el mismo cargo.
+El filtro `cargo` usa el cargo asociado al ítem, no el cargo actual del funcionario.
+No se renombran los ítems guardados ni sus etiquetas en otras pantallas. El período usa la fecha de la actividad, no la fecha de la
+decisión, e incluye períodos cerrados. Sin selección se muestra todo el historial de su
+delegación. Cargos, ítems y funcionarios se ofrecen solo cuando tienen registros en ese historial.
+«Resultado» filtra la decisión guardada (**aprobada/rechazada**), aunque el estado actual
+de la evidencia haya cambiado; no hay una decisión «pendiente». Se conservan las selecciones
+y los filtros al paginar de a 20. En esta pantalla, «Limpiar filtros» elimina todas las
+selecciones y la página. Una selección inválida responde 400 con el formulario de errores
+y sin registros; nunca vuelve silenciosamente al listado completo.
+
+La antigua ruta `/actividades/buscar/` fue retirada (404); no hay un menú independiente.
+Historial de cambios (`/actividades/cambios/`) mantiene su búsqueda **parcial** por código
+junto con el filtro por acción; no se convirtió en búsqueda exacta.
 
 ## Dónde modificar y cómo colaborar
 

@@ -168,7 +168,7 @@ class PortalTests(BaseActividades):
         self.evidencia_ajena.aprobar(self.delegado_ajeno)
         self.evidencia_colega.rechazar(self.delegado, 'Revisar')
         respuesta = self.abrir(self.funcionario, '/agenda/tubo/')
-        self.assertContains(respuesta, '<option value="pendiente">pendiente</option>', html=True)
+        self.assertContains(respuesta, '<option value="pendiente">Pendiente</option>', html=True)
         self.assertNotContains(respuesta, 'value="aprobada"')
         self.assertNotContains(respuesta, 'value="rechazada"')
         self.sin_agenda.ingresa_agenda = True

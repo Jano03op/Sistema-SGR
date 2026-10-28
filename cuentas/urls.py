@@ -5,7 +5,7 @@ from django.urls import path
 
 from .recuperacion import ConfirmarRecuperacion, SolicitarRecuperacion
 
-from . import views
+from . import views, gestion
 
 app_name = 'cuentas'
 urlpatterns = [
@@ -23,3 +23,13 @@ urlpatterns = [
     path('cuentas/usuarios/<int:pk>/editar/', views.usuario_editar, name='usuario_editar'),
     path('cuentas/usuarios/<int:pk>/eliminar/', views.usuario_eliminar, name='usuario_eliminar'),
 ]
+
+# El ámbito se fija aquí, nunca se toma del POST ni del query string.
+for ambito in ("delegados", "funcionarios"):
+    urlpatterns += [
+        path(f'cuentas/{ambito}/', gestion.listado, {"ambito": ambito}, name=f'{ambito}_list'),
+        path(f'cuentas/{ambito}/nuevo/', gestion.formulario, {"ambito": ambito}, name=f'{ambito}_crear'),
+        path(f'cuentas/{ambito}/<int:pk>/editar/', gestion.formulario, {"ambito": ambito}, name=f'{ambito}_editar'),
+        path(f'cuentas/{ambito}/<int:pk>/activar/', gestion.estado, {"ambito": ambito, "activo": True}, name=f'{ambito}_activar'),
+        path(f'cuentas/{ambito}/<int:pk>/desactivar/', gestion.estado, {"ambito": ambito, "activo": False}, name=f'{ambito}_desactivar'),
+    ]

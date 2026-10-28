@@ -11,6 +11,7 @@ from django.views.decorators.http import require_http_methods
 from cuentas.validadores import Rol
 
 from .formularios import FormularioActividad, FormularioCorregir
+from .filtros_historial import FiltrosHistorialValidaciones
 from .models import Actividad, Evidencia, Validacion
 from .permisos import exigir_roles
 
@@ -82,9 +83,13 @@ def mis_actividades(request):
         .select_related("item", "evidencia")
         .order_by("-fecha", "-pk")
     )
+    codigo = request.GET.get("codigo", "").strip().upper()
+    if codigo:
+        actividades = actividades.filter(codigo__icontains=codigo)
     pagina = _pagina(request, actividades)
     return render(
-        request, "actividades/mis_actividades.html", {"actividades": pagina, "pagina": pagina})
+        request, "actividades/mis_actividades.html",
+        {"actividades": pagina, "pagina": pagina, "codigo": codigo})
 
 
 @exigir_roles(Rol.FUNCIONARIO)
@@ -207,9 +212,19 @@ def historial_validaciones(request):
             "verificador")
         .order_by("-registrada_en", "-pk")
     )
+    filtros = FiltrosHistorialValidaciones(request.GET, registros=registros)
+    validos = filtros.is_valid()
+    registros = filtros.aplicar(registros) if validos else registros.none()
+    codigo = request.GET.get("codigo", "").strip().upper()
+    if codigo:
+        registros = registros.filter(evidencia__actividad__codigo__icontains=codigo)
     pagina = _pagina(request, registros)
+    filtros_activos = any(request.GET.get(campo, "") for campo in filtros.fields)
     return render(
-        request, "actividades/historial_validaciones.html", {"registros": pagina, "pagina": pagina})
+        request, "actividades/historial_validaciones.html",
+        {"registros": pagina, "pagina": pagina, "codigo": codigo,
+         "filtros": filtros, "filtros_activos": filtros_activos},
+        status=200 if validos else 400)
 
 
 # ------------------------------------------------------------- Foto protegida
@@ -227,25 +242,3 @@ def archivo_evidencia(request, pk):
     if not permitido:
         raise Http404
     return FileResponse(evidencia.archivo.open("rb"))
-
-# ------------------------------------------------------- Búsqueda por código
-
-@exigir_roles(Rol.FUNCIONARIO, Rol.DELEGADO)
-def buscar_codigo(request):
-    """Busca una actividad por su código, solo dentro del alcance del usuario."""
-    codigo = request.GET.get("codigo", "").strip().upper()
-    actividad = None
-    if codigo:
-        actividades = Actividad.objects.select_related(
-            "item", "funcionario", "evidencia")
-        if request.user.rol == Rol.FUNCIONARIO:
-            actividades = actividades.filter(funcionario=request.user)
-        else:
-            actividades = actividades.filter(
-                funcionario__delegacion_id=request.user.delegacion_id)
-        actividad = actividades.filter(codigo=codigo).first()
-    return render(request, "actividades/buscar_codigo.html", {
-        "codigo": codigo,
-        "actividad": actividad,
-        "es_delegado": request.user.rol == Rol.DELEGADO,
-    })

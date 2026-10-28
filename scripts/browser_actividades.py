@@ -163,10 +163,16 @@ def browser_proof(origin, run, actors, item, period, headed, report):
                 page.get_by_role('button', name='Ingresar', exact=True).click()
                 expect(page).to_have_url(origin + '/cuentas/inicio/')
 
-            def search(code):
-                page.get_by_role('link', name='Buscar por código', exact=True).click()
-                page.get_by_label('Código de la actividad').fill('  ' + code.lower() + '  ')
-                page.get_by_role('button', name='Buscar', exact=True).click()
+            def search(code, agenda=False):
+                destination = 'Agenda' if agenda else 'Mis actividades'
+                page.locator('nav').get_by_role('link', name=destination, exact=True).click()
+                if agenda:
+                    # Explicit history selection also works after the fixture period closes.
+                    selector = page.locator('form.periodo-filtro')
+                    selector.locator('[name=periodo]').select_option(str(period.pk))
+                    selector.get_by_role('button', name='Consultar', exact=True).click()
+                page.get_by_label('Código de la actividad', exact=True).fill('  ' + code.lower() + '  ')
+                page.get_by_role('button', name='Filtrar' if agenda else 'Buscar', exact=True).click()
 
             def submit(button, status):
                 with page.expect_response(lambda response:
@@ -179,6 +185,7 @@ def browser_proof(origin, run, actors, item, period, headed, report):
                 page.locator('[name=item]').select_option(str(item.pk))
                 page.locator('[name=fecha]').fill('9000-01-01')
                 page.locator('[name=descripcion]').fill(description)
+                page.locator('[name=ingresa_agenda]').check()
                 page.locator('[name=foto]').set_input_files(
                     {'name': 'synthetic.png', 'mimeType': 'image/png', 'buffer': original_image})
                 submit('Guardar', 302)
@@ -209,7 +216,7 @@ def browser_proof(origin, run, actors, item, period, headed, report):
             check('owner_photo_visible')
             evidence = orm_call(Evidencia.objects.get, actividad__codigo=code)
             login(actors[1])
-            search(code)
+            search(code, agenda=True)
             page.get_by_role('link', name='Revisar', exact=True).click()
             expect(page.get_by_alt_text('Foto de evidencia')).to_be_visible()
             page.locator('[name=observacion]').fill('Motivo exclusivamente ficticio')
@@ -222,7 +229,7 @@ def browser_proof(origin, run, actors, item, period, headed, report):
                 {'name': 'corrected.png', 'mimeType': 'image/png', 'buffer': corrected_image})
             submit('Reenviar', 302)
             login(actors[1])
-            search(code)
+            search(code, agenda=True)
             page.get_by_role('link', name='Revisar', exact=True).click()
             expect(page.get_by_alt_text('Foto de evidencia')).to_be_visible()
             submit('Aprobar', 302)
@@ -237,9 +244,10 @@ def browser_proof(origin, run, actors, item, period, headed, report):
             check('reject_correct_approve_both_history_decisions')
 
             login(actors[2])
-            search(code)
-            expect(page.get_by_text('No se encontró ninguna actividad con ese código.')).to_be_visible()
-            expect(page.locator('tbody')).to_have_count(0)
+            search(code, agenda=True)
+            expect(page.get_by_text('No hay actividades que coincidan con estos filtros.')).to_be_visible()
+            expect(page.locator('tbody tr')).to_have_count(1)
+            expect(page.locator('tbody tr .vacio')).to_be_visible()
             assert 'Recorrido completamente ficticio' not in page.content()
             response = page.goto(origin + photo_path)
             assert response.status == 404
@@ -253,7 +261,7 @@ def browser_proof(origin, run, actors, item, period, headed, report):
             period.abierto = False
             orm_call(period.save, update_fields=['abierto'])
             login(actors[1])
-            search(pending_code)
+            search(pending_code, agenda=True)
             page.get_by_role('link', name='Revisar', exact=True).click()
             before = orm_call(snapshot, pending)
             for button in ('Aprobar', 'Rechazar'):

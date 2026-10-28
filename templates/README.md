@@ -21,11 +21,13 @@ El inicio por rol de `cuentas/` y el tablero de `agenda/` son pantallas distinta
 
 Los recursos compartidos permanecen en `agenda/static/agenda/`, sin cambiar la configuración de archivos estáticos.
 
-1. `base.css`: reglas generales extraídas de `base.html` (variables predeterminadas, tipografía, navegación, formularios, tablas y componentes).
-2. `tema.css`: variables y ajustes de los temas claro y oscuro; se carga después de `base.css`.
+1. `base.css`: reglas generales extraídas de `base.html` (tipografía, navegación, formularios, tablas, paginación, selector de tema y feedback no modal).
+2. `tema.css`: única fuente de las variables de paleta, incluidos valores predeterminados y temas claro y oscuro; se carga después de `base.css`.
 3. `agenda.css`: primitivas compartidas cargadas desde `agenda/base_agenda.html`, `actividades/cambios.html` y `actividades/historial_actividad.html`. No es exclusivo de Agenda. Mantener una definición canónica por componente y conservar sus reglas adaptables; los ajustes de período y perfil permanecen al principio. La sección `.linea-tiempo` pertenece únicamente al historial de una actividad.
 
-`tema.js` maneja el selector de tema. El script inicial del `<head>` permanece en `base.html` para establecer la preferencia antes de cargar las hojas de estilo. Las páginas pueden añadir recursos mediante `extra_head` y `extra_scripts`.
+Los estilos particulares se cargan desde sus pantallas: `landing.css` (portada), `cuenta.css` (Mi cuenta), `metas.css` (metas por cargo), `tubo.css` (El Tubo) y `cuentas/static/cuentas/gestion.css` (gestión de usuarios).
+
+`tema.js` maneja el selector de tema y `feedback.js` los avisos y confirmaciones compartidos. `includes/_mensajes.html` presenta los mensajes dentro del flujo de la página. El script inicial del `<head>` permanece en `base.html` para establecer la preferencia antes de cargar las hojas de estilo. Conservar las versiones de caché de los recursos de tema. Las páginas pueden añadir recursos mediante `extra_head` y `extra_scripts`.
 
 Al cambiar estilos compartidos, conservar el orden de carga y comprobar los módulos consumidores. Evitar copiar reglas globales dentro de cada template; los estilos particulares de una pantalla deben mantener un alcance específico.
 

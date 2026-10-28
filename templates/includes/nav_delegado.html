@@ -2,12 +2,12 @@
 <nav class="nav">
   <a class="brand" href="{% url 'cuentas:inicio' %}">SGR <small>Mi delegación</small></a>
   <a class="l" href="{% url 'agenda:dashboard' %}">Tablero</a>
+  <a class="l" href="{% url 'cuentas:funcionarios_list' %}">Funcionarios</a>
   <a class="l" href="{% url 'indicadores:metas' %}">Metas</a>
   <a class="l" href="{% url 'indicadores:items' %}">Ítems</a>
   <a class="l" href="{% url 'actividades:asignar' %}">Asignar actividad</a>
   <a class="l" href="{% url 'actividades:cola_validacion' %}">Validación</a>
   <a class="l" href="{% url 'actividades:historial_validaciones' %}">Historial</a>
-  <a class="l" href="{% url 'actividades:buscar_codigo' %}">Buscar por código</a>
   <a class="l" href="{% url 'actividades:cambios' %}">Historial de cambios</a>
   <a class="l" href="{% url 'agenda:tubo' %}">Agenda</a>
   <a class="l" href="#">Alertas</a>
