@@ -23,8 +23,10 @@ def asignar_actividad(delegado, actividad):
     actividad.funcionario = funcionario
     actividad.item = item
     actividad.asignada_por = delegado
-    actividad.save()  # Compatibilidad de cargo, período y código: contrato existente.
-    return actividad
+    from .cupos import admitir
+    with admitir(funcionario.pk):
+        actividad.save()  # Compatibilidad de cargo, período y código: contrato existente.
+        return actividad
 
 
 @transaction.atomic

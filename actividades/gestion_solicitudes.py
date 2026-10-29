@@ -50,9 +50,11 @@ def registrar(usuario, solicitud):
     solicitud.creador = usuario
     solicitud.estado = Solicitud.Estado.INGRESADO
     solicitud.full_clean()
-    solicitud.save()
-    registrar_movimiento(solicitud, usuario, "Ingresado · Responsable: " + solicitud.funcionario.get_full_name())
-    return solicitud
+    from .cupos import admitir
+    with admitir(solicitud.funcionario_id):
+        solicitud.save()
+        registrar_movimiento(solicitud, usuario, "Ingresado · Responsable: " + solicitud.funcionario.get_full_name())
+        return solicitud
 
 
 @transaction.atomic

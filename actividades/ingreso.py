@@ -13,7 +13,9 @@ def guardar_ingreso(usuario, formulario):
             solicitud = gestion.enviar_foto(
                 usuario, solicitud.pk, solicitud.revision, formulario.cleaned_data["foto"])
         return solicitud
-    actividad = formulario.destino.save()
-    if formulario.cleaned_data.get("foto"):
-        Evidencia.objects.create(actividad=actividad, archivo=formulario.cleaned_data["foto"])
-    return actividad
+    from .cupos import admitir
+    with admitir(formulario.funcionario.pk):
+        actividad = formulario.destino.save()
+        if formulario.cleaned_data.get("foto"):
+            Evidencia.objects.create(actividad=actividad, archivo=formulario.cleaned_data["foto"])
+        return actividad

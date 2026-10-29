@@ -247,5 +247,6 @@ class Validacion(models.Model):
         raise ValidationError("Los registros de validación no se pueden eliminar.")
 
 
+from .cupos import CupoDiario  # noqa: E402,F401
 from .historial import CambioActividad  # noqa: E402,F401  (historial de cambios, RF-036)
 from .solicitudes import Solicitud, MovimientoSolicitud  # noqa: E402,F401
