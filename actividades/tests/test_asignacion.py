@@ -11,6 +11,9 @@ from .base import BaseActividades, HOY, crear_usuario, imagen_png
 
 
 class AsignacionTests(BaseActividades):
+    def setUp(self):
+        self.enterContext(patch("django.utils.timezone.localdate", return_value=HOY))
+
     def estado_guardado(self):
         return [list(modelo.objects.order_by("pk").values())
                 for modelo in (Actividad, Evidencia, Validacion)]
@@ -51,8 +54,9 @@ class AsignacionTests(BaseActividades):
         for fecha in (self.periodo.fecha_inicio, self.periodo.fecha_fin):
             self.client.force_login(self.delegado)
             antes = self.estado_guardado()
-            respuesta = self.asignar(fecha=fecha.isoformat(), estado="aprobada",
-                                     validador=self.delegado.pk, asignada_por=self.delegado_ajeno.pk)
+            with patch("django.utils.timezone.localdate", return_value=fecha):
+                respuesta = self.asignar(fecha=fecha.isoformat(), estado="aprobada",
+                                         validador=self.delegado.pk, asignada_por=self.delegado_ajeno.pk)
             self.assertEqual(respuesta.status_code, 302)
             actividad = Actividad.objects.latest("pk")
             self.assertEqual(actividad.asignada_por, self.delegado)

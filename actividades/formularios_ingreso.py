@@ -1,8 +1,9 @@
 """Un solo ingreso; cada destino conserva su formulario y validación canónicos."""
-from datetime import timedelta
 
 from django import forms
-from django.utils import timezone
+from django.core.exceptions import ValidationError
+
+from .calendario import fecha_minima, hoy_local, validar_carga_original
 
 from .formularios import FormularioActividad
 from .formularios_solicitudes import FormularioSolicitud
@@ -12,20 +13,20 @@ class FormularioIngreso(forms.Form):
     def __init__(self, *args, funcionario, **kwargs):
         super().__init__(*args, **kwargs)
         self.funcionario = funcionario
-        self.hoy = timezone.localdate()
+        self.hoy = hoy_local()
         actividad = FormularioActividad(funcionario=funcionario)
         solicitud = FormularioSolicitud(usuario=funcionario)
         self.fields = actividad.fields
         self.fields["foto"].required = False
         self.fields["fecha"].initial = self.hoy
         self.fields["fecha"].widget.format = "%Y-%m-%d"
-        self.fields["fecha"].widget.attrs["min"] = (self.hoy - timedelta(days=7)).isoformat()
+        self.fields["fecha"].widget.attrs["min"] = fecha_minima(self.hoy).isoformat()
         self.fields["junta_vecinos"] = solicitud.fields["junta_vecinos"]
         self.fields["dependencia"] = solicitud.fields["dependencia"]
         self.fields["accion"].label = "Acción / avance"
         self.fields["ingresa_agenda"].label = "Mostrar la actividad realizada en agenda"
         self.fields["foto"].help_text = "Opcional. JPG, PNG o WEBP, hasta 5 MB. Requiere revisión del delegado."
-        self.fields["fecha"].help_text = "Hoy y hasta 7 días atrás: actividad realizada. Una fecha posterior: solicitud en el Tubo."
+        self.fields["fecha"].help_text = "Semana de lunes a domingo: cargue hasta el lunes siguiente inclusive, incluso feriados. Una fecha posterior a hoy: solicitud en el Tubo."
         self.fields["contacto"].help_text = "Obligatorio para una solicitud futura."
         self.fields["junta_vecinos"].help_text = "Solo para solicitudes futuras, si corresponde."
         self.fields["dependencia"].help_text = "Solo para solicitudes futuras; indique qué falta."
@@ -46,8 +47,10 @@ class FormularioIngreso(forms.Form):
         fecha = datos.get("fecha")
         if not fecha:
             return datos
-        if fecha < self.hoy - timedelta(days=7):
-            self.add_error("fecha", "Solo puede registrar actividades desde hoy hasta 7 días atrás inclusive.")
+        try:
+            validar_carga_original(fecha, self.hoy)
+        except ValidationError as error:
+            self.add_error("fecha", error)
             return datos
         self.es_futura = fecha > self.hoy
         canonicos = self.data.copy()

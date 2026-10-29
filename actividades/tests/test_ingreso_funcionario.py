@@ -24,8 +24,8 @@ class IngresoFuncionario(BaseVistas):
         respuesta = self.client.get(url("registrar"))
         self.assertContains(respuesta, f'<input type="date" name="fecha" value="{HOY.isoformat()}"')
 
-    def test_hoy_y_siete_dias_sin_foto_no_avanzan_metas(self):
-        for fecha in (HOY, HOY - timedelta(days=7)):
+    def test_hoy_y_lunes_sin_foto_no_avanzan_metas(self):
+        for fecha in (HOY, HOY - timedelta(days=HOY.weekday())):
             with self.subTest(fecha=fecha):
                 self.assertRedirects(self.enviar(fecha), url("mis_actividades"),
                                      fetch_redirect_response=False)

@@ -39,6 +39,7 @@ class AlertasDelProyectoTests(BaseActividades):
         self.alerta(r, 'La contraseña se cambió correctamente.')
 
     def test_asignar_entregar_y_validar(self):
+        self.enterContext(patch("django.utils.timezone.localdate", return_value=HOY))
         self.client.force_login(self.delegado)
         r = self.client.post(reverse('actividades:asignar'), dict(
             funcionario=self.funcionario.pk, item=self.item.pk, fecha=HOY.isoformat(), descripcion='Visita'), follow=True)

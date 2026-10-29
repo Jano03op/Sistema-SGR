@@ -52,6 +52,7 @@ class RegistroDeCambiosTests(BaseActividades):
         self.assertIn("Foto borrosa", rechazo.resumen)
 
     def test_asignar_y_entrega_posterior(self):
+        self.enterContext(patch("django.utils.timezone.localdate", return_value=HOY))
         borrador = Actividad(funcionario=self.funcionario, item=self.item, fecha=HOY, descripcion="Asignada (ficticia)")
         actividad = asignar_actividad(self.delegado, borrador)
         self.assertEqual(acciones(actividad), ["asignada"])

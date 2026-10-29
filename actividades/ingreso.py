@@ -13,7 +13,9 @@ def guardar_ingreso(usuario, formulario):
             solicitud = gestion.enviar_foto(
                 usuario, solicitud.pk, solicitud.revision, formulario.cleaned_data["foto"])
         return solicitud
+    from .calendario import validar_carga_original
     from .cupos import admitir
+    validar_carga_original(formulario.destino.cleaned_data["fecha"])
     with admitir(formulario.funcionario.pk):
         actividad = formulario.destino.save()
         if formulario.cleaned_data.get("foto"):

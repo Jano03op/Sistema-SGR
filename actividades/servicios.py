@@ -23,7 +23,11 @@ def asignar_actividad(delegado, actividad):
     actividad.funcionario = funcionario
     actividad.item = item
     actividad.asignada_por = delegado
+    from .calendario import validar_carga_original
     from .cupos import admitir
+    # Coerción de fecha y validación canónicas antes de comparar o reclamar cupo.
+    actividad.full_clean()
+    validar_carga_original(actividad.fecha)
     with admitir(funcionario.pk):
         actividad.save()  # Compatibilidad de cargo, período y código: contrato existente.
         return actividad
