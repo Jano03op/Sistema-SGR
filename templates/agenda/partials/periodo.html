@@ -1,4 +1,5 @@
 <form method="get" class="card acts periodo-filtro">
+  {% if orden_periodo %}<input type="hidden" name="orden" value="{{ orden }}"><input type="hidden" name="direccion" value="{{ direccion }}">{% endif %}
   {% if codigo %}<input type="hidden" name="codigo" value="{{ codigo }}">{% endif %}
   <label>Período<select name="periodo">
     <option value="">Período abierto</option>

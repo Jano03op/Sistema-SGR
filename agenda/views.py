@@ -7,7 +7,7 @@ from actividades.permisos import exigir_roles
 from cuentas.validadores import Rol
 from organizacion.models import Delegacion
 
-from . import selectores
+from . import selectores, resumenes
 from .presentacion import render_agenda
 
 
@@ -51,7 +51,7 @@ def funcionario_detalle(request, pk):
 def delegaciones(request):
     periodo = selectores.periodo_consulta(request.GET)
     return render_agenda(request, 'agenda/delegaciones.html', periodo,
-                         {'resumen': selectores.resumen_global(periodo)})
+                         resumenes.contexto(periodo, request.GET))
 
 
 @exigir_roles(Rol.COORDINADOR, Rol.ADMINISTRADOR)
@@ -60,7 +60,7 @@ def delegacion_detalle(request, pk):
     delegacion = get_object_or_404(Delegacion, pk=pk)
     periodo = selectores.periodo_consulta(request.GET)
     return render_agenda(request, 'agenda/delegacion_detalle.html', periodo,
-                         {'resumen': selectores.resumen_global(periodo, delegacion.pk),
+                         {**resumenes.contexto(periodo, request.GET, delegacion.pk),
                           'delegacion': delegacion})
 
 

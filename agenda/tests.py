@@ -186,8 +186,10 @@ class PortalTests(BaseActividades):
             for ruta in ['/agenda/delegaciones/', f'/agenda/delegaciones/{self.delegacion.pk}/', '/agenda/tubo/']:
                 respuesta = self.abrir(usuario, ruta)
                 self.assertEqual(respuesta.status_code, 200)
-                for texto in ['PropioCentinela', 'ColegaCentinela', 'AjenoCentinela',
-                              'DescripcionPropia', 'DescripcionColega', 'DescripcionAjena',
+                if ruta != f'/agenda/delegaciones/{self.delegacion.pk}/':
+                    for nombre in ['PropioCentinela', 'ColegaCentinela']:
+                        self.assertNotContains(respuesta, nombre)
+                for texto in ['AjenoCentinela', 'DescripcionPropia', 'DescripcionColega', 'DescripcionAjena',
                               'ContactoColega', 'ContactoAjeno', '+56922222222', '+56933333333',
                               '/archivo/', '/agenda/delegado/funcionario/', 'name="funcionario"']:
                     self.assertNotContains(respuesta, texto)
@@ -292,7 +294,7 @@ class PortalTests(BaseActividades):
             self.crear_evidencia().aprobar(self.delegado)
         self.assertContains(self.abrir(self.delegado, '/agenda/delegado/'), '<b>75%</b>', html=True)
         respuesta = self.abrir(self.coordinador, f'/agenda/delegaciones/{self.delegacion.pk}/')
-        self.assertContains(respuesta, '<b>75%</b>', html=True)
+        self.assertContains(respuesta, 'Cumplimiento por cargo')
         self.assertContains(respuesta, '<span class="sem a">75%</span>', html=True)
         self.par.is_active = False
         self.par.save(update_fields=['is_active'])

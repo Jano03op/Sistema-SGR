@@ -1,5 +1,27 @@
 # Guía visual del SGR
 
+## Anti-slop · próximas mejoras
+
+**Objetivo:** datos legibles y acciones obvias. Recomendaciones pendientes de aplicación, no aprobación de la preliminar.
+
+De las capturas: tomar la cuadrícula territorial y agrupación por cargo; no copiar su bajo contraste ni convertir porcentajes de ejemplo en métricas individuales.
+
+| Área | Criterio práctico |
+|---|---|
+| Texto | Quitar instrucciones obvias y párrafos repetidos. Mantener período, alcance y «Cumplimiento del cargo»; explicación extensa en «Cómo se calcula», desplegable accesible. Nunca ocultar errores importantes. |
+| Jerarquía | Un `h1`, resumen, filtros y contenido. Fuentes existentes: serif para títulos, sans para datos. Resaltar lo importante, no todo en negrita. |
+| Composición | Resumen horizontal compacto, no un medidor aislado en un panel enorme. Tarjetas comparables: nombre, estado, responsable si existe y cifras alineadas. Sin anidar tarjetas ni rellenar alturas. |
+| Funcionarios | Agrupar por cargo si facilita comparar. Nombre y conteos legibles; el porcentaje compartido no es rendimiento individual. Usar tabla cuando resulte más útil para ordenar. |
+| Filtros y botones | Una barra: período, campo, dirección y «Aplicar». «Limpiar» solo al filtrar. Máximo una acción primaria por zona; secundarias discretas, etiquetas concretas, área mínima de 44 px y foco visible. |
+| Color | Tokens existentes en ambos temas; sin arcoíris ni gradientes decorativos repetidos. Estados con texto, no solo color. Contraste mínimo: 4.5:1 en texto normal; 3:1 en grande. |
+| Bordes y sombras | Separar con espacio y `--line`. Sombra suave solo en interacciones reales o superposiciones; no brillos, glassmorphism ni elevación en todos los bloques. |
+| Movimiento | Propuesta: 120–180 ms en color, opacidad o sombra. Sin rebotes, saltos ni contadores animados. Respetar `prefers-reduced-motion`; no retrasar tareas. |
+| Móvil | Apilar filtros. Sin scroll horizontal de página; tablas con desplazamiento propio y foco visible. Nombres legibles, sin partir palabras en cada sílaba. |
+
+**Prioridad:** contraste/texto → composición → controles → microinteracciones. Verificar ambos temas, teclado y 390 px. No cambiar métricas ni permisos para mejorar la apariencia.
+
+Fuentes: [contraste WCAG 1.4.3](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) y [movimiento prescindible, WCAG 2.3.3](https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions.html). Los tiempos son propuestas del proyecto, no requisitos WCAG. Esta guía no certifica accesibilidad.
+
 ## Decisión y alcance
 
 El modo **claro** usa **crema, marfil y granate**; el modo **oscuro** aprobado usa **carbón cálido y granate**. No hay una variante azul y blanca para agenda. Las dos paletas se implementan con tokens explícitos, no mediante inversión automática.
