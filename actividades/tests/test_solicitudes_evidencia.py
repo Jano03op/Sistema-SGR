@@ -62,6 +62,28 @@ class EvidenciaSolicitudTests(SolicitudesTests):
         self.assertEqual(self.client.post(url + "foto/", {
             "revision": 3, "foto": imagen_png()}).status_code, 409)
 
+    def test_rechazo_sin_motivo_conserva_formulario_y_solicitud(self):
+        url = self.nueva()
+        self.enviar(url)
+        self.client.force_login(self.delegado)
+        antes = self.client.get(url).content
+        revision = self.revision(url)
+        for motivo in ("", "   "):
+            with self.subTest(motivo=motivo):
+                respuesta = self.resolver(url, "rechazar", motivo=motivo)
+                self.assertEqual(respuesta.status_code, 400)
+                self.assertTemplateUsed(respuesta, "actividades/solicitud_detalle.html")
+                self.assertContains(respuesta, "El motivo del rechazo es obligatorio.", status_code=400)
+                self.assertContains(respuesta, "Verificar resultado", status_code=400)
+                formulario = respuesta.context["form_revision"]
+                self.assertTrue(formulario.is_bound)
+                self.assertEqual(formulario["accion"].value(), "rechazar")
+                self.assertEqual(formulario["revision"].value(), revision)
+                self.assertIn("motivo", formulario.errors)
+                self.assertPaginaIgual(url, antes)
+                self.assertContains(self.client.get(url), "Por verificar")
+                self.assertNotContains(self.client.get(reverse("actividades:historial_validaciones")), "ACT-2026-")
+
     def test_rechazo_y_reenvio_y_bloqueo_avance(self):
         url = self.nueva()
         self.enviar(url)

@@ -7,7 +7,7 @@ Las solicitudes mantienen contacto, junta de vecinos, fecha límite, responsable
 1. El funcionario responsable activo abre su solicitud y usa **Enviar foto para verificar** (JPG, PNG o WEBP, hasta 5 MB).
 2. La solicitud queda **Por verificar**. Todavía no suma a las metas. No admite cambios de avance, reasignación ni otra foto mientras espera revisión.
 3. El delegado activo de la misma delegación abre **Ver foto protegida** y guarda su decisión.
-   - **Rechazar** exige motivo, lo deja en el historial y devuelve la solicitud a **En proceso**. El responsable puede enviar otra foto.
+   - **Rechazar** exige motivo, lo deja en el historial y devuelve la solicitud a **En proceso**. Si falta el motivo, el error aparece junto al campo en la misma vista; se conserva la decisión seleccionada y no cambia la solicitud. El responsable puede enviar otra foto.
    - **Aprobar** requiere que hoy pertenezca a un período abierto y que el responsable y el ítem sigan siendo compatibles. Crea una única actividad con fecha de aprobación, evidencia aprobada y validación canónica. Desde entonces queda **Realizado** y suma a las metas existentes.
 
 Las fotos se entregan por una ruta autenticada, nunca por enlaces MEDIA. El historial conserva los rechazos y la aprobación. Las decisiones o entregas con una revisión obsoleta muestran «La solicitud cambió. Recargue antes de reintentar.» y no cambian la solicitud ni sus contadores. Recargue antes de reintentar; no se puede aprobar dos veces.

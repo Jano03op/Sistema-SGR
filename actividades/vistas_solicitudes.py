@@ -51,8 +51,12 @@ def detalle(request, pk):
 
 
 def ejecutar(request, pk, formulario, operacion):
-    get_object_or_404(gestion.visibles(request.user), pk=pk)
+    solicitud = get_object_or_404(gestion.visibles(request.user), pk=pk)
     if not formulario.is_valid():
+        if isinstance(formulario, FormularioRevision):
+            contexto = contexto_detalle(request, solicitud)
+            contexto["form_revision"] = formulario
+            return render(request, "actividades/solicitud_detalle.html", contexto, status=400)
         return HttpResponseBadRequest(formulario.errors.as_text())
     try:
         operacion(**formulario.cleaned_data)
