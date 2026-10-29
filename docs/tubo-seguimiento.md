@@ -14,6 +14,10 @@ Las fotos se entregan por una ruta autenticada, nunca por enlaces MEDIA. El hist
 
 Las actividades y evidencias anteriores conservan sus rutas y reglas. Este flujo no convierte la fecha límite en fecha de cumplimiento ni cuenta solicitudes antes de aprobarlas.
 
+## Verificación funcional
+
+La suite completa pasó 583 pruebas. La verificación independiente pasó 19 pruebas aisladas de permisos, decisiones y conteos. La comparación con la base anterior conservó los resultados de 41 consultas HTTP históricas. Ego Lite verificó avisos, filtro de vencimiento, foto protegida, aprobación y avance de metas de 1/2 (50 %), usando una base descartable. No se migraron bases de uso ni se publicaron cambios.
+
 ## Evidencia T2 (S1–S4)
 
 Las pruebas HTTP aisladas cubren envío, protección de archivos, rechazo y reenvío, revisión obsoleta, bloqueo de avance/reasignación y período cerrado. Consultan también actividades, historial de validaciones y metas por cargo: el avance pasa de 0/2 a 1/2 solo al aprobar, sin duplicarse al reintentar. No se aplican migraciones a bases reales o demo.
@@ -33,4 +37,4 @@ Los avisos muestran cantidades en todo el alcance autorizado, incluso al filtrar
 
 Los filtros operativos usan `solicitud_estado` (`ingresado`, `pendiente`, `en_proceso`, `por_verificar`, `realizado`) y `solicitud_urgencia` (`vencida`, `por_vencer`, `en_plazo`, `realizado`). Vacío significa todos. `solicitud_pagina` exige un entero positivo; una página superior al total muestra la última. Valores inválidos responden HTTP 400. Estos parámetros no reutilizan `estado`, `item`, `funcionario`, `codigo` ni `pagina` del listado histórico. El paginador conserva el período y los demás parámetros; aplicar filtros de solicitudes reinicia solo su página.
 
-La fecha límite y los avisos son independientes del período seleccionado, incluso sin período abierto. El período sigue limitando solo las actividades registradas y las metas. Las pruebas HTTP de `agenda.test_seguimiento` cubren límites de fechas, roles, filtros inválidos, orden, paginación, enlaces y conservación de consultas históricas. No sustituyen la suite completa ni la comprobación visual en navegador, a cargo de la verificación final. Se mantiene el trabajo exclusivamente en main, sin commits de esta unidad.
+La fecha límite y los avisos son independientes del período seleccionado, incluso sin período abierto. El período sigue limitando solo las actividades registradas y las metas. Las pruebas HTTP de `agenda.test_seguimiento` cubren límites de fechas, roles, filtros inválidos, orden, paginación, enlaces y conservación de consultas históricas. No sustituyen la suite completa ni la comprobación visual en navegador, a cargo de la verificación final. Se mantiene el trabajo exclusivamente en main, sin publicación.

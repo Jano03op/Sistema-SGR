@@ -194,4 +194,6 @@ def tubo(usuario, periodo, parametros):
             numero=Count('pk')).order_by('item__nombre', 'evidencia__estado'))
     else:
         contexto['actividades'] = filtrado.select_related('funcionario', 'item', 'evidencia').order_by('-fecha', '-pk')
+    from .seguimiento import contexto as contexto_seguimiento
+    contexto['seguimiento'] = contexto_seguimiento(usuario, parametros)
     return contexto

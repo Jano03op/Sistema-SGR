@@ -2,6 +2,7 @@
 {% block title %}Asignar actividad · SGR{% endblock %}
 {% block content %}
 <h2>Asignar actividad</h2>
+<p class="banner">Para compromisos futuros sin foto: <a href="{% url 'actividades:solicitud_nueva' %}">Ingresar y asignar solicitud futura</a> · <a href="{% url 'agenda:tubo' %}">Seguimiento en el Tubo</a>. Este formulario conserva la asignación de actividades del período.</p>
 {% for mensaje in messages %}<p class="banner" role="status">{{ mensaje }}</p>{% endfor %}
 <p>Seleccione un Funcionario activo de su delegación y un ítem de su cargo. La fecha debe pertenecer a un período abierto.</p>
 <div class="card"><form method="post">

@@ -1,0 +1,32 @@
+{% load paginacion %}
+<section class="seguimiento" aria-labelledby="seguimiento-titulo">
+<h2 id="seguimiento-titulo">Solicitudes futuras y dependencias externas</h2>
+<p>La fecha límite es independiente del período seleccionado. Solo suman a las metas cuando el delegado aprueba la foto; no mientras estén ingresadas, pendientes, en proceso o por verificar.</p>
+<p class="banner" role="status">Avisos en tu alcance: <strong>Vencidas: {{ seguimiento.avisos.vencida }}</strong> · <strong>Por vencer (hoy a 7 días): {{ seguimiento.avisos.por_vencer }}</strong>. Realizado no genera alerta.</p>
+{% if not seguimiento.globales %}<p><a class="btn" href="{% url 'actividades:solicitud_nueva' %}">+ Ingresar solicitud futura</a></p>{% else %}<p class="note">Solo cifras agregadas, sin contactos, identidades ni fotos.</p>{% endif %}
+<form method="get" class="card seguimiento-filtros" aria-label="Filtros de solicitudes futuras">
+{% for clave, valor in seguimiento.preservados %}<input type="hidden" name="{{ clave }}" value="{{ valor }}">{% endfor %}
+<div><label for="solicitud-estado">Estado operativo</label><select id="solicitud-estado" name="solicitud_estado"><option value="">Todos los estados</option>{% for valor, etiqueta in seguimiento.estados %}<option value="{{ valor }}"{% if seguimiento.estado == valor %} selected{% endif %}>{{ etiqueta }}</option>{% endfor %}</select></div>
+<div><label for="solicitud-urgencia">Plazo / urgencia</label><select id="solicitud-urgencia" name="solicitud_urgencia"><option value="">Todos los plazos</option>{% for valor, etiqueta in seguimiento.urgencias %}<option value="{{ valor }}"{% if seguimiento.urgencia == valor %} selected{% endif %}>{{ etiqueta }}</option>{% endfor %}</select></div>
+<button class="btn" type="submit">Filtrar solicitudes</button>
+</form>
+<p>Total de solicitudes con estos filtros: {{ seguimiento.total }}</p>
+{% if seguimiento.globales %}
+<div class="seguimiento-resumen">
+<div class="card"><h3>Por estado operativo</h3><dl>{% for etiqueta, numero in seguimiento.por_estado %}<dt>{{ etiqueta }}</dt><dd>{{ numero }}</dd>{% endfor %}</dl></div>
+<div class="card"><h3>Por plazo</h3><dl>{% for etiqueta, numero in seguimiento.por_plazo %}<dt>{{ etiqueta }}</dt><dd>{{ numero }}</dd>{% endfor %}</dl></div>
+</div>
+{% else %}
+<div class="card tubo-tabla" role="region" aria-label="Solicitudes futuras" tabindex="0"><table>
+<caption>Solicitudes por fecha límite, de la más antigua a la más próxima</caption>
+<thead><tr><th scope="col">Solicitud</th><th scope="col">Responsable</th><th scope="col">Estado</th><th scope="col">Fecha límite</th><th scope="col">Seguimiento</th></tr></thead>
+<tbody>{% for solicitud in seguimiento.pagina %}<tr>
+<td>{{ solicitud.codigo }} · {{ solicitud.descripcion }}</td><td>{{ solicitud.funcionario.get_full_name }}</td><td>{{ solicitud.get_estado_display }}</td>
+<td><time datetime="{{ solicitud.fecha_limite|date:'Y-m-d' }}">{{ solicitud.fecha_limite|date:'d-m-Y' }}</time><br>
+{% if solicitud.alerta == 'vencida' %}<strong>Vencida</strong>{% elif solicitud.alerta == 'por_vencer' %}<strong>Por vencer · hoy a 7 días</strong>{% elif solicitud.alerta == 'realizado' %}Realizado · sin alerta{% else %}En plazo{% endif %}</td>
+<td><a href="{% url 'actividades:solicitud_detalle' solicitud.pk %}">Abrir {{ solicitud.codigo }}</a></td>
+</tr>{% empty %}<tr><td colspan="5">No hay solicitudes con estos filtros en tu alcance.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% paginador seguimiento.pagina param="solicitud_pagina" etiqueta="solicitudes futuras" %}
+{% endif %}
+</section>

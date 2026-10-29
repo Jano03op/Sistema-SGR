@@ -3,6 +3,7 @@
 
 {% block content %}
   <div class="hero"><div><span class="tag">Funcionario</span><h2>Registrar actividad</h2></div></div>
+  <p class="banner">¿Aún no está realizada o depende de un externo? <a href="{% url 'actividades:solicitud_nueva' %}">Ingresar solicitud futura</a> · <a href="{% url 'agenda:tubo' %}">Ver plazos en el Tubo</a>. El registro de actividades con evidencia sigue disponible aquí.</p>
   <div class="card">
     <form method="post" enctype="multipart/form-data">
       {% csrf_token %}

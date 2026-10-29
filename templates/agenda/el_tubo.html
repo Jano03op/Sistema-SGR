@@ -1,12 +1,17 @@
 {% extends "agenda/base_agenda.html" %}
 {% load static paginacion %}
 {% block title %}El Tubo · SGR{% endblock %}
-{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'agenda/tubo.css' %}?v=agenda-screen-1">{% endblock %}
+{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'agenda/tubo.css' %}?v=agenda-screen-1"><link rel="stylesheet" href="{% static 'agenda/seguimiento.css' %}">{% endblock %}
 {% block agenda_content %}
 <section class="agenda-tubo">
 {% include "agenda/partials/cabecera.html" with titulo="El Tubo · Agenda" subtitulo="Actividades marcadas para agenda · consulta según tu alcance y período" %}
+{% include 'agenda/partials/seguimiento.html' %}
+<h2>Actividades ya registradas</h2>
+<p>Consulta histórica del período seleccionado. Sus filtros y evidencias se conservan.</p>
 <form method="get" class="card tubo-filtros" aria-label="Filtros de agenda">
   {% if periodo %}<input type="hidden" name="periodo" value="{{ periodo.pk }}">{% endif %}
+  <input type="hidden" name="solicitud_estado" value="{{ seguimiento.estado }}">
+  <input type="hidden" name="solicitud_urgencia" value="{{ seguimiento.urgencia }}">
   <div><label for="tubo-codigo">Código de la actividad</label><input id="tubo-codigo" name="codigo" value="{{ codigo }}" maxlength="20" placeholder="Código o fragmento"></div>
   <div><label for="tubo-item">Ítem</label><select id="tubo-item" name="item"><option value="">Todos los ítems</option>{% for opcion in items %}<option value="{{ opcion.item_id }}"{% if f_item == opcion.item_id|stringformat:'s' %} selected{% endif %}>{{ opcion.item__nombre }}</option>{% endfor %}</select></div>
   <div><label for="tubo-estado">Evidencia</label><select id="tubo-estado" name="estado"><option value="">Todos los estados</option>{% for estado in estados %}<option value="{{ estado }}"{% if f_estado == estado %} selected{% endif %}>{% include 'agenda/partials/estado_evidencia.html' with solo_texto=True %}</option>{% endfor %}</select></div>
