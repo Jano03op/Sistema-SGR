@@ -21,7 +21,7 @@ class CalculoTests(SimpleTestCase):
         pct = porcentaje_item(214, 270)
         self.assertEqual(redondear(pct), 79)
         self.assertEqual(ponderado_item(25, pct).quantize(Decimal('.01')), Decimal('19.81'))
-        self.assertEqual(porcentaje_item(400, 270), 100)
+        self.assertEqual(porcentaje_item(400, 270), 120)
         self.assertEqual(porcentaje_item(1, 0), 0)
         self.assertEqual(promedio([]), 0)
         self.assertEqual(promedio([20, 80]), 50)

@@ -3,7 +3,7 @@
 Aplicación Django para gestionar usuarios, delegaciones, metas, actividades y evidencias. Agenda muestra resultados según el rol. **Proyecto de desarrollo; no está preparado para producción.**
 
 - Guía del equipo: [Markdown](docs/guia-equipo.md) · [Word para compartir](docs/guia-equipo.docx).
-- [Requisitos de octubre de 2026](docs/requerimientos-octubre-2026.md): primera entrega de [cupo diario](docs/cupo-diario.md) y acciones del Tubo implementada; cierre semanal, puntuación y demás ampliaciones pendientes.
+- [Requisitos de octubre de 2026](docs/requerimientos-octubre-2026.md): implementados el [límite diario](docs/cupo-diario.md), acciones del Tubo, [cierre semanal](docs/ingreso-funcionario.md) y [tope del 120% por ítem](docs/limite-cumplimiento.md). Decisión adicional de puntaje y demás ampliaciones pendientes.
 - Evaluación 2: [informe actualizado](docs/evaluacion-2/informe.md) · [matriz de veinte dimensiones](docs/evaluacion-2/matriz-cumplimiento.md) · [arquitectura 4+1](docs/evaluacion-2/arquitectura.md). AWS y ampliación del Tubo pendientes.
 - [Plan de pruebas — Evaluación 2](docs/evaluacion-2/plan-pruebas.md): dos fichas por aplicación y matriz del resto.
 

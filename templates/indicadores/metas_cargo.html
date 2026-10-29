@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static agenda_extras %}
 {% block title %}Metas por cargo · SGR{% endblock %}
 {% block extra_head %}
 <link rel="stylesheet" href="{% static 'agenda/metas.css' %}">
@@ -60,7 +60,7 @@
             <td class="r">{% if fila.meta %}{{ fila.meta.peso }}%{% else %}—{% endif %}</td><td class="r">{% if fila.meta %}{{ fila.meta.objetivo }}{% else %}—{% endif %}</td>
           {% endif %}
           <td class="r">{{ fila.avance }}</td>
-          <td>{% if fila.meta %}<span class="barra {{ fila.nivel }}"><i style="width:{{ fila.pct }}%"></i></span><b>{{ fila.pct }}%</b> · {{ fila.avance }}/{{ fila.meta.objetivo }}{% else %}<span class="note">Sin meta en este período</span>{% endif %}</td>
+          <td>{% if fila.meta %}<span class="barra {{ fila.nivel }}" role="progressbar" aria-label="Cumplimiento de {{ fila.item.nombre }}" aria-valuemin="0" aria-valuemax="120" aria-valuenow="{{ fila.pct }}"><i style="width:{{ fila.pct|ancho_cumplimiento }}%"></i></span><b>{{ fila.pct }}%</b> · {{ fila.avance }}/{{ fila.meta.objetivo }}{% else %}<span class="note">Sin meta en este período</span>{% endif %}</td>
           <td class="r">{% if fila.meta %}{{ fila.ponderado|floatformat:"-1" }}%{% else %}—{% endif %}</td>
         </tr>
         {% empty %}
@@ -73,7 +73,7 @@
       <div class="acts" style="margin-top:14px">
         <button class="btn" type="submit">Guardar metas</button>
         <a class="btn sec" href="{% url 'indicadores:item_nuevo' %}?cargo={{ cargo.pk }}">+ Agregar ítem</a>
-        <span class="note">Los ponderadores deben sumar 100 %. Un ítem sin ponderador ni meta queda fuera de la pauta.</span>
+        <span class="note">Los ponderadores deben sumar 100 %. Tope por ítem: 120 % antes de ponderar; barras en escala 0–120 %. Un ítem sin ponderador ni meta queda fuera de la pauta.</span>
       </div>
     {% endif %}
   </form>

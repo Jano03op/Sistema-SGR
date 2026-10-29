@@ -24,7 +24,10 @@ individual. Dos personas del mismo cargo pueden tener conteos distintos y el
 mismo porcentaje. La delegación conserva el promedio canónico de los resultados
 de sus funcionarios activos; no divide aprobaciones personales por metas.
 Las aprobaciones históricas de personal inactivo siguen aportando al avance
-canónico del cargo. No se cambia la fórmula ni el resumen del inicio del coordinador.
+canónico del cargo. Cada ítem tiene un tope de 120 % antes de ponderar;
+los totales no se recortan a 100 %. Las barras usan escala 0–120 % y las
+etiquetas conservan el porcentaje calculado. Ver [regla y ejemplos](limite-cumplimiento.md).
+El resumen del inicio del coordinador conserva su alcance.
 
 Sin período abierto se pide seleccionar uno del historial y no se cuenta todo
 el historial. Se indica cuando no hay personal activo o actividades en el período.

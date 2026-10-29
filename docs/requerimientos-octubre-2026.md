@@ -1,6 +1,6 @@
 # Requisitos de octubre de 2026 adaptados al prototipo
 
-**Estado: primera entrega implementada en la rama `docs/requerimientos-octubre-2026`; resto pendiente.** El diagnóstico base corresponde a `main`, commit `e2d05d67d8d9274f171c57aeb8746d48d0e4b7c7`, y sustituye la revisión anterior sobre `Estetico/agenda`. La primera entrega agrega cupo diario y acciones del Tubo; no cambia el cálculo de puntajes ni migra bases de uso.
+**Estado: límite diario, acciones del Tubo, cierre semanal y tope del 120% implementados en la rama `docs/requerimientos-octubre-2026`.** El diagnóstico base corresponde a `main`, commit `e2d05d67d8d9274f171c57aeb8746d48d0e4b7c7`. La ampliación cambia el tope del cálculo compartido, sin reescribir actividades ni evidencias ni migrar bases originales. La nueva decisión independiente de puntuar todavía está pendiente.
 
 ## Decisiones acordadas
 
@@ -9,7 +9,7 @@ Las precisiones del usuario prevalecen sobre los ejemplos iniciales y sobre la p
 | ID | Regla de destino |
 | --- | --- |
 | R1 | Máximo **7 registros por funcionario por día de carga**, incluidos los que no puntúan. No se agrupan por fecha de realización. Se permite cargar sábados y domingos. |
-| R2 | Para actividades realizadas de lunes a viernes, la carga permanece habilitada hasta el lunes siguiente inclusive; desde el martes no se admiten nuevos registros de esa semana. |
+| R2 | La semana de realización es de lunes a domingo. La carga original permanece habilitada hasta el lunes siguiente inclusive, aunque sea feriado; desde el martes no se admiten nuevos registros de esa semana. Se conservan los períodos abiertos y el límite diario. |
 | R3 | El funcionario elige un ítem compatible con su cargo y delegación. El delegado decide al revisar si corresponde puntuar. Un ítem sin meta no aporta puntaje. |
 | R4 | No puntúan las gestiones cuyo usuario atendido sea el delegado, las que carezcan de nombre **o** teléfono del usuario y las tareas preparatorias: correos, coordinaciones e invitaciones. Puntúa la acción efectivamente realizada que cumpla los requisitos de validación. Se conservan los registros no puntuables. |
 | R5 | El cumplimiento computable de **cada ítem** tiene un tope de **120%**. Se pueden conservar más gestiones sin aumentar su contribución al resultado. |
@@ -39,7 +39,7 @@ El control debe cubrir las rutas de creación autorizadas, no solo el formulario
 
 - **Cuota diaria:** un funcionario carga hoy cuatro actividades del jueves y tres del viernes. Agotó sus siete registros de hoy, aunque alguno no puntúe. Un octavo ingreso se rechaza sin crear registros ni guardar archivos. Otro funcionario conserva su propia cuota.
 - **Fin de semana:** un sábado se permiten hasta siete nuevas cargas del mismo funcionario, sujetas a las reglas de fechas aplicables. El domingo tiene su propia cuota.
-- **Cierre semanal:** una actividad realizada el viernes 9 de octubre de 2026 puede cargarse el lunes 12; el martes 13 ya no puede ingresarse como nueva actividad de esa semana. Este ejemplo no presupone extensión por feriado.
+- **Cierre semanal:** una actividad realizada el viernes 9 de octubre de 2026 puede cargarse el lunes 12; el martes 13 ya no puede ingresarse como nueva actividad de esa semana. El cierre se mantiene ese lunes aunque sea feriado; sábado 10 y domingo 11 pertenecen a la misma semana de realización.
 - **Sin meta:** una actividad con evidencia aprobada y decisión favorable del delegado no aporta al cumplimiento si su ítem carece de meta aplicable.
 - **Contacto incompleto:** si falta el nombre o el teléfono, la actividad no aporta puntaje aunque tenga una foto aprobada. Se conserva como gestión no puntuable.
 - **Tope:** con meta 10, doce actividades elegibles alcanzan 120%; trece no elevan la contribución del ítem. No se eliminan las actividades adicionales.
@@ -52,11 +52,19 @@ El control debe cubrir las rutas de creación autorizadas, no solo el formulario
 - [Ingreso](ingreso-funcionario.md): botones **Guardar actividad** y **Guardar e ingresar al Tubo**, sin duplicar registros.
 - [Retiro del listado](tubo-seguimiento.md#retirar-una-actividad-del-listado): solo el funcionario responsable, sin borrar actividad, evidencia o historial ni devolver cupo o modificar puntaje.
 - Comprobación: 630 pruebas aisladas aprobadas, verificación independiente de concurrencia/permisos y prueba funcional Ego Lite. Capturas no disponibles por ventana minimizada; no hay nueva auditoría visual completa.
-- R2–R10 no se declaran implementados en conjunto: cierre semanal, decisión de puntaje, 120%, ausencias, reconocimientos y organizaciones quedan fuera de esta entrega. La ventana móvil de siete días y los períodos abiertos actuales se conservan.
+- Esta evidencia pertenece a la primera entrega. Los cambios posteriores de cierre semanal y tope se detallan a continuación; no se declara implementado el conjunto R2–R10.
+
+## Ampliación: cierre semanal y tope del 120%
+
+- R2 reemplaza la ventana móvil: semana lunes–domingo, plazo hasta el lunes siguiente inclusive, sin prórroga por feriados. Funcionario y Delegado no pueden eludirla por otra entrada de actividad original. No limita solicitudes futuras, conversión de solicitudes ni entrega/corrección de evidencia existente.
+- R5 usa el [tope del 120% por ítem](limite-cumplimiento.md), antes del ponderador, en Agenda, Metas y resúmenes. Denominadores y suma de ponderadores siguen en 100%; los umbrales del semáforo no cambian. Barras y anillo usan escala 0–120 con etiquetas reales.
+- No hay nuevas migraciones ni recálculo escrito en la base: el resultado se calcula desde las evidencias aprobadas existentes. No se implementó una decisión adicional de puntuación (R3/R4) ni el nuevo circuito de solicitud de corrección del delegado (R8).
+- La regla diaria de siete registros sigue contando por fecha real de carga, no por fecha de realización. Ver [ingreso actual](ingreso-funcionario.md) y [límite diario](cupo-diario.md).
+- Verificación final: 640 pruebas aisladas aprobadas, revisión independiente con diferencial contra la base y recheck dirigido de la regresión de fechas corregida; Ego Lite verificó bloqueo semanal sin crear registros y escala accesible 120. La copia poblada se reinició conservando 16.581 actividades, 16.094 evidencias, 332 usuarios y sus claves. Sin capturas por ventana minimizada ni cambios en bases originales.
 
 ## Diagnóstico base antes de la primera entrega
 
-No confundir el cierre semanal nuevo con el período de evaluación existente, ni la cuota diaria con la ventana móvil actual de siete días.
+Esta tabla conserva el diagnóstico histórico de la base `main` anterior a las dos entregas, no el estado actual. El cierre semanal, el período de evaluación y el límite diario son reglas distintas.
 
 | Área | Implementación en `main` | Adaptación necesaria |
 | --- | --- | --- |
@@ -79,21 +87,19 @@ Estas cuestiones son pendientes de producto, no requisitos ya aprobados. No bloq
 
 | ID | Decisión necesaria | Motivo |
 | --- | --- | --- |
-| P1 | Tratamiento de un lunes feriado y asignación semanal de actividades **realizadas** sábado o domingo. | Permitir cargar en fin de semana no define a qué semana corresponde la realización. No se acordó extender plazos por feriado. |
 | P3 | Alcance del ajuste manual de meta: funcionario, cargo/ítem o delegación, y período al que afecta. | Las metas actuales se comparten por cargo. Registrar una ausencia individual no debe cambiar inadvertidamente las metas de compañeros. |
 | P4 | Cómo identificar al delegado como beneficiario y clasificar preparación/ejecución; cómo resolver registros ficticios sin esos datos. | El texto libre actual no permite una clasificación fiable automática. No inventar contactos, beneficiarios ni decisiones de revisión para recalcular. |
 | P5 | Tratamiento de actividades existentes ya aprobadas que todavía no tienen decisión explícita de puntaje. | Aplicar las reglas globalmente no proporciona por sí solo la decisión del delegado. Debe acordarse el estado de transición o la revisión necesaria. |
 
 La frase del documento sobre resultados equilibrados del equipo se conserva como orientación. No se ha autorizado una nueva fórmula de equilibrio, premio o penalización.
 
-## Orden sugerido para implementar después
+## Orden sugerido para lo pendiente
 
-1. Implementar primero la cuota diaria según las operaciones confirmadas, en todas las rutas de creación y antes de guardar fotos. Probar el octavo intento sin efectos y los envíos simultáneos.
-2. Resolver P1; sustituir la ventana móvil por el calendario semanal y extender las correcciones autorizadas sin reabrir períodos.
-3. Resolver P4–P5; extender la revisión y aplicar elegibilidad y tope del 120% en el cálculo compartido.
-4. Resolver P3; registrar ausencias y ajuste manual de metas reutilizando la gestión del delegado.
-5. Incorporar felicitaciones y reclamos informativos sin alterar el cálculo.
-6. Retomar organizaciones comunitarias dentro de esta etapa, previa validación de la planilla.
+1. Resolver P4–P5; extender la revisión y la elegibilidad de puntaje. El tope del 120% ya está implementado y no reemplaza esa decisión.
+2. Extender la solicitud de corrección por el delegado (R8), sin reabrir períodos ni permitir eludir límites. La corrección existente de evidencias rechazadas se conserva.
+3. Resolver P3; registrar ausencias y ajuste manual de metas reutilizando la gestión del delegado.
+4. Incorporar felicitaciones y reclamos informativos sin alterar el cálculo.
+5. Retomar organizaciones comunitarias dentro de esta etapa, previa validación de la planilla.
 
 Este orden no autoriza implementación, migraciones, borrado de datos ni publicación. Cada cambio de comportamiento deberá incluir pruebas de sus reglas y de los flujos existentes que comparta.
 
@@ -128,6 +134,8 @@ Precisiones del usuario que resuelven contradicciones, conservadas literalmente:
 
 La aclaración posterior sobre día de carga sustituye la primera mención de fecha de realización para el límite de siete. La aplicación global sobre datos ficticios sustituye la propuesta anterior de conservar reglas de cálculo históricas. No se fija el 1 de noviembre: aquella fecha fue solo un ejemplo, no un acuerdo.
 
+Precisión posterior para R2: el usuario eligió «Mantener el cierre el lunes (recomendado)» para una semana de realización de lunes a domingo, con plazo hasta el lunes siguiente inclusive sin excepción por feriados. Esto resuelve P1.
+
 ## Alcance de esta revisión
 
-La investigación original fue documental y estática, sin inspeccionar bases. La primera entrega posterior sí ejecutó 630 pruebas aisladas y comprobación funcional en Ego Lite sobre datos efímeros. Eso valida únicamente el alcance indicado, no todos los requisitos de octubre. Las guías de [ingreso actual](ingreso-funcionario.md) y [Tubo actual](tubo-seguimiento.md) distinguen la evidencia anterior de la nueva entrega; este documento conserva el diagnóstico base y las reglas todavía pendientes.
+La investigación original fue documental y estática. La primera entrega ejecutó 630 pruebas aisladas y comprobación funcional en Ego Lite sobre datos efímeros. La ampliación tiene su evidencia propia en `odd/tasks/weekly-close-120-cap.md`; no confundirla con aquella suite ni con la implementación de todos los requisitos de octubre. Las guías de [ingreso actual](ingreso-funcionario.md) y [Tubo actual](tubo-seguimiento.md) distinguen la evidencia por entrega.

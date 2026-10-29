@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from django import template
 
-from agenda.cumplimiento import nivel, redondear
+from agenda.cumplimiento import CIEN, TOPE_ITEM, nivel, redondear
 
 register = template.Library()
 
@@ -18,9 +18,19 @@ def sem(valor):
     return {'verde': 'v', 'ambar': 'a', 'rojo': 'r'}[nivel(valor)]
 
 
+def fraccion_visual(valor):
+    """Escala 0–120; limita solo la geometría, nunca el resultado mostrado."""
+    return max(Decimal('0'), min(TOPE_ITEM, Decimal(valor))) / TOPE_ITEM
+
+
+@register.filter
+def ancho_cumplimiento(valor):
+    return format(fraccion_visual(valor) * CIEN, '.2f')
+
+
 @register.filter
 def trazo(valor):
-    return format(Decimal(redondear(valor)) * Decimal('2.639'), '.2f')
+    return format(fraccion_visual(valor) * Decimal('263.9'), '.2f')
 
 
 @register.filter

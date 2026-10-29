@@ -1,7 +1,7 @@
 """Aritmética pura de la agenda validada; no consulta ni modifica modelos.
 
 El cumplimiento es el del cargo en su delegación: evidencias aprobadas de cada ítem
-contra la meta del ítem, con tope de 100 % y multiplicado por su ponderador. Es el mismo
+contra la meta del ítem, con tope de 120 % y multiplicado por su ponderador. Es el mismo
 cálculo de la pantalla Metas; todos los funcionarios de un cargo comparten el resultado.
 """
 from dataclasses import dataclass
@@ -9,6 +9,7 @@ from decimal import Decimal, ROUND_HALF_UP
 
 CERO = Decimal('0')
 CIEN = Decimal('100')
+TOPE_ITEM = Decimal('120')
 
 
 def redondear(valor):
@@ -16,7 +17,7 @@ def redondear(valor):
 
 
 def porcentaje_item(avance, meta):
-    return min(CIEN, Decimal(avance) / Decimal(meta) * CIEN) if meta > 0 else CERO
+    return min(TOPE_ITEM, Decimal(avance) / Decimal(meta) * CIEN) if meta > 0 else CERO
 
 
 def ponderado_item(peso, porcentaje):
@@ -26,7 +27,7 @@ def ponderado_item(peso, porcentaje):
 def cumplimiento_item(peso, objetivo, avance):
     """LA fórmula del sistema, en un solo lugar. Devuelve (porcentaje, aporte al total).
 
-    porcentaje = avance / objetivo × 100, con tope de 100.
+    porcentaje = avance / objetivo × 100, con tope de 120.
     aporte     = peso × porcentaje / 100.
     Ejemplo: peso 25, objetivo 4, avance 1 → 25 %, aporte 6,25.
     Si cambia la regla (otro tope, otro redondeo), se cambia solo aquí.

@@ -1,6 +1,6 @@
 # Seguimiento de solicitudes futuras
 
-Esta guía describe el comportamiento implementado. La primera entrega incorpora [cupo diario](cupo-diario.md), guardado con o sin Tubo y retiro del listado. El cierre semanal y los cambios de puntuación de los [requisitos de octubre de 2026](requerimientos-octubre-2026.md) siguen pendientes.
+Esta guía describe el comportamiento implementado. La primera entrega incorpora [límite diario](cupo-diario.md), guardado con o sin Tubo y retiro del listado. La ampliación aplica el [cierre semanal de cargas originales](ingreso-funcionario.md) y el [tope del 120% por ítem](limite-cumplimiento.md). La nueva decisión independiente de puntaje de los [requisitos de octubre de 2026](requerimientos-octubre-2026.md) sigue pendiente.
 
 Las solicitudes mantienen contacto, junta de vecinos, fecha límite, responsable y avances sin registrar actividades cumplidas. Solo el responsable y el delegado de su delegación pueden abrir sus detalles o fotos; los roles globales no tienen acceso a esos datos.
 
@@ -22,7 +22,7 @@ Las fotos se entregan por una ruta autenticada, nunca por enlaces MEDIA. El hist
 
 Las actividades y evidencias anteriores conservan sus rutas y reglas. Este flujo no convierte la fecha límite en fecha de cumplimiento ni cuenta solicitudes antes de aprobarlas.
 
-## Verificación de esta entrega
+## Verificación de la primera entrega
 
 La suite aislada pasó 630 pruebas y la verificación independiente aprobó los controles de concurrencia y autorización. En Ego Lite, una actividad guardada sin Tubo no apareció en el listado; otra guardada con Tubo apareció y pudo retirarse sin desaparecer de Mis actividades. Después de siete cargas, el octavo ingreso mostró el error de cupo y no creó otra actividad. La prueba usó una base efímera en memoria; el retiro no liberó cupo. No se obtuvieron capturas por ventana minimizada ni se afirma una auditoría visual nueva.
 
