@@ -1,8 +1,14 @@
 # Seguimiento de solicitudes futuras
 
-Esta guía describe el comportamiento implementado. Los [requisitos de octubre de 2026](requerimientos-octubre-2026.md) modifican las reglas de registro y puntuación; están documentados, no implementados todavía.
+Esta guía describe el comportamiento implementado. La primera entrega incorpora [cupo diario](cupo-diario.md), guardado con o sin Tubo y retiro del listado. El cierre semanal y los cambios de puntuación de los [requisitos de octubre de 2026](requerimientos-octubre-2026.md) siguen pendientes.
 
 Las solicitudes mantienen contacto, junta de vecinos, fecha límite, responsable y avances sin registrar actividades cumplidas. Solo el responsable y el delegado de su delegación pueden abrir sus detalles o fotos; los roles globales no tienen acceso a esos datos.
+
+## Retirar una actividad del listado
+
+En **Actividades ya registradas**, el Funcionario responsable activo puede usar **Retirar del Tubo** solo en sus propias actividades. Ver las actividades de compañeros no permite retirarlas. La acción requiere POST autenticado y protección CSRF; no existe para solicitudes futuras.
+
+El retiro solo oculta la actividad del listado: conserva **Mis actividades**, foto protegida, revisión, historial y puntaje. Puede retirarse incluso con evidencia aprobada o período cerrado, porque no es una edición de evidencia. No devuelve cupo diario. El historial registra al responsable que realizó el cambio; repetir el retiro no agrega otro cambio.
 
 ## Enviar y verificar un resultado
 
@@ -16,9 +22,13 @@ Las fotos se entregan por una ruta autenticada, nunca por enlaces MEDIA. El hist
 
 Las actividades y evidencias anteriores conservan sus rutas y reglas. Este flujo no convierte la fecha límite en fecha de cumplimiento ni cuenta solicitudes antes de aprobarlas.
 
-## Verificación funcional
+## Verificación de esta entrega
 
-La suite final pasó 612 pruebas. La verificación independiente auditó ocho comprobaciones de alcance, privacidad y revisión, con resultados vinculados al código por SHA-256. Ego Lite comprobó ingreso sin foto, entrega posterior, rechazo contextual, cargo propio/todos y contactos sin acceso al historial privado de compañeros. Formulario y Tubo se revisaron en claro y oscuro a 320, 390, 768 y 1280 px, sin desbordamiento horizontal de página. Las pruebas que escriben usaron datos aislados; la activación conservó los datos y accesos de la base poblada. No se migraron bases de uso ni se publicaron cambios. No se afirma una auditoría completa de accesibilidad ni de zoom de texto.
+La suite aislada pasó 630 pruebas y la verificación independiente aprobó los controles de concurrencia y autorización. En Ego Lite, una actividad guardada sin Tubo no apareció en el listado; otra guardada con Tubo apareció y pudo retirarse sin desaparecer de Mis actividades. Después de siete cargas, el octavo ingreso mostró el error de cupo y no creó otra actividad. La prueba usó una base efímera en memoria; el retiro no liberó cupo. No se obtuvieron capturas por ventana minimizada ni se afirma una auditoría visual nueva.
+
+### Verificación funcional anterior
+
+La suite de la entrega anterior pasó 612 pruebas. La verificación independiente auditó ocho comprobaciones de alcance, privacidad y revisión, con resultados vinculados al código por SHA-256. Ego Lite comprobó ingreso sin foto, entrega posterior, rechazo contextual, cargo propio/todos y contactos sin acceso al historial privado de compañeros. Formulario y Tubo se revisaron en claro y oscuro a 320, 390, 768 y 1280 px, sin desbordamiento horizontal de página. Las pruebas que escriben usaron datos aislados; la activación conservó los datos y accesos de la base poblada. No se migraron bases de uso ni se publicaron cambios. No se afirma una auditoría completa de accesibilidad ni de zoom de texto.
 
 ## Evidencia T2 (S1–S4)
 
@@ -47,4 +57,4 @@ Los filtros operativos usan `solicitud_estado` (`ingresado`, `pendiente`, `en_pr
 
 La frontera de listado vive en `agenda/lectura_tubo.py`; no se usa para detalles, archivos ni escrituras. Los selectores canónicos de perfil, metas y permisos de entrega conservan su alcance anterior. Las pruebas HTTP de `agenda.test_tubo_delegacion` comprueban contactos visibles, cargo inicial/todos, aislamiento de otra delegación, rutas privadas denegadas con imágenes PNG reales, agregados globales, un formulario y consultas constantes al añadir filas. La composición usa tokens compartidos; la comprobación visual de ambos temas y tamaños quedó registrada en la verificación funcional.
 
-La fecha límite y los avisos son independientes del período seleccionado, incluso sin período abierto. El período sigue limitando solo las actividades registradas y las metas. Las pruebas HTTP de `agenda.test_seguimiento` cubren límites de fechas, roles, filtros inválidos, orden, paginación, enlaces y conservación de consultas históricas. La suite completa y la comprobación visual en navegador también finalizaron; sus límites se indican en la verificación funcional. Se mantiene el trabajo exclusivamente en main, sin publicación.
+La fecha límite y los avisos son independientes del período seleccionado, incluso sin período abierto. El período sigue limitando solo las actividades registradas y las metas. Las pruebas HTTP de `agenda.test_seguimiento` cubren límites de fechas, roles, filtros inválidos, orden, paginación, enlaces y conservación de consultas históricas. La suite completa y la comprobación visual en navegador también finalizaron; sus límites se indican en la verificación funcional. Esa evidencia corresponde a la entrega anterior en main. La primera entrega de cupo y retiro se trabaja en `docs/requerimientos-octubre-2026`, sin publicación ni merge.

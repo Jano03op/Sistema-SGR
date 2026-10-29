@@ -37,7 +37,7 @@
 <table class="tubo-detalle"><caption>Actividades del período seleccionado</caption>
 <thead><tr><th scope="col">Actividad</th><th scope="col">Responsable / cargo</th><th scope="col">Contacto</th><th scope="col">Fecha registrada</th><th scope="col">Evidencia</th></tr></thead>
 <tbody>{% for act in actividades %}<tr>
-<td><strong>{{ act.descripcion }}</strong><span class="tubo-meta">{{ act.item.nombre }}</span><span class="tubo-codigo">{{ act.codigo }}</span>{% if es_delegado or act.funcionario_id == request.user.pk %}<details><summary>Ver detalles</summary><p>{{ act.accion|default:'—' }}</p></details>{% endif %}</td>
+<td>{% if request.user.rol == 'Funcionario' and request.user.is_active and act.funcionario_id == request.user.pk %}<form method="post" action="{% url 'actividades:retirar_tubo' act.pk %}">{% csrf_token %}<button class="btn sec" type="submit">Retirar del Tubo</button></form>{% endif %}<strong>{{ act.descripcion }}</strong><span class="tubo-meta">{{ act.item.nombre }}</span><span class="tubo-codigo">{{ act.codigo }}</span>{% if es_delegado or act.funcionario_id == request.user.pk %}<details><summary>Ver detalles</summary><p>{{ act.accion|default:'—' }}</p></details>{% endif %}</td>
 <td>{{ act.funcionario.get_full_name }}<span class="tubo-meta">{{ act.item.cargo.nombre }}</span></td>
 <td>{{ act.contacto|default:'—' }}<span class="tubo-meta">{{ act.telefono|default:'—' }}</span></td>
 <td><time datetime="{{ act.fecha|date:'Y-m-d' }}">{{ act.fecha|date:'d-m-Y' }}</time></td>

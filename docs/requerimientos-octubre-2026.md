@@ -1,10 +1,10 @@
 # Requisitos de octubre de 2026 adaptados al prototipo
 
-**Estado: requisitos acordados y análisis de brechas; no implementados por este documento.** Revisión sobre `main`, commit `e2d05d67d8d9274f171c57aeb8746d48d0e4b7c7`. La revisión anterior sobre `Estetico/agenda` queda sustituida por este diagnóstico. No se modificaron datos, permisos ni cálculos.
+**Estado: primera entrega implementada en la rama `docs/requerimientos-octubre-2026`; resto pendiente.** El diagnóstico base corresponde a `main`, commit `e2d05d67d8d9274f171c57aeb8746d48d0e4b7c7`, y sustituye la revisión anterior sobre `Estetico/agenda`. La primera entrega agrega cupo diario y acciones del Tubo; no cambia el cálculo de puntajes ni migra bases de uso.
 
 ## Decisiones acordadas
 
-Las precisiones del usuario prevalecen sobre los ejemplos iniciales y sobre la planilla. El sistema es un prototipo con historial ficticio: se usará un único conjunto de reglas para registros nuevos y existentes, sin versiones históricas del cálculo. Su activación técnica está pendiente; documentarlas no las activa.
+Las precisiones del usuario prevalecen sobre los ejemplos iniciales y sobre la planilla. El sistema es un prototipo con historial ficticio: se usará un único conjunto de reglas para registros nuevos y existentes, sin versiones históricas del cálculo. La activación del conjunto completo sigue pendiente. La primera entrega requiere la migración de estructura del cupo antes de usarse en una base existente; no se aplicó a la base del equipo.
 
 | ID | Regla de destino |
 | --- | --- |
@@ -46,7 +46,15 @@ El control debe cubrir las rutas de creación autorizadas, no solo el formulario
 - **Corrección:** una actividad observada puede corregirse por solicitud del delegado después del cierre semanal; el historial conserva el cambio y su aporte requiere nueva revisión. Esto no autoriza abrir períodos de evaluación cerrados.
 - **Reconocimientos:** registrar una felicitación o un reclamo modifica la información de la delegación, no el cumplimiento.
 
-## Qué existe realmente en el sistema revisado
+## Primera entrega implementada
+
+- [Cupo diario](cupo-diario.md): R1 y política de operaciones confirmada, con contador transaccional y sin doble cargo al convertir solicitudes.
+- [Ingreso](ingreso-funcionario.md): botones **Guardar actividad** y **Guardar e ingresar al Tubo**, sin duplicar registros.
+- [Retiro del listado](tubo-seguimiento.md#retirar-una-actividad-del-listado): solo el funcionario responsable, sin borrar actividad, evidencia o historial ni devolver cupo o modificar puntaje.
+- Comprobación: 630 pruebas aisladas aprobadas, verificación independiente de concurrencia/permisos y prueba funcional Ego Lite. Capturas no disponibles por ventana minimizada; no hay nueva auditoría visual completa.
+- R2–R10 no se declaran implementados en conjunto: cierre semanal, decisión de puntaje, 120%, ausencias, reconocimientos y organizaciones quedan fuera de esta entrega. La ventana móvil de siete días y los períodos abiertos actuales se conservan.
+
+## Diagnóstico base antes de la primera entrega
 
 No confundir el cierre semanal nuevo con el período de evaluación existente, ni la cuota diaria con la ventana móvil actual de siete días.
 
@@ -122,4 +130,4 @@ La aclaración posterior sobre día de carga sustituye la primera mención de fe
 
 ## Alcance de esta revisión
 
-Se revisaron documentos fuente y código de la referencia indicada; no se ejecutaron pruebas de comportamiento ni se inspeccionaron bases. Los resultados de pruebas mencionados en otras guías pertenecen a cambios anteriores, no validan estos requisitos nuevos. Las guías de [ingreso actual](ingreso-funcionario.md) y [Tubo actual](tubo-seguimiento.md) siguen describiendo lo implementado; este documento describe el destino acordado y sus pendientes.
+La investigación original fue documental y estática, sin inspeccionar bases. La primera entrega posterior sí ejecutó 630 pruebas aisladas y comprobación funcional en Ego Lite sobre datos efímeros. Eso valida únicamente el alcance indicado, no todos los requisitos de octubre. Las guías de [ingreso actual](ingreso-funcionario.md) y [Tubo actual](tubo-seguimiento.md) distinguen la evidencia anterior de la nueva entrega; este documento conserva el diagnóstico base y las reglas todavía pendientes.

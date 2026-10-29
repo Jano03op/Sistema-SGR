@@ -14,6 +14,7 @@ urlpatterns = [
     path('<int:pk>/entregar/', views.entregar, name='entregar'),
     path('mis/', views.mis_actividades, name='mis_actividades'),
     path('nueva/', views.registrar, name='registrar'),
+    path('<int:pk>/retirar-tubo/', views.retirar_tubo, name='retirar_tubo'),
     path('evidencia/<int:pk>/corregir/', views.corregir, name='corregir'),
     path('evidencia/<int:pk>/archivo/', views.archivo_evidencia, name='archivo_evidencia'),
     path('validacion/', views.cola_validacion, name='cola_validacion'),

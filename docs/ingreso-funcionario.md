@@ -1,6 +1,6 @@
 # Un solo ingreso para el Funcionario
 
-Esta guía describe el comportamiento implementado. Los [requisitos de octubre de 2026](requerimientos-octubre-2026.md) sustituyen la ventana móvil de siete días por reglas de cierre semanal y añaden una cuota diaria; todavía no están implementados.
+Esta guía describe el comportamiento implementado. Ya se aplica el [cupo de siete cargas diarias](cupo-diario.md), incluidas las solicitudes futuras y cargas del delegado para el mismo funcionario. El cierre semanal de los [requisitos de octubre de 2026](requerimientos-octubre-2026.md) sigue pendiente: la ventana móvil actual no cambió.
 
 Use **Registrar actividad** desde el menú, inicio, Mi cumplimiento, Mis actividades o El Tubo. La fecha elige el destino; no hay un segundo menú para actividades futuras.
 
@@ -14,7 +14,9 @@ Use **Registrar actividad** desde el menú, inicio, Mi cumplimiento, Mis activid
 
 El ítem debe estar activo y corresponder al cargo y delegación de la persona autenticada. No se permite elegir otro responsable. Para una solicitud futura, el contacto es obligatorio; la acción y la dependencia se conservan como avance en El Tubo. Junta de vecinos y dependencia externa requieren fecha futura para no perder datos que una actividad realizada no puede almacenar.
 
-La opción **Mostrar la actividad realizada en agenda** se conserva para actividades realizadas. Si elige una fecha futura y marca esa opción, verá un error junto al campo sin guardar registros ni fotos; los demás datos y la casilla permanecen en el formulario. Desmarque la opción para continuar: las fechas futuras ya se ingresan automáticamente en El Tubo.
+Para una actividad realizada, **Guardar actividad** registra sin mostrarla en el Tubo; **Guardar e ingresar al Tubo** registra una sola actividad y la incluye en el listado. Ambos usan el mismo ingreso canónico, sin duplicar solicitudes ni actividades. Con fecha futura, cualquiera de los botones conserva el flujo de solicitud en el Tubo.
+
+Los POST antiguos sin botón conservan `ingresa_agenda` para actividades realizadas. Con fecha futura, esa casilla marcada sigue produciendo un error sin guardar datos ni fotos: desmárquela, porque las solicitudes ya ingresan al Tubo. No combine la casilla antigua con los nuevos botones; una acción desconocida también se rechaza.
 
 ## Evidencia y seguimiento
 
@@ -28,8 +30,12 @@ Solo el Funcionario dueño activo puede entregar; otros funcionarios, delegacion
 
 La URL antigua de solicitud futura redirige al ingreso único en GET para Funcionario. En POST procesa el cuerpo sin redirección: `fecha_limite` se adapta a `fecha` cuando esta no viene informada, y conserva contacto, teléfono, junta y dependencia. No evita la validación de fechas ni acepta estados de aprobación o responsables enviados por el cliente. Un dato que no puede conservarse en el destino elegido produce un error visible, no se descarta.
 
-El Delegado conserva su formulario de solicitud, asignación y servicios. No cambian modelos, conteos ni aprobación. Consulte [el seguimiento del Tubo](tubo-seguimiento.md) para continuar una solicitud.
+El Delegado conserva su formulario de solicitud, asignación y servicios; sus nuevas cargas consumen el cupo del funcionario destinatario. La aprobación y el cálculo de cumplimiento no cambian. Consulte [el seguimiento del Tubo](tubo-seguimiento.md) para continuar una solicitud.
 
-## Verificación
+## Verificación de esta entrega
 
-La suite final pasó 612 pruebas. En Ego Lite se comprobó la fecha inicial válida del control nativo, el rechazo de ocho días de antigüedad conservando los campos y enfocando el resumen de errores, el registro sin foto y la primera entrega posterior a siete días. Formulario y Tubo se revisaron en ambos temas a 320, 390, 768 y 1280 px sin desbordamiento de página; Tab conserva foco visible. No se afirma una auditoría completa de lector de pantalla o zoom de texto. La aplicación de revisión conserva la misma base poblada y sus accesos.
+La suite aislada pasó 630 pruebas. La verificación independiente comprobó concurrencia SQLite, permisos y conservación de datos. Ego Lite verificó ambos guardados, retiro sin borrado y rechazo del octavo ingreso sin liberar cupo por retirar; quedaron siete actividades en Mis actividades y el foco en el resumen del error. Se usaron datos efímeros en memoria, no la base del equipo. Las capturas no estuvieron disponibles por ventana minimizada; no se afirma una nueva auditoría visual completa.
+
+### Evidencia anterior al cupo y los botones
+
+La suite de la entrega anterior pasó 612 pruebas. En Ego Lite se comprobó la fecha inicial válida del control nativo, el rechazo de ocho días de antigüedad conservando los campos y enfocando el resumen de errores, el registro sin foto y la primera entrega posterior a siete días. Formulario y Tubo se revisaron en ambos temas a 320, 390, 768 y 1280 px sin desbordamiento de página; Tab conserva foco visible. No se afirma una auditoría completa de lector de pantalla o zoom de texto. La aplicación de revisión conserva la misma base poblada y sus accesos.

@@ -36,7 +36,7 @@ class FormularioIngreso(forms.Form):
         for titulo, nombres in (
             ("Fecha y actividad", ("fecha", "descripcion", "accion")),
             ("Contacto", ("contacto", "telefono")),
-            ("Ítem y agenda", ("item", "ingresa_agenda", "junta_vecinos", "dependencia")),
+            ("Ítem y agenda", ("item", "junta_vecinos", "dependencia")),
             ("Evidencia", ("foto",)),
         ):
             yield titulo, [self[nombre] for nombre in nombres]
@@ -51,6 +51,14 @@ class FormularioIngreso(forms.Form):
             return datos
         self.es_futura = fecha > self.hoy
         canonicos = self.data.copy()
+        accion_guardado = self.data.get("accion_guardado")
+        if accion_guardado is not None:
+            if accion_guardado not in ("guardar", "tubo"):
+                self.add_error(None, "Acción de guardado desconocida.")
+            if datos.get("ingresa_agenda"):
+                self.add_error(None, "No combine la opción antigua de agenda con los botones de guardado.")
+            # Las solicitudes futuras siempre conservan su único flujo canónico.
+            canonicos["ingresa_agenda"] = "on" if accion_guardado == "tubo" and not self.es_futura else ""
         if self.es_futura:
             if datos.get("ingresa_agenda"):
                 self.add_error("ingresa_agenda", "Desmarque esta opción: las fechas futuras se ingresan automáticamente en el Tubo.")

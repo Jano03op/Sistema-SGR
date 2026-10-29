@@ -40,8 +40,13 @@
       </div>
     </fieldset>
     {% endfor %}
+    {% if form.ingresa_agenda.value %}
+    <div class="ingreso-campo">{{ form.ingresa_agenda.label_tag }} {{ form.ingresa_agenda }} {{ form.ingresa_agenda.errors }}</div>
+    {% endif %}
+    <p class="note">Para actividades realizadas, elija si aparecen en el Tubo. Las fechas futuras siempre ingresan como solicitud, con cualquiera de los botones.</p>
     <div class="acts">
-      <button class="btn" type="submit">Guardar</button>
+      <button class="btn" type="submit" name="accion_guardado" value="guardar">Guardar actividad</button>
+      <button class="btn sec" type="submit" name="accion_guardado" value="tubo">Guardar e ingresar al Tubo</button>
       <a class="btn sec" href="{% url 'actividades:mis_actividades' %}">Cancelar</a>
     </div>
   </form>

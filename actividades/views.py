@@ -117,6 +117,16 @@ def registrar(request):
 
 
 @exigir_roles(Rol.FUNCIONARIO)
+@require_http_methods(["POST"])
+def retirar_tubo(request, pk):
+    from .retiro_tubo import retirar_del_tubo
+
+    retirar_del_tubo(request.user, pk)
+    messages.success(request, "Actividad retirada del listado del Tubo.")
+    return redirect("agenda:tubo")
+
+
+@exigir_roles(Rol.FUNCIONARIO)
 @require_http_methods(["GET", "POST"])
 def corregir(request, pk):
     # Solo existe para su dueño y solo si fue rechazada; en otro caso, 404.
