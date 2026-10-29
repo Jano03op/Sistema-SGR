@@ -1,5 +1,7 @@
 # Un solo ingreso para el Funcionario
 
+Esta guía describe el comportamiento implementado. Los [requisitos de octubre de 2026](requerimientos-octubre-2026.md) sustituyen la ventana móvil de siete días por reglas de cierre semanal y añaden una cuota diaria; todavía no están implementados.
+
 Use **Registrar actividad** desde el menú, inicio, Mi cumplimiento, Mis actividades o El Tubo. La fecha elige el destino; no hay un segundo menú para actividades futuras.
 
 ## Registrar

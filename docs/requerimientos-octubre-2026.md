@@ -1,0 +1,125 @@
+# Requisitos de octubre de 2026 adaptados al prototipo
+
+**Estado: requisitos acordados y análisis de brechas; no implementados por este documento.** Revisión sobre `main`, commit `e2d05d67d8d9274f171c57aeb8746d48d0e4b7c7`. La revisión anterior sobre `Estetico/agenda` queda sustituida por este diagnóstico. No se modificaron datos, permisos ni cálculos.
+
+## Decisiones acordadas
+
+Las precisiones del usuario prevalecen sobre los ejemplos iniciales y sobre la planilla. El sistema es un prototipo con historial ficticio: se usará un único conjunto de reglas para registros nuevos y existentes, sin versiones históricas del cálculo. Su activación técnica está pendiente; documentarlas no las activa.
+
+| ID | Regla de destino |
+| --- | --- |
+| R1 | Máximo **7 registros por funcionario por día de carga**, incluidos los que no puntúan. No se agrupan por fecha de realización. Se permite cargar sábados y domingos. |
+| R2 | Para actividades realizadas de lunes a viernes, la carga permanece habilitada hasta el lunes siguiente inclusive; desde el martes no se admiten nuevos registros de esa semana. |
+| R3 | El funcionario elige un ítem compatible con su cargo y delegación. El delegado decide al revisar si corresponde puntuar. Un ítem sin meta no aporta puntaje. |
+| R4 | No puntúan las gestiones cuyo usuario atendido sea el delegado, las que carezcan de nombre **o** teléfono del usuario y las tareas preparatorias: correos, coordinaciones e invitaciones. Puntúa la acción efectivamente realizada que cumpla los requisitos de validación. Se conservan los registros no puntuables. |
+| R5 | El cumplimiento computable de **cada ítem** tiene un tope de **120%**. Se pueden conservar más gestiones sin aumentar su contribución al resultado. |
+| R6 | El delegado registra ausencias —vacaciones, licencias, días administrativos y días libres— y ajusta las metas **manualmente**. No se incorpora por ahora una reducción automática proporcional. |
+| R7 | El delegado registra felicitaciones y reclamos como información de la delegación. **No suman ni descuentan puntaje**. Para felicitaciones se mantiene el respaldo formal y la procedencia indicados en el documento fuente. |
+| R8 | Se permiten correcciones solicitadas por el delegado después del cierre semanal, con historial de cambios y nueva revisión antes de recuperar puntaje. No se cambia la fecha para eludir el cierre o el límite diario. |
+| R9 | Las nuevas reglas de puntuación alcanzan también a los datos ficticios existentes. Los controles de admisión se aplican a nuevas cargas: no se borran registros previos por exceder el límite o estar fuera de plazo. |
+| R10 | Las organizaciones comunitarias están dentro de esta etapa, pero su desarrollo e importación se abordan después. La base entregada debe verificarse antes de importar. |
+
+La decisión del delegado en R3 no habilita excepciones a R4 ni convierte una evidencia rechazada en aprobada. Aprobar la evidencia y decidir la elegibilidad de puntaje son conceptos diferentes, aunque la implementación pueda presentarlos en la misma revisión.
+
+### Qué operaciones consumen cupo diario
+
+Política confirmada por el usuario al aceptar la propuesta de implementación:
+
+| Operación | Consumo |
+| --- | --- |
+| Crear una actividad | Un cupo del funcionario destinatario. |
+| Crear una solicitud futura | Un cupo al ingresarla, del funcionario destinatario. |
+| Aprobar una solicitud y convertirla en actividad | No consume otro cupo por la misma gestión. |
+| Entregar evidencia o corregir un registro existente | No consume un cupo nuevo. |
+| Delegado registra o asigna para un funcionario | Un cupo del funcionario destinatario, no del delegado. |
+
+El control debe cubrir las rutas de creación autorizadas, no solo el formulario del funcionario. Una solicitud y la actividad derivada no se cuentan como dos cargas. El conteo se basa en la carga original, no en la fecha de aprobación.
+
+### Ejemplos de aceptación
+
+- **Cuota diaria:** un funcionario carga hoy cuatro actividades del jueves y tres del viernes. Agotó sus siete registros de hoy, aunque alguno no puntúe. Un octavo ingreso se rechaza sin crear registros ni guardar archivos. Otro funcionario conserva su propia cuota.
+- **Fin de semana:** un sábado se permiten hasta siete nuevas cargas del mismo funcionario, sujetas a las reglas de fechas aplicables. El domingo tiene su propia cuota.
+- **Cierre semanal:** una actividad realizada el viernes 9 de octubre de 2026 puede cargarse el lunes 12; el martes 13 ya no puede ingresarse como nueva actividad de esa semana. Este ejemplo no presupone extensión por feriado.
+- **Sin meta:** una actividad con evidencia aprobada y decisión favorable del delegado no aporta al cumplimiento si su ítem carece de meta aplicable.
+- **Contacto incompleto:** si falta el nombre o el teléfono, la actividad no aporta puntaje aunque tenga una foto aprobada. Se conserva como gestión no puntuable.
+- **Tope:** con meta 10, doce actividades elegibles alcanzan 120%; trece no elevan la contribución del ítem. No se eliminan las actividades adicionales.
+- **Corrección:** una actividad observada puede corregirse por solicitud del delegado después del cierre semanal; el historial conserva el cambio y su aporte requiere nueva revisión. Esto no autoriza abrir períodos de evaluación cerrados.
+- **Reconocimientos:** registrar una felicitación o un reclamo modifica la información de la delegación, no el cumplimiento.
+
+## Qué existe realmente en el sistema revisado
+
+No confundir el cierre semanal nuevo con el período de evaluación existente, ni la cuota diaria con la ventana móvil actual de siete días.
+
+| Área | Implementación en `main` | Adaptación necesaria |
+| --- | --- | --- |
+| Ingreso único | `actividades/formularios_ingreso.py:15-57`: hoy y hasta siete días atrás crean actividad; una fecha futura crea solicitud en el Tubo. Usa `timezone.localdate()`. | Incorporar cuota por día real de carga y sustituir la ventana móvil por el cierre semanal acordado. No eliminar las solicitudes futuras. Actualizar mensajes, ayuda y mínimo del control de fecha. |
+| Períodos | `actividades/models.py:40-57` e `indicadores/models.py:7-11`: actividades dentro de un período abierto. | Mantener esta frontera separada del cierre semanal. La excepción de corrección semanal no implica reabrir períodos. |
+| Solicitudes futuras | `actividades/solicitudes.py:14-38`: ingresado, pendiente, en proceso, por verificar y realizado. `actividades/gestion_solicitudes.py:76-107`: al aprobar se crea una actividad con fecha de aprobación y evidencia aprobada. | Aplicar la elegibilidad de puntaje también a esta conversión. Consumir cuota en la carga original, sin volver a consumirla al convertir. Mantener explícita la diferencia entre fecha límite, fecha de aprobación y realización. |
+| Metas y cálculo | `agenda/selectores.py:76-120` cuenta evidencia aprobada. `agenda/cumplimiento.py:18-35` limita cada ítem al 100%. El avance vigente se comparte por cargo; no debe describirse como una suma exclusivamente individual. | Incorporar elegibilidad y tope 120% en el cálculo canónico, sin fórmulas distintas entre tablero, perfil y resumen. |
+| Ítems y metas | `actividades/formularios.py:11-35` limita los ítems por cargo y delegación. `indicadores/ponderaciones.py:80-130` permite al delegado gestionar objetivos y ponderadores; sin meta no hay aporte. | Reutilizar la gestión existente. Resolver cómo un ajuste por ausencia de una persona se representa sobre metas actualmente compartidas por cargo. |
+| Evidencia y revisión | Hoy se aprueba o rechaza evidencia; no existe una decisión independiente de puntuar una actividad válida. | Extender la revisión para conservar actividades válidas no puntuables y los motivos de exclusión. No quitar la evidencia protegida. |
+| Correcciones e historial | `actividades/models.py:155-216`: corrección de evidencia rechazada y reenvío pendiente; decisión restringida por período abierto. `actividades/historial.py:13-47` y `actividades/senales.py:77-90`: historial append-only. | Ampliar el flujo existente para solicitudes de corrección del delegado; no crear un historial paralelo ni permitir autoaprobación del funcionario. |
+| Ausencias y reconocimientos | No se identificaron flujos específicos para ausencias, felicitaciones o reclamos. | Incorporar registro por el delegado de su delegación y ajuste manual de metas; reconocimientos separados de la aritmética. |
+| Tubo y privacidad | `agenda/lectura_tubo.py:10-18`: listado de la delegación. Funcionario abre solo detalles y fotos propios; delegado conserva gestión local. Roles globales reciben agregados. | Mantener la diferencia entre ver una fila y poder abrir evidencia o modificarla. No ampliar accesos privados por agregar estos requisitos. |
+| Organizaciones comunitarias | Junta de vecinos es texto opcional en solicitudes (`actividades/solicitudes.py:28`). No equivale a un catálogo estructurado de organizaciones. | Diferir el catálogo y la depuración/importación, sin retirar el texto existente ni crear nuevos roles de acceso por cada cargo del descriptor. |
+
+La zona horaria actual es `America/Santiago`, con `USE_TZ=True` (`config/settings.py:134-138`). La cuota diaria debe usar una fecha local coherente con el sistema, no la fecha editable de la actividad ni la del dispositivo del usuario.
+
+## Decisiones todavía abiertas
+
+Estas cuestiones son pendientes de producto, no requisitos ya aprobados. No bloquean esta documentación, pero sí la implementación de sus respectivas reglas.
+
+| ID | Decisión necesaria | Motivo |
+| --- | --- | --- |
+| P1 | Tratamiento de un lunes feriado y asignación semanal de actividades **realizadas** sábado o domingo. | Permitir cargar en fin de semana no define a qué semana corresponde la realización. No se acordó extender plazos por feriado. |
+| P3 | Alcance del ajuste manual de meta: funcionario, cargo/ítem o delegación, y período al que afecta. | Las metas actuales se comparten por cargo. Registrar una ausencia individual no debe cambiar inadvertidamente las metas de compañeros. |
+| P4 | Cómo identificar al delegado como beneficiario y clasificar preparación/ejecución; cómo resolver registros ficticios sin esos datos. | El texto libre actual no permite una clasificación fiable automática. No inventar contactos, beneficiarios ni decisiones de revisión para recalcular. |
+| P5 | Tratamiento de actividades existentes ya aprobadas que todavía no tienen decisión explícita de puntaje. | Aplicar las reglas globalmente no proporciona por sí solo la decisión del delegado. Debe acordarse el estado de transición o la revisión necesaria. |
+
+La frase del documento sobre resultados equilibrados del equipo se conserva como orientación. No se ha autorizado una nueva fórmula de equilibrio, premio o penalización.
+
+## Orden sugerido para implementar después
+
+1. Implementar primero la cuota diaria según las operaciones confirmadas, en todas las rutas de creación y antes de guardar fotos. Probar el octavo intento sin efectos y los envíos simultáneos.
+2. Resolver P1; sustituir la ventana móvil por el calendario semanal y extender las correcciones autorizadas sin reabrir períodos.
+3. Resolver P4–P5; extender la revisión y aplicar elegibilidad y tope del 120% en el cálculo compartido.
+4. Resolver P3; registrar ausencias y ajuste manual de metas reutilizando la gestión del delegado.
+5. Incorporar felicitaciones y reclamos informativos sin alterar el cálculo.
+6. Retomar organizaciones comunitarias dentro de esta etapa, previa validación de la planilla.
+
+Este orden no autoriza implementación, migraciones, borrado de datos ni publicación. Cada cambio de comportamiento deberá incluir pruebas de sus reglas y de los flujos existentes que comparta.
+
+## Fuentes y precedencia
+
+Carpeta seleccionada por el usuario: `C:\Users\aleja\Downloads\Nuevos Requerimientos Octubre 2026-20261029`.
+
+| Archivo | Uso y límites |
+| --- | --- |
+| `Nuevo Requerimientos Octubre 2026.docx` | Reglas de atención, puntuación y calendario. Se complementa y corrige con los acuerdos de esta conversación. |
+| `Copia de DESCRIPTOR DE FUNCIONES.docx` | Responsabilidades de cargos; no autoriza por sí solo módulos completos de compras, transporte o inventario ni nuevos roles de acceso. |
+| `Copia INACAP 3ER COMPAÑIAS MATRIZ SGR TRIMESTRE 2026 REV (1).xlsx` | Referencia de indicadores y operación. Sus menciones de 150% y bonos/descuentos no prevalecen sobre 120% por ítem y reconocimientos sin impacto en puntaje. |
+| `base datos JJVV sin verificar.xlsx` | Insumo pendiente de depuración; no se importó. |
+
+Precisiones del usuario que resuelven contradicciones, conservadas literalmente:
+
+> el limite es diario no segun la fecha de la actividad.
+> las actividades se pueden subir en fin de semana.
+> en correccions sigue la recomendacion.
+
+> los 7 registros incluye sin puntajes,
+
+> el ajuste de metas dejomoslo manual por ahora,
+> las felicitaciones y reclamos no afectan al puntaje, solo se idica en la delegacion.
+> gestiones sin puntajes el delegado al revisar una actividad deside si asignar el puntaje, y el funcionario elige el item si el item no tiene metas no suma puntaje.
+
+> en organizaciones comunitarias si es para esta etapa pero dejomos lo para despues.
+
+> que las nuevas reglas apliquen para todo desde ahora
+
+> el sistema es un prototipo, el historial de la base de datos es solo ficticio.
+
+La aclaración posterior sobre día de carga sustituye la primera mención de fecha de realización para el límite de siete. La aplicación global sobre datos ficticios sustituye la propuesta anterior de conservar reglas de cálculo históricas. No se fija el 1 de noviembre: aquella fecha fue solo un ejemplo, no un acuerdo.
+
+## Alcance de esta revisión
+
+Se revisaron documentos fuente y código de la referencia indicada; no se ejecutaron pruebas de comportamiento ni se inspeccionaron bases. Los resultados de pruebas mencionados en otras guías pertenecen a cambios anteriores, no validan estos requisitos nuevos. Las guías de [ingreso actual](ingreso-funcionario.md) y [Tubo actual](tubo-seguimiento.md) siguen describiendo lo implementado; este documento describe el destino acordado y sus pendientes.

@@ -1,5 +1,7 @@
 # Seguimiento de solicitudes futuras
 
+Esta guía describe el comportamiento implementado. Los [requisitos de octubre de 2026](requerimientos-octubre-2026.md) modifican las reglas de registro y puntuación; están documentados, no implementados todavía.
+
 Las solicitudes mantienen contacto, junta de vecinos, fecha límite, responsable y avances sin registrar actividades cumplidas. Solo el responsable y el delegado de su delegación pueden abrir sus detalles o fotos; los roles globales no tienen acceso a esos datos.
 
 ## Enviar y verificar un resultado
