@@ -159,6 +159,78 @@ class TuboDelegacionTests(BaseActividades):
         self.assertEqual((self.peer.estado, self.peer.revision), ('ingresado', 1))
         self.assertEqual(self.abrir().context['seguimiento']['total'], 1)
 
+    def test_mesa_de_trabajo_y_ficha_con_alcance_por_rol(self):
+        propia = self.solicitud(self.funcionario, self.item, 'Contacto propio')
+        for usuario in (self.funcionario, self.delegado):
+            with self.subTest(rol=usuario.rol):
+                self.client.force_login(usuario)
+                r = self.abrir(cargo='')
+                self.assertEqual(r.status_code, 200)
+                self.assertContains(r, 'id="tubo-ficha"')
+                self.assertContains(r, f'id="tubo-ficha-{self.peer.pk}"')
+                self.assertContains(r, 'Ver ficha de')
+                self.assertContains(r, 'Resumen de seguimiento')
+                self.assertContains(r, 'tubo-mesa.js')
+                self.assertContains(r, 'Contacto colega')
+                # La ficha nueva muestra la dependencia únicamente al dueño o delegado.
+                if usuario == self.delegado:
+                    self.assertContains(r, 'Dependencia privada')
+                self.assertNotContains(r, 'Contacto ajeno')
+                self.assertContains(r, reverse('actividades:solicitud_detalle', args=[propia.pk]))
+                detalle_par = reverse('actividades:solicitud_detalle', args=[self.peer.pk])
+                if usuario == self.funcionario:
+                    self.assertNotContains(r, 'Nota privada colega')
+                    plantilla_par = r.content.decode().split(f'<template id="tubo-ficha-{self.peer.pk}">')[1].split('</template>')[0]
+                    self.assertNotIn('Dependencia privada', plantilla_par)
+                    self.assertContains(r, 'Solo consulta del equipo')
+                    self.assertNotContains(r, detalle_par)
+                    self.assertContains(r, 'Registrar actividad')
+                else:
+                    self.assertContains(r, detalle_par)
+                    self.assertContains(r, 'Gestionar solicitud')
+        self.assertEqual((Solicitud.objects.count(), Actividad.objects.count()), (4, 3))
+
+    def test_estados_operativos_con_distincion_semantica(self):
+        for estado in ('ingresado', 'pendiente', 'en_proceso', 'por_verificar', 'realizado'):
+            with self.subTest(estado=estado):
+                self.peer.estado = estado
+                if estado == 'realizado':
+                    self.peer.actividad = self.act
+                self.peer.save(update_fields=['estado', 'actividad'])
+                respuesta = self.abrir()
+                self.assertEqual(respuesta.status_code, 200)
+                marca = f'class="tubo-estado operativo-{estado}"'.encode()
+                self.assertEqual(respuesta.content.count(marca), 2)
+
+    def test_filtros_agrupados_y_globales_sin_fichas(self):
+        r = self.abrir(solicitud_urgencia='por_vencer', codigo='ACT')
+        self.assertContains(r, '<legend>Seguimiento de solicitudes</legend>', html=True)
+        self.assertContains(r, '<legend>Actividades registradas</legend>', html=True)
+        self.assertContains(r, 'name="solicitud_urgencia"')
+        self.assertContains(r, 'Fecha registrada')
+        self.assertEqual(r.context['seguimiento']['total'], 1)
+        for usuario in (self.coordinador, self.administrador):
+            self.client.force_login(usuario)
+            r = self.abrir()
+            self.assertEqual(r.status_code, 200)
+            self.assertNotContains(r, 'id="tubo-ficha"')
+            self.assertNotContains(r, 'tubo-select')
+            self.assertNotContains(r, 'Contacto colega')
+            self.assertEqual(r.context['seguimiento']['total'], 3)
+
+    def test_tarjetas_alcance_y_descripcion_seleccionable(self):
+        r = self.abrir(solicitud_estado='realizado')
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, 'Resultados con los filtros de seguimiento')
+        self.assertContains(r, 'Antes de filtrar estado y plazo')
+        self.assertContains(r, '<strong>0</strong>', html=True)
+        self.assertEqual(r.context['seguimiento']['avisos']['por_vencer'], 1)
+        r = self.abrir()
+        self.assertContains(r, f'aria-label="Ver ficha de {self.peer.codigo}: {self.peer.descripcion}"')
+        self.assertContains(r, 'class="tubo-titulo-sin-js"')
+        self.assertContains(r, 'class="tubo-toolbar"')
+        self.assertEqual((Solicitud.objects.count(), Actividad.objects.count()), (3, 3))
+
     def test_ui_un_formulario_y_permisos_propios(self):
         propia = self.solicitud(self.funcionario, self.item, 'Contacto propio')
         r = self.abrir(cargo='')

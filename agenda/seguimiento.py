@@ -3,7 +3,7 @@ from datetime import timedelta
 
 from django.core.exceptions import BadRequest
 from django.core.paginator import Paginator
-from django.db.models import Count, Q
+from django.db.models import Count, OuterRef, Q, Subquery
 from django.utils import timezone
 
 from .lectura_tubo import listado_tubo, seleccion_cargo
@@ -91,5 +91,14 @@ def contexto(usuario, parametros):
         resultado.update(busqueda=busqueda, territorio=territorio, area=area,
                          origen=origen, funcionario=responsable,
                          funcionarios=funcionarios, origenes=Solicitud.Origen.choices)
+        from actividades.solicitudes import MovimientoSolicitud
+        movimientos = MovimientoSolicitud.objects.filter(solicitud_id=OuterRef('pk'))
+        if usuario.rol != Rol.DELEGADO:
+            # El listado del equipo no habilita lectura de avances privados.
+            movimientos = movimientos.filter(solicitud__funcionario_id=usuario.pk)
+        movimientos = movimientos.order_by('-creada_en', '-pk')
+        base = base.annotate(
+            ultimo_avance=Subquery(movimientos.values('detalle')[:1]),
+            ultimo_avance_fecha=Subquery(movimientos.values('creada_en')[:1]))
         resultado['pagina'] = Paginator(base.select_related('funcionario', 'item__cargo').order_by('fecha_limite', 'pk'), 20).get_page(int(pagina))
     return resultado
