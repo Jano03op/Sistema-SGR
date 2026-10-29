@@ -16,7 +16,7 @@ class FormularioSolicitud(forms.ModelForm):
     class Meta:
         model = Solicitud
         fields = ["funcionario", "item", "descripcion", "contacto", "telefono",
-                  "junta_vecinos", "fecha_limite", "dependencia"]
+                  "junta_vecinos", "territorio", "origen", "area_persona", "fecha_limite", "dependencia"]
         widgets = {"fecha_limite": forms.DateInput(attrs={"type": "date"}),
                    "descripcion": forms.Textarea(attrs={"rows": 3}),
                    "dependencia": forms.Textarea(attrs={"rows": 2})}

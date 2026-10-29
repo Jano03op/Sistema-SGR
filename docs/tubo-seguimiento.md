@@ -4,6 +4,26 @@ Esta guía describe el comportamiento implementado. La primera entrega incorpora
 
 Las solicitudes mantienen contacto, junta de vecinos, fecha límite, responsable y avances sin registrar actividades cumplidas. Solo el responsable y el delegado de su delegación pueden abrir sus detalles o fotos; los roles globales no tienen acceso a esos datos.
 
+## Campos municipales opcionales
+
+Ambos ingresos de solicitudes (Delegado y fecha futura del Funcionario) conservan **Territorio** y **Área / persona** como texto libre de hasta 200 caracteres. **Origen** admite vacío, **Interna municipal** (`interna_municipal`) o **Externa de la comunidad** (`externa_comunidad`). Un origen inválido muestra errores sin consumir cupo ni crear registros. Los tres campos son opcionales: se almacena cadena vacía y el detalle autorizado muestra **Sin informar**. La migración 0007 es aditiva, sin inferir datos históricos ni integrar catálogos. Para actividades realizadas estos campos futuros están deshabilitados y no cambian el ingreso previo.
+
+### Contrato de filtros para la presentación
+
+Los filtros de solicitudes son independientes del período histórico y se combinan con cargo, estado y plazo:
+
+| Parámetro GET | Comportamiento |
+| --- | --- |
+| `solicitud_busqueda` | Descripción o contacto contiene el texto; código completo `SOL-000001` o identificador numérico exacto. |
+| `solicitud_funcionario` | Responsable presente en el listado autorizado del cargo seleccionado. |
+| `solicitud_territorio` | Territorio contiene el texto. |
+| `solicitud_origen` | Uno de los dos valores de origen. |
+| `solicitud_area` | Área / persona contiene el texto. |
+
+Vacío significa todos. Un origen o responsable inválido responde HTTP 400 sin escrituras. Los paginadores conservan estos parámetros. El contexto `seguimiento` entrega `busqueda`, `territorio`, `area`, `origen`, `funcionario`, `funcionarios` y `origenes` a los roles locales; la presentación puede enviarlos por GET al servidor, sin filtrar solo la página visible. Las opciones de responsables proceden del listado autorizado antes de los filtros operativos, nunca de otra delegación. `realizadas` cuenta todas las solicitudes realizadas del alcance y cargo antes de los filtros operativos, no solo la página; no cambia la exigencia de evidencia aprobada.
+
+Los roles globales siguen recibiendo solo agregados: no reciben filas, responsables ni nuevos valores de texto. Los filtros privados no vacíos responden HTTP 400 para impedir sondeos de identidad mediante cantidades. El detalle, fotos, avances e historial mantienen sus permisos anteriores.
+
 ## Retirar una actividad del listado
 
 En **Actividades ya registradas**, el Funcionario responsable activo puede usar **Retirar del Tubo** solo en sus propias actividades. Ver las actividades de compañeros no permite retirarlas. La acción requiere POST autenticado y protección CSRF; no existe para solicitudes futuras.

@@ -23,6 +23,17 @@ class FormularioIngreso(forms.Form):
         self.fields["fecha"].widget.attrs["min"] = fecha_minima(self.hoy).isoformat()
         self.fields["junta_vecinos"] = solicitud.fields["junta_vecinos"]
         self.fields["dependencia"] = solicitud.fields["dependencia"]
+        for campo in ("territorio", "origen", "area_persona"):
+            self.fields[campo] = solicitud.fields[campo]
+            self.fields[campo].help_text = "Opcional. Solo para solicitudes futuras."
+        # Los datos municipales no alteran el contrato previo de actividades realizadas.
+        try:
+            fecha_ingresada = self.fields["fecha"].to_python(self.data.get("fecha"))
+        except ValidationError:
+            fecha_ingresada = None
+        if fecha_ingresada and fecha_ingresada <= self.hoy:
+            for campo in ("territorio", "origen", "area_persona"):
+                self.fields[campo].disabled = True
         self.fields["accion"].label = "Acción / avance"
         self.fields["ingresa_agenda"].label = "Mostrar la actividad realizada en agenda"
         self.fields["foto"].help_text = "Opcional. JPG, PNG o WEBP, hasta 5 MB. Requiere revisión del delegado."
@@ -38,6 +49,7 @@ class FormularioIngreso(forms.Form):
             ("Fecha y actividad", ("fecha", "descripcion", "accion")),
             ("Contacto", ("contacto", "telefono")),
             ("Ítem y agenda", ("item", "junta_vecinos", "dependencia")),
+            ("Solicitud futura", ("territorio", "origen", "area_persona")),
             ("Evidencia", ("foto",)),
         ):
             yield titulo, [self[nombre] for nombre in nombres]

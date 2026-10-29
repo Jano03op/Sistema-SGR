@@ -18,6 +18,14 @@ class Solicitud(models.Model):
         POR_VERIFICAR = "por_verificar", "Por verificar"
         REALIZADO = "realizado", "Realizado"
 
+    class Origen(models.TextChoices):
+        INTERNA_MUNICIPAL = "interna_municipal", "Interna municipal"
+        EXTERNA_COMUNIDAD = "externa_comunidad", "Externa de la comunidad"
+
+    territorio = models.CharField("Territorio", max_length=200, blank=True, default="")
+    origen = models.CharField("Origen", max_length=20, choices=Origen.choices, blank=True, default="")
+    area_persona = models.CharField("Área / persona", max_length=200, blank=True, default="")
+
     funcionario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
                                     related_name="solicitudes_responsables")
     creador = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,

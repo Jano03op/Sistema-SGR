@@ -11,6 +11,9 @@
   <dt>Persona de contacto</dt><dd>{{ solicitud.contacto }}</dd>
   <dt>Teléfono</dt><dd>{{ solicitud.telefono|default:'No informado' }}</dd>
   <dt>Junta de vecinos</dt><dd>{{ solicitud.junta_vecinos|default:'No corresponde / no informada' }}</dd>
+  <dt>Territorio</dt><dd>{{ solicitud.territorio|default:'Sin informar' }}</dd>
+  <dt>Origen</dt><dd>{{ solicitud.get_origen_display|default:'Sin informar' }}</dd>
+  <dt>Área / persona</dt><dd>{{ solicitud.area_persona|default:'Sin informar' }}</dd>
   <dt>Fecha límite</dt><dd><time datetime="{{ solicitud.fecha_limite|date:'Y-m-d' }}">{{ solicitud.fecha_limite|date:'d-m-Y' }}</time></dd>
   <dt>Dependencia externa / qué falta</dt><dd>{{ solicitud.dependencia|default:'Sin dependencia informada'|linebreaksbr }}</dd></dl>
   {% if solicitud.estado == 'realizado' %}<p class="banner">Realizado · Ya suma a las metas mediante la actividad {{ solicitud.actividad.codigo }}.</p>

@@ -26,6 +26,25 @@ def contexto(usuario, parametros):
     globales = usuario.rol in (Rol.COORDINADOR, Rol.ADMINISTRADOR)
     cargo_id, _ = seleccion_cargo(usuario, parametros)
     base = listado_tubo(usuario, Solicitud, cargo_id)
+    busqueda = parametros.get('solicitud_busqueda', '').strip()
+    territorio = parametros.get('solicitud_territorio', '').strip()
+    area = parametros.get('solicitud_area', '').strip()
+    origen = parametros.get('solicitud_origen', '')
+    responsable = parametros.get('solicitud_funcionario', '')
+    if origen not in ('', *Solicitud.Origen.values):
+        raise BadRequest('Origen de solicitud inválido.')
+    if globales and any((busqueda, territorio, area, origen, responsable)):
+        # No permitir sondeos de identidad mediante agregados filtrados.
+        raise BadRequest('Filtros privados no disponibles para este rol.')
+    funcionarios = None
+    if not globales:
+        from cuentas.models import Usuario
+        funcionarios = Usuario.objects.filter(pk__in=base.values('funcionario_id')).order_by(
+            'first_name', 'last_name', 'pk')
+        if responsable and (not responsable.isascii() or not responsable.isdecimal()
+                            or len(responsable) > 9
+                            or not funcionarios.filter(pk=int(responsable)).exists()):
+            raise BadRequest('Responsable de solicitud inválido.')
     hoy = timezone.localdate()
     activas = ~Q(estado=Solicitud.Estado.REALIZADO)
     condiciones = {
@@ -36,13 +55,28 @@ def contexto(usuario, parametros):
     }
     avisos = base.aggregate(**{clave: Count('pk', filter=condicion)
                                for clave, condicion in condiciones.items()})
+    realizadas = avisos['realizado']
+    if busqueda:
+        coincidencias = Q(descripcion__icontains=busqueda) | Q(contacto__icontains=busqueda)
+        codigo = busqueda.upper().removeprefix('SOL-')
+        if codigo.isascii() and codigo.isdecimal() and len(codigo) <= 18:
+            coincidencias |= Q(pk=int(codigo))
+        base = base.filter(coincidencias)
+    if territorio:
+        base = base.filter(territorio__icontains=territorio)
+    if area:
+        base = base.filter(area_persona__icontains=area)
+    if origen:
+        base = base.filter(origen=origen)
+    if responsable:
+        base = base.filter(funcionario_id=int(responsable))
     if estado:
         base = base.filter(estado=estado)
     if urgencia:
         base = base.filter(condiciones[urgencia])
     resultado = {'globales': globales, 'estado': estado, 'urgencia': urgencia,
                  'estados': Solicitud.Estado.choices, 'urgencias': URGENCIAS,
-                 'avisos': avisos, 'total': base.count(),
+                 'avisos': avisos, 'realizadas': realizadas, 'total': base.count(),
                  'preservados': [(k, v) for k, valores in parametros.lists()
                                 if k not in ('solicitud_estado', 'solicitud_urgencia', 'solicitud_pagina')
                                 for v in valores]}
@@ -54,5 +88,8 @@ def contexto(usuario, parametros):
         resultado['por_plazo'] = [(etiqueta, base.filter(condiciones[valor]).count())
                                   for valor, etiqueta in URGENCIAS]
     else:
+        resultado.update(busqueda=busqueda, territorio=territorio, area=area,
+                         origen=origen, funcionario=responsable,
+                         funcionarios=funcionarios, origenes=Solicitud.Origen.choices)
         resultado['pagina'] = Paginator(base.select_related('funcionario', 'item__cargo').order_by('fecha_limite', 'pk'), 20).get_page(int(pagina))
     return resultado
