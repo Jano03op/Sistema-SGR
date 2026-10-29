@@ -7,7 +7,7 @@
     <div><span class="tag">Funcionario</span><h2>Mis actividades</h2></div>
     <div class="acts"><a class="btn lt" href="{% url 'actividades:registrar' %}">+ Registrar actividad</a></div>
   </div>
-  <p class="banner">¿Actividad futura o pendiente de un externo? <a href="{% url 'actividades:solicitud_nueva' %}">Ingresar solicitud futura</a> · <a href="{% url 'agenda:tubo' %}">Seguir plazos en el Tubo</a>. Solo suma a las metas tras aprobar la foto el delegado.</p>
+  <p>Las fechas futuras se ingresan desde Registrar actividad. <a href="{% url 'agenda:tubo' %}">Seguir plazos en el Tubo</a>. Solo la evidencia aprobada suma a las metas.</p>
   <form method="get" class="card" action="{% url 'actividades:mis_actividades' %}">
     <label for="codigo">Código de la actividad</label>
     <input id="codigo" name="codigo" value="{{ codigo }}" maxlength="20" placeholder="Código o fragmento">
@@ -36,7 +36,7 @@
             {% endif %}
             {% if a.evidencia.estado == "rechazada" %}
               · <a href="{% url 'actividades:corregir' a.evidencia.pk %}">Corregir</a>
-            {% endif %}{% if not a.evidencia and a.asignada_por_id %}
+            {% endif %}{% if not a.evidencia %}
               <a href="{% url 'actividades:entregar' a.pk %}">Entregar evidencia</a>{% endif %}
             <br><a href="{% url 'actividades:historial_actividad' a.pk %}">Historial</a>
           </td>

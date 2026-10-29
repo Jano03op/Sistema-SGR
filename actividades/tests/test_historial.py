@@ -1,5 +1,7 @@
 """Historial de cambios de las actividades (RF-036): registro automático, alcance por rol y pantallas."""
 
+from unittest.mock import patch
+
 from django.core.exceptions import ValidationError
 from django.urls import reverse
 
@@ -148,6 +150,7 @@ class PantallasDelHistorialTests(BaseActividades):
         self.assertNotContains(r, "evidencias/")
 
     def test_flujo_completo_por_las_pantallas_deja_su_historial(self):
+        self.enterContext(patch("django.utils.timezone.localdate", return_value=HOY))
         self.client.force_login(self.funcionario)
         r = self.client.post(reverse("actividades:registrar"), {
             "fecha": "2026-10-15", "item": self.item.pk, "descripcion": "Visita por pantalla",

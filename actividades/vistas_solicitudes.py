@@ -31,6 +31,11 @@ def contexto_detalle(request, solicitud):
 @exigir_roles(Rol.FUNCIONARIO, Rol.DELEGADO)
 @require_http_methods(["GET", "POST"])
 def nueva(request):
+    if request.user.rol == Rol.FUNCIONARIO:
+        if request.method == "GET":
+            return redirect("actividades:registrar")
+        from .views import registrar
+        return registrar(request)
     form = FormularioSolicitud(request.POST if request.method == "POST" else None, usuario=request.user)
     if request.method == "POST" and form.is_valid():
         try:

@@ -24,20 +24,20 @@ class TuboUITests(BaseActividades):
         for usuario in (self.funcionario, self.delegado):
             r = self.abrir(usuario, periodo=self.periodo.pk, item=self.item.pk,
                            estado='pendiente', funcionario=self.funcionario.pk, pagina=1)
-            for texto in ('agenda/tubo.css?v=agenda-screen-1', 'class="agenda-tubo"',
+            for texto in ('agenda/tubo.css?v=tubo-delegacion-2', 'class="agenda-tubo"',
                           'for="tubo-item"', 'id="tubo-item"', 'for="tubo-estado"',
                           'id="tubo-estado"', 'for="tubo-funcionario"', 'id="tubo-funcionario"',
                           '<option value="pendiente" selected>Pendiente</option>',
                           f'<option value="{self.item.pk}" selected>{self.item.nombre}</option>',
-                          f'<input type="hidden" name="periodo" value="{self.periodo.pk}">',
+                          f'<option value="{self.periodo.pk}" selected>{self.periodo.nombre}</option>',
                           f'href="?periodo={self.periodo.pk}"', 'Limpiar filtros',
-                          '<th scope="col">Actividad</th>', '<th scope="col">Detalles</th>',
+                          '<th scope="col">Actividad</th>', '<th scope="col">Contacto</th>',
                           '<details>', '<summary>Ver detalles</summary>',
                           self.propia.descripcion, self.propia.accion, self.propia.contacto,
                           self.propia.telefono, self.propia.codigo, '15-10-2026',
                           'estado-pendiente', 'Ver foto protegida',
                           reverse('actividades:archivo_evidencia', args=[self.evidencia.pk]),
-                          'tabindex="0"', 'aria-label="Actividades en la agenda"',
+                          'tabindex="0"', 'aria-label="Solicitudes y actividades en la agenda"',
                           'Total: 1'):
                 self.assertContains(r, texto)
             self.assertNotContains(r, 'Actividad colega')
@@ -63,7 +63,7 @@ class TuboUITests(BaseActividades):
             self.assertContains(r, '<td class="tubo-numero">1</td>', count=2, html=True)
             for texto in (self.propia.descripcion, self.propia.codigo, self.propia.contacto,
                           self.propia.telefono, self.funcionario.get_full_name(), '/archivo/',
-                          'name="funcionario"', '<details>'):
+                          'name="funcionario"', 'Ver detalles'):
                 self.assertNotContains(r, texto)
             self.assertEqual(self.abrir(usuario, funcionario=self.funcionario.pk).status_code, 400)
 
@@ -86,7 +86,7 @@ class TuboUITests(BaseActividades):
         for i in range(21):
             self.crear_actividad(ingresa_agenda=True, descripcion=f'Fila {i}')
         r = self.abrir(self.funcionario, estado='sin_evidencia', periodo=self.periodo.pk)
-        self.assertContains(r, 'Mostrando 1–20 de 21 actividades en la agenda')
+        self.assertContains(r, 'Mostrando 1–20 de 22 actividades en la agenda')
         self.assertContains(r, f'estado=sin_evidencia&amp;periodo={self.periodo.pk}&amp;pagina=2')
         r = self.abrir(self.funcionario, estado='sin_evidencia', periodo=self.periodo.pk, pagina=2)
-        self.assertContains(r, 'Mostrando 21–21 de 21 actividades en la agenda')
+        self.assertContains(r, 'Mostrando 21–22 de 22 actividades en la agenda')

@@ -6,7 +6,7 @@ from django.core.paginator import Paginator
 from django.db.models import Count, Q
 from django.utils import timezone
 
-from actividades.gestion_solicitudes import visibles
+from .lectura_tubo import listado_tubo, seleccion_cargo
 from actividades.models import Solicitud
 from cuentas.validadores import Rol
 
@@ -24,7 +24,8 @@ def contexto(usuario, parametros):
             or len(pagina) > 9 or int(pagina) < 1):
         raise BadRequest('Filtro de solicitudes inválido.')
     globales = usuario.rol in (Rol.COORDINADOR, Rol.ADMINISTRADOR)
-    base = Solicitud.objects.all() if globales else visibles(usuario)
+    cargo_id, _ = seleccion_cargo(usuario, parametros)
+    base = listado_tubo(usuario, Solicitud, cargo_id)
     hoy = timezone.localdate()
     activas = ~Q(estado=Solicitud.Estado.REALIZADO)
     condiciones = {
@@ -53,5 +54,5 @@ def contexto(usuario, parametros):
         resultado['por_plazo'] = [(etiqueta, base.filter(condiciones[valor]).count())
                                   for valor, etiqueta in URGENCIAS]
     else:
-        resultado['pagina'] = Paginator(base.order_by('fecha_limite', 'pk'), 20).get_page(int(pagina))
+        resultado['pagina'] = Paginator(base.select_related('funcionario', 'item__cargo').order_by('fecha_limite', 'pk'), 20).get_page(int(pagina))
     return resultado

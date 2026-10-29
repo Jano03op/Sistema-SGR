@@ -1,24 +1,49 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Registrar actividad · SGR{% endblock %}
-
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'actividades/ingreso.css' %}">
+<script src="{% static 'actividades/ingreso.js' %}" defer></script>
+{% endblock %}
 {% block content %}
-  <div class="hero"><div><span class="tag">Funcionario</span><h2>Registrar actividad</h2></div></div>
-  <p class="banner">¿Aún no está realizada o depende de un externo? <a href="{% url 'actividades:solicitud_nueva' %}">Ingresar solicitud futura</a> · <a href="{% url 'agenda:tubo' %}">Ver plazos en el Tubo</a>. El registro de actividades con evidencia sigue disponible aquí.</p>
-  <div class="card">
-    <form method="post" enctype="multipart/form-data">
-      {% csrf_token %}
+<section class="ingreso" aria-labelledby="ingreso-titulo">
+  <header>
+    <h1 id="ingreso-titulo">Registrar actividad</h1>
+    <p>La fecha define el destino: actividad realizada o solicitud futura en <a href="{% url 'agenda:tubo' %}">El Tubo</a>. Solo la evidencia aprobada suma a las metas.</p>
+    <p class="note">Código automático al guardar.</p>
+  </header>
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    {% if form.errors %}
+    <div class="ingreso-errores" tabindex="-1" id="ingreso-errores">
+      <h2>Revise los campos indicados</h2>
       {{ form.non_field_errors }}
-      <div class="form">
-        {% for campo in form %}
-        <label>{{ campo.label }}{{ campo }}
-          {% for e in campo.errors %}<span class="note">{{ e }}</span>{% endfor %}
-        </label>
-        {% endfor %}
+      <ul>
+        {% for campo in form %}{% if campo.errors %}
+        <li><a href="#{{ campo.id_for_label }}">{{ campo.label }}: {{ campo.errors|striptags }}</a></li>
+        {% endif %}{% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+    {% for titulo, campos in form.grupos %}
+    <fieldset>
+      <legend>{{ titulo }}</legend>
+      <div class="ingreso-campos">
+      {% for campo in campos %}
+        <div class="ingreso-campo ingreso-{{ campo.name }}">
+          <label for="{{ campo.id_for_label }}">{{ campo.label }}{% if campo.field.required %} *{% endif %}</label>
+          {{ campo }}
+          {% if campo.help_text %}<p class="note" id="{{ campo.id_for_label }}_helptext">{{ campo.help_text }}</p>{% endif %}
+          {% if campo.errors %}<div id="{{ campo.id_for_label }}_error">{{ campo.errors }}</div>{% endif %}
+        </div>
+      {% endfor %}
       </div>
-      <div class="acts" style="margin-top:14px">
-        <button class="btn" type="submit">Guardar</button>
-        <a class="btn sec" href="{% url 'actividades:mis_actividades' %}">Cancelar</a>
-      </div>
-    </form>
-  </div>
+    </fieldset>
+    {% endfor %}
+    <div class="acts">
+      <button class="btn" type="submit">Guardar</button>
+      <a class="btn sec" href="{% url 'actividades:mis_actividades' %}">Cancelar</a>
+    </div>
+  </form>
+</section>
 {% endblock %}

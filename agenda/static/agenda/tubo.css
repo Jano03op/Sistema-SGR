@@ -20,14 +20,25 @@
 }
 .agenda-tubo h2 { margin-top: 24px; }
 .agenda-tubo .tubo-tabla { max-width: 100%; overflow-x: auto; padding: 0; margin-top: 16px; }
-.agenda-tubo table { width: 100%; table-layout: fixed; }
+.agenda-tubo table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.agenda-tubo .tubo-cabecera { display: flex; justify-content: space-between; align-items: start; gap: 16px; flex-wrap: wrap; }
+.agenda-tubo h1 { margin-bottom: 8px; }
+.agenda-tubo > .tubo-filtros { border-block: 1px solid var(--line); padding-block: 16px; }
+.agenda-tubo .tubo-avanzados { grid-column: 1 / -1; }
+.agenda-tubo .tubo-historico { border-top: 1px solid var(--line); margin-top: 24px; padding-top: 16px; }
+.agenda-tubo .tubo-conteos { font-variant-numeric: tabular-nums; }
+.agenda-tubo .tubo-resumen { display: flex; flex-wrap: wrap; gap: 16px 24px; }
+.agenda-tubo .tubo-tabla:focus-visible { outline-offset: -2px; }
+.agenda-tubo .seguimiento h2 { margin-top: 8px; }
+.agenda-tubo td, .agenda-tubo th { border-bottom: 1px solid var(--line); padding: 12px; }
+.agenda-tubo input { min-height: 44px; width: 100%; min-width: 0; }
 .agenda-tubo .tubo-detalle { min-width: 800px; }
 .agenda-tubo .tubo-detalle th:first-child { width: 30%; }
 .agenda-tubo caption { padding: 16px; text-align: left; color: var(--muted); }
-.agenda-tubo th, .agenda-tubo td { vertical-align: top; white-space: normal; overflow-wrap: anywhere; }
+.agenda-tubo th, .agenda-tubo td { vertical-align: top; white-space: normal; overflow-wrap: break-word; }
 .agenda-tubo .tubo-numero { text-align: right; font-variant-numeric: tabular-nums; }
 .agenda-tubo time { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.agenda-tubo .tubo-meta, .agenda-tubo .tubo-codigo, .agenda-tubo .tubo-enlace { display: block; margin-top: 8px; }
+.agenda-tubo .tubo-meta, .agenda-tubo .tubo-codigo, .agenda-tubo .tubo-enlace { display: block; margin-top: 4px; }
 .agenda-tubo .tubo-meta { color: var(--muted); }
 .agenda-tubo .tubo-codigo { font-family: var(--f-mono, ui-monospace, monospace); font-size: 13px; }
 .agenda-tubo .tubo-estado { display: inline-block; padding: 4px 8px; border-radius: 99px; font-size: 13px; font-weight: 600; }

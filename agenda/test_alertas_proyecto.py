@@ -1,4 +1,6 @@
 """Alertas de éxito en todo el proyecto: al crear, editar, desactivar, validar o cambiar algo."""
+from unittest.mock import patch
+
 from django.test import override_settings
 from django.urls import reverse
 
@@ -58,6 +60,7 @@ class AlertasDelProyectoTests(BaseActividades):
         self.alerta(r, 'Evidencia aprobada.')
 
     def test_registrar_actividad(self):
+        self.enterContext(patch("django.utils.timezone.localdate", return_value=HOY))
         self.client.force_login(self.funcionario)
         r = self.client.post(reverse('actividades:registrar'), {
             'fecha': HOY.isoformat(), 'item': self.item.pk, 'descripcion': 'Visita', 'accion': 'Derivación',

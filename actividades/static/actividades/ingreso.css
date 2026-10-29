@@ -1,0 +1,17 @@
+.ingreso { max-width: 800px; margin-inline: auto; }
+.ingreso header { margin-bottom: 24px; }
+.ingreso h1 { font-size: clamp(28px, 4vw, 32px); }
+.ingreso fieldset { border: 0; border-top: 1px solid var(--line); margin: 0 0 24px; padding: 16px 0 0; min-width: 0; }
+.ingreso legend { padding-right: 12px; font-weight: 600; }
+.ingreso-campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.ingreso-campo { min-width: 0; }
+.ingreso-descripcion, .ingreso-accion, .ingreso-dependencia, .ingreso-foto { grid-column: 1 / -1; }
+.ingreso label { display: block; margin-bottom: 4px; }
+.ingreso input:not([type="checkbox"]), .ingreso select, .ingreso textarea { width: 100%; min-height: 44px; box-sizing: border-box; }
+.ingreso input[type="checkbox"] { width: 44px; height: 44px; }
+.ingreso :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.ingreso .note { margin: 4px 0 0; }
+.ingreso .errorlist { color: var(--bad); padding-left: 20px; }
+.ingreso-errores { border-left: 3px solid var(--bad); padding: 12px 16px; margin-bottom: 24px; }
+.ingreso-errores h2 { font-family: Inter, system-ui, sans-serif; font-size: 17px; }
+@media (max-width: 600px) { .ingreso-campos { grid-template-columns: minmax(0, 1fr); } }

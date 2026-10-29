@@ -1,10 +1,12 @@
 """Regresión del recorrido HTTP completo con usuarios ficticios y CSRF real."""
 
+from unittest.mock import patch
+
 from django.test import Client
 
 from actividades.models import Actividad, Evidencia, Validacion
 
-from .base import imagen_png
+from .base import HOY, imagen_png
 from .test_vistas import BaseVistas, url
 
 
@@ -31,6 +33,7 @@ class IntegracionActividades(BaseVistas):
         self.assertTrue(respuesta.closed)
 
     def test_registrar_rechazar_corregir_y_aprobar_con_permisos(self):
+        self.enterContext(patch("django.utils.timezone.localdate", return_value=HOY))
         self.client = Client(enforce_csrf_checks=True)
         token = self.entrar_con_csrf(self.funcionario)
         inicial = self.instantanea()

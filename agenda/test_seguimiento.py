@@ -52,13 +52,14 @@ class SeguimientoTests(BaseActividades):
         propia = self.solicitud()
         otro = crear_usuario('otro.tubo@example.com', Rol.FUNCIONARIO, self.delegacion, self.cargo)
         ajena = self.solicitud(funcionario=otro, descripcion='Solicitud del equipo')
-        for usuario, cantidad in [(self.funcionario, 1), (self.delegado, 2), (self.delegado_ajeno, 0)]:
+        for usuario, cantidad in [(self.funcionario, 2), (self.delegado, 2), (self.delegado_ajeno, 0)]:
             self.client.force_login(usuario)
             respuesta = self.tubo()
             self.assertEqual(respuesta.context['seguimiento']['pagina'].paginator.count, cantidad)
             if cantidad:
                 self.assertContains(respuesta, reverse('actividades:solicitud_detalle', args=[propia.pk]))
-            if cantidad == 1:
+            if usuario == self.funcionario:
+                self.assertContains(respuesta, 'Solicitud del equipo')
                 self.assertNotContains(respuesta, reverse('actividades:solicitud_detalle', args=[ajena.pk]))
         for usuario in (self.coordinador, self.administrador):
             self.client.force_login(usuario)
@@ -87,7 +88,9 @@ class SeguimientoTests(BaseActividades):
         self.assertEqual(respuesta.context['seguimiento']['total'], 1)
         self.assertContains(self.client.get(reverse('actividades:mis_actividades')), actividad.codigo)
         for nombre in ('actividades:registrar', 'agenda:perfil'):
-            self.assertContains(self.client.get(reverse(nombre)), reverse('actividades:solicitud_nueva'))
+            respuesta_ingreso = self.client.get(reverse(nombre))
+            self.assertContains(respuesta_ingreso, reverse('actividades:registrar'))
+            self.assertNotContains(respuesta_ingreso, reverse('actividades:solicitud_nueva'))
         self.client.force_login(self.delegado)
         self.assertContains(self.client.get(reverse('actividades:asignar')), reverse('actividades:solicitud_nueva'))
 

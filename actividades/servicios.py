@@ -33,7 +33,7 @@ def entregar_evidencia(funcionario, actividad, archivo):
     if (not funcionario.is_active or funcionario.rol != Rol.FUNCIONARIO
             or funcionario.pk != actividad.funcionario_id):
         raise PermissionDenied("Solo el dueño activo puede entregar la evidencia.")
-    if not actividad.asignada_por_id or Evidencia.objects.filter(actividad=actividad).exists():
+    if Evidencia.objects.filter(actividad=actividad).exists():
         raise ValidationError("Esta actividad no admite una entrega inicial.")
     evidencia = Evidencia(actividad=actividad, archivo=archivo)
     evidencia._verificar_periodo_abierto()

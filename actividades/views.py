@@ -3,14 +3,16 @@
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError, OperationalError, transaction
+from django.db import IntegrityError, OperationalError
 from django.http import FileResponse, Http404, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
 from cuentas.validadores import Rol
 
-from .formularios import FormularioActividad, FormularioCorregir
+from .formularios import FormularioCorregir
+from .formularios_ingreso import FormularioIngreso
+from .ingreso import guardar_ingreso
 from .filtros_historial import FiltrosHistorialValidaciones
 from .models import Actividad, Evidencia, Validacion
 from .permisos import exigir_roles
@@ -43,7 +45,7 @@ def entregar(request, pk):
 
     actividad = get_object_or_404(
         Actividad, pk=pk, funcionario=request.user,
-        asignada_por__isnull=False, evidencia__isnull=True)
+        evidencia__isnull=True)
     form = FormularioEntrega(
         request.POST if request.method == "POST" else None, request.FILES or None)
     if request.method == "POST" and form.is_valid():
@@ -95,23 +97,22 @@ def mis_actividades(request):
 @exigir_roles(Rol.FUNCIONARIO)
 @require_http_methods(["GET", "POST"])
 def registrar(request):
-    if request.method == "POST":
-        form = FormularioActividad(
-            request.POST, request.FILES, funcionario=request.user)
-        if form.is_valid():
-            try:
-                # Todo o nada: si falla la evidencia, no queda la actividad suelta.
-                with transaction.atomic():
-                    actividad = form.save()
-                    Evidencia.objects.create(
-                        actividad=actividad, archivo=form.cleaned_data["foto"])
-            except ValidationError as error:
-                form.add_error(None, " ".join(error.messages))
-            else:
-                messages.success(request, f"Actividad {actividad.codigo} registrada.")
-                return redirect("actividades:mis_actividades")
-    else:
-        form = FormularioActividad(funcionario=request.user)
+    datos = request.POST.copy() if request.method == "POST" else None
+    if datos is not None and "fecha" not in datos and "fecha_limite" in datos:
+        # Compatibilidad del POST antiguo sin redirección que pierda el cuerpo.
+        datos["fecha"] = datos["fecha_limite"]
+    form = FormularioIngreso(datos, request.FILES or None, funcionario=request.user)
+    if request.method == "POST" and form.is_valid():
+        try:
+            registro = guardar_ingreso(request.user, form)
+        except ValidationError as error:
+            form.add_error(None, " ".join(error.messages))
+        else:
+            if form.es_futura:
+                messages.success(request, "Solicitud ingresada en el Tubo. Todavía no suma a las metas.")
+                return redirect("actividades:solicitud_detalle", pk=registro.pk)
+            messages.success(request, f"Actividad {registro.codigo} registrada.")
+            return redirect("actividades:mis_actividades")
     return render(request, "actividades/actividad_form.html", {"form": form})
 
 

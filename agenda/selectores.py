@@ -161,7 +161,9 @@ def funcionario_delegacion(delegado, pk):
 
 
 def tubo(usuario, periodo, parametros):
-    base = en_periodo(actividades_visibles(usuario), periodo).filter(ingresa_agenda=True)
+    from .lectura_tubo import listado_tubo, seleccion_cargo
+    cargo_id, cargos = seleccion_cargo(usuario, parametros)
+    base = en_periodo(listado_tubo(usuario, Actividad, cargo_id), periodo).filter(ingresa_agenda=True)
     globales = usuario.rol in (Rol.COORDINADOR, Rol.ADMINISTRADOR)
     item = identificador(parametros.get('item', ''))
     funcionario = identificador(parametros.get('funcionario', ''))
@@ -184,6 +186,10 @@ def tubo(usuario, periodo, parametros):
     if estado:
         filtrado = filtrado.filter(evidencia__estado=None if estado == 'sin_evidencia' else estado)
     contexto = {'globales': globales, 'codigo': codigo,
+                'cargos': cargos, 'f_cargo': str(cargo_id or ''),
+                'filtrado': any(parametros.get(k) for k in ('codigo', 'item', 'estado', 'funcionario',
+                                                           'solicitud_estado', 'solicitud_urgencia')) or 'cargo' in parametros,
+                'historico_filtrado': any(parametros.get(k) for k in ('codigo', 'item', 'estado', 'funcionario', 'pagina')),
                 'es_delegado': usuario.rol == Rol.DELEGADO,
                 'items': items, 'funcionarios': funcionarios,
                 'estados': [e or 'sin_evidencia' for e in estados],
@@ -193,7 +199,7 @@ def tubo(usuario, periodo, parametros):
         contexto['grupos'] = list(filtrado.values('item__nombre', 'evidencia__estado').annotate(
             numero=Count('pk')).order_by('item__nombre', 'evidencia__estado'))
     else:
-        contexto['actividades'] = filtrado.select_related('funcionario', 'item', 'evidencia').order_by('-fecha', '-pk')
+        contexto['actividades'] = filtrado.select_related('funcionario', 'item__cargo', 'evidencia').order_by('-fecha', '-pk')
     from .seguimiento import contexto as contexto_seguimiento
     contexto['seguimiento'] = contexto_seguimiento(usuario, parametros)
     return contexto

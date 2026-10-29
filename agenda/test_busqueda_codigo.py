@@ -56,7 +56,7 @@ class BusquedaAgendaTests(base.BaseActividades):
                               self.propia.contacto, self.propia.telefono, '/archivo/', '/validacion/'):
                     self.assertNotContains(respuesta, texto)
                 contenido = respuesta.content.decode()
-                self.assertEqual(contenido.count(self.propia.codigo), 2)  # visible input + period hidden input
+                self.assertEqual(contenido.count(self.propia.codigo), 1)  # one GET form: only its code input
             else:
                 self.assertEqual(respuesta.context['pagina'].paginator.count, 1)
                 self.assertContains(respuesta, 'PropiaCentinela')
@@ -69,7 +69,7 @@ class BusquedaAgendaTests(base.BaseActividades):
 
     def test_fragmentos_antes_de_agregar_respetan_los_cuatro_alcances(self):
         antes = self.estado()
-        for usuario, pks in ((self.funcionario, {self.propia.pk}),
+        for usuario, pks in ((self.funcionario, {self.propia.pk, self.colega.pk}),
                              (self.delegado, {self.propia.pk, self.colega.pk}),
                              (self.coordinador, {self.propia.pk, self.colega.pk, self.ajena.pk}),
                              (self.administrador, {self.propia.pk, self.colega.pk, self.ajena.pk})):
@@ -99,10 +99,15 @@ class BusquedaAgendaTests(base.BaseActividades):
         for usuario in (self.funcionario, self.delegado, self.coordinador, self.administrador):
             codigos = [self.propia.codigo + 'X' * 30,
                        'ACT-2026-999999', self.no_agenda.codigo]
-            if usuario == self.funcionario:
-                codigos += [self.colega.codigo, self.ajena.codigo]
-            elif usuario == self.delegado:
+            if usuario in (self.funcionario, self.delegado):
                 codigos += [self.ajena.codigo]
+            if usuario == self.funcionario:
+                autorizada = self.abrir(usuario, codigo=self.colega.codigo)
+                self.assertEqual(autorizada.status_code, 200)
+                self.assertEqual(autorizada.context['pagina'].paginator.count, 1)
+                self.assertContains(autorizada, 'ColegaCentinela')
+                self.assertNotContains(autorizada, reverse('actividades:archivo_evidencia', args=[self.ev_par.pk]))
+                self.assertNotContains(autorizada, reverse('actividades:validar', args=[self.ev_par.pk]))
             for codigo in codigos:
                 respuesta = self.abrir(usuario, codigo=codigo)
                 self.assertEqual(respuesta.status_code, 200)
@@ -118,7 +123,7 @@ class BusquedaAgendaTests(base.BaseActividades):
         self.assertEqual(antes, self.estado())
 
     def test_vacio_conserva_default_y_delegado_encuentra_colega(self):
-        for usuario, cantidad in ((self.funcionario, 1), (self.delegado, 2),
+        for usuario, cantidad in ((self.funcionario, 2), (self.delegado, 2),
                                   (self.coordinador, 3), (self.administrador, 3)):
             for codigo in ('', '   '):
                 respuesta = self.abrir(usuario, codigo=codigo)

@@ -141,16 +141,21 @@ class PortalTests(BaseActividades):
         self.assertContains(respuesta, '100%')
         self.assertContains(self.abrir(self.funcionario, '/agenda/perfil/'), '0%')
 
-    def test_tubo_funcionario_solo_propias_y_metadatos_del_mismo_alcance(self):
+    def test_tubo_funcionario_listado_delegacion_sin_fotos_de_pares(self):
         respuesta = self.abrir(self.funcionario, '/agenda/tubo/')
         self.assertContains(respuesta, 'DescripcionPropia')
         self.assertContains(respuesta, reverse('actividades:archivo_evidencia', args=[self.evidencia.pk]))
         self.assertNotContains(respuesta, 'NoMarcada')
-        self.sin_ajenos(respuesta, propios=True)
+        self.sin_ajenos(respuesta)
+        self.assertContains(respuesta, 'DescripcionColega')
+        self.assertContains(respuesta, 'ContactoColega')
+        self.assertNotContains(respuesta, reverse('actividades:archivo_evidencia', args=[self.evidencia_colega.pk]))
         respuesta = self.abrir(self.funcionario, '/agenda/tubo/', {'funcionario': self.par.pk})
         self.assertEqual(respuesta.status_code, 200)
         self.assertNotContains(respuesta, 'DescripcionPropia')
-        self.sin_ajenos(respuesta, propios=True)
+        self.sin_ajenos(respuesta)
+        self.assertContains(respuesta, 'DescripcionColega')
+        self.assertNotContains(respuesta, reverse('actividades:archivo_evidencia', args=[self.evidencia_colega.pk]))
 
     def test_tubo_delegado_solo_su_delegacion_y_filtros(self):
         respuesta = self.abrir(self.delegado, '/agenda/tubo/')
@@ -170,7 +175,7 @@ class PortalTests(BaseActividades):
         respuesta = self.abrir(self.funcionario, '/agenda/tubo/')
         self.assertContains(respuesta, '<option value="pendiente">Pendiente</option>', html=True)
         self.assertNotContains(respuesta, 'value="aprobada"')
-        self.assertNotContains(respuesta, 'value="rechazada"')
+        self.assertContains(respuesta, '<option value="rechazada">Rechazada</option>', html=True)
         self.sin_agenda.ingresa_agenda = True
         self.sin_agenda.save(update_fields=['ingresa_agenda'])
         respuesta = self.abrir(self.funcionario, '/agenda/tubo/', {'estado': 'sin_evidencia'})
@@ -179,7 +184,9 @@ class PortalTests(BaseActividades):
         vacio = self.abrir(self.funcionario, '/agenda/tubo/', {'estado': 'aprobada'})
         self.assertNotContains(vacio, 'DescripcionPropia')
         self.assertNotContains(vacio, 'NoMarcada')
-        self.sin_ajenos(vacio, propios=True)
+        self.sin_ajenos(vacio)
+        self.assertNotContains(vacio, 'DescripcionColega')
+        self.assertNotContains(vacio, reverse('actividades:archivo_evidencia', args=[self.evidencia_colega.pk]))
 
     def test_globales_solo_agregados_incluso_tubo_y_detalle_delegacion(self):
         for usuario in [self.coordinador, self.administrador]:

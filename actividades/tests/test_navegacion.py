@@ -60,6 +60,15 @@ class NavegacionActividadesTests(BaseActividades):
             "Mi cumplimiento": "agenda:perfil",
         }, [])
 
+    def test_todos_los_ingresos_del_funcionario_tienen_el_mismo_destino(self):
+        self.client.force_login(self.funcionario)
+        for nombre in ("cuentas:inicio", "agenda:perfil", "actividades:mis_actividades",
+                       "agenda:tubo"):
+            with self.subTest(pantalla=nombre):
+                respuesta = self.client.get(reverse(nombre), follow=True)
+                self.assertContains(respuesta, reverse("actividades:registrar"))
+                self.assertNotContains(respuesta, reverse("actividades:solicitud_nueva"))
+
     def test_delegado_accede_a_validacion_e_historial(self):
         self.comprobar_destinos(self.delegado, {
             "Validación": "actividades:cola_validacion",

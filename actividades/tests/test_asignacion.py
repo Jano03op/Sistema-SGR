@@ -187,11 +187,14 @@ class AsignacionTests(BaseActividades):
         self.assertEqual(Validacion.objects.count(), 0)
         self.assertEqual(Actividad.objects.get().codigo, actividad.codigo)
 
-    def test_registro_previo_sigue_exigiendo_foto(self):
+    def test_registro_propio_admite_foto_opcional_sin_asignacion(self):
+        self.enterContext(patch("django.utils.timezone.localdate", return_value=HOY))
         self.client.force_login(self.funcionario)
         datos = self.datos()
-        self.sin_cambios(self.client.post(reverse("actividades:registrar"), datos))
-        datos["foto"] = imagen_png()
         self.assertEqual(self.client.post(reverse("actividades:registrar"), datos).status_code, 302)
         self.assertIsNone(Actividad.objects.get().asignada_por)
+        self.assertEqual(Evidencia.objects.count(), 0)
+        datos["foto"] = imagen_png()
+        self.assertEqual(self.client.post(reverse("actividades:registrar"), datos).status_code, 302)
+        self.assertFalse(Actividad.objects.filter(asignada_por__isnull=False).exists())
         self.assertEqual(Evidencia.objects.count(), 1)

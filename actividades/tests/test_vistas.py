@@ -95,6 +95,8 @@ class Accesos(BaseVistas):
 
 class Registrar(BaseVistas):
     def setUp(self):
+        from .base import HOY
+        self.enterContext(patch("django.utils.timezone.localdate", return_value=HOY))
         self.entrar(self.funcionario)
 
     def test_el_formulario_ofrece_solo_los_items_del_funcionario(self):
@@ -119,10 +121,9 @@ class Registrar(BaseVistas):
 
     def test_un_registro_invalido_no_deja_nada_guardado(self):
         invalidos = {
-            "sin foto": {"foto": ""},
             "foto gif": {"foto": imagen_png("foto.gif")},
             "item ajeno": {"item": self.item_otro_cargo.pk},
-            "fecha fuera de periodo": {"fecha": "2027-03-01"},
+            "fecha demasiado antigua": {"fecha": "2026-10-01"},
             "sin descripcion": {"descripcion": "  "},
         }
         for nombre, cambios in invalidos.items():
