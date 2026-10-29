@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Ingresar solicitud futura · SGR{% endblock %}
+{% block content %}
+<div class="hero"><div><span class="tag">Agenda y actividades futuras</span><h2>Ingresar solicitud</h2></div></div>
+<p>Registre lo solicitado por la persona o junta de vecinos, el ítem de la meta y la fecha límite. No necesita foto inicial. El plazo puede superar el período actual.</p>
+<p class="banner">Solo suma a las metas cuando el delegado verifica la foto y confirma la realización.</p>
+<div class="card"><form method="post">
+  {% csrf_token %}{{ form.as_p }}
+  <div class="acts"><button class="btn" type="submit">Ingresar solicitud</button><a class="btn sec" href="{% url 'agenda:tubo' %}">Volver al Tubo</a></div>
+</form></div>
+{% endblock %}

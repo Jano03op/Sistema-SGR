@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{{ solicitud.codigo }} · Agenda · SGR{% endblock %}
+{% block content %}
+<div class="hero"><div><span class="tag">{{ solicitud.codigo }} · {{ solicitud.get_estado_display }}</span><h2>{{ solicitud.descripcion }}</h2></div><a class="btn sec" href="{% url 'agenda:tubo' %}">Volver al Tubo</a></div>
+{% for mensaje in messages %}<p class="banner" role="status">{{ mensaje }}</p>{% endfor %}
+{% if error %}<p class="banner" role="alert">{{ error }}</p>{% endif %}
+<p class="banner" role="status">Plazo: {% if solicitud.alerta == 'vencida' %}<strong>Vencida</strong> · La fecha límite ya pasó.{% elif solicitud.alerta == 'por_vencer' %}<strong>Por vencer</strong> · La fecha límite es hoy o dentro de 7 días.{% elif solicitud.alerta == 'realizado' %}Realizado · sin alerta de vencimiento.{% else %}En plazo · faltan más de 7 días.{% endif %}</p>
+<div class="card">
+  <dl><dt>Responsable</dt><dd>{{ solicitud.funcionario.get_full_name }}</dd>
+  <dt>Ítem de la meta</dt><dd>{{ solicitud.item.nombre }}</dd>
+  <dt>Persona de contacto</dt><dd>{{ solicitud.contacto }}</dd>
+  <dt>Teléfono</dt><dd>{{ solicitud.telefono|default:'No informado' }}</dd>
+  <dt>Junta de vecinos</dt><dd>{{ solicitud.junta_vecinos|default:'No corresponde / no informada' }}</dd>
+  <dt>Fecha límite</dt><dd><time datetime="{{ solicitud.fecha_limite|date:'Y-m-d' }}">{{ solicitud.fecha_limite|date:'d-m-Y' }}</time></dd>
+  <dt>Dependencia externa / qué falta</dt><dd>{{ solicitud.dependencia|default:'Sin dependencia informada'|linebreaksbr }}</dd></dl>
+  {% if solicitud.estado == 'realizado' %}<p class="banner">Realizado · Ya suma a las metas mediante la actividad {{ solicitud.actividad.codigo }}.</p>
+  {% else %}<p class="note">Todavía no suma a las metas. Requiere foto y aprobación del delegado.</p>{% endif %}
+</div>
+{% if editable %}
+<section class="card"><h3>Actualizar avance</h3><form method="post" action="{% url 'actividades:solicitud_estado' solicitud.pk %}">{% csrf_token %}{{ form_estado.as_p }}<button class="btn" type="submit">Guardar avance</button></form></section>
+{% if es_delegado %}<section class="card"><h3>Reasignar actividad</h3><p>El nuevo responsable debe pertenecer a su delegación. Seleccione un ítem compatible con su cargo.</p><form method="post" action="{% url 'actividades:solicitud_reasignar' solicitud.pk %}">{% csrf_token %}{{ form_reasignar.as_p }}<button class="btn" type="submit">Reasignar</button></form></section>{% endif %}
+{% endif %}
+{% if solicitud.foto %}<section class="card"><h3>Foto del resultado</h3><a class="btn sec" href="{% url 'actividades:solicitud_foto' solicitud.pk %}">Ver foto protegida</a></section>{% endif %}
+{% if editable and not es_delegado %}<section class="card"><h3>Enviar foto para verificar</h3><p>JPG, PNG o WEBP, hasta 5 MB. El delegado debe aprobar para sumar a las metas.</p><form method="post" enctype="multipart/form-data" action="{% url 'actividades:solicitud_foto' solicitud.pk %}">{% csrf_token %}{{ form_foto.as_p }}<button class="btn" type="submit">Enviar foto</button></form></section>{% endif %}
+{% if es_delegado and solicitud.estado == 'por_verificar' %}<section class="card"><h3>Verificar resultado</h3><p>Revise la foto antes de aprobar. El rechazo requiere un motivo y permite reenviar. La aprobación requiere un período abierto para hoy.</p><form method="post" action="{% url 'actividades:solicitud_revisar' solicitud.pk %}">{% csrf_token %}{{ form_revision.as_p }}<button class="btn" type="submit">Guardar decisión</button></form></section>{% endif %}
+<section class="card"><h3>Historial de seguimiento</h3><ol>{% for movimiento in movimientos %}<li><time>{{ movimiento.creada_en|date:'d-m-Y H:i' }}</time> · {{ movimiento.actor.get_full_name }}<p>{{ movimiento.detalle|linebreaksbr }}</p></li>{% endfor %}</ol></section>
+{% endblock %}

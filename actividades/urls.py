@@ -1,9 +1,15 @@
 from django.urls import path
 
-from . import views, vistas_historial
+from . import views, vistas_historial, vistas_solicitudes
 
 app_name = 'actividades'
 urlpatterns = [
+    path('solicitudes/<int:pk>/foto/', vistas_solicitudes.foto, name='solicitud_foto'),
+    path('solicitudes/<int:pk>/revisar/', vistas_solicitudes.revisar, name='solicitud_revisar'),
+    path('solicitudes/nueva/', vistas_solicitudes.nueva, name='solicitud_nueva'),
+    path('solicitudes/<int:pk>/', vistas_solicitudes.detalle, name='solicitud_detalle'),
+    path('solicitudes/<int:pk>/estado/', vistas_solicitudes.estado, name='solicitud_estado'),
+    path('solicitudes/<int:pk>/reasignar/', vistas_solicitudes.reasignar, name='solicitud_reasignar'),
     path('asignar/', views.asignar, name='asignar'),
     path('<int:pk>/entregar/', views.entregar, name='entregar'),
     path('mis/', views.mis_actividades, name='mis_actividades'),

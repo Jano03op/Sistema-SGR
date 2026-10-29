@@ -1,0 +1,79 @@
+"""Scoped forms; operational states never accept client-side approval."""
+from django import forms
+
+from cuentas.validadores import Rol
+from indicadores.models import Item
+from .selectores import funcionarios_asignables, items_asignables
+from .solicitudes import Solicitud
+from .validadores import validar_archivo_evidencia
+
+ESTADOS_EDITABLES = [
+    (valor, etiqueta) for valor, etiqueta in Solicitud.Estado.choices
+    if valor in ("ingresado", "pendiente", "en_proceso")]
+
+
+class FormularioSolicitud(forms.ModelForm):
+    class Meta:
+        model = Solicitud
+        fields = ["funcionario", "item", "descripcion", "contacto", "telefono",
+                  "junta_vecinos", "fecha_limite", "dependencia"]
+        widgets = {"fecha_limite": forms.DateInput(attrs={"type": "date"}),
+                   "descripcion": forms.Textarea(attrs={"rows": 3}),
+                   "dependencia": forms.Textarea(attrs={"rows": 2})}
+
+    def __init__(self, *args, usuario, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.instance.creador = usuario
+        if usuario.rol == Rol.FUNCIONARIO:
+            self.fields.pop("funcionario")
+            self.instance.funcionario = usuario
+            self.fields["item"].queryset = Item.objects.filter(
+                activo=True, cargo_id=usuario.cargo_id, delegacion_id=usuario.delegacion_id)
+        else:
+            self.fields["funcionario"].queryset = funcionarios_asignables(usuario)
+            self.fields["item"].queryset = items_asignables(usuario)
+        self.fields["junta_vecinos"].help_text = "Deje vacío si no pertenece a una junta de vecinos."
+
+
+class FormularioEstado(forms.Form):
+    revision = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
+    estado = forms.ChoiceField(label="Nuevo estado", choices=ESTADOS_EDITABLES)
+    nota = forms.CharField(label="Avance / dependencia externa", max_length=2000,
+                           widget=forms.Textarea(attrs={"rows": 2}), required=False)
+
+
+class FormularioFoto(forms.Form):
+    revision = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
+    foto = forms.ImageField(label="Foto del resultado", validators=[validar_archivo_evidencia])
+
+
+class FormularioRevision(forms.Form):
+    revision = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
+    accion = forms.ChoiceField(choices=[("aprobar", "Aprobar"), ("rechazar", "Rechazar")])
+    motivo = forms.CharField(max_length=2000, required=False, widget=forms.Textarea)
+
+    def clean(self):
+        datos = super().clean()
+        if datos.get("accion") == "rechazar" and not datos.get("motivo", "").strip():
+            self.add_error("motivo", "El motivo del rechazo es obligatorio.")
+        return datos
+
+
+class FormularioReasignacion(forms.Form):
+    revision = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
+    funcionario = forms.ModelChoiceField(queryset=None, label="Nuevo responsable")
+    item = forms.ModelChoiceField(queryset=None, label="Ítem de la meta")
+    nota = forms.CharField(label="Motivo de la reasignación", max_length=2000,
+                           widget=forms.Textarea(attrs={"rows": 2}))
+
+    def __init__(self, *args, usuario, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["funcionario"].queryset = funcionarios_asignables(usuario)
+        self.fields["item"].queryset = items_asignables(usuario)
+
+    def clean(self):
+        datos = super().clean()
+        persona, item = datos.get("funcionario"), datos.get("item")
+        if persona and item and persona.cargo_id != item.cargo_id:
+            self.add_error("item", "El ítem debe corresponder al cargo del nuevo responsable.")
+        return datos

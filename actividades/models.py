@@ -248,3 +248,4 @@ class Validacion(models.Model):
 
 
 from .historial import CambioActividad  # noqa: E402,F401  (historial de cambios, RF-036)
+from .solicitudes import Solicitud, MovimientoSolicitud  # noqa: E402,F401

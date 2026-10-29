@@ -1,0 +1,85 @@
+"""Future commitments, separate from completed activities counted toward goals."""
+from datetime import timedelta
+
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.db import models
+from django.utils import timezone
+
+from cuentas.validadores import Rol
+from .validadores import validar_archivo_evidencia, validar_telefono
+
+
+class Solicitud(models.Model):
+    class Estado(models.TextChoices):
+        INGRESADO = "ingresado", "Ingresado"
+        PENDIENTE = "pendiente", "Pendiente"
+        EN_PROCESO = "en_proceso", "En proceso"
+        POR_VERIFICAR = "por_verificar", "Por verificar"
+        REALIZADO = "realizado", "Realizado"
+
+    funcionario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+                                    related_name="solicitudes_responsables")
+    creador = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+                               related_name="solicitudes_creadas")
+    item = models.ForeignKey("indicadores.Item", on_delete=models.PROTECT)
+    descripcion = models.TextField("Solicitud o actividad")
+    contacto = models.CharField("Persona de contacto", max_length=150)
+    telefono = models.CharField("Teléfono", max_length=20, blank=True, validators=[validar_telefono])
+    junta_vecinos = models.CharField("Junta de vecinos (si corresponde)", max_length=200, blank=True)
+    fecha_limite = models.DateField("Fecha límite", db_index=True)
+    dependencia = models.TextField("Dependencia externa / qué falta", blank=True)
+    estado = models.CharField(max_length=16, choices=Estado.choices, default=Estado.INGRESADO)
+    foto = models.ImageField(upload_to="solicitudes/%Y/%m/", blank=True,
+                             validators=[validar_archivo_evidencia])
+    actividad = models.OneToOneField("actividades.Actividad", null=True, blank=True,
+                                    on_delete=models.PROTECT, related_name="solicitud_origen")
+    revision = models.PositiveIntegerField(default=1)
+    creada_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["fecha_limite", "pk"]
+        constraints = [models.CheckConstraint(
+            condition=(models.Q(estado="realizado", actividad__isnull=False)
+                       | (~models.Q(estado="realizado") & models.Q(actividad__isnull=True))),
+            name="solicitud_realizada_con_actividad")]
+
+    @property
+    def codigo(self):
+        return f"SOL-{self.pk:06d}"
+
+    @property
+    def alerta(self):
+        if self.estado == self.Estado.REALIZADO:
+            return "realizado"
+        hoy = timezone.localdate()
+        if self.fecha_limite < hoy:
+            return "vencida"
+        if self.fecha_limite <= hoy + timedelta(days=7):
+            return "por_vencer"
+        return "en_plazo"
+
+    def clean(self):
+        errores = {}
+        for campo in ("descripcion", "contacto"):
+            if not (getattr(self, campo) or "").strip():
+                errores[campo] = "Este campo es obligatorio."
+        if self.funcionario_id and self.item_id:
+            persona, item = self.funcionario, self.item
+            if persona.rol != Rol.FUNCIONARIO or not persona.is_active:
+                errores["funcionario"] = "El responsable debe ser un Funcionario activo."
+            if (not item.activo or item.cargo_id != persona.cargo_id
+                    or item.delegacion_id != persona.delegacion_id):
+                errores["item"] = "El ítem debe corresponder al cargo y delegación del responsable."
+        if errores:
+            raise ValidationError(errores)
+
+
+class MovimientoSolicitud(models.Model):
+    solicitud = models.ForeignKey(Solicitud, on_delete=models.PROTECT, related_name="movimientos")
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    detalle = models.TextField()
+    creada_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-creada_en", "-pk"]
