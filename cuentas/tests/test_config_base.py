@@ -9,6 +9,8 @@ from unittest.mock import patch
 from django.core.exceptions import ImproperlyConfigured
 from django.test import SimpleTestCase
 
+from config.local_database import default_database_path
+
 
 class ConfiguracionBaseTests(SimpleTestCase):
     raiz = Path(__file__).resolve().parents[2]
@@ -35,11 +37,11 @@ class ConfiguracionBaseTests(SimpleTestCase):
                 self.assertEqual(local.astimezone(timezone.utc), utc)
                 self.assertIs(local.tzinfo, zona)
 
-    def test_base_del_equipo_predeterminada(self):
+    def test_base_unica_del_clon_predeterminada(self):
         base = self.configurar()["DATABASES"]["default"]
         self.assertEqual(base, {
             "ENGINE": "django.db.backends.sqlite3",
-            "NAME": self.raiz / "db_equipo_demo.sqlite3",
+            "NAME": default_database_path(self.raiz),
             "TEST": {"NAME": ":memory:"},
         })
 
