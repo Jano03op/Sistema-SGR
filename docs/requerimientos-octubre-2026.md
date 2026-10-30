@@ -1,6 +1,6 @@
 # Requisitos de octubre de 2026 adaptados al prototipo
 
-**Estado: límite diario, acciones del Tubo, cierre semanal y tope del 120% implementados en la rama `docs/requerimientos-octubre-2026`.** El diagnóstico base corresponde a `main`, commit `e2d05d67d8d9274f171c57aeb8746d48d0e4b7c7`. La ampliación cambia el tope del cálculo compartido, sin reescribir actividades ni evidencias ni migrar bases originales. La nueva decisión independiente de puntuar todavía está pendiente.
+**Estado: límite diario, acciones del Tubo, cierre semanal y tope del 120% implementados. La revisión independiente del puntaje (R3–R4 y R9) está implementada en el worktree de `feat/tubo-municipal-vista`, con cierre de entrega todavía pendiente.** El diagnóstico base corresponde a `main`, commit `e2d05d67d8d9274f171c57aeb8746d48d0e4b7c7`. La migración aditiva `actividades.0008_elegibilidad_puntaje` no se ha aplicado a la base poblada: implementación en código no equivale a activación sobre sus datos.
 
 ## Decisiones acordadas
 
@@ -62,6 +62,15 @@ El control debe cubrir las rutas de creación autorizadas, no solo el formulario
 - La regla diaria de siete registros sigue contando por fecha real de carga, no por fecha de realización. Ver [ingreso actual](ingreso-funcionario.md) y [límite diario](cupo-diario.md).
 - Verificación final: 640 pruebas aisladas aprobadas, revisión independiente con diferencial contra la base y recheck dirigido de la regresión de fechas corregida; Ego Lite verificó bloqueo semanal sin crear registros y escala accesible 120. La copia poblada se reinició conservando 16.581 actividades, 16.094 evidencias, 332 usuarios y sus claves. Sin capturas por ventana minimizada ni cambios en bases originales.
 
+## Ampliación: elegibilidad y transición del puntaje
+
+- [Revisión de puntaje](elegibilidad-puntaje.md): evidencia aprobada y decisión de puntuar son independientes. El cálculo comparte un único filtro de elegibilidad; los conteos operativos de aprobaciones se conservan.
+- El funcionario declara ejecución/preparación y beneficiario; el delegado confirma al revisar. Las solicitudes futuras asignadas por el delegado permiten completar la declaración al entregar la foto.
+- Las actividades aprobadas existentes quedan sin puntaje hasta una revisión explícita del delegado. No se infieren clasificaciones a partir del texto libre, no se inventan decisiones ni se borran evidencias o historial. Esta transición requiere aplicar primero la migración aditiva a la base que se vaya a utilizar.
+- No puntúan preparación, beneficiario delegado o contacto sin nombre o teléfono; sin meta aplicable tampoco hay aporte. La confirmación puede corregir una declaración, pero no eludir estas exclusiones. Se conserva el tope del 120%.
+- Las revisiones concurrentes o desactualizadas responden con conflicto 409 sin duplicar decisiones. La validación independiente reprodujo y comprobó la corrección del conflicto SQLite; no implica aprobación de revisión nativa ni publicación.
+- P4 y P5 se resolvieron con las opciones «Funcionario declara; delegado confirma» y «Revisión del delegado (recomendado)». Evidencia y cierre de entrega: `odd/tasks/score-eligibility-app-structure.md`. Base poblada, activación, commits y publicación no se declaran completados aquí.
+
 ## Diagnóstico base antes de la primera entrega
 
 Esta tabla conserva el diagnóstico histórico de la base `main` anterior a las dos entregas, no el estado actual. El cierre semanal, el período de evaluación y el límite diario son reglas distintas.
@@ -88,14 +97,12 @@ Estas cuestiones son pendientes de producto, no requisitos ya aprobados. No bloq
 | ID | Decisión necesaria | Motivo |
 | --- | --- | --- |
 | P3 | Alcance del ajuste manual de meta: funcionario, cargo/ítem o delegación, y período al que afecta. | Las metas actuales se comparten por cargo. Registrar una ausencia individual no debe cambiar inadvertidamente las metas de compañeros. |
-| P4 | Cómo identificar al delegado como beneficiario y clasificar preparación/ejecución; cómo resolver registros ficticios sin esos datos. | El texto libre actual no permite una clasificación fiable automática. No inventar contactos, beneficiarios ni decisiones de revisión para recalcular. |
-| P5 | Tratamiento de actividades existentes ya aprobadas que todavía no tienen decisión explícita de puntaje. | Aplicar las reglas globalmente no proporciona por sí solo la decisión del delegado. Debe acordarse el estado de transición o la revisión necesaria. |
 
 La frase del documento sobre resultados equilibrados del equipo se conserva como orientación. No se ha autorizado una nueva fórmula de equilibrio, premio o penalización.
 
 ## Orden sugerido para lo pendiente
 
-1. Resolver P4–P5; extender la revisión y la elegibilidad de puntaje. El tope del 120% ya está implementado y no reemplaza esa decisión.
+1. Cerrar la entrega y la activación de la elegibilidad ya implementada; conservar separada la decisión de aplicar la migración a la base poblada.
 2. Extender la solicitud de corrección por el delegado (R8), sin reabrir períodos ni permitir eludir límites. La corrección existente de evidencias rechazadas se conserva.
 3. Resolver P3; registrar ausencias y ajuste manual de metas reutilizando la gestión del delegado.
 4. Incorporar felicitaciones y reclamos informativos sin alterar el cálculo.

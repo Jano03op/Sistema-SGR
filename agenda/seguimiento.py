@@ -14,7 +14,8 @@ URGENCIAS = (('vencida', 'Vencida'), ('por_vencer', 'Por vencer · hoy a 7 días
              ('en_plazo', 'En plazo'), ('realizado', 'Realizado · sin alerta'))
 
 
-def contexto(usuario, parametros):
+def validar_filtros(usuario, parametros):
+    """Validaciones sin consultas, también para parámetros de pestañas inactivas."""
     estado = parametros.get('solicitud_estado', '')
     urgencia = parametros.get('solicitud_urgencia', '')
     pagina = parametros.get('solicitud_pagina', '1')
@@ -24,8 +25,6 @@ def contexto(usuario, parametros):
             or len(pagina) > 9 or int(pagina) < 1):
         raise BadRequest('Filtro de solicitudes inválido.')
     globales = usuario.rol in (Rol.COORDINADOR, Rol.ADMINISTRADOR)
-    cargo_id, _ = seleccion_cargo(usuario, parametros)
-    base = listado_tubo(usuario, Solicitud, cargo_id)
     busqueda = parametros.get('solicitud_busqueda', '').strip()
     territorio = parametros.get('solicitud_territorio', '').strip()
     area = parametros.get('solicitud_area', '').strip()
@@ -36,6 +35,24 @@ def contexto(usuario, parametros):
     if globales and any((busqueda, territorio, area, origen, responsable)):
         # No permitir sondeos de identidad mediante agregados filtrados.
         raise BadRequest('Filtros privados no disponibles para este rol.')
+    if responsable and (not responsable.isascii() or not responsable.isdecimal()
+                        or len(responsable) > 9):
+        raise BadRequest('Responsable de solicitud inválido.')
+
+
+def contexto(usuario, parametros):
+    validar_filtros(usuario, parametros)
+    estado = parametros.get('solicitud_estado', '')
+    urgencia = parametros.get('solicitud_urgencia', '')
+    pagina = parametros.get('solicitud_pagina', '1')
+    globales = usuario.rol in (Rol.COORDINADOR, Rol.ADMINISTRADOR)
+    cargo_id, _ = seleccion_cargo(usuario, parametros)
+    base = listado_tubo(usuario, Solicitud, cargo_id)
+    busqueda = parametros.get('solicitud_busqueda', '').strip()
+    territorio = parametros.get('solicitud_territorio', '').strip()
+    area = parametros.get('solicitud_area', '').strip()
+    origen = parametros.get('solicitud_origen', '')
+    responsable = parametros.get('solicitud_funcionario', '')
     funcionarios = None
     if not globales:
         from cuentas.models import Usuario

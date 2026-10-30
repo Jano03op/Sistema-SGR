@@ -8,7 +8,7 @@ from actividades.models import Actividad, Evidencia, Validacion
 from cuentas.models import Usuario
 from cuentas.validadores import Rol
 from organizacion.models import Cargo, Delegacion
-from .models import Item, MetaItem, Periodo
+from indicadores.models import Item, MetaItem, Periodo
 
 
 class GestionTests(TestCase):
@@ -81,7 +81,8 @@ class GestionTests(TestCase):
         funcionario = Usuario.objects.create_user(email='funcionario@example.com', password='Clave123!',
             first_name='Juan', last_name='Perez', rol=Rol.FUNCIONARIO, delegacion=self.d, cargo=self.c)
         actividad = Actividad.objects.create(item=item, funcionario=funcionario,
-            fecha=date(2026, 2, 1), descripcion='Trabajo registrado')
+            fecha=date(2026, 2, 1), descripcion='Trabajo registrado', contacto='Vecino',
+            telefono='+56912345678', tipo_declarado='ejecucion', beneficiario_declarado='otro')
         datos = self.datos()
         datos['filas-0-meta'] = meta.pk
         for campo, valor in [('filas-0-meta', meta_ajena.pk), ('periodo', pasado.pk),
@@ -95,6 +96,8 @@ class GestionTests(TestCase):
         self.enterContext(override_settings(MEDIA_ROOT=carpeta))
         evidencia = Evidencia.objects.create(actividad=actividad, archivo=imagen_png())
         evidencia.aprobar(self.u)
+        actividad.revisar_puntaje(self.u, revision=actividad.revision_puntaje,
+                                   tipo='ejecucion', beneficiario='otro', puntuar=True)
         self.assertEqual(Actividad.aprobadas_de(funcionario, meta.item, self.p).count(), 1)
         self.assertEqual(self.client.post(reverse('indicadores:pautas'), datos).status_code, 302)
         historica.refresh_from_db(); meta_ajena.refresh_from_db(); actividad.refresh_from_db(); item.refresh_from_db()

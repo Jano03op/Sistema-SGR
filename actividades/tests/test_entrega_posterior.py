@@ -16,7 +16,8 @@ from .base import BaseActividades, HOY, crear_usuario, imagen_png
 class EntregaPosteriorTests(BaseActividades):
     def setUp(self):
         self.enterContext(patch("django.utils.timezone.localdate", return_value=HOY))
-        self.actividad = self.crear_actividad(fecha=HOY - timedelta(days=8))
+        self.actividad = self.crear_actividad(fecha=HOY - timedelta(days=8),
+                                               tipo_declarado="ejecucion", beneficiario_declarado="otro")
         self.url = reverse("actividades:entregar", args=[self.actividad.pk])
         self.client.force_login(self.funcionario)
 
@@ -34,7 +35,7 @@ class EntregaPosteriorTests(BaseActividades):
         self.assertContains(self.client.get(listado), self.url)
         self.assertContains(self.client.get(self.url), "foto")
         respuesta = self.client.post(self.url, {
-            "foto": imagen_png(), "estado": "aprobada",
+            "foto": imagen_png(), "tipo_declarado": "ejecucion", "beneficiario_declarado": "otro", "estado": "aprobada",
             "validador": self.delegado.pk, "funcionario": self.delegado.pk})
         self.assertRedirects(respuesta, listado, fetch_redirect_response=False)
         self.assertEqual(list(Actividad.objects.values()), antes)
@@ -87,7 +88,7 @@ class EntregaPosteriorTests(BaseActividades):
             self.assertEqual(self.estado(), antes)
         self.periodo.abierto = False
         self.periodo.save()
-        self.assertContains(self.client.post(self.url, {"foto": imagen_png()}),
+        self.assertContains(self.client.post(self.url, {"foto": imagen_png(), "tipo_declarado": "ejecucion", "beneficiario_declarado": "otro"}),
                             "El período de esta actividad está cerrado.")
         self.assertEqual(self.estado(), antes)
 
@@ -97,11 +98,11 @@ class EntregaPosteriorTests(BaseActividades):
                       OperationalError("database is locked")):
             with self.subTest(error=error), patch(
                     "actividades.servicios.Evidencia.save", side_effect=error):
-                self.assertContains(self.client.post(self.url, {"foto": imagen_png()}),
+                self.assertContains(self.client.post(self.url, {"foto": imagen_png(), "tipo_declarado": "ejecucion", "beneficiario_declarado": "otro"}),
                                     "La entrega cambió. Recargue antes de reintentar.",
                                     status_code=409)
                 self.assertEqual(self.estado(), antes)
-        self.assertEqual(self.client.post(self.url, {"foto": imagen_png()}).status_code, 302)
+        self.assertEqual(self.client.post(self.url, {"foto": imagen_png(), "tipo_declarado": "ejecucion", "beneficiario_declarado": "otro"}).status_code, 302)
         antes = self.estado()
         self.assertEqual(self.client.get(self.url).status_code, 404)
         self.assertEqual(self.client.post(self.url, {"foto": imagen_png()}).status_code, 404)

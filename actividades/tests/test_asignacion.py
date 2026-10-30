@@ -28,7 +28,7 @@ class AsignacionTests(BaseActividades):
             "falsa.png", b"no es una imagen", content_type="image/png")})
         self.assertContains(respuesta, "Envíe una imagen válida. El fichero que ha enviado no era una imagen o se trataba de una imagen corrupta.")
         self.assertEqual(self.estado_guardado(), antes)
-        self.assertEqual(self.client.post(url, {"foto": imagen_png()}).status_code, 302)
+        self.assertEqual(self.client.post(url, {"foto": imagen_png(), "tipo_declarado": "ejecucion", "beneficiario_declarado": "otro"}).status_code, 302)
 
     def test_sesiones_revocadas_no_mutan(self):
         actividad = self.actividad_asignada()
@@ -64,7 +64,7 @@ class AsignacionTests(BaseActividades):
             self.assertEqual(Evidencia.objects.count(), len(antes[1]))
             self.client.force_login(self.funcionario)
             respuesta = self.client.post(reverse("actividades:entregar", args=[actividad.pk]),
-                                         {"foto": imagen_png(), "estado": "aprobada",
+                                         {"foto": imagen_png(), "tipo_declarado": "ejecucion", "beneficiario_declarado": "otro", "estado": "aprobada",
                                           "validador": self.delegado.pk, "observacion": "Aprobada"})
             self.assertEqual(respuesta.status_code, 302)
             evidencia = Evidencia.objects.get(actividad=actividad)
@@ -84,7 +84,7 @@ class AsignacionTests(BaseActividades):
             with self.subTest(error=error), patch(
                     "actividades.servicios.Evidencia.save", side_effect=error):
                 respuesta = self.client.post(reverse("actividades:entregar", args=[actividad.pk]),
-                                             {"foto": imagen_png()})
+                                             {"foto": imagen_png(), "tipo_declarado": "ejecucion", "beneficiario_declarado": "otro"})
                 self.assertContains(respuesta, "La entrega cambió. Recargue antes de reintentar.",
                                     status_code=409)
                 self.assertEqual(self.estado_guardado(), antes)
@@ -160,7 +160,7 @@ class AsignacionTests(BaseActividades):
         url = reverse("actividades:entregar", args=[actividad.pk])
         self.client.force_login(self.funcionario)
         self.assertContains(self.client.get(reverse("actividades:mis_actividades")), url)
-        self.assertEqual(self.client.post(url, {"foto": imagen_png()}).status_code, 302)
+        self.assertEqual(self.client.post(url, {"foto": imagen_png(), "tipo_declarado": "ejecucion", "beneficiario_declarado": "otro"}).status_code, 302)
         evidencia = Evidencia.objects.get()
         self.assertEqual(evidencia.estado, Evidencia.Estado.PENDIENTE)
         self.assertEqual(self.client.post(url, {"foto": imagen_png()}).status_code, 404)
@@ -186,7 +186,7 @@ class AsignacionTests(BaseActividades):
         self.assertContains(self.client.post(url, {}), "Este campo es obligatorio.")
         self.periodo.abierto = False
         self.periodo.save()
-        self.assertContains(self.client.post(url, {"foto": imagen_png()}), "El período de esta actividad está cerrado.")
+        self.assertContains(self.client.post(url, {"foto": imagen_png(), "tipo_declarado": "ejecucion", "beneficiario_declarado": "otro"}), "El período de esta actividad está cerrado.")
         self.assertEqual(Evidencia.objects.count(), 0)
         self.assertEqual(Validacion.objects.count(), 0)
         self.assertEqual(Actividad.objects.get().codigo, actividad.codigo)
@@ -194,7 +194,7 @@ class AsignacionTests(BaseActividades):
     def test_registro_propio_admite_foto_opcional_sin_asignacion(self):
         self.enterContext(patch("django.utils.timezone.localdate", return_value=HOY))
         self.client.force_login(self.funcionario)
-        datos = self.datos()
+        datos = self.datos(tipo_declarado="ejecucion", beneficiario_declarado="otro")
         self.assertEqual(self.client.post(reverse("actividades:registrar"), datos).status_code, 302)
         self.assertIsNone(Actividad.objects.get().asignada_por)
         self.assertEqual(Evidencia.objects.count(), 0)

@@ -1,32 +1,31 @@
 /* Mejora progresiva: clona únicamente los campos autorizados por el servidor. */
 (() => {
   'use strict';
-  const tracking = document.getElementById('tracking');
-  const history = document.getElementById('history');
-  const tabs = [document.getElementById('tracking-tab'), document.getElementById('history-tab')];
-  if (tracking && history && tabs.every(Boolean)) {
-    const mostrar = (historico) => {
-      tracking.hidden = historico;
-      history.hidden = !historico;
-      history.open = true;
-      tabs[0].setAttribute('aria-pressed', String(!historico));
-      tabs[1].setAttribute('aria-pressed', String(historico));
-    };
-    tabs[0].addEventListener('click', () => mostrar(false));
-    tabs[1].addEventListener('click', () => mostrar(true));
-    const parametros = new URLSearchParams(window.location.search);
-    mostrar(['pagina', 'codigo', 'item', 'estado', 'funcionario'].some((clave) => parametros.get(clave)));
-  }
   const panel = document.getElementById('tubo-ficha');
   if (!panel) return;
   const contenido = panel.querySelector('.tubo-ficha-contenido');
+  const cerrar = document.getElementById('tubo-ficha-cerrar');
   const botones = Array.from(document.querySelectorAll('.agenda-tubo .tubo-select'));
-  if (!contenido || !botones.length) return;
+  if (!contenido || !cerrar || !botones.length) return;
+  let seleccion = null;
+
+  function ocultar() {
+    const anterior = seleccion;
+    panel.hidden = true;
+    seleccion = null;
+    botones.forEach((boton) => {
+      boton.setAttribute('aria-pressed', 'false');
+      boton.closest('tr').classList.toggle('tubo-seleccionada', false);
+    });
+    if (anterior) anterior.focus();
+  }
 
   function seleccionar(boton) {
+    if (seleccion === boton) { ocultar(); return; }
     const ficha = document.getElementById(boton.dataset.ficha);
     if (!(ficha instanceof HTMLTemplateElement)) return;
     contenido.replaceChildren(ficha.content.cloneNode(true));
+    seleccion = boton;
     panel.hidden = false;
     botones.forEach((opcion) => {
       const activa = opcion === boton;
@@ -34,11 +33,15 @@
       opcion.closest('tr').classList.toggle('tubo-seleccionada', activa);
     });
   }
-
+  cerrar.addEventListener('click', ocultar);
+  const escape = (evento) => {
+    if (evento.key === 'Escape' && seleccion) { evento.preventDefault(); ocultar(); }
+  };
+  panel.addEventListener('keydown', escape);
   botones.forEach((boton) => {
     boton.addEventListener('click', () => seleccionar(boton));
+    boton.addEventListener('keydown', escape);
     boton.hidden = false;
     boton.parentElement.querySelector('.tubo-titulo-sin-js').hidden = true;
   });
-  seleccionar(botones[0]);
 })();

@@ -15,7 +15,7 @@ ESTADOS_EDITABLES = [
 class FormularioSolicitud(forms.ModelForm):
     class Meta:
         model = Solicitud
-        fields = ["funcionario", "item", "descripcion", "contacto", "telefono",
+        fields = ["funcionario", "item", "descripcion", "contacto", "telefono", "tipo_declarado", "beneficiario_declarado",
                   "junta_vecinos", "territorio", "origen", "area_persona", "fecha_limite", "dependencia"]
         widgets = {"fecha_limite": forms.DateInput(attrs={"type": "date"}),
                    "descripcion": forms.Textarea(attrs={"rows": 3}),
@@ -30,6 +30,8 @@ class FormularioSolicitud(forms.ModelForm):
             self.fields["item"].queryset = Item.objects.filter(
                 activo=True, cargo_id=usuario.cargo_id, delegacion_id=usuario.delegacion_id)
         else:
+            self.fields.pop("tipo_declarado")
+            self.fields.pop("beneficiario_declarado")
             self.fields["funcionario"].queryset = funcionarios_asignables(usuario)
             self.fields["item"].queryset = items_asignables(usuario)
         self.fields["junta_vecinos"].help_text = "Deje vacío si no pertenece a una junta de vecinos."
@@ -45,6 +47,14 @@ class FormularioEstado(forms.Form):
 class FormularioFoto(forms.Form):
     revision = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
     foto = forms.ImageField(label="Foto del resultado", validators=[validar_archivo_evidencia])
+    tipo_declarado = forms.ChoiceField(label="Tipo de gestión", choices=Solicitud._meta.get_field('tipo_declarado').choices, required=False)
+    beneficiario_declarado = forms.ChoiceField(label="Beneficiario", choices=Solicitud._meta.get_field('beneficiario_declarado').choices, required=False)
+
+    def __init__(self, *args, solicitud, **kwargs):
+        super().__init__(*args, **kwargs)
+        for campo in ('tipo_declarado', 'beneficiario_declarado'):
+            self.fields[campo].required = not bool(getattr(solicitud, campo))
+            self.initial.setdefault(campo, getattr(solicitud, campo))
 
 
 class FormularioRevision(forms.Form):

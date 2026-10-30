@@ -19,13 +19,13 @@ class TuboPaginadoTests(BaseActividades):
 
     def abrir(self, **parametros):
         self.client.force_login(self.funcionario)
-        return self.client.get("/agenda/tubo/", parametros)
+        return self.client.get("/agenda/tubo/", {'seccion': 'mis', **parametros})
 
     def test_20_por_pagina_y_conserva_filtros(self):
         primera = self.abrir(estado="sin_evidencia")
         self.assertEqual(len(primera.context["actividades"]), 20)
         self.assertContains(primera, "Mostrando 1–20 de 25 actividades en la agenda")
-        self.assertContains(primera, "estado=sin_evidencia&amp;pagina=2")
+        self.assertContains(primera, "seccion=mis&amp;estado=sin_evidencia&amp;pagina=2")
         self.assertEqual(len(self.abrir(estado="sin_evidencia", pagina=2).context["actividades"]), 5)
 
     def test_el_resumen_global_no_se_pagina(self):
@@ -49,7 +49,7 @@ class UsuariosDeDemostracionTests(TestCase):
     def setUp(self):
         from pathlib import Path
         from tempfile import TemporaryDirectory
-        self.temporal = TemporaryDirectory(dir=Path(__file__).resolve().parent.parent / ".venv")
+        self.temporal = TemporaryDirectory(dir=Path(__file__).resolve().parent.parent.parent / ".venv")
         self.addCleanup(self.temporal.cleanup)
         self.media = Path(self.temporal.name)
         ajustes = override_settings(MEDIA_ROOT=self.media)

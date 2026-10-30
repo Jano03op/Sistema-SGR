@@ -9,10 +9,10 @@
 <section class="ingreso" aria-labelledby="ingreso-titulo">
   <header>
     <h1 id="ingreso-titulo">Registrar actividad</h1>
-    <p>La fecha define el destino: actividad realizada o solicitud futura en <a href="{% url 'agenda:tubo' %}">El Tubo</a>. Solo la evidencia aprobada suma a las metas.</p>
-    <p class="note">Código automático al guardar.</p>
+    <p>La fecha define el destino: actividad realizada o solicitud futura en <a href="{% url 'agenda:tubo' %}">El Tubo</a>. La evidencia aprobada requiere además una decisión de puntaje del delegado para sumar a las metas.</p>
+    <p class="note">Código automático · Máximo siete registros por día · Los campos obligatorios están indicados.</p>
   </header>
-  <form method="post" enctype="multipart/form-data">
+  <form id="ingreso-form" method="post" enctype="multipart/form-data" data-hoy="{{ form.hoy|date:'Y-m-d' }}">
     {% csrf_token %}
     {% if form.errors %}
     <div class="ingreso-errores" tabindex="-1" id="ingreso-errores">
@@ -25,13 +25,17 @@
       </ul>
     </div>
     {% endif %}
+    <aside class="ingreso-destino" id="ingreso-destino" aria-live="polite" aria-atomic="true">
+      <strong id="ingreso-destino-titulo">La fecha define el destino</strong>
+      <p id="ingreso-destino-ayuda">Hoy o antes: actividad realizada. Después de hoy: solicitud futura en el Tubo.</p>
+    </aside>
     {% for titulo, campos in form.grupos %}
     <fieldset>
       <legend>{{ titulo }}</legend>
       <div class="ingreso-campos">
       {% for campo in campos %}
-        <div class="ingreso-campo ingreso-{{ campo.name }}">
-          <label for="{{ campo.id_for_label }}">{{ campo.label }}{% if campo.field.required %} *{% endif %}</label>
+        <div class="ingreso-campo ingreso-{{ campo.name }}"{% if campo.name == 'junta_vecinos' or campo.name == 'dependencia' or campo.name == 'territorio' or campo.name == 'origen' or campo.name == 'area_persona' %} data-futuro{% endif %}>
+          <label for="{{ campo.id_for_label }}">{{ campo.label }} <span class="ingreso-requisito">{% if campo.name == 'contacto' %}Obligatorio solo con fecha futura{% elif campo.field.required %}Obligatorio{% else %}Opcional{% endif %}</span></label>
           {{ campo }}
           {% if campo.help_text %}<p class="note" id="{{ campo.id_for_label }}_helptext">{{ campo.help_text }}</p>{% endif %}
           {% if campo.errors %}<div id="{{ campo.id_for_label }}_error">{{ campo.errors }}</div>{% endif %}
@@ -43,10 +47,11 @@
     {% if form.ingresa_agenda.value %}
     <div class="ingreso-campo">{{ form.ingresa_agenda.label_tag }} {{ form.ingresa_agenda }} {{ form.ingresa_agenda.errors }}</div>
     {% endif %}
-    <p class="note">Para actividades realizadas, elija si aparecen en el Tubo. Las fechas futuras siempre ingresan como solicitud, con cualquiera de los botones.</p>
+    <p class="note" id="ingreso-resultado">Guardar actividad: solo en Mis actividades. Guardar e ingresar al Tubo: también visible en el Tubo. Con fecha futura, ambos botones ingresan una solicitud; todavía no suma a las metas.</p>
+    <noscript><p class="note">Los datos municipales son opcionales y solo corresponden a fechas futuras. Contacto es obligatorio para una solicitud futura. El servidor valida la fecha al enviar.</p></noscript>
     <div class="acts">
-      <button class="btn" type="submit" name="accion_guardado" value="guardar">Guardar actividad</button>
-      <button class="btn sec" type="submit" name="accion_guardado" value="tubo">Guardar e ingresar al Tubo</button>
+      <button class="btn" id="ingreso-guardar" type="submit" name="accion_guardado" value="guardar">Guardar actividad</button>
+      <button class="btn sec" id="ingreso-tubo" type="submit" name="accion_guardado" value="tubo">Guardar e ingresar al Tubo</button>
       <a class="btn sec" href="{% url 'actividades:mis_actividades' %}">Cancelar</a>
     </div>
   </form>

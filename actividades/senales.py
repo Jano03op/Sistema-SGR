@@ -10,6 +10,7 @@ Accion = CambioActividad.Accion
 # Campo del modelo -> nombre que se muestra
 CAMPOS_SEGUIDOS = {
     "descripcion": "Descripción", "accion": "Acción tomada", "contacto": "Contacto", "telefono": "Teléfono",
+    "tipo_declarado": "Tipo declarado", "beneficiario_declarado": "Beneficiario declarado",
     "fecha": "Fecha", "item_id": "Ítem", "ingresa_agenda": "Ingresa a la agenda", "funcionario_id": "Funcionario",
 }
 

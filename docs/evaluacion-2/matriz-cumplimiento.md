@@ -6,8 +6,8 @@ Lectura conjunta con el [informe](informe.md), el [plan](plan-pruebas.md) y la [
 
 | ID | Actividad / dimensión exacta | Evidencia: ruta o párrafo | Estado | Brecha o alcance |
 |---|---|---|---|---|
-| D01 | 1 — Estructura y templates del sistema | [Navegación](../../organizacion/test_navegacion.py); informe, actividad 1 | parcial | Navegación por rol comprobada por HTTP; destinos `#` y prueba visual pendientes |
-| D02 | 1 — Implementación de CRUD | [CRUD Cuentas](../../cuentas/tests/test_crud_usuarios.py), [Organización](../../organizacion/test_integracion.py), [Indicadores](../../indicadores/test_gestion.py) | parcial | No todos los maestros/metas acreditan CRUD completo; confirmar baja lógica frente a eliminar; sin demo en navegador |
+| D01 | 1 — Estructura y templates del sistema | [Navegación](../../organizacion/tests/test_navegacion.py); informe, actividad 1 | parcial | Navegación por rol comprobada por HTTP; destinos `#` y prueba visual pendientes |
+| D02 | 1 — Implementación de CRUD | [CRUD Cuentas](../../cuentas/tests/test_crud_usuarios.py), [Organización](../../organizacion/tests/test_integracion.py), [Indicadores](../../indicadores/tests/test_gestion.py) | parcial | No todos los maestros/metas acreditan CRUD completo; confirmar baja lógica frente a eliminar; sin demo en navegador |
 | D03 | 1 — Validaciones y manejo de errores | [Plan](plan-pruebas.md), CP-IND-002 y CP-ORG-002 | parcial | Rechazos y atomicidad en casos concretos; no garantía de todos los datos |
 | D04 | 1 — Calidad técnica y organización | [Contratos](../../cuentas/tests/test_contratos.py), [selectores](../../agenda/selectores.py) | parcial | Separación y reutilización observables; sin auditoría integral de mantenibilidad |
 | D05 | 2 — Estructura del plan de pruebas | [Plan](plan-pruebas.md), diez fichas; original P868–P1010 | parcial | Plantilla original docente no disponible; conformidad exacta sin confirmar |

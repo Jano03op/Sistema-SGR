@@ -27,4 +27,9 @@
     </table></div>
     {% paginador pagina param="pagina" etiqueta="evidencias por validar" %}
   </div>
+  <div class="card">
+    <h3>Actividades aprobadas pendientes de decisión de puntaje</h3>
+    <p>La aprobación de evidencia no decide el puntaje.</p>
+    <ul>{% for a in por_puntaje %}<li>{{ a.codigo }} · {{ a.funcionario.get_full_name }} · <a href="{% url 'actividades:revisar_puntaje' a.pk %}">Revisar puntaje</a></li>{% empty %}<li>No hay decisiones pendientes.</li>{% endfor %}</ul>
+  </div>
 {% endblock %}

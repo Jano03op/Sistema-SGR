@@ -7,7 +7,7 @@ from django.urls import reverse
 
 from cuentas.validadores import Rol
 from indicadores.models import Periodo
-from .models import Cargo, Delegacion
+from organizacion.models import Cargo, Delegacion
 
 
 @override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])

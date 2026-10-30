@@ -17,7 +17,8 @@ class SolicitudesTests(BaseActividades):
         datos = dict(item=self.item.pk, descripcion="Construir cruce peatonal",
                      contacto="Ana Vecina", telefono="+56912345678",
                      junta_vecinos="Junta Los Aromos", fecha_limite="2027-02-10",
-                     dependencia="Respuesta de Tránsito")
+                     dependencia="Respuesta de Tránsito", tipo_declarado="ejecucion",
+                     beneficiario_declarado="otro")
         datos.update(cambios)
         return datos
 

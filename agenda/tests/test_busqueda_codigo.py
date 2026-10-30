@@ -27,10 +27,13 @@ class BusquedaAgendaTests(base.BaseActividades):
                                          ingresa_agenda=True, descripcion='AjenaCentinela')
         self.ev_ajena = self.crear_evidencia(self.ajena)
         self.no_agenda = self.crear_actividad(descripcion='NoAgendaCentinela')
+        for evidencia, delegado in ((self.ev, self.delegado), (self.ev_par, self.delegado),
+                                     (self.ev_ajena, self.delegado_ajeno)):
+            evidencia.aprobar(delegado)
 
     def abrir(self, usuario, **params):
         self.client.force_login(usuario)
-        return self.client.get(reverse('agenda:tubo'), params)
+        return self.client.get(reverse('agenda:tubo'), {'seccion': 'realizadas', **params})
 
     def estado(self):
         return {model._meta.label: list(model.objects.order_by('pk').values())
@@ -61,11 +64,7 @@ class BusquedaAgendaTests(base.BaseActividades):
                 self.assertEqual(respuesta.context['pagina'].paginator.count, 1)
                 self.assertContains(respuesta, 'PropiaCentinela')
                 enlace = reverse('actividades:validar', args=[self.ev.pk])
-                if usuario.rol == Rol.DELEGADO:
-                    self.assertContains(respuesta, enlace)
-                    self.assertContains(respuesta, 'Revisar')
-                else:
-                    self.assertNotContains(respuesta, enlace)
+                self.assertNotContains(respuesta, enlace)  # aprobada: no ofrece nueva revisión
 
     def test_fragmentos_antes_de_agregar_respetan_los_cuatro_alcances(self):
         antes = self.estado()
@@ -134,16 +133,16 @@ class BusquedaAgendaTests(base.BaseActividades):
 
     def test_combina_filtros_y_retiene_seleccion_y_limpia_sin_pagina(self):
         params = dict(codigo=self.colega.codigo, periodo=self.periodo.pk, item=self.item.pk,
-                      funcionario=self.par.pk, estado='pendiente', pagina=9)
+                      funcionario=self.par.pk, estado='aprobada', pagina=9)
         respuesta = self.abrir(self.delegado, **params)
         self.assertEqual(respuesta.context['pagina'].paginator.count, 1)
         self.assertContains(respuesta, 'ColegaCentinela')
         for campo, valor in (('f_item', str(self.item.pk)), ('f_funcionario', str(self.par.pk)),
-                             ('f_estado', 'pendiente')):
+                             ('f_estado', 'aprobada')):
             self.assertEqual(respuesta.context[campo], valor)
-        self.assertContains(respuesta, f'href="?periodo={self.periodo.pk}">Limpiar filtros</a>')
+        self.assertContains(respuesta, 'href="?seccion=realizadas">Limpiar filtros</a>')
         self.assertContains(respuesta, f'name="codigo" value="{self.colega.codigo}"')
-        for cambio in ({'estado': 'aprobada'}, {'item': self.item_otra_delegacion.pk},
+        for cambio in ({'estado': 'pendiente'}, {'item': self.item_otra_delegacion.pk},
                        {'funcionario': self.funcionario.pk}):
             self.assertEqual(self.abrir(self.delegado, **(params | cambio)).context['pagina'].paginator.count, 0)
         # Invalid filters and HTTP method contracts are unchanged even with a code.
@@ -158,12 +157,15 @@ class BusquedaAgendaTests(base.BaseActividades):
                                       fecha_fin=date(2027, 3, 31), abierto=False)
         self.assertEqual(self.abrir(self.delegado, codigo=self.propia.codigo,
                                    periodo=otro.pk).context['pagina'].paginator.count, 0)
+        # Evidence is submitted while open; closing must block its later approval.
+        pendiente = self.crear_evidencia()
         self.periodo.abierto = False
         self.periodo.save()
         respuesta = self.abrir(self.delegado, codigo=self.propia.codigo, periodo=self.periodo.pk)
-        self.assertContains(respuesta, reverse('actividades:validar', args=[self.ev.pk]))
+        self.assertContains(respuesta, self.propia.descripcion)
+        self.assertNotContains(respuesta, reverse('actividades:validar', args=[self.ev.pk]))
         antes = self.estado()
-        revisar = reverse('actividades:validar', args=[self.ev.pk])
+        revisar = reverse('actividades:validar', args=[pendiente.pk])
         self.assertEqual(self.client.get(revisar).status_code, 200)
         self.assertContains(self.client.post(revisar, {'accion': 'aprobar'}),
                             'El período de esta actividad está cerrado.', status_code=409)

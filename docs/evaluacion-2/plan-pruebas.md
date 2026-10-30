@@ -17,7 +17,7 @@ La revisión se integra en el [informe](informe.md), la [matriz de veinte dimens
 | Clasificación | Pura: `SimpleTestCase`, sin BD. Modelo/ORM: reglas de modelo con BD. Integración HTTP: cliente Django, vistas, sesión y BD; sin navegador. |
 | Preparación | [README](../../README.md) y [guía del equipo](../guia-equipo.md). |
 
-Resultados de ejecución automatizada del 20/10/2026, sin atribuir ejecución a una persona. El resultado esperado describe las aserciones del método. Los subtests son variantes de un método, no métodos contados por separado. Las referencias de código en Observaciones permiten comprobar alcance y clasificación.
+Resultados de ejecución automatizada del 20/10/2026, sin atribuir ejecución a una persona. El resultado esperado describe las aserciones del método. Los subtests son variantes de un método, no métodos contados por separado. Las referencias de código en Observaciones permiten comprobar alcance y clasificación. Las etiquetas y enlaces reubicados identifican los módulos actuales; la reubicación no constituye una nueva ejecución y no modifica los resultados históricos.
 
 ## Fichas — Cuentas
 
@@ -78,7 +78,7 @@ Resultados de ejecución automatizada del 20/10/2026, sin atribuir ejecución a 
 | Estado | Aprobado |
 | Responsable | Por completar por el equipo. |
 | Fecha ejecución | 20/10/2026 |
-| Observaciones | `organizacion.test_integracion.OrganizacionIntegrationTests.test_all_routes_reject_other_roles_and_inactive_admin`. |
+| Observaciones | `organizacion.tests.test_integracion.OrganizacionIntegrationTests.test_all_routes_reject_other_roles_and_inactive_admin`. |
 
 ### CP-ORG-002
 
@@ -97,7 +97,7 @@ Resultados de ejecución automatizada del 20/10/2026, sin atribuir ejecución a 
 | Estado | Aprobado |
 | Responsable | Por completar por el equipo. |
 | Fecha ejecución | 20/10/2026 |
-| Observaciones | `organizacion.test_integracion.OrganizacionIntegrationTests.test_admin_crud_preserves_names_duplicates_and_references`. No afirma persistencia de descripción ni preservación de FK de usuarios asignados: esta fixture no tiene usuarios referenciando los catálogos modificados. |
+| Observaciones | `organizacion.tests.test_integracion.OrganizacionIntegrationTests.test_admin_crud_preserves_names_duplicates_and_references`. No afirma persistencia de descripción ni preservación de FK de usuarios asignados: esta fixture no tiene usuarios referenciando los catálogos modificados. |
 
 ## Fichas — Indicadores
 
@@ -118,7 +118,7 @@ Resultados de ejecución automatizada del 20/10/2026, sin atribuir ejecución a 
 | Estado | Aprobado |
 | Responsable | Por completar por el equipo. |
 | Fecha ejecución | 20/10/2026 |
-| Observaciones | `indicadores.test_gestion.GestionTests.test_crear_y_redistribuir`. |
+| Observaciones | `indicadores.tests.test_gestion.GestionTests.test_crear_y_redistribuir`. |
 
 ### CP-IND-002
 
@@ -137,7 +137,7 @@ Resultados de ejecución automatizada del 20/10/2026, sin atribuir ejecución a 
 | Estado | Aprobado |
 | Responsable | Por completar por el equipo. |
 | Fecha ejecución | 20/10/2026 |
-| Observaciones | `indicadores.test_gestion.GestionTests.test_invalidos_atomicos`. El peso 30 deja la suma en 90; `INFORMES` duplica el nombre de la segunda fila sin distinguir mayúsculas. |
+| Observaciones | `indicadores.tests.test_gestion.GestionTests.test_invalidos_atomicos`. El peso 30 deja la suma en 90; `INFORMES` duplica el nombre de la segunda fila sin distinguir mayúsculas. |
 
 ## Fichas — Actividades
 
@@ -198,7 +198,7 @@ Resultados de ejecución automatizada del 20/10/2026, sin atribuir ejecución a 
 | Estado | Aprobado |
 | Responsable | Por completar por el equipo. |
 | Fecha ejecución | 20/10/2026 |
-| Observaciones | `agenda.tests.CalculoTests.test_ejemplos_y_limites_del_origen`. |
+| Observaciones | `agenda.tests.test_portal.CalculoTests.test_ejemplos_y_limites_del_origen`. |
 
 ### CP-AGE-002
 
@@ -217,7 +217,7 @@ Resultados de ejecución automatizada del 20/10/2026, sin atribuir ejecución a 
 | Estado | Aprobado |
 | Responsable | Por completar por el equipo. |
 | Fecha ejecución | 20/10/2026 |
-| Observaciones | `agenda.tests.PortalTests.test_matriz_roles_directos_y_post_no_escribe`. Los IDs de detalle se obtienen de la fixture; no son valores fijos. La comparación no incluye todas las tablas del sistema. |
+| Observaciones | `agenda.tests.test_portal.PortalTests.test_matriz_roles_directos_y_post_no_escribe`. Los IDs de detalle se obtienen de la fixture; no son valores fijos. La comparación no incluye todas las tablas del sistema. |
 
 ## Evidencia común de ejecución
 
@@ -490,31 +490,31 @@ Las expectativas breves resumen el propósito del método, no requisitos externo
 
 | ID | Módulo | Caso de prueba | Responsable | Resultado esperado | Resultado obtenido | Estado |
 |---|---|---|---|---|---|---|
-| CP-ORG-003 | Organización | [`organizacion.test_catalogos_demo.PruebasCatalogosDemo.test_crea_solo_dos_catalogos_y_repite_sin_guardar_ni_sobrescribir`](../../organizacion/test_catalogos_demo.py#L50) | Equipo (pendiente) | Crea solo dos catalogos y repite sin guardar ni sobrescribir | OK | Aprobado |
-| CP-ORG-004 | Organización | [`organizacion.test_catalogos_demo.PruebasCatalogosDemo.test_duplicados_de_cualquier_muestra_abortan_antes_de_crear`](../../organizacion/test_catalogos_demo.py#L82) | Equipo (pendiente) | Duplicados de cualquier muestra abortan antes de crear | OK | Aprobado |
-| CP-ORG-005 | Organización | [`organizacion.test_catalogos_demo.PruebasCatalogosDemo.test_error_de_programacion_no_se_oculta`](../../organizacion/test_catalogos_demo.py#L124) | Equipo (pendiente) | Error de programacion no se oculta | OK | Aprobado |
-| CP-ORG-006 | Organización | [`organizacion.test_catalogos_demo.PruebasCatalogosDemo.test_esquema_no_disponible_da_ayuda_sin_detalles_sql`](../../organizacion/test_catalogos_demo.py#L117) | Equipo (pendiente) | Esquema no disponible da ayuda sin detalles sql | OK | Aprobado |
-| CP-ORG-007 | Organización | [`organizacion.test_catalogos_demo.PruebasCatalogosDemo.test_fallo_en_segunda_creacion_revierte_primera_y_no_expone_detalles`](../../organizacion/test_catalogos_demo.py#L98) | Equipo (pendiente) | Fallo en segunda creación revierte primera y no expone detalles | OK | Aprobado |
-| CP-ORG-008 | Organización | [`organizacion.test_catalogos_demo.PruebasCatalogosDemo.test_fuera_de_debug_no_consulta_ni_muta_incluso_con_confirmacion`](../../organizacion/test_catalogos_demo.py#L44) | Equipo (pendiente) | Fuera de debug no consulta ni muta incluso con confirmacion | OK | Aprobado |
-| CP-ORG-009 | Organización | [`organizacion.test_catalogos_demo.PruebasCatalogosDemo.test_reutiliza_una_muestra_existente_y_crea_solo_la_faltante`](../../organizacion/test_catalogos_demo.py#L73) | Equipo (pendiente) | Reutiliza una muestra existente y crea solo la faltante | OK | Aprobado |
-| CP-ORG-010 | Organización | [`organizacion.test_catalogos_demo.PruebasCatalogosDemo.test_sin_confirmacion_no_consulta_ni_muta_catalogos`](../../organizacion/test_catalogos_demo.py#L37) | Equipo (pendiente) | Sin confirmacion no consulta ni muta catalogos | OK | Aprobado |
-| CP-ORG-011 | Organización | [`organizacion.test_integracion.OrganizacionIntegrationTests.test_admin_can_render_forms_and_lists_but_state_changes_require_post`](../../organizacion/test_integracion.py#L61) | Equipo (pendiente) | Administrador visualiza; cambios de estado requieren POST | OK | Aprobado |
-| CP-ORG-002 | Organización | [`organizacion.test_integracion.OrganizacionIntegrationTests.test_admin_crud_preserves_names_duplicates_and_references`](../../organizacion/test_integracion.py#L123) | Equipo (pendiente) | Cumplir CP-ORG-002 (ver ficha) | OK | Aprobado |
-| CP-ORG-012 | Organización | [`organizacion.test_integracion.OrganizacionIntegrationTests.test_all_routes_reject_anonymous_without_changes`](../../organizacion/test_integracion.py#L33) | Equipo (pendiente) | Anónimos redirigidos sin cambios | OK | Aprobado |
-| CP-ORG-001 | Organización | [`organizacion.test_integracion.OrganizacionIntegrationTests.test_all_routes_reject_other_roles_and_inactive_admin`](../../organizacion/test_integracion.py#L43) | Equipo (pendiente) | Cumplir CP-ORG-001 (ver ficha) | OK | Aprobado |
-| CP-ORG-013 | Organización | [`organizacion.test_integracion.OrganizacionIntegrationTests.test_csrf_rejects_missing_and_invalid_tokens_without_changes`](../../organizacion/test_integracion.py#L70) | Equipo (pendiente) | CSRF ausente o inválido: rechazo sin cambios | OK | Aprobado |
-| CP-ORG-014 | Organización | [`organizacion.test_integracion.OrganizacionIntegrationTests.test_csrf_state_changes_preserve_assigned_users_and_catalogs`](../../organizacion/test_integracion.py#L85) | Equipo (pendiente) | POST CSRF cambia estado y conserva referencias | OK | Aprobado |
-| CP-ORG-015 | Organización | [`organizacion.test_integracion.OrganizationMigrationTests.test_incremental_migration_preserves_existing_catalogs_and_user_references`](../../organizacion/test_integracion.py#L155) | Equipo (pendiente) | Migración conserva catálogos y referencias de usuarios | OK | Aprobado |
-| CP-ORG-016 | Organización | [`organizacion.test_navegacion.NavegacionOrganizacionTests.test_administrador_navega_desde_inicio_listados_y_formularios`](../../organizacion/test_navegacion.py#L60) | Equipo (pendiente) | Administrador navega desde inicio listados y formularios | OK | Aprobado |
-| CP-ORG-017 | Organización | [`organizacion.test_navegacion.NavegacionOrganizacionTests.test_conserva_usuarios_marca_y_menus_pendientes`](../../organizacion/test_navegacion.py#L78) | Equipo (pendiente) | Conserva usuarios marca y menus pendientes | OK | Aprobado |
-| CP-ORG-018 | Organización | [`organizacion.test_navegacion.NavegacionOrganizacionTests.test_otros_roles_no_reciben_destinos_de_organizacion`](../../organizacion/test_navegacion.py#L95) | Equipo (pendiente) | Otros roles no reciben destinos de organizacion | OK | Aprobado |
-| CP-ORG-019 | Organización | [`organizacion.tests.CatalogosIdentidadTests.test_cargo_rechaza_nombre_vacio_en_validacion_y_guardado`](../../organizacion/tests.py#L44) | Equipo (pendiente) | Cargo rechaza nombre vacío en validación y guardado | OK | Aprobado |
-| CP-ORG-020 | Organización | [`organizacion.tests.CatalogosIdentidadTests.test_cargo_tiene_nombre_obligatorio_de_150_caracteres`](../../organizacion/tests.py#L30) | Equipo (pendiente) | Cargo tiene nombre obligatorio de 150 caracteres | OK | Aprobado |
-| CP-ORG-021 | Organización | [`organizacion.tests.CatalogosIdentidadTests.test_cargo_valida_limite_y_no_impone_unicidad`](../../organizacion/tests.py#L63) | Equipo (pendiente) | Cargo valida limite y no impone unicidad | OK | Aprobado |
-| CP-ORG-022 | Organización | [`organizacion.tests.CatalogosIdentidadTests.test_catalogos_sin_referencias_pueden_borrarse`](../../organizacion/tests.py#L72) | Equipo (pendiente) | Catalogos sin referencias pueden borrarse | OK | Aprobado |
-| CP-ORG-023 | Organización | [`organizacion.tests.CatalogosIdentidadTests.test_delegacion_rechaza_nombre_vacio_en_validacion_y_guardado`](../../organizacion/tests.py#L34) | Equipo (pendiente) | Delegación rechaza nombre vacío en validación y guardado | OK | Aprobado |
-| CP-ORG-024 | Organización | [`organizacion.tests.CatalogosIdentidadTests.test_delegacion_tiene_nombre_obligatorio_de_150_caracteres`](../../organizacion/tests.py#L26) | Equipo (pendiente) | Delegación tiene nombre obligatorio de 150 caracteres | OK | Aprobado |
-| CP-ORG-025 | Organización | [`organizacion.tests.CatalogosIdentidadTests.test_delegacion_valida_limite_y_no_impone_unicidad`](../../organizacion/tests.py#L54) | Equipo (pendiente) | Delegación valida limite y no impone unicidad | OK | Aprobado |
+| CP-ORG-003 | Organización | [`organizacion.tests.test_catalogos_demo.PruebasCatalogosDemo.test_crea_solo_dos_catalogos_y_repite_sin_guardar_ni_sobrescribir`](../../organizacion/tests/test_catalogos_demo.py#L50) | Equipo (pendiente) | Crea solo dos catalogos y repite sin guardar ni sobrescribir | OK | Aprobado |
+| CP-ORG-004 | Organización | [`organizacion.tests.test_catalogos_demo.PruebasCatalogosDemo.test_duplicados_de_cualquier_muestra_abortan_antes_de_crear`](../../organizacion/tests/test_catalogos_demo.py#L82) | Equipo (pendiente) | Duplicados de cualquier muestra abortan antes de crear | OK | Aprobado |
+| CP-ORG-005 | Organización | [`organizacion.tests.test_catalogos_demo.PruebasCatalogosDemo.test_error_de_programacion_no_se_oculta`](../../organizacion/tests/test_catalogos_demo.py#L124) | Equipo (pendiente) | Error de programacion no se oculta | OK | Aprobado |
+| CP-ORG-006 | Organización | [`organizacion.tests.test_catalogos_demo.PruebasCatalogosDemo.test_esquema_no_disponible_da_ayuda_sin_detalles_sql`](../../organizacion/tests/test_catalogos_demo.py#L117) | Equipo (pendiente) | Esquema no disponible da ayuda sin detalles sql | OK | Aprobado |
+| CP-ORG-007 | Organización | [`organizacion.tests.test_catalogos_demo.PruebasCatalogosDemo.test_fallo_en_segunda_creacion_revierte_primera_y_no_expone_detalles`](../../organizacion/tests/test_catalogos_demo.py#L98) | Equipo (pendiente) | Fallo en segunda creación revierte primera y no expone detalles | OK | Aprobado |
+| CP-ORG-008 | Organización | [`organizacion.tests.test_catalogos_demo.PruebasCatalogosDemo.test_fuera_de_debug_no_consulta_ni_muta_incluso_con_confirmacion`](../../organizacion/tests/test_catalogos_demo.py#L44) | Equipo (pendiente) | Fuera de debug no consulta ni muta incluso con confirmacion | OK | Aprobado |
+| CP-ORG-009 | Organización | [`organizacion.tests.test_catalogos_demo.PruebasCatalogosDemo.test_reutiliza_una_muestra_existente_y_crea_solo_la_faltante`](../../organizacion/tests/test_catalogos_demo.py#L73) | Equipo (pendiente) | Reutiliza una muestra existente y crea solo la faltante | OK | Aprobado |
+| CP-ORG-010 | Organización | [`organizacion.tests.test_catalogos_demo.PruebasCatalogosDemo.test_sin_confirmacion_no_consulta_ni_muta_catalogos`](../../organizacion/tests/test_catalogos_demo.py#L37) | Equipo (pendiente) | Sin confirmacion no consulta ni muta catalogos | OK | Aprobado |
+| CP-ORG-011 | Organización | [`organizacion.tests.test_integracion.OrganizacionIntegrationTests.test_admin_can_render_forms_and_lists_but_state_changes_require_post`](../../organizacion/tests/test_integracion.py#L61) | Equipo (pendiente) | Administrador visualiza; cambios de estado requieren POST | OK | Aprobado |
+| CP-ORG-002 | Organización | [`organizacion.tests.test_integracion.OrganizacionIntegrationTests.test_admin_crud_preserves_names_duplicates_and_references`](../../organizacion/tests/test_integracion.py#L123) | Equipo (pendiente) | Cumplir CP-ORG-002 (ver ficha) | OK | Aprobado |
+| CP-ORG-012 | Organización | [`organizacion.tests.test_integracion.OrganizacionIntegrationTests.test_all_routes_reject_anonymous_without_changes`](../../organizacion/tests/test_integracion.py#L33) | Equipo (pendiente) | Anónimos redirigidos sin cambios | OK | Aprobado |
+| CP-ORG-001 | Organización | [`organizacion.tests.test_integracion.OrganizacionIntegrationTests.test_all_routes_reject_other_roles_and_inactive_admin`](../../organizacion/tests/test_integracion.py#L43) | Equipo (pendiente) | Cumplir CP-ORG-001 (ver ficha) | OK | Aprobado |
+| CP-ORG-013 | Organización | [`organizacion.tests.test_integracion.OrganizacionIntegrationTests.test_csrf_rejects_missing_and_invalid_tokens_without_changes`](../../organizacion/tests/test_integracion.py#L70) | Equipo (pendiente) | CSRF ausente o inválido: rechazo sin cambios | OK | Aprobado |
+| CP-ORG-014 | Organización | [`organizacion.tests.test_integracion.OrganizacionIntegrationTests.test_csrf_state_changes_preserve_assigned_users_and_catalogs`](../../organizacion/tests/test_integracion.py#L85) | Equipo (pendiente) | POST CSRF cambia estado y conserva referencias | OK | Aprobado |
+| CP-ORG-015 | Organización | [`organizacion.tests.test_integracion.OrganizationMigrationTests.test_incremental_migration_preserves_existing_catalogs_and_user_references`](../../organizacion/tests/test_integracion.py#L155) | Equipo (pendiente) | Migración conserva catálogos y referencias de usuarios | OK | Aprobado |
+| CP-ORG-016 | Organización | [`organizacion.tests.test_navegacion.NavegacionOrganizacionTests.test_administrador_navega_desde_inicio_listados_y_formularios`](../../organizacion/tests/test_navegacion.py#L60) | Equipo (pendiente) | Administrador navega desde inicio listados y formularios | OK | Aprobado |
+| CP-ORG-017 | Organización | [`organizacion.tests.test_navegacion.NavegacionOrganizacionTests.test_conserva_usuarios_marca_y_menus_pendientes`](../../organizacion/tests/test_navegacion.py#L78) | Equipo (pendiente) | Conserva usuarios marca y menus pendientes | OK | Aprobado |
+| CP-ORG-018 | Organización | [`organizacion.tests.test_navegacion.NavegacionOrganizacionTests.test_otros_roles_no_reciben_destinos_de_organizacion`](../../organizacion/tests/test_navegacion.py#L95) | Equipo (pendiente) | Otros roles no reciben destinos de organizacion | OK | Aprobado |
+| CP-ORG-019 | Organización | [`organizacion.tests.test_catalogos_identidad.CatalogosIdentidadTests.test_cargo_rechaza_nombre_vacio_en_validacion_y_guardado`](../../organizacion/tests/test_catalogos_identidad.py#L44) | Equipo (pendiente) | Cargo rechaza nombre vacío en validación y guardado | OK | Aprobado |
+| CP-ORG-020 | Organización | [`organizacion.tests.test_catalogos_identidad.CatalogosIdentidadTests.test_cargo_tiene_nombre_obligatorio_de_150_caracteres`](../../organizacion/tests/test_catalogos_identidad.py#L30) | Equipo (pendiente) | Cargo tiene nombre obligatorio de 150 caracteres | OK | Aprobado |
+| CP-ORG-021 | Organización | [`organizacion.tests.test_catalogos_identidad.CatalogosIdentidadTests.test_cargo_valida_limite_y_no_impone_unicidad`](../../organizacion/tests/test_catalogos_identidad.py#L63) | Equipo (pendiente) | Cargo valida limite y no impone unicidad | OK | Aprobado |
+| CP-ORG-022 | Organización | [`organizacion.tests.test_catalogos_identidad.CatalogosIdentidadTests.test_catalogos_sin_referencias_pueden_borrarse`](../../organizacion/tests/test_catalogos_identidad.py#L72) | Equipo (pendiente) | Catalogos sin referencias pueden borrarse | OK | Aprobado |
+| CP-ORG-023 | Organización | [`organizacion.tests.test_catalogos_identidad.CatalogosIdentidadTests.test_delegacion_rechaza_nombre_vacio_en_validacion_y_guardado`](../../organizacion/tests/test_catalogos_identidad.py#L34) | Equipo (pendiente) | Delegación rechaza nombre vacío en validación y guardado | OK | Aprobado |
+| CP-ORG-024 | Organización | [`organizacion.tests.test_catalogos_identidad.CatalogosIdentidadTests.test_delegacion_tiene_nombre_obligatorio_de_150_caracteres`](../../organizacion/tests/test_catalogos_identidad.py#L26) | Equipo (pendiente) | Delegación tiene nombre obligatorio de 150 caracteres | OK | Aprobado |
+| CP-ORG-025 | Organización | [`organizacion.tests.test_catalogos_identidad.CatalogosIdentidadTests.test_delegacion_valida_limite_y_no_impone_unicidad`](../../organizacion/tests/test_catalogos_identidad.py#L54) | Equipo (pendiente) | Delegación valida limite y no impone unicidad | OK | Aprobado |
 
 ## Matriz resumen — Indicadores
 
@@ -522,20 +522,20 @@ Las expectativas breves resumen el propósito del método, no requisitos externo
 
 | ID | Módulo | Caso de prueba | Responsable | Resultado esperado | Resultado obtenido | Estado |
 |---|---|---|---|---|---|---|
-| CP-IND-003 | Indicadores | [`indicadores.test_asignaciones_inactivas.AsignacionesItemTests.test_admin_ambos_campos_alta_edicion_y_opciones_sin_mutar`](../../indicadores/test_asignaciones_inactivas.py#L27) | Equipo (pendiente) | Admin ambos campos alta edición y opciones sin mutar | OK | Aprobado |
-| CP-IND-004 | Indicadores | [`indicadores.test_asignaciones_inactivas.AsignacionesItemTests.test_admin_rechaza_post_inactivo`](../../indicadores/test_asignaciones_inactivas.py#L10) | Equipo (pendiente) | Admin rechaza post inactivo | OK | Aprobado |
-| CP-IND-005 | Indicadores | [`indicadores.test_asignaciones_inactivas.AsignacionesItemTests.test_cache_activa_no_bypassa`](../../indicadores/test_asignaciones_inactivas.py#L84) | Equipo (pendiente) | Cache activa no bypassa | OK | Aprobado |
-| CP-IND-006 | Indicadores | [`indicadores.test_asignaciones_inactivas.AsignacionesItemTests.test_catalogos`](../../indicadores/test_asignaciones_inactivas.py#L93) | Equipo (pendiente) | Rechaza relaciones inactivas nuevas; conserva relación histórica y nombre editado; admite reasignación tras activar. | OK | Aprobado |
-| CP-IND-007 | Indicadores | [`indicadores.test_gestion.GestionTests.test_cargo_ajeno_y_item_inactivo`](../../indicadores/test_gestion.py#L144) | Equipo (pendiente) | Cargo ajeno y item inactivo | OK | Aprobado |
-| CP-IND-001 | Indicadores | [`indicadores.test_gestion.GestionTests.test_crear_y_redistribuir`](../../indicadores/test_gestion.py#L33) | Equipo (pendiente) | Cumplir CP-IND-001 (ver ficha) | OK | Aprobado |
-| CP-IND-008 | Indicadores | [`indicadores.test_gestion.GestionTests.test_historia_y_referencias`](../../indicadores/test_gestion.py#L72) | Equipo (pendiente) | Rechazos sin cambios; redistribución conserva historia, referencias y aprobaciones; renombrar ítem existente devuelve 400. | OK | Aprobado |
-| CP-IND-009 | Indicadores | [`indicadores.test_gestion.GestionTests.test_identificador_opcional_positivo`](../../indicadores/test_gestion.py#L117) | Equipo (pendiente) | Meta 0, -1 o 999: 400 sin cambios; identificador vacío: 302 y dos metas. | OK | Aprobado |
-| CP-IND-002 | Indicadores | [`indicadores.test_gestion.GestionTests.test_invalidos_atomicos`](../../indicadores/test_gestion.py#L44) | Equipo (pendiente) | Cumplir CP-IND-002 (ver ficha) | OK | Aprobado |
-| CP-IND-010 | Indicadores | [`indicadores.test_gestion.GestionTests.test_nombres_existentes_solo_lectura`](../../indicadores/test_gestion.py#L131) | Equipo (pendiente) | Nombres existentes solo lectura | OK | Aprobado |
-| CP-IND-011 | Indicadores | [`indicadores.test_gestion.GestionTests.test_periodos`](../../indicadores/test_gestion.py#L191) | Equipo (pendiente) | Delegado: 403; administrador cierra/crea con 302; apertura duplicada, solapamiento, acción e identificador inválidos: 400. | OK | Aprobado |
-| CP-IND-012 | Indicadores | [`indicadores.test_gestion.GestionTests.test_revocacion_y_delegacion_inactiva`](../../indicadores/test_gestion.py#L163) | Equipo (pendiente) | Revocacion y delegación inactiva | OK | Aprobado |
-| CP-IND-013 | Indicadores | [`indicadores.test_gestion.GestionTests.test_roles_y_catalogos`](../../indicadores/test_gestion.py#L58) | Equipo (pendiente) | Roles distintos de Delegado: 403; cargo inactivo: 400; sin cambios en ambos casos. | OK | Aprobado |
-| CP-IND-014 | Indicadores | [`indicadores.test_gestion.GestionTests.test_validadores_previos_y_navegacion`](../../indicadores/test_gestion.py#L174) | Equipo (pendiente) | Validadores previos y navegacion | OK | Aprobado |
+| CP-IND-003 | Indicadores | [`indicadores.tests.test_asignaciones_inactivas.AsignacionesItemTests.test_admin_ambos_campos_alta_edicion_y_opciones_sin_mutar`](../../indicadores/tests/test_asignaciones_inactivas.py#L27) | Equipo (pendiente) | Admin ambos campos alta edición y opciones sin mutar | OK | Aprobado |
+| CP-IND-004 | Indicadores | [`indicadores.tests.test_asignaciones_inactivas.AsignacionesItemTests.test_admin_rechaza_post_inactivo`](../../indicadores/tests/test_asignaciones_inactivas.py#L10) | Equipo (pendiente) | Admin rechaza post inactivo | OK | Aprobado |
+| CP-IND-005 | Indicadores | [`indicadores.tests.test_asignaciones_inactivas.AsignacionesItemTests.test_cache_activa_no_bypassa`](../../indicadores/tests/test_asignaciones_inactivas.py#L84) | Equipo (pendiente) | Cache activa no bypassa | OK | Aprobado |
+| CP-IND-006 | Indicadores | [`indicadores.tests.test_asignaciones_inactivas.AsignacionesItemTests.test_catalogos`](../../indicadores/tests/test_asignaciones_inactivas.py#L93) | Equipo (pendiente) | Rechaza relaciones inactivas nuevas; conserva relación histórica y nombre editado; admite reasignación tras activar. | OK | Aprobado |
+| CP-IND-007 | Indicadores | [`indicadores.tests.test_gestion.GestionTests.test_cargo_ajeno_y_item_inactivo`](../../indicadores/tests/test_gestion.py#L144) | Equipo (pendiente) | Cargo ajeno y item inactivo | OK | Aprobado |
+| CP-IND-001 | Indicadores | [`indicadores.tests.test_gestion.GestionTests.test_crear_y_redistribuir`](../../indicadores/tests/test_gestion.py#L33) | Equipo (pendiente) | Cumplir CP-IND-001 (ver ficha) | OK | Aprobado |
+| CP-IND-008 | Indicadores | [`indicadores.tests.test_gestion.GestionTests.test_historia_y_referencias`](../../indicadores/tests/test_gestion.py#L72) | Equipo (pendiente) | Rechazos sin cambios; redistribución conserva historia, referencias y aprobaciones; renombrar ítem existente devuelve 400. | OK | Aprobado |
+| CP-IND-009 | Indicadores | [`indicadores.tests.test_gestion.GestionTests.test_identificador_opcional_positivo`](../../indicadores/tests/test_gestion.py#L117) | Equipo (pendiente) | Meta 0, -1 o 999: 400 sin cambios; identificador vacío: 302 y dos metas. | OK | Aprobado |
+| CP-IND-002 | Indicadores | [`indicadores.tests.test_gestion.GestionTests.test_invalidos_atomicos`](../../indicadores/tests/test_gestion.py#L44) | Equipo (pendiente) | Cumplir CP-IND-002 (ver ficha) | OK | Aprobado |
+| CP-IND-010 | Indicadores | [`indicadores.tests.test_gestion.GestionTests.test_nombres_existentes_solo_lectura`](../../indicadores/tests/test_gestion.py#L131) | Equipo (pendiente) | Nombres existentes solo lectura | OK | Aprobado |
+| CP-IND-011 | Indicadores | [`indicadores.tests.test_gestion.GestionTests.test_periodos`](../../indicadores/tests/test_gestion.py#L191) | Equipo (pendiente) | Delegado: 403; administrador cierra/crea con 302; apertura duplicada, solapamiento, acción e identificador inválidos: 400. | OK | Aprobado |
+| CP-IND-012 | Indicadores | [`indicadores.tests.test_gestion.GestionTests.test_revocacion_y_delegacion_inactiva`](../../indicadores/tests/test_gestion.py#L163) | Equipo (pendiente) | Revocacion y delegación inactiva | OK | Aprobado |
+| CP-IND-013 | Indicadores | [`indicadores.tests.test_gestion.GestionTests.test_roles_y_catalogos`](../../indicadores/tests/test_gestion.py#L58) | Equipo (pendiente) | Roles distintos de Delegado: 403; cargo inactivo: 400; sin cambios en ambos casos. | OK | Aprobado |
+| CP-IND-014 | Indicadores | [`indicadores.tests.test_gestion.GestionTests.test_validadores_previos_y_navegacion`](../../indicadores/tests/test_gestion.py#L174) | Equipo (pendiente) | Validadores previos y navegacion | OK | Aprobado |
 
 ## Matriz resumen — Actividades
 
@@ -679,37 +679,37 @@ Las expectativas breves resumen el propósito del método, no requisitos externo
 
 | ID | Módulo | Caso de prueba | Responsable | Resultado esperado | Resultado obtenido | Estado |
 |---|---|---|---|---|---|---|
-| CP-AGE-003 | Agenda | [`agenda.test_complementos.TemaTests.test_landing_y_login_ofrecen_el_selector`](../../agenda/test_complementos.py#L39) | Equipo (pendiente) | Landing y login ofrecen el selector | OK | Aprobado |
-| CP-AGE-004 | Agenda | [`agenda.test_complementos.TuboPaginadoTests.test_20_por_pagina_y_conserva_filtros`](../../agenda/test_complementos.py#L24) | Equipo (pendiente) | 20 por pagina y conserva filtros | OK | Aprobado |
-| CP-AGE-005 | Agenda | [`agenda.test_complementos.TuboPaginadoTests.test_el_resumen_global_no_se_pagina`](../../agenda/test_complementos.py#L31) | Equipo (pendiente) | El resumen global no se pagina | OK | Aprobado |
-| CP-AGE-006 | Agenda | [`agenda.test_complementos.UsuariosDeDemostracionTests.test_alias_canonico_no_admite_limpiar_ni_forzar`](../../agenda/test_complementos.py#L118) | Equipo (pendiente) | Alias canónico no admite limpiar ni forzar | OK | Aprobado |
-| CP-AGE-007 | Agenda | [`agenda.test_complementos.UsuariosDeDemostracionTests.test_base_canonica_no_admite_forzar`](../../agenda/test_complementos.py#L109) | Equipo (pendiente) | Base canónica no admite forzar | OK | Aprobado |
-| CP-AGE-008 | Agenda | [`agenda.test_complementos.UsuariosDeDemostracionTests.test_crea_un_usuario_por_rol_con_actividades_e_historial`](../../agenda/test_complementos.py#L202) | Equipo (pendiente) | Crea un usuario por rol con actividades e historial | OK | Aprobado |
-| CP-AGE-009 | Agenda | [`agenda.test_complementos.UsuariosDeDemostracionTests.test_exige_desarrollo_incluso_con_forzar`](../../agenda/test_complementos.py#L103) | Equipo (pendiente) | Exige desarrollo incluso con forzar | OK | Aprobado |
-| CP-AGE-010 | Agenda | [`agenda.test_complementos.UsuariosDeDemostracionTests.test_rechaza_cantidades_no_positivas_antes_de_limpiar`](../../agenda/test_complementos.py#L95) | Equipo (pendiente) | Rechaza cantidades no positivas antes de limpiar | OK | Aprobado |
-| CP-AGE-011 | Agenda | [`agenda.test_complementos.UsuariosDeDemostracionTests.test_rechaza_catalogos_ajenos_sin_usuarios`](../../agenda/test_complementos.py#L139) | Equipo (pendiente) | Rechaza catalogos ajenos sin usuarios | OK | Aprobado |
-| CP-AGE-012 | Agenda | [`agenda.test_complementos.UsuariosDeDemostracionTests.test_rechaza_datos_mixtos_sin_tocar_actividad_ni_media`](../../agenda/test_complementos.py#L159) | Equipo (pendiente) | Rechaza datos mixtos sin tocar actividad ni media | OK | Aprobado |
-| CP-AGE-013 | Agenda | [`agenda.test_complementos.UsuariosDeDemostracionTests.test_rechaza_usuario_y_actividad_ajenos_en_demo`](../../agenda/test_complementos.py#L168) | Equipo (pendiente) | Rechaza usuario y actividad ajenos en demo | OK | Aprobado |
-| CP-AGE-014 | Agenda | [`agenda.test_complementos.UsuariosDeDemostracionTests.test_repeticion_avisa_y_reset_conserva_contratos`](../../agenda/test_complementos.py#L182) | Equipo (pendiente) | Repeticion avisa y reset conserva contratos | OK | Aprobado |
-| CP-AGE-001 | Agenda | [`agenda.tests.CalculoTests.test_ejemplos_y_limites_del_origen`](../../agenda/tests.py#L18) | Equipo (pendiente) | Cumplir CP-AGE-001 (ver ficha) | OK | Aprobado |
-| CP-AGE-015 | Agenda | [`agenda.tests.PortalTests.test_agregados_promedian_topes_individuales_y_excluyen_inactivos`](../../agenda/tests.py#L290) | Equipo (pendiente) | Agregados promedian topes individuales y excluyen inactivos | OK | Aprobado |
-| CP-AGE-016 | Agenda | [`agenda.tests.PortalTests.test_catalogos_inactivos_conservan_lecturas_historicas`](../../agenda/tests.py#L304) | Equipo (pendiente) | Catalogos inactivos conservan lecturas historicas | OK | Aprobado |
-| CP-AGE-017 | Agenda | [`agenda.tests.PortalTests.test_consultas_no_crecen_por_cada_miembro`](../../agenda/tests.py#L316) | Equipo (pendiente) | Consultas no crecen por cada miembro | OK | Aprobado |
-| CP-AGE-018 | Agenda | [`agenda.tests.PortalTests.test_detalle_delegado_exige_funcionario_y_misma_delegacion`](../../agenda/tests.py#L197) | Equipo (pendiente) | Detalle delegado exige funcionario y misma delegación | OK | Aprobado |
-| CP-AGE-019 | Agenda | [`agenda.tests.PortalTests.test_entrada_por_rol_y_login`](../../agenda/tests.py#L77) | Equipo (pendiente) | Entrada por rol y login | OK | Aprobado |
-| CP-AGE-020 | Agenda | [`agenda.tests.PortalTests.test_estados_del_tubo_tampoco_filtran_metadatos_ajenos`](../../agenda/tests.py#L168) | Equipo (pendiente) | Estados del tubo tampoco filtran metadatos ajenos | OK | Aprobado |
-| CP-AGE-021 | Agenda | [`agenda.tests.PortalTests.test_filtros_malformados_y_periodos_solapados_controlados`](../../agenda/tests.py#L228) | Equipo (pendiente) | Filtros malformados y periodos solapados controlados | OK | Aprobado |
-| CP-AGE-022 | Agenda | [`agenda.tests.PortalTests.test_fotos_siguen_endpoint_canonico_sin_apertura_por_agenda`](../../agenda/tests.py#L248) | Equipo (pendiente) | Fotos siguen endpoint canónico sin apertura por agenda | OK | Aprobado |
-| CP-AGE-023 | Agenda | [`agenda.tests.PortalTests.test_globales_solo_agregados_incluso_tubo_y_detalle_delegacion`](../../agenda/tests.py#L185) | Equipo (pendiente) | Globales solo agregados incluso tubo y detalle delegación | OK | Aprobado |
-| CP-AGE-024 | Agenda | [`agenda.tests.PortalTests.test_limites_inclusivos_y_exclusion_fuera_de_periodo`](../../agenda/tests.py#L132) | Equipo (pendiente) | Límites inclusivos y exclusion fuera de período | OK | Aprobado |
-| CP-AGE-002 | Agenda | [`agenda.tests.PortalTests.test_matriz_roles_directos_y_post_no_escribe`](../../agenda/tests.py#L209) | Equipo (pendiente) | Cumplir CP-AGE-002 (ver ficha) | OK | Aprobado |
-| CP-AGE-025 | Agenda | [`agenda.tests.PortalTests.test_navegacion_preserva_operaciones_canonicas`](../../agenda/tests.py#L276) | Equipo (pendiente) | Navegacion preserva operaciones canonicas | OK | Aprobado |
-| CP-AGE-026 | Agenda | [`agenda.tests.PortalTests.test_no_periodo_no_convierte_todo_el_historial_en_avance`](../../agenda/tests.py#L124) | Equipo (pendiente) | No período no convierte todo el historial en avance | OK | Aprobado |
-| CP-AGE-027 | Agenda | [`agenda.tests.PortalTests.test_perfil_cuenta_solo_aprobacion_actual_en_periodo`](../../agenda/tests.py#L85) | Equipo (pendiente) | Perfil cuenta solo aprobacion actual en período | OK | Aprobado |
-| CP-AGE-028 | Agenda | [`agenda.tests.PortalTests.test_periodo_cerrado_mantiene_identidad_y_avance_tras_editar_meta_actual`](../../agenda/tests.py#L103) | Equipo (pendiente) | Período cerrado mantiene identidad y avance tras editar meta actual | OK | Aprobado |
-| CP-AGE-029 | Agenda | [`agenda.tests.PortalTests.test_sesion_revocada_no_accede`](../../agenda/tests.py#L268) | Equipo (pendiente) | Sesión revocada no accede | OK | Aprobado |
-| CP-AGE-030 | Agenda | [`agenda.tests.PortalTests.test_tubo_delegado_solo_su_delegacion_y_filtros`](../../agenda/tests.py#L156) | Equipo (pendiente) | Tubo delegado solo su delegación y filtros | OK | Aprobado |
-| CP-AGE-031 | Agenda | [`agenda.tests.PortalTests.test_tubo_funcionario_solo_propias_y_metadatos_del_mismo_alcance`](../../agenda/tests.py#L145) | Equipo (pendiente) | Tubo funcionario solo propias y metadatos del mismo alcance | OK | Aprobado |
+| CP-AGE-003 | Agenda | [`agenda.tests.test_complementos.TemaTests.test_landing_y_login_ofrecen_el_selector`](../../agenda/tests/test_complementos.py#L39) | Equipo (pendiente) | Landing y login ofrecen el selector | OK | Aprobado |
+| CP-AGE-004 | Agenda | [`agenda.tests.test_complementos.TuboPaginadoTests.test_20_por_pagina_y_conserva_filtros`](../../agenda/tests/test_complementos.py#L24) | Equipo (pendiente) | 20 por pagina y conserva filtros | OK | Aprobado |
+| CP-AGE-005 | Agenda | [`agenda.tests.test_complementos.TuboPaginadoTests.test_el_resumen_global_no_se_pagina`](../../agenda/tests/test_complementos.py#L31) | Equipo (pendiente) | El resumen global no se pagina | OK | Aprobado |
+| CP-AGE-006 | Agenda | [`agenda.tests.test_complementos.UsuariosDeDemostracionTests.test_alias_canonico_no_admite_limpiar_ni_forzar`](../../agenda/tests/test_complementos.py#L118) | Equipo (pendiente) | Alias canónico no admite limpiar ni forzar | OK | Aprobado |
+| CP-AGE-007 | Agenda | [`agenda.tests.test_complementos.UsuariosDeDemostracionTests.test_base_canonica_no_admite_forzar`](../../agenda/tests/test_complementos.py#L109) | Equipo (pendiente) | Base canónica no admite forzar | OK | Aprobado |
+| CP-AGE-008 | Agenda | [`agenda.tests.test_complementos.UsuariosDeDemostracionTests.test_crea_un_usuario_por_rol_con_actividades_e_historial`](../../agenda/tests/test_complementos.py#L202) | Equipo (pendiente) | Crea un usuario por rol con actividades e historial | OK | Aprobado |
+| CP-AGE-009 | Agenda | [`agenda.tests.test_complementos.UsuariosDeDemostracionTests.test_exige_desarrollo_incluso_con_forzar`](../../agenda/tests/test_complementos.py#L103) | Equipo (pendiente) | Exige desarrollo incluso con forzar | OK | Aprobado |
+| CP-AGE-010 | Agenda | [`agenda.tests.test_complementos.UsuariosDeDemostracionTests.test_rechaza_cantidades_no_positivas_antes_de_limpiar`](../../agenda/tests/test_complementos.py#L95) | Equipo (pendiente) | Rechaza cantidades no positivas antes de limpiar | OK | Aprobado |
+| CP-AGE-011 | Agenda | [`agenda.tests.test_complementos.UsuariosDeDemostracionTests.test_rechaza_catalogos_ajenos_sin_usuarios`](../../agenda/tests/test_complementos.py#L139) | Equipo (pendiente) | Rechaza catalogos ajenos sin usuarios | OK | Aprobado |
+| CP-AGE-012 | Agenda | [`agenda.tests.test_complementos.UsuariosDeDemostracionTests.test_rechaza_datos_mixtos_sin_tocar_actividad_ni_media`](../../agenda/tests/test_complementos.py#L159) | Equipo (pendiente) | Rechaza datos mixtos sin tocar actividad ni media | OK | Aprobado |
+| CP-AGE-013 | Agenda | [`agenda.tests.test_complementos.UsuariosDeDemostracionTests.test_rechaza_usuario_y_actividad_ajenos_en_demo`](../../agenda/tests/test_complementos.py#L168) | Equipo (pendiente) | Rechaza usuario y actividad ajenos en demo | OK | Aprobado |
+| CP-AGE-014 | Agenda | [`agenda.tests.test_complementos.UsuariosDeDemostracionTests.test_repeticion_avisa_y_reset_conserva_contratos`](../../agenda/tests/test_complementos.py#L182) | Equipo (pendiente) | Repeticion avisa y reset conserva contratos | OK | Aprobado |
+| CP-AGE-001 | Agenda | [`agenda.tests.test_portal.CalculoTests.test_ejemplos_y_limites_del_origen`](../../agenda/tests/test_portal.py#L18) | Equipo (pendiente) | Cumplir CP-AGE-001 (ver ficha) | OK | Aprobado |
+| CP-AGE-015 | Agenda | [`agenda.tests.test_portal.PortalTests.test_agregados_promedian_topes_individuales_y_excluyen_inactivos`](../../agenda/tests/test_portal.py#L290) | Equipo (pendiente) | Agregados promedian topes individuales y excluyen inactivos | OK | Aprobado |
+| CP-AGE-016 | Agenda | [`agenda.tests.test_portal.PortalTests.test_catalogos_inactivos_conservan_lecturas_historicas`](../../agenda/tests/test_portal.py#L304) | Equipo (pendiente) | Catalogos inactivos conservan lecturas historicas | OK | Aprobado |
+| CP-AGE-017 | Agenda | [`agenda.tests.test_portal.PortalTests.test_consultas_no_crecen_por_cada_miembro`](../../agenda/tests/test_portal.py#L316) | Equipo (pendiente) | Consultas no crecen por cada miembro | OK | Aprobado |
+| CP-AGE-018 | Agenda | [`agenda.tests.test_portal.PortalTests.test_detalle_delegado_exige_funcionario_y_misma_delegacion`](../../agenda/tests/test_portal.py#L197) | Equipo (pendiente) | Detalle delegado exige funcionario y misma delegación | OK | Aprobado |
+| CP-AGE-019 | Agenda | [`agenda.tests.test_portal.PortalTests.test_entrada_por_rol_y_login`](../../agenda/tests/test_portal.py#L77) | Equipo (pendiente) | Entrada por rol y login | OK | Aprobado |
+| CP-AGE-020 | Agenda | [`agenda.tests.test_portal.PortalTests.test_estados_del_tubo_tampoco_filtran_metadatos_ajenos`](../../agenda/tests/test_portal.py#L168) | Equipo (pendiente) | Estados del tubo tampoco filtran metadatos ajenos | OK | Aprobado |
+| CP-AGE-021 | Agenda | [`agenda.tests.test_portal.PortalTests.test_filtros_malformados_y_periodos_solapados_controlados`](../../agenda/tests/test_portal.py#L228) | Equipo (pendiente) | Filtros malformados y periodos solapados controlados | OK | Aprobado |
+| CP-AGE-022 | Agenda | [`agenda.tests.test_portal.PortalTests.test_fotos_siguen_endpoint_canonico_sin_apertura_por_agenda`](../../agenda/tests/test_portal.py#L248) | Equipo (pendiente) | Fotos siguen endpoint canónico sin apertura por agenda | OK | Aprobado |
+| CP-AGE-023 | Agenda | [`agenda.tests.test_portal.PortalTests.test_globales_solo_agregados_incluso_tubo_y_detalle_delegacion`](../../agenda/tests/test_portal.py#L185) | Equipo (pendiente) | Globales solo agregados incluso tubo y detalle delegación | OK | Aprobado |
+| CP-AGE-024 | Agenda | [`agenda.tests.test_portal.PortalTests.test_limites_inclusivos_y_exclusion_fuera_de_periodo`](../../agenda/tests/test_portal.py#L132) | Equipo (pendiente) | Límites inclusivos y exclusion fuera de período | OK | Aprobado |
+| CP-AGE-002 | Agenda | [`agenda.tests.test_portal.PortalTests.test_matriz_roles_directos_y_post_no_escribe`](../../agenda/tests/test_portal.py#L209) | Equipo (pendiente) | Cumplir CP-AGE-002 (ver ficha) | OK | Aprobado |
+| CP-AGE-025 | Agenda | [`agenda.tests.test_portal.PortalTests.test_navegacion_preserva_operaciones_canonicas`](../../agenda/tests/test_portal.py#L276) | Equipo (pendiente) | Navegacion preserva operaciones canonicas | OK | Aprobado |
+| CP-AGE-026 | Agenda | [`agenda.tests.test_portal.PortalTests.test_no_periodo_no_convierte_todo_el_historial_en_avance`](../../agenda/tests/test_portal.py#L124) | Equipo (pendiente) | No período no convierte todo el historial en avance | OK | Aprobado |
+| CP-AGE-027 | Agenda | [`agenda.tests.test_portal.PortalTests.test_perfil_cuenta_solo_aprobacion_actual_en_periodo`](../../agenda/tests/test_portal.py#L85) | Equipo (pendiente) | Perfil cuenta solo aprobacion actual en período | OK | Aprobado |
+| CP-AGE-028 | Agenda | [`agenda.tests.test_portal.PortalTests.test_periodo_cerrado_mantiene_identidad_y_avance_tras_editar_meta_actual`](../../agenda/tests/test_portal.py#L103) | Equipo (pendiente) | Período cerrado mantiene identidad y avance tras editar meta actual | OK | Aprobado |
+| CP-AGE-029 | Agenda | [`agenda.tests.test_portal.PortalTests.test_sesion_revocada_no_accede`](../../agenda/tests/test_portal.py#L268) | Equipo (pendiente) | Sesión revocada no accede | OK | Aprobado |
+| CP-AGE-030 | Agenda | [`agenda.tests.test_portal.PortalTests.test_tubo_delegado_solo_su_delegacion_y_filtros`](../../agenda/tests/test_portal.py#L156) | Equipo (pendiente) | Tubo delegado solo su delegación y filtros | OK | Aprobado |
+| CP-AGE-031 | Agenda | [`agenda.tests.test_portal.PortalTests.test_tubo_funcionario_solo_propias_y_metadatos_del_mismo_alcance`](../../agenda/tests/test_portal.py#L145) | Equipo (pendiente) | Tubo funcionario solo propias y metadatos del mismo alcance | OK | Aprobado |
 
 
 ## Reproducción y registro de evidencia

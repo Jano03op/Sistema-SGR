@@ -34,6 +34,8 @@ class Solicitud(models.Model):
     descripcion = models.TextField("Solicitud o actividad")
     contacto = models.CharField("Persona de contacto", max_length=150)
     telefono = models.CharField("Teléfono", max_length=20, blank=True, validators=[validar_telefono])
+    tipo_declarado = models.CharField("Tipo de gestión", max_length=12, choices=[('', 'Sin declarar'), ('ejecucion', 'Ejecución'), ('preparacion', 'Preparación')], blank=True, default='')
+    beneficiario_declarado = models.CharField("Beneficiario", max_length=8, choices=[('', 'Sin declarar'), ('otro', 'Otra persona'), ('delegado', 'Delegado')], blank=True, default='')
     junta_vecinos = models.CharField("Junta de vecinos (si corresponde)", max_length=200, blank=True)
     fecha_limite = models.DateField("Fecha límite", db_index=True)
     dependencia = models.TextField("Dependencia externa / qué falta", blank=True)

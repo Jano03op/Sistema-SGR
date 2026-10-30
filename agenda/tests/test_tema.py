@@ -74,7 +74,7 @@ class TemaToggleTests(SimpleTestCase):
         if not node:
             self.skipTest('Node.js is unavailable for DOM event contract tests')
         result = subprocess.run(
-            [node, '--test', 'agenda/test_tema_ui.cjs'], cwd=settings.BASE_DIR,
+            [node, '--test', 'agenda/tests/test_tema_ui.cjs'], cwd=settings.BASE_DIR,
             capture_output=True, text=True, timeout=15)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(result.stderr, '')

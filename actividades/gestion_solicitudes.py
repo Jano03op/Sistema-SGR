@@ -58,19 +58,26 @@ def registrar(usuario, solicitud):
 
 
 @transaction.atomic
-def enviar_foto(usuario, pk, revision, foto):
+def enviar_foto(usuario, pk, revision, foto, tipo_declarado='', beneficiario_declarado=''):
     usuario = identidad(usuario)
     if usuario.rol != Rol.FUNCIONARIO:
         raise PermissionDenied
     solicitud = reclamar(usuario, pk, revision)
     if solicitud.estado in (Solicitud.Estado.POR_VERIFICAR, Solicitud.Estado.REALIZADO):
         raise ValidationError("La foto ya fue enviada para verificar.")
+    solicitud.tipo_declarado = tipo_declarado or solicitud.tipo_declarado
+    solicitud.beneficiario_declarado = beneficiario_declarado or solicitud.beneficiario_declarado
+    if (solicitud.tipo_declarado not in ('ejecucion', 'preparacion') or
+            solicitud.beneficiario_declarado not in ('otro', 'delegado')):
+        raise ValidationError('Declare el tipo de gestión y el beneficiario antes de enviar la foto.')
     solicitud.foto = foto
     solicitud.estado = Solicitud.Estado.POR_VERIFICAR
     solicitud.full_clean()
     # Claim and validate before ImageField writes to storage.
-    solicitud.save(update_fields=["foto", "estado"])
-    registrar_movimiento(solicitud, usuario, "Foto enviada · Por verificar")
+    solicitud.save(update_fields=["foto", "estado", "tipo_declarado", "beneficiario_declarado"])
+    registrar_movimiento(solicitud, usuario, "Foto enviada · Por verificar · Tipo: " +
+                         solicitud.get_tipo_declarado_display() + " · Beneficiario: " +
+                         solicitud.get_beneficiario_declarado_display())
     return solicitud
 
 
@@ -100,7 +107,8 @@ def revisar(usuario, pk, revision, accion, motivo=""):
     actividad = Actividad.objects.create(
         funcionario=solicitud.funcionario, item=solicitud.item,
         fecha=timezone.localdate(), descripcion=solicitud.descripcion,
-        contacto=solicitud.contacto, telefono=solicitud.telefono)
+        contacto=solicitud.contacto, telefono=solicitud.telefono,
+        tipo_declarado=solicitud.tipo_declarado, beneficiario_declarado=solicitud.beneficiario_declarado)
     evidencia = Evidencia.objects.create(actividad=actividad, archivo=solicitud.foto.name)
     evidencia.aprobar(usuario)
     solicitud.actividad = actividad

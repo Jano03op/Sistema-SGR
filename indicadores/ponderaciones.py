@@ -19,11 +19,11 @@ CIEN = 100
 
 def avances_por_item(delegacion_id, cargo, periodo):
     """Evidencias aprobadas por ítem dentro del período (todo el cargo de la delegación)."""
-    from actividades.models import Actividad, Evidencia
-    filas = (Actividad.objects.filter(
+    from actividades.models import Actividad
+    filas = (Actividad.puntuables(Actividad.objects.filter(
         item__delegacion_id=delegacion_id, item__cargo=cargo,
-        fecha__gte=periodo.fecha_inicio, fecha__lte=periodo.fecha_fin,
-        evidencia__estado=Evidencia.Estado.APROBADA).values('item_id').annotate(n=Count('pk')))
+        fecha__gte=periodo.fecha_inicio, fecha__lte=periodo.fecha_fin))
+        .values('item_id').annotate(n=Count('pk')))
     return {f['item_id']: f['n'] for f in filas}
 
 

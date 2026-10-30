@@ -4,6 +4,18 @@ Esta guía describe el comportamiento implementado. La primera entrega incorpora
 
 Las solicitudes mantienen contacto, junta de vecinos, fecha límite, responsable y avances sin registrar actividades cumplidas. Solo el responsable y el delegado de su delegación pueden abrir sus detalles o fotos; los roles globales no tienen acceso a esos datos.
 
+## Pestañas del Tubo
+
+| Pestaña GET | Contenido |
+| --- | --- |
+| `seccion=tubo` · **Tubo** | Solicitudes y sus plazos de seguimiento. |
+| `seccion=realizadas` · **Realizadas y aprobadas** | Actividades con `ingresa_agenda` y evidencia aprobada. Es un filtro de lectura: no elimina ni modifica registros. |
+| `seccion=mis` · **Mis actividades** | Solo para Funcionario: sus actividades con o sin Tubo, sin evidencia, pendientes, rechazadas o aprobadas, dentro del período y cargo seleccionados. **Agregar actividad** abre el registro existente. |
+
+Cada enlace carga únicamente el conjunto activo, sin precargar las otras pestañas. Los filtros y paginadores GET conservan la sección; cambiar de pestaña reinicia sus filtros. Sin `seccion`, los filtros históricos antiguos abren Realizadas y aprobadas; de lo contrario se abre Tubo. Una sección desconocida o Mis actividades para otro rol responde HTTP 400. Las pestañas funcionan sin JavaScript y no amplían permisos: el Funcionario consulta su delegación, pero solo abre sus propios detalles y fotos; el Delegado conserva sus accesos y los roles globales solo reciben agregados.
+
+El resumen empieza **cerrado**. Presionar una descripción lo abre; presionar la misma lo cierra y otra cambia su contenido. **Cerrar resumen** o Escape desde el resumen o la selección lo cierran y devuelven el foco al botón elegido. Alternar el resumen no consulta el backend. La comprobación visual y de teclado en navegador queda a cargo del orquestador.
+
 ## Campos municipales opcionales
 
 Ambos ingresos de solicitudes (Delegado y fecha futura del Funcionario) conservan **Territorio** y **Área / persona** como texto libre de hasta 200 caracteres. **Origen** admite vacío, **Interna municipal** (`interna_municipal`) o **Externa de la comunidad** (`externa_comunidad`). Un origen inválido muestra errores sin consumir cupo ni crear registros. Los tres campos son opcionales: se almacena cadena vacía y el detalle autorizado muestra **Sin informar**. La migración 0007 es aditiva, sin inferir datos históricos ni integrar catálogos. Para actividades realizadas estos campos futuros están deshabilitados y no cambian el ingreso previo.
@@ -26,7 +38,7 @@ Los roles globales siguen recibiendo solo agregados: no reciben filas, responsab
 
 ## Retirar una actividad del listado
 
-En **Actividades ya registradas**, el Funcionario responsable activo puede usar **Retirar del Tubo** solo en sus propias actividades. Ver las actividades de compañeros no permite retirarlas. La acción requiere POST autenticado y protección CSRF; no existe para solicitudes futuras.
+En **Realizadas y aprobadas** y **Mis actividades**, para las filas que aún están en el Tubo, el Funcionario responsable activo puede usar **Retirar del Tubo** solo en sus propias actividades. Ver las actividades de compañeros no permite retirarlas. La acción requiere POST autenticado y protección CSRF; no existe para solicitudes futuras.
 
 El retiro solo oculta la actividad del listado: conserva **Mis actividades**, foto protegida, revisión, historial y puntaje. Puede retirarse incluso con evidencia aprobada o período cerrado, porque no es una edición de evidencia. No devuelve cupo diario. El historial registra al responsable que realizó el cambio; repetir el retiro no agrega otro cambio.
 
@@ -60,7 +72,7 @@ El Funcionario usa **Registrar actividad** desde todos sus accesos: una fecha po
 
 El Delegado conserva **Ingresar solicitud futura** desde **Asignar actividad** y El Tubo, con su selección de responsable y flujo de asignación sin cambios.
 
-En **El Tubo**, las pestañas **Seguimiento** y **Actividades registradas** alternan los dos listados reales. Sin JavaScript ambos quedan disponibles y el histórico conserva su desplegable abierto. Las solicitudes se ordenan por fecha límite ascendente y se paginan de 20 en 20. Funcionario y Delegado ven el listado de su delegación: descripción, código, responsable, cargo del ítem, estado y contacto (persona, teléfono y junta cuando existen). El Funcionario abre solo sus propios detalles y fotos; ver a un compañero en la lista no permite abrir su detalle, historial o foto, ni cambiar, reasignar, subir o validar evidencia. El Delegado conserva sus rutas autorizadas de gestión. Coordinador y administrador reciben exclusivamente cantidades por estado y plazo, sin enlaces de detalle ni datos personales.
+En **El Tubo**, las pestañas GET descritas arriba reemplazan las antiguas **Seguimiento** y **Actividades registradas**. Sin JavaScript se navega por los mismos enlaces y solo se muestra la sección activa. Las solicitudes se ordenan por fecha límite ascendente y se paginan de 20 en 20. Funcionario y Delegado ven el listado de su delegación: descripción, código, responsable, cargo del ítem, estado y contacto (persona, teléfono y junta cuando existen). El Funcionario abre solo sus propios detalles y fotos; ver a un compañero en la lista no permite abrir su detalle, historial o foto, ni cambiar, reasignar, subir o validar evidencia. El Delegado conserva sus rutas autorizadas de gestión. Coordinador y administrador reciben exclusivamente cantidades por estado y plazo, sin enlaces de detalle ni datos personales.
 
 El estado operativo tiene su propia etiqueta de color tanto en la tabla como en la ficha: **Ingresado** neutro, **Pendiente** y **Por verificar** ámbar, **En proceso** azul costero y **Realizado** verde. El texto siempre acompaña al color. El plazo conserva una etiqueta independiente: una solicitud **Por verificar** puede seguir vencida; el color de realización no reemplaza la aprobación de evidencia.
 
@@ -73,7 +85,17 @@ Los avisos muestran cantidades del alcance autorizado y cargo seleccionado, ante
 
 Cuatro tarjetas muestran **En seguimiento** (total con todos los filtros de solicitudes), **Vencidas**, **Por vencer** y **Realizadas** (cargo y alcance autorizados antes de todos los filtros de solicitudes, incluidos búsqueda, responsable y campos municipales). No representan totales de la página. Realizadas exige evidencia aprobada, nunca evidencia pendiente.
 
-Una sola barra GET compacta y de ancho completo agrupa búsqueda, estado, plazo y responsable bajo **Seguimiento de solicitudes**. El desplegable municipal reúne territorio, origen, área y cargo compartido. **Filtros históricos** despliega el grupo **Actividades registradas**, con período, código, ítem, evidencia y funcionario en ese mismo formulario. Aplicar reinicia ambas páginas; los paginadores conservan los filtros. Ambas tablas conservan desplazamiento horizontal interno en pantallas estrechas. El seguimiento mantiene sus seis columnas y ancho mínimo de 890 px, como la referencia; no transforma las filas en tarjetas. La fecha de una actividad histórica se etiqueta **Fecha registrada**: no es un plazo ni genera alertas de vencimiento.
+La barra GET muestra únicamente los filtros de la sección activa. Tubo agrupa búsqueda, estado, plazo y responsable bajo **Seguimiento de solicitudes**; el desplegable municipal reúne territorio, origen, área y cargo. Realizadas y aprobadas y Mis actividades usan **Filtros históricos**, con período, código, ítem, evidencia y funcionario. Aplicar reinicia la página activa; los paginadores conservan los filtros y la sección. Ambas tablas conservan desplazamiento horizontal interno en pantallas estrechas. El seguimiento mantiene sus seis columnas y ancho mínimo de 890 px, como la referencia; no transforma las filas en tarjetas. La fecha de una actividad histórica se etiqueta **Fecha registrada**: no es un plazo ni genera alertas de vencimiento.
+
+### Detalle privado y accesos específicos
+
+El resumen conserva **Gestionar solicitud** / **Abrir mi solicitud** para abrir la ficha completa. Su segunda acción ya no repite ese destino: **Registrar avance** abre `#actualizar-avance` solo para dueño o Delegado activo cuando el estado permite editar (distinto de **Por verificar** y **Realizado**); en otro caso **Consultar historial** abre `#historial-seguimiento`. No son páginas nuevas ni permisos nuevos. **Revisar evidencia** conserva `#revision-evidencia` y sus condiciones anteriores. Los compañeros no reciben enlaces privados.
+
+La ficha agrupa contacto y territorio, compromiso municipal y dependencia en una cuadrícula de datos; el área de trabajo lateral mantiene los formularios autorizados y el estado real de aprobación. El historial tiene sección propia, siempre disponible. En móvil las columnas se apilan; el índice nativo permite saltar al avance o al historial sin JavaScript. Los temas usan los tokens compartidos y CSS exclusivo del detalle. Los mensajes de Django se muestran una sola vez desde la plantilla base; los errores de operación y validación permanecen visibles con sus contratos HTTP 400/409 anteriores.
+
+Dirección visual: `design/detalle-solicitud/01-ficha-operativa.html`, manifiesto `design/detalle-solicitud/design.json`. La maqueta usa datos ficticios, fuentes del sistema y los colores aprobados de `tema.css` / `design.md`, no la paleta histórica del inventario. La verificación HTTP aislada no sustituye la comprobación visual de ambos temas, teclado, zoom y tamaños móviles por el orquestador.
+
+Verificación del rediseño del detalle: 676 pruebas de la suite completa, 40 pruebas focalizadas y tres comprobaciones independientes en bases aisladas preservaron la matriz de roles/estados, CSRF, multipart, revisiones y respuestas 400/409 sin cambios de datos. Ego Lite recorrió los enlaces reales desde el resumen al formulario de avance, historial de solo lectura y revisión del Delegado; las anclas alcanzaron sus secciones. Se inspeccionaron capturas a 1440 px y a 390 px en claro/oscuro, sin desbordamiento de página. Evidencia local en `design/detalle-solicitud/review-funcionario-1440.png`, `review-delegado-1440.png`, `review-mobile-light.png` y `review-mobile-dark.png`. No se modificó la base poblada ni se ejecutaron escrituras desde el navegador de prueba. No constituye una auditoría completa de accesibilidad o zoom.
 
 ### Mesa de trabajo y resumen
 

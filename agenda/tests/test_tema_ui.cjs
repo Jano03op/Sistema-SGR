@@ -5,7 +5,7 @@ const test = require('node:test');
 const vm = require('node:vm');
 
 // DOM event boundary for the shipped script; no external browser dependencies.
-const script = readFileSync(join(__dirname, 'static/agenda/tema.js'), 'utf8');
+const script = readFileSync(join(__dirname, '../static/agenda/tema.js'), 'utf8');
 function page(theme, storageAvailable = true) {
   const handlers = {};
   const attributes = {};

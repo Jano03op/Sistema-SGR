@@ -17,6 +17,8 @@ class FormularioIngreso(forms.Form):
         actividad = FormularioActividad(funcionario=funcionario)
         solicitud = FormularioSolicitud(usuario=funcionario)
         self.fields = actividad.fields
+        self.fields["tipo_declarado"].required = True
+        self.fields["beneficiario_declarado"].required = True
         self.fields["foto"].required = False
         self.fields["fecha"].initial = self.hoy
         self.fields["fecha"].widget.format = "%Y-%m-%d"
@@ -47,7 +49,7 @@ class FormularioIngreso(forms.Form):
     def grupos(self):
         for titulo, nombres in (
             ("Fecha y actividad", ("fecha", "descripcion", "accion")),
-            ("Contacto", ("contacto", "telefono")),
+            ("Contacto y clasificación", ("contacto", "telefono", "tipo_declarado", "beneficiario_declarado")),
             ("Ítem y agenda", ("item", "junta_vecinos", "dependencia")),
             ("Solicitud futura", ("territorio", "origen", "area_persona")),
             ("Evidencia", ("foto",)),

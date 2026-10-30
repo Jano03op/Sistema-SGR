@@ -21,7 +21,11 @@ class InicioConDatosTests(BaseActividades):
                 self.assertNotContains(self.inicio(usuario), '<div class="n">—</div>')
 
     def test_todos_comparten_el_mismo_cumplimiento(self):
-        self.crear_evidencia().aprobar(self.delegado)               # 1 de 4 = 25 %
+        evidencia = self.crear_evidencia()
+        evidencia.aprobar(self.delegado)
+        actividad = evidencia.actividad
+        actividad.revisar_puntaje(self.delegado, revision=actividad.revision_puntaje,
+                                  tipo='ejecucion', beneficiario='otro', puntuar=True)  # 1 de 4 = 25 %
         for usuario in (self.funcionario, self.delegado, self.coordinador):
             with self.subTest(rol=usuario.rol):
                 self.assertContains(self.inicio(usuario), '<div class="n">25%</div>')

@@ -14,9 +14,17 @@ from cuentas.validadores import Rol
 from indicadores.models import Item, MetaItem, Periodo
 
 
+def confirmar_puntaje(actividad, delegado):
+    actividad.tipo_declarado = 'ejecucion'
+    actividad.beneficiario_declarado = 'otro'
+    actividad.save(update_fields=['tipo_declarado', 'beneficiario_declarado'])
+    actividad.revisar_puntaje(delegado, revision=actividad.revision_puntaje,
+                             tipo='ejecucion', beneficiario='otro', puntuar=True)
+
+
 class CalculoTests(SimpleTestCase):
     def test_ejemplos_y_limites_del_origen(self):
-        from .cumplimiento import (porcentaje_item, ponderado_item,
+        from agenda.cumplimiento import (porcentaje_item, ponderado_item,
                                    redondear, nivel, promedio)
         pct = porcentaje_item(214, 270)
         self.assertEqual(redondear(pct), 79)
@@ -91,6 +99,7 @@ class PortalTests(BaseActividades):
         self.client.force_login(self.delegado)
         self.assertEqual(self.client.post(reverse('actividades:validar', args=[self.evidencia.pk]),
                                          {'accion': 'aprobar'}).status_code, 302)
+        confirmar_puntaje(self.propia, self.delegado)
         respuesta = self.abrir(self.funcionario, '/agenda/perfil/')
         self.assertContains(respuesta, '<b>25%</b>', html=True)  # 1 aprobada de meta 4 en el cargo
         self.evidencia_colega.rechazar(self.delegado, 'No corresponde')
@@ -101,6 +110,7 @@ class PortalTests(BaseActividades):
 
     def test_periodo_cerrado_mantiene_identidad_y_avance_tras_editar_meta_actual(self):
         self.evidencia.aprobar(self.delegado)
+        confirmar_puntaje(self.propia, self.delegado)
         self.periodo.abierto = False
         self.periodo.save()
         nuevo = Periodo.objects.create(nombre='Siguiente', fecha_inicio=date(2027, 1, 1),
@@ -142,7 +152,9 @@ class PortalTests(BaseActividades):
         self.assertContains(self.abrir(self.funcionario, '/agenda/perfil/'), '0%')
 
     def test_tubo_funcionario_listado_delegacion_sin_fotos_de_pares(self):
-        respuesta = self.abrir(self.funcionario, '/agenda/tubo/')
+        self.evidencia.aprobar(self.delegado)
+        self.evidencia_colega.aprobar(self.delegado)
+        respuesta = self.abrir(self.funcionario, '/agenda/tubo/', {'seccion': 'realizadas'})
         self.assertContains(respuesta, 'DescripcionPropia')
         self.assertContains(respuesta, reverse('actividades:archivo_evidencia', args=[self.evidencia.pk]))
         self.assertNotContains(respuesta, 'NoMarcada')
@@ -158,7 +170,9 @@ class PortalTests(BaseActividades):
         self.assertNotContains(respuesta, reverse('actividades:archivo_evidencia', args=[self.evidencia_colega.pk]))
 
     def test_tubo_delegado_solo_su_delegacion_y_filtros(self):
-        respuesta = self.abrir(self.delegado, '/agenda/tubo/')
+        self.evidencia.aprobar(self.delegado)
+        self.evidencia_colega.aprobar(self.delegado)
+        respuesta = self.abrir(self.delegado, '/agenda/tubo/', {'seccion': 'realizadas'})
         self.assertContains(respuesta, 'DescripcionColega')
         self.sin_ajenos(respuesta)
         filtrado = self.abrir(self.delegado, '/agenda/tubo/', {'funcionario': self.par.pk})
@@ -172,13 +186,14 @@ class PortalTests(BaseActividades):
     def test_estados_del_tubo_tampoco_filtran_metadatos_ajenos(self):
         self.evidencia_ajena.aprobar(self.delegado_ajeno)
         self.evidencia_colega.rechazar(self.delegado, 'Revisar')
-        respuesta = self.abrir(self.funcionario, '/agenda/tubo/')
+        self.crear_evidencia().rechazar(self.delegado, 'Revisar propia')
+        respuesta = self.abrir(self.funcionario, '/agenda/tubo/', {'seccion': 'mis'})
         self.assertContains(respuesta, '<option value="pendiente">Pendiente</option>', html=True)
         self.assertNotContains(respuesta, 'value="aprobada"')
         self.assertContains(respuesta, '<option value="rechazada">Rechazada</option>', html=True)
         self.sin_agenda.ingresa_agenda = True
         self.sin_agenda.save(update_fields=['ingresa_agenda'])
-        respuesta = self.abrir(self.funcionario, '/agenda/tubo/', {'estado': 'sin_evidencia'})
+        respuesta = self.abrir(self.funcionario, '/agenda/tubo/', {'seccion': 'mis', 'estado': 'sin_evidencia'})
         self.assertContains(respuesta, 'NoMarcada')
         self.assertNotContains(respuesta, 'DescripcionPropia')
         vacio = self.abrir(self.funcionario, '/agenda/tubo/', {'estado': 'aprobada'})
@@ -298,7 +313,9 @@ class PortalTests(BaseActividades):
     def test_el_cargo_comparte_resultado_y_inactivos_no_lo_cambian(self):
         # El resultado es del cargo: no depende de quién hizo las actividades.
         for _ in range(3):
-            self.crear_evidencia().aprobar(self.delegado)
+            evidencia = self.crear_evidencia()
+            evidencia.aprobar(self.delegado)
+            confirmar_puntaje(evidencia.actividad, self.delegado)
         self.assertContains(self.abrir(self.delegado, '/agenda/delegado/'), '<b>75%</b>', html=True)
         respuesta = self.abrir(self.coordinador, f'/agenda/delegaciones/{self.delegacion.pk}/')
         self.assertContains(respuesta, 'Cumplimiento por cargo')
@@ -311,6 +328,7 @@ class PortalTests(BaseActividades):
 
     def test_catalogos_inactivos_conservan_lecturas_historicas(self):
         self.evidencia.aprobar(self.delegado)
+        confirmar_puntaje(self.propia, self.delegado)
         self.item.activo = False
         self.item.save(update_fields=['activo'])
         self.cargo.desactivar()
@@ -318,7 +336,7 @@ class PortalTests(BaseActividades):
         respuesta = self.abrir(self.funcionario, '/agenda/perfil/')
         self.assertContains(respuesta, self.item.nombre)
         self.assertContains(respuesta, '<b>25%</b>', html=True)
-        self.assertContains(self.abrir(self.funcionario, '/agenda/tubo/'), 'DescripcionPropia')
+        self.assertContains(self.abrir(self.funcionario, '/agenda/tubo/', {'seccion': 'realizadas'}), 'DescripcionPropia')
         self.assertContains(self.abrir(self.coordinador, '/agenda/delegaciones/'), self.delegacion.nombre)
 
     def test_consultas_no_crecen_por_cada_miembro(self):

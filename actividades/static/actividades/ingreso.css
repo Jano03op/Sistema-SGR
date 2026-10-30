@@ -1,17 +1,30 @@
-.ingreso { max-width: 800px; margin-inline: auto; }
+.ingreso { max-width: 880px; margin-inline: auto; }
 .ingreso header { margin-bottom: 24px; }
-.ingreso h1 { font-size: clamp(28px, 4vw, 32px); }
+.ingreso h1 { font-size: clamp(28px, 4vw, 32px); margin-bottom: 8px; }
+.ingreso form { padding: 24px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.ingreso .ingreso-destino { border-left: 3px solid var(--accent); background: var(--soft); padding: 16px; margin-bottom: 24px; }
+.ingreso .ingreso-destino p { margin: 4px 0 0; }
 .ingreso fieldset { border: 0; border-top: 1px solid var(--line); margin: 0 0 24px; padding: 16px 0 0; min-width: 0; }
 .ingreso legend { padding-right: 12px; font-weight: 600; }
-.ingreso-campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.ingreso-campo { min-width: 0; }
-.ingreso-descripcion, .ingreso-accion, .ingreso-dependencia, .ingreso-foto { grid-column: 1 / -1; }
-.ingreso label { display: block; margin-bottom: 4px; }
+.ingreso .ingreso-campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.ingreso .ingreso-campo { min-width: 0; }
+.ingreso .ingreso-fecha, .ingreso .ingreso-descripcion, .ingreso .ingreso-accion, .ingreso .ingreso-dependencia, .ingreso .ingreso-foto { grid-column: 1 / -1; }
+.ingreso label { display: block; margin-bottom: 4px; font-weight: 600; }
+.ingreso .ingreso-requisito { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
 .ingreso input:not([type="checkbox"]), .ingreso select, .ingreso textarea { width: 100%; min-height: 44px; box-sizing: border-box; }
 .ingreso input[type="checkbox"] { width: 44px; height: 44px; }
+.ingreso input[type="file"] { padding: 12px; border: 1px dashed var(--control-border); border-radius: 6px; }
 .ingreso :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 .ingreso .note { margin: 4px 0 0; }
 .ingreso .errorlist { color: var(--bad); padding-left: 20px; }
-.ingreso-errores { border-left: 3px solid var(--bad); padding: 12px 16px; margin-bottom: 24px; }
-.ingreso-errores h2 { font-family: Inter, system-ui, sans-serif; font-size: 17px; }
-@media (max-width: 600px) { .ingreso-campos { grid-template-columns: minmax(0, 1fr); } }
+.ingreso [aria-invalid="true"] { border-color: var(--bad); }
+.ingreso .ingreso-errores { border-left: 3px solid var(--bad); background: var(--bad-bg); padding: 12px 16px; margin-bottom: 24px; }
+.ingreso .ingreso-errores h2 { font-family: var(--f-body, system-ui, sans-serif); font-size: 17px; }
+.ingreso .acts { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+.ingreso .btn { white-space: normal; text-align: center; }
+.ingreso [hidden] { display: none !important; }
+@media (max-width: 600px) {
+  .ingreso form { padding: 16px; }
+  .ingreso .ingreso-campos { grid-template-columns: minmax(0, 1fr); }
+  .ingreso .acts { flex-direction: column; align-items: stretch; }
+}

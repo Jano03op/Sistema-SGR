@@ -45,7 +45,7 @@ El ajuste visual pasó 14 pruebas focalizadas y 296 pruebas de Cuentas/Organizac
 Desde la raíz, use un intérprete del entorno virtual y una base efímera, nunca la base de demostración:
 
 ```sh
-DJANGO_DB_NAME=:memory: DJANGO_DEBUG=1 python manage.py test cuentas.tests.test_gestion_acotada cuentas.tests.test_gestion_servicios organizacion.test_gestion_coordinador cuentas.tests.test_crud_usuarios cuentas.tests.test_permisos cuentas.tests.test_revocacion cuentas.tests.test_asignaciones_inactivas organizacion.test_integracion organizacion.test_navegacion --verbosity 1
+DJANGO_DB_NAME=:memory: DJANGO_DEBUG=1 python manage.py test cuentas.tests.test_gestion_acotada cuentas.tests.test_gestion_servicios organizacion.tests.test_gestion_coordinador cuentas.tests.test_crud_usuarios cuentas.tests.test_permisos cuentas.tests.test_revocacion cuentas.tests.test_asignaciones_inactivas organizacion.tests.test_integracion organizacion.tests.test_navegacion --verbosity 1
 DJANGO_DB_NAME=:memory: DJANGO_DEBUG=1 python manage.py check
 ```
 

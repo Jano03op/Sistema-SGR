@@ -11,7 +11,7 @@ from django.test import TestCase, override_settings
 
 from cuentas.models import Usuario
 from cuentas.validadores import Rol
-from .models import Cargo, Delegacion
+from organizacion.models import Cargo, Delegacion
 
 
 @override_settings(DEBUG=True, PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"])

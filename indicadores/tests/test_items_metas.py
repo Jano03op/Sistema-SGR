@@ -5,10 +5,11 @@ from django.test import override_settings
 from django.urls import reverse
 
 from actividades.tests.base import BaseActividades
+from agenda.tests.test_portal import confirmar_puntaje
 from cuentas.validadores import Rol
 from indicadores.models import Item, MetaItem, Periodo
 from organizacion.models import Cargo
-from organizacion.test_navegacion import EnlacesNavbar
+from organizacion.tests.test_navegacion import EnlacesNavbar
 
 
 @override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
@@ -256,7 +257,9 @@ class MetasPorCargoTests(BaseActividades):
 
     def test_avance_y_cumplimiento_salen_de_las_evidencias_aprobadas(self):
         MetaItem.objects.create(item=self.item, periodo=self.periodo, peso=100, objetivo=4)
-        self.crear_evidencia(self.crear_actividad()).aprobar(self.delegado)
+        evidencia = self.crear_evidencia(self.crear_actividad())
+        evidencia.aprobar(self.delegado)
+        confirmar_puntaje(evidencia.actividad, self.delegado)
         self.crear_evidencia(self.crear_actividad())             # pendiente: no cuenta
         r = self.abrir(self.delegado, {'cargo': self.cargo.pk})
         self.assertContains(r, '<b>25%</b> · 1/4', html=False)

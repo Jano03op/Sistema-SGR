@@ -1,20 +1,60 @@
 """Contrato HTTP de la mesa municipal, sin datos de demostración."""
 from django.urls import reverse
-from agenda.test_tubo_delegacion import TuboDelegacionTests
+from agenda.tests.test_tubo_delegacion import TuboDelegacionTests
 
 
 class TuboReferenciaTests(TuboDelegacionTests):
+    def test_destinos_especificos_de_la_ficha(self):
+        from .test_tubo_delegacion import Tags
+        url = reverse('actividades:solicitud_detalle', args=[self.peer.pk])
+        for usuario in (self.delegado, self.par):
+            self.client.force_login(usuario)
+            for estado, ancla in (('ingresado', 'actualizar-avance'),
+                                  ('por_verificar', 'historial-seguimiento'),
+                                  ('realizado', 'historial-seguimiento')):
+                self.peer.estado = estado
+                self.peer.actividad = self.act if estado == 'realizado' else None
+                self.peer.save(update_fields=['estado', 'actividad'])
+                html = self.abrir().content.decode().split(
+                    f'<template id="tubo-ficha-{self.peer.pk}">')[1].split('</template>')[0]
+                destinos = [a['href'] for tag, a in Tags(html).tags if tag == 'a']
+                self.assertEqual(destinos.count(url), 1, destinos)
+                self.assertIn(url + '#' + ancla, destinos)
+                detalle = self.client.get(url)
+                self.assertContains(detalle, f'id="{ancla}"')
+        self.client.force_login(self.funcionario)
+        self.assertNotContains(self.abrir(), url)
+
     def test_composicion_referencia_y_filtros_reales(self):
         for usuario in (self.funcionario, self.delegado):
             self.client.force_login(usuario)
             r = self.abrir()
             for texto in ('Realizadas', 'N.º / ingreso', 'Actividad / solicitud / problema',
                           'Solicitante / territorio', 'Compromiso / plazo', 'Estado / evidencia',
-                          'id="tracking-tab"', 'id="history-tab"', 'Sin informar',
+                          'href="?seccion=tubo" aria-current="page"',
+                          'href="?seccion=realizadas"', 'Sin informar',
                           'name="solicitud_busqueda"', 'name="solicitud_funcionario"',
                           'name="solicitud_territorio"', 'name="solicitud_origen"',
                           'name="solicitud_area"'):
                 self.assertContains(r, texto)
+            if usuario == self.funcionario:
+                self.assertContains(r, 'href="?seccion=mis"')
+            else:
+                self.assertNotContains(r, 'href="?seccion=mis"')
+            self.assertNotContains(r, 'Contacto histórico colega')
+            self.assertContains(r, '<aside id="tubo-ficha" class="tubo-ficha" aria-labelledby="tubo-ficha-titulo" hidden>')
+            self.assertContains(r, 'id="tubo-ficha-cerrar"')
+            historico = self.abrir(seccion='realizadas')
+            self.assertContains(historico, 'Contacto histórico colega')
+            self.assertNotContains(historico, 'name="solicitud_busqueda"')
+            self.assertNotContains(historico, f'id="tubo-ficha-{self.peer.pk}"')
+            if usuario == self.funcionario:
+                for nombre, pk in (('solicitud_detalle', self.peer.pk),
+                                   ('archivo_evidencia', self.evidencia.pk),
+                                   ('validar', self.evidencia.pk)):
+                    ruta = reverse('actividades:' + nombre, args=[pk])
+                    self.assertNotContains(r, ruta)
+                    self.assertNotContains(historico, ruta)
 
     def test_revision_solo_delegado_foto_y_estado_pendiente(self):
         self.client.force_login(self.delegado)
@@ -102,8 +142,30 @@ class TuboReferenciaTests(TuboDelegacionTests):
     def test_revision_historica_solo_pendiente(self):
         self.client.force_login(self.delegado)
         url = reverse('actividades:validar', args=[self.evidencia.pk])
-        self.assertContains(self.abrir(), url)
-        for estado in ('aprobada', 'rechazada'):
-            self.evidencia.estado = estado
-            self.evidencia.save(update_fields=['estado'])
-            self.assertNotContains(self.abrir(), url)
+        # The shared fixture is approved; a separate pending submission belongs
+        # in the validation inbox, never in the approved-only completed section.
+        cola = reverse('actividades:cola_validacion')
+        for estado in ('pendiente', 'aprobada', 'rechazada'):
+            pendiente = self.crear_actividad(
+                ingresa_agenda=True, descripcion=f'Revisión centinela {estado}')
+            evidencia = self.crear_evidencia(pendiente)
+            revisar = reverse('actividades:validar', args=[evidencia.pk])
+            if estado == 'aprobada':
+                evidencia.aprobar(self.delegado)
+            elif estado == 'rechazada':
+                evidencia.rechazar(self.delegado, 'Revisar antecedente')
+            realizadas = self.abrir(seccion='realizadas')
+            self.assertContains(realizadas, self.act.codigo)
+            self.assertNotContains(realizadas, url)
+            self.assertNotContains(realizadas, revisar)
+            bandeja = self.client.get(cola)
+            if estado == 'pendiente':
+                self.assertNotContains(realizadas, pendiente.codigo)
+                self.assertContains(bandeja, revisar)
+                self.assertContains(self.client.get(revisar), pendiente.descripcion)
+            else:
+                self.assertNotContains(bandeja, revisar)
+                if estado == 'aprobada':
+                    self.assertContains(realizadas, pendiente.codigo)
+                else:
+                    self.assertNotContains(realizadas, pendiente.codigo)

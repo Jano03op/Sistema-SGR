@@ -14,7 +14,8 @@ class CamposMunicipales(BaseVistas):
     def enviar(self, delegado=False, **campos):
         self.entrar(self.delegado if delegado else self.funcionario)
         datos = dict(item=self.item.pk, descripcion='Solicitud municipal', contacto='Contacto',
-                     funcionario=self.funcionario.pk)
+                     funcionario=self.funcionario.pk, tipo_declarado='ejecucion',
+                     beneficiario_declarado='otro')
         datos.update(campos)
         if delegado:
             datos['fecha_limite'] = (HOY + timedelta(days=2)).isoformat()
@@ -42,7 +43,8 @@ class CamposMunicipales(BaseVistas):
         self.entrar(self.funcionario)
         respuesta = self.client.post(url('registrar'), dict(
             fecha=HOY.isoformat(), item=self.item.pk, descripcion='Actividad previa',
-            territorio='Dato futuro', area_persona='Área futura', origen='inventado'))
+            territorio='Dato futuro', area_persona='Área futura', origen='inventado',
+            tipo_declarado='ejecucion', beneficiario_declarado='otro'))
         self.assertEqual(respuesta.status_code, 302)
         self.assertEqual(Actividad.objects.count(), 1)
         self.assertEqual(Solicitud.objects.count(), 0)

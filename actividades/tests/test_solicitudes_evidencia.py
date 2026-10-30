@@ -41,6 +41,10 @@ class EvidenciaSolicitudTests(SolicitudesTests):
         metas_url = reverse("indicadores:metas") + f"?cargo={self.cargo.pk}&periodo={self.periodo.pk}"
         self.assertContains(self.client.get(metas_url), "0/2")
         self.assertEqual(self.resolver(url).status_code, 302)
+        from actividades.models import Solicitud
+        actividad = Solicitud.objects.get(descripcion="Construir cruce peatonal").actividad
+        actividad.revisar_puntaje(self.delegado, revision=actividad.revision_puntaje,
+                                  tipo="ejecucion", beneficiario="otro", puntuar=True)
         self.assertContains(self.client.get(metas_url), "1/2")
         detalle = self.client.get(url)
         self.assertContains(detalle, "Realizado · Ya suma a las metas")

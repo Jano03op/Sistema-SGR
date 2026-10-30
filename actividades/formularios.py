@@ -17,7 +17,7 @@ class FormularioActividad(forms.ModelForm):
     class Meta:
         model = Actividad
         fields = ["fecha", "item", "descripcion", "accion",
-                  "contacto", "telefono", "ingresa_agenda"]
+                  "contacto", "telefono", "tipo_declarado", "beneficiario_declarado", "ingresa_agenda"]
         widgets = {
             "fecha": forms.DateInput(attrs={"type": "date"}),
             "descripcion": forms.Textarea(attrs={"rows": 3}),
@@ -57,6 +57,8 @@ class FormularioEntrega(forms.Form):
 
     foto = forms.ImageField(
         label="Foto de evidencia", validators=[validar_archivo_evidencia])
+    tipo_declarado = forms.ChoiceField(label='Tipo de gestión', choices=Actividad.TIPO_CHOICES, required=True)
+    beneficiario_declarado = forms.ChoiceField(label='Beneficiario', choices=Actividad.BENEFICIARIO_CHOICES, required=True)
 
 
 class FormularioCorregir(forms.Form):

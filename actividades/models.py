@@ -24,6 +24,14 @@ class Actividad(models.Model):
     contacto = models.CharField(max_length=150, blank=True)
     telefono = models.CharField(max_length=20, blank=True, validators=[validar_telefono])
     ingresa_agenda = models.BooleanField(default=False)
+    TIPO_CHOICES = [("", "Sin declarar"), ("ejecucion", "Ejecución"), ("preparacion", "Preparación")]
+    BENEFICIARIO_CHOICES = [("", "Sin declarar"), ("otro", "Otra persona"), ("delegado", "Delegado")]
+    tipo_declarado = models.CharField("Tipo de gestión", max_length=12, choices=TIPO_CHOICES, blank=True, default="")
+    beneficiario_declarado = models.CharField("Beneficiario", max_length=8, choices=BENEFICIARIO_CHOICES, blank=True, default="")
+    tipo_confirmado = models.CharField(max_length=12, choices=TIPO_CHOICES, blank=True, default="")
+    beneficiario_confirmado = models.CharField(max_length=8, choices=BENEFICIARIO_CHOICES, blank=True, default="")
+    puntuar = models.BooleanField(null=True, blank=True, default=None)
+    revision_puntaje = models.PositiveIntegerField(default=1)
     codigo = models.CharField(max_length=20, unique=True, editable=False, blank=True)
     creada_en = models.DateTimeField(auto_now_add=True)
     asignada_por = models.ForeignKey(
@@ -84,15 +92,54 @@ class Actividad(models.Model):
         return evidencia.estado == Evidencia.Estado.RECHAZADA
 
     @classmethod
+    def puntuables(cls, queryset):
+        """Filtro común: decisión, exclusiones, evidencia y meta del período de la fecha."""
+        from django.db.models import Exists, OuterRef
+        from django.db.models.functions import Trim
+        from indicadores.models import MetaItem
+
+        metas = MetaItem.objects.filter(item_id=OuterRef('item_id'),
+            periodo__fecha_inicio__lte=OuterRef('fecha'), periodo__fecha_fin__gte=OuterRef('fecha'))
+        return (queryset.annotate(_tiene_meta=Exists(metas), _nombre_limpio=Trim('contacto'),
+                                  _telefono_limpio=Trim('telefono'))
+                .filter(_tiene_meta=True, evidencia__estado=Evidencia.Estado.APROBADA,
+                        puntuar=True, tipo_confirmado='ejecucion', beneficiario_confirmado='otro')
+                .exclude(_nombre_limpio='').exclude(_telefono_limpio=''))
+
+    @classmethod
     def aprobadas_de(cls, funcionario, item, periodo):
-        """Queryset de actividades del funcionario/ítem con evidencia aprobada en el período."""
-        return cls.objects.filter(
-            funcionario=funcionario,
-            item=item,
-            fecha__gte=periodo.fecha_inicio,
-            fecha__lte=periodo.fecha_fin,
-            evidencia__estado=Evidencia.Estado.APROBADA,
-        )
+        return cls.puntuables(cls.objects.filter(
+            funcionario=funcionario, item=item, fecha__gte=periodo.fecha_inicio,
+            fecha__lte=periodo.fecha_fin))
+
+    @transaction.atomic
+    def revisar_puntaje(self, usuario, *, revision, tipo, beneficiario, puntuar):
+        from .gestion_solicitudes import identidad
+        from .senales import registrar
+        from .historial import CambioActividad
+
+        actor = identidad(usuario)
+        actual = Actividad.objects.select_related('funcionario').get(pk=self.pk)
+        if actor.rol != Rol.DELEGADO or actor.delegacion_id != actual.funcionario.delegacion_id:
+            raise PermissionDenied('Solo el Delegado activo de la delegación puede revisar.')
+        periodo = Periodo.objects.select_for_update().filter(
+            abierto=True, fecha_inicio__lte=actual.fecha, fecha_fin__gte=actual.fecha).first()
+        if not periodo:
+            raise ValidationError('El período de esta actividad está cerrado.')
+        if not Evidencia.objects.filter(actividad=actual, estado=Evidencia.Estado.APROBADA).exists():
+            raise ValidationError('La evidencia debe estar aprobada.')
+        if tipo not in ('ejecucion', 'preparacion') or beneficiario not in ('otro', 'delegado') or not isinstance(puntuar, bool):
+            raise ValidationError('Confirme el tipo, beneficiario y decisión de puntaje.')
+        if puntuar and (tipo != 'ejecucion' or beneficiario != 'otro' or
+                        not actual.contacto.strip() or not actual.telefono.strip()):
+            raise ValidationError('Esta gestión está excluida del puntaje.')
+        if not Actividad.objects.filter(pk=self.pk, revision_puntaje=revision).update(
+                tipo_confirmado=tipo, beneficiario_confirmado=beneficiario,
+                puntuar=puntuar, revision_puntaje=models.F('revision_puntaje') + 1):
+            raise ValidationError('La decisión cambió. Recargue antes de reintentar.')
+        registrar(actual, CambioActividad.Accion.PUNTAJE, actor,
+                  {'tipo': tipo, 'beneficiario': beneficiario, 'puntuar': puntuar})
+        self.refresh_from_db()
 
 
 def _ruta_evidencia(instance, filename):

@@ -3,7 +3,9 @@
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError, OperationalError
+import sqlite3
+
+from django.db import IntegrityError, OperationalError, connection
 from django.http import FileResponse, Http404, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
@@ -50,7 +52,9 @@ def entregar(request, pk):
         request.POST if request.method == "POST" else None, request.FILES or None)
     if request.method == "POST" and form.is_valid():
         try:
-            entregar_evidencia(request.user, actividad, form.cleaned_data["foto"])
+            entregar_evidencia(request.user, actividad, form.cleaned_data["foto"],
+                tipo_declarado=form.cleaned_data['tipo_declarado'],
+                beneficiario_declarado=form.cleaned_data['beneficiario_declarado'])
         except (IntegrityError, OperationalError) as error:
             if isinstance(error, OperationalError) and not any(
                     marca in str(error).lower()
@@ -174,8 +178,50 @@ def cola_validacion(request):
         .order_by("subida_en", "pk")
     )
     pagina = _pagina(request, pendientes)
+    por_puntaje = Actividad.objects.filter(
+        funcionario__delegacion_id=request.user.delegacion_id,
+        evidencia__estado=Evidencia.Estado.APROBADA, puntuar__isnull=True
+    ).select_related('funcionario', 'item').order_by('-fecha', '-pk')
     return render(
-        request, "actividades/cola_validacion.html", {"evidencias": pagina, "pagina": pagina})
+        request, "actividades/cola_validacion.html", {"evidencias": pagina, "pagina": pagina,
+                                                       "por_puntaje": por_puntaje})
+
+
+@exigir_roles(Rol.DELEGADO)
+@require_http_methods(["GET", "POST"])
+def revisar_puntaje(request, pk):
+    from django import forms
+
+    actividad = get_object_or_404(Actividad.objects.select_related('funcionario', 'evidencia'),
+        pk=pk, funcionario__delegacion_id=request.user.delegacion_id,
+        evidencia__estado=Evidencia.Estado.APROBADA)
+
+    class Revision(forms.Form):
+        revision = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
+        tipo = forms.ChoiceField(label='Tipo confirmado', choices=[('', 'Seleccione')] + Actividad.TIPO_CHOICES[1:])
+        beneficiario = forms.ChoiceField(label='Beneficiario confirmado', choices=[('', 'Seleccione')] + Actividad.BENEFICIARIO_CHOICES[1:])
+        puntuar = forms.ChoiceField(label='Decisión de puntaje', choices=[('', 'Seleccione'), ('si', 'Sí'), ('no', 'No')])
+
+    form = Revision(request.POST or None, initial={'revision': actividad.revision_puntaje,
+        'tipo': actividad.tipo_declarado, 'beneficiario': actividad.beneficiario_declarado})
+    if request.method == 'POST' and form.is_valid():
+        try:
+            actividad.revisar_puntaje(request.user, revision=form.cleaned_data['revision'],
+                tipo=form.cleaned_data['tipo'], beneficiario=form.cleaned_data['beneficiario'],
+                puntuar=form.cleaned_data['puntuar'] == 'si')
+        except OperationalError as error:
+            causa = error.__cause__
+            codigo = getattr(causa, 'sqlite_errorcode', None)
+            if connection.vendor != 'sqlite' or codigo is None or (codigo & 0xff) not in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+                raise
+            form.add_error(None, 'La decisión cambió. Recargue antes de reintentar.')
+            return render(request, 'actividades/revisar_puntaje.html', {'form': form, 'actividad': actividad}, status=409)
+        except ValidationError as error:
+            form.add_error(None, error)
+            return render(request, 'actividades/revisar_puntaje.html', {'form': form, 'actividad': actividad}, status=409)
+        messages.success(request, 'Decisión de puntaje registrada.')
+        return redirect('actividades:cola_validacion')
+    return render(request, 'actividades/revisar_puntaje.html', {'form': form, 'actividad': actividad})
 
 
 @exigir_roles(Rol.DELEGADO)

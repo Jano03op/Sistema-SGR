@@ -6,7 +6,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from cuentas.validadores import Rol
-from indicadores.models import Periodo
+from indicadores.models import MetaItem, Periodo
 
 from .base import HOY, BaseActividades, crear_usuario
 
@@ -114,6 +114,14 @@ class PuedeEditar(BaseActividades):
 class AvanceDesdeActividades(BaseActividades):
     """Contrato con indicadores: solo cuenta lo aprobado, una vez por actividad."""
 
+    def setUp(self):
+        MetaItem.objects.create(item=self.item, periodo=self.periodo, objetivo=1, peso=100)
+
+    def decidir(self, evidencia):
+        actividad = evidencia.actividad
+        actividad.revisar_puntaje(self.delegado, revision=actividad.revision_puntaje,
+                                  tipo="ejecucion", beneficiario="otro", puntuar=True)
+
     def aprobadas(self, periodo=None):
         from actividades.models import Actividad
 
@@ -124,6 +132,7 @@ class AvanceDesdeActividades(BaseActividades):
         rechazada = self.crear_evidencia()
         self.crear_evidencia()  # queda pendiente
         aprobada.aprobar(self.delegado)
+        self.decidir(aprobada)
         rechazada.rechazar(self.delegado, "No corresponde")
         self.assertEqual(self.aprobadas().count(), 1)
         self.assertEqual(self.aprobadas().get().pk, aprobada.actividad.pk)
@@ -147,4 +156,5 @@ class AvanceDesdeActividades(BaseActividades):
         self.assertEqual(self.aprobadas().count(), 0)
         evidencia.corregir(self.funcionario, imagen_png("nueva.png"))
         evidencia.aprobar(self.delegado)
+        self.decidir(evidencia)
         self.assertEqual(self.aprobadas().count(), 1)

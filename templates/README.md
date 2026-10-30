@@ -48,4 +48,4 @@ No duplicar los componentes ya compartidos: `agenda/partials/cabecera.html`, `in
 
 ## Verificación
 
-Con el entorno del proyecto configurado y `DJANGO_DB_NAME=':memory:'`, ejecutar `python manage.py test agenda.test_tema` desde la raíz del proyecto. Estas pruebas comprueban variables de tema, orden de las hojas de estilo, disponibilidad del CSS global y selector de tema. No sustituyen una revisión visual en navegador.
+Con el entorno del proyecto configurado y `DJANGO_DB_NAME=':memory:'`, ejecutar `python manage.py test agenda.tests.test_tema` desde la raíz del proyecto. Estas pruebas comprueban variables de tema, orden de las hojas de estilo, disponibilidad del CSS global y selector de tema. No sustituyen una revisión visual en navegador.

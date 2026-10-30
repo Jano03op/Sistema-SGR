@@ -46,7 +46,8 @@ class AlertasDelProyectoTests(BaseActividades):
         self.alerta(r, 'asignada.')
         actividad = Actividad.objects.get()
         self.client.force_login(self.funcionario)
-        r = self.client.post(reverse('actividades:entregar', args=[actividad.pk]), {'foto': imagen_png()}, follow=True)
+        r = self.client.post(reverse('actividades:entregar', args=[actividad.pk]), {
+            'foto': imagen_png(), 'tipo_declarado': 'ejecucion', 'beneficiario_declarado': 'otro'}, follow=True)
         self.alerta(r, 'Evidencia enviada para revisión.')
         self.client.force_login(self.delegado)
         r = self.client.post(reverse('actividades:validar', args=[actividad.evidencia.pk]),
@@ -65,7 +66,8 @@ class AlertasDelProyectoTests(BaseActividades):
         self.client.force_login(self.funcionario)
         r = self.client.post(reverse('actividades:registrar'), {
             'fecha': HOY.isoformat(), 'item': self.item.pk, 'descripcion': 'Visita', 'accion': 'Derivación',
-            'contacto': 'Vecino', 'telefono': '+56912345678', 'foto': imagen_png()}, follow=True)
+            'contacto': 'Vecino', 'telefono': '+56912345678', 'foto': imagen_png(),
+            'tipo_declarado': 'ejecucion', 'beneficiario_declarado': 'otro'}, follow=True)
         self.alerta(r, 'registrada.')
 
     def test_toda_baja_pide_confirmacion(self):

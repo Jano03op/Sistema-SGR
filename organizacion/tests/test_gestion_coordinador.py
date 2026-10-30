@@ -3,7 +3,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from cuentas.models import Usuario
 from cuentas.validadores import Rol
-from .models import Delegacion, Cargo
+from organizacion.models import Delegacion, Cargo
 
 
 @override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"])

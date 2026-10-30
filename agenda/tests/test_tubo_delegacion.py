@@ -36,8 +36,10 @@ class TuboDelegacionTests(BaseActividades):
         self.act = self.crear_actividad(funcionario=self.par, ingresa_agenda=True,
                                         contacto='Contacto histórico colega', accion='Nota privada colega')
         self.evidencia = self.crear_evidencia(self.act)
-        self.crear_actividad(funcionario=self.otro, item=self.item_otro_cargo, ingresa_agenda=True,
-                             contacto='Histórico otro cargo')
+        self.evidencia.aprobar(self.delegado)
+        otra = self.crear_actividad(funcionario=self.otro, item=self.item_otro_cargo, ingresa_agenda=True,
+                                    contacto='Histórico otro cargo')
+        self.crear_evidencia(otra).aprobar(self.delegado)
         self.crear_actividad(funcionario=self.ajeno, item=self.item_otra_delegacion, ingresa_agenda=True,
                              contacto='Histórico ajeno')
         self.client.force_login(self.funcionario)
@@ -58,35 +60,40 @@ class TuboDelegacionTests(BaseActividades):
         self.assertEqual(respuesta.status_code, 200)
         self.assertEqual(respuesta.context['f_cargo'], str(cargo.pk))
         self.assertContains(respuesta, f'<option value="{cargo.pk}" selected>{cargo.nombre}</option>', html=True)
-        self.assertEqual(respuesta.context['pagina'].paginator.count, 0)
+        self.assertEqual(self.abrir(seccion='realizadas').context['pagina'].paginator.count, 0)
         self.assertEqual(respuesta.context['seguimiento']['total'], 0)
         self.assertNotContains(respuesta, 'Contacto colega')
         respuesta = self.abrir(cargo='')
         self.assertEqual(respuesta.status_code, 200)
-        self.assertEqual(respuesta.context['pagina'].paginator.count, 2)
+        self.assertEqual(self.abrir(seccion='realizadas', cargo='').context['pagina'].paginator.count, 2)
         self.assertEqual(respuesta.context['seguimiento']['total'], 2)
         self.assertNotContains(respuesta, 'Contacto ajeno')
 
     def test_listado_contactos_cargo_default_y_todos(self):
         r = self.abrir()
         self.assertEqual(r.status_code, 200)
-        for texto in ('Contacto colega', 'Junta colega', '+56955555555', 'Contacto histórico colega', self.cargo.nombre):
+        for texto in ('Contacto colega', 'Junta colega', '+56955555555', self.cargo.nombre):
             self.assertContains(r, texto)
         for texto in ('Contacto otro cargo', 'Contacto ajeno', 'Histórico otro cargo', 'Histórico ajeno',
                       'Dependencia privada', 'Nota privada colega', self.item_otra_delegacion.nombre):
             self.assertNotContains(r, texto)
         self.assertEqual(r.context['seguimiento']['total'], 1)
-        self.assertEqual(r.context['pagina'].paginator.count, 1)
+        historico = self.abrir(seccion='realizadas')
+        self.assertContains(historico, 'Contacto histórico colega')
+        self.assertNotContains(historico, 'Nota privada colega')
+        self.assertEqual(historico.context['pagina'].paginator.count, 1)
         for nombre, pk in [('solicitud_detalle', self.peer.pk), ('solicitud_foto', self.peer.pk),
                            ('archivo_evidencia', self.evidencia.pk), ('validar', self.evidencia.pk)]:
             self.assertNotContains(r, reverse('actividades:' + nombre, args=[pk]))
         r = self.abrir(cargo='')
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, 'Contacto otro cargo')
-        self.assertContains(r, 'Histórico otro cargo')
+        historico = self.abrir(seccion='realizadas', cargo='')
+        self.assertContains(historico, 'Histórico otro cargo')
+        self.assertNotContains(historico, 'Histórico ajeno')
         self.assertNotContains(r, 'Contacto ajeno')
         self.assertNotContains(r, 'Histórico ajeno')
-        self.assertEqual(r.context['pagina'].paginator.count, 2)
+        self.assertEqual(historico.context['pagina'].paginator.count, 2)
         self.assertEqual(r.context['seguimiento']['total'], 2)
         self.assertEqual(r.context['seguimiento']['avisos']['por_vencer'], 2)
         self.assertEqual(self.abrir(cargo=self.otro_cargo.pk).context['seguimiento']['total'], 1)
@@ -184,7 +191,7 @@ class TuboDelegacionTests(BaseActividades):
                     self.assertNotIn('Dependencia privada', plantilla_par)
                     self.assertContains(r, 'Solo consulta del equipo')
                     self.assertNotContains(r, detalle_par)
-                    self.assertContains(r, 'Registrar actividad')
+                    self.assertContains(r, 'Agregar actividad')
                 else:
                     self.assertContains(r, detalle_par)
                     self.assertContains(r, 'Gestionar solicitud')
@@ -203,11 +210,11 @@ class TuboDelegacionTests(BaseActividades):
                 self.assertEqual(respuesta.content.count(marca), 2)
 
     def test_filtros_agrupados_y_globales_sin_fichas(self):
-        r = self.abrir(solicitud_urgencia='por_vencer', codigo='ACT')
+        r = self.abrir(seccion='tubo', solicitud_urgencia='por_vencer', codigo='ACT')
         self.assertContains(r, '<legend>Seguimiento de solicitudes</legend>', html=True)
-        self.assertContains(r, '<legend>Actividades registradas</legend>', html=True)
+        self.assertNotContains(r, '<legend>Actividades</legend>', html=True)
         self.assertContains(r, 'name="solicitud_urgencia"')
-        self.assertContains(r, 'Fecha registrada')
+        self.assertContains(self.abrir(seccion='realizadas'), 'Fecha registrada')
         self.assertEqual(r.context['seguimiento']['total'], 1)
         for usuario in (self.coordinador, self.administrador):
             self.client.force_login(usuario)
@@ -239,8 +246,8 @@ class TuboDelegacionTests(BaseActividades):
         self.assertEqual(sum(tag == 'form' and attrs.get('method') == 'get' for tag, attrs in tags), 1)
         self.assertEqual(sum(attrs.get('role') == 'region' for tag, attrs in tags), 1)
         self.assertContains(r, 'name="cargo"')
-        self.assertContains(r, 'Filtros históricos')
-        self.assertContains(r, 'Fecha registrada')
+        self.assertNotContains(r, 'Filtros históricos')
+        self.assertContains(self.abrir(seccion='realizadas'), 'Fecha registrada')
         self.assertContains(r, reverse('actividades:solicitud_detalle', args=[propia.pk]))
         self.assertContains(r, reverse('actividades:registrar'))
         self.assertNotContains(r, reverse('actividades:solicitud_nueva'))

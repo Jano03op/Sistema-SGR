@@ -19,9 +19,14 @@ def contexto_detalle(request, solicitud):
     inicial = {"revision": solicitud.revision, "estado": solicitud.estado,
                "funcionario": solicitud.funcionario_id, "item": solicitud.item_id}
     editable = solicitud.estado not in ("por_verificar", "realizado")
-    return {"solicitud": solicitud, "movimientos": solicitud.movimientos.select_related("actor"),
+    puntuable = False
+    if solicitud.actividad_id:
+        from .models import Actividad
+        puntuable = Actividad.puntuables(Actividad.objects.filter(pk=solicitud.actividad_id)).exists()
+    return {"solicitud": solicitud, "puntuable": puntuable,
+            "movimientos": solicitud.movimientos.select_related("actor"),
             "editable": editable, "es_delegado": request.user.rol == Rol.DELEGADO,
-            "form_foto": FormularioFoto(initial=inicial),
+            "form_foto": FormularioFoto(solicitud=solicitud, initial=inicial),
             "form_revision": FormularioRevision(initial=inicial),
             "form_estado": FormularioEstado(initial=inicial),
             "form_reasignar": FormularioReasignacion(usuario=request.user, initial=inicial)
@@ -58,9 +63,9 @@ def detalle(request, pk):
 def ejecutar(request, pk, formulario, operacion):
     solicitud = get_object_or_404(gestion.visibles(request.user), pk=pk)
     if not formulario.is_valid():
-        if isinstance(formulario, FormularioRevision):
+        if isinstance(formulario, (FormularioRevision, FormularioFoto)):
             contexto = contexto_detalle(request, solicitud)
-            contexto["form_revision"] = formulario
+            contexto["form_revision" if isinstance(formulario, FormularioRevision) else "form_foto"] = formulario
             return render(request, "actividades/solicitud_detalle.html", contexto, status=400)
         return HttpResponseBadRequest(formulario.errors.as_text())
     try:
@@ -72,6 +77,8 @@ def ejecutar(request, pk, formulario, operacion):
         solicitud = get_object_or_404(gestion.visibles(request.user), pk=pk)
         contexto = contexto_detalle(request, solicitud)
         contexto["error"] = " ".join(error.messages) if isinstance(error, ValidationError) else gestion.CONFLICTO
+        if isinstance(formulario, FormularioFoto):
+            contexto["form_foto"] = formulario
         return render(request, "actividades/solicitud_detalle.html", contexto, status=409)
     return redirect("actividades:solicitud_detalle", pk=pk)
 
@@ -90,7 +97,7 @@ def foto(request, pk):
     if usuario.rol != Rol.FUNCIONARIO:
         from django.core.exceptions import PermissionDenied
         raise PermissionDenied
-    return ejecutar(request, pk, FormularioFoto(request.POST, request.FILES),
+    return ejecutar(request, pk, FormularioFoto(request.POST, request.FILES, solicitud=solicitud),
                     lambda **datos: gestion.enviar_foto(request.user, pk, **datos))
 
 

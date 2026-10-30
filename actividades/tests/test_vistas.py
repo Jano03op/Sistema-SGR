@@ -43,6 +43,7 @@ class BaseVistas(BaseActividades):
             "fecha": "2026-10-15", "item": self.item.pk,
             "descripcion": "Visita a un vecino (ficticio)", "accion": "Se orientó al vecino",
             "contacto": "Vecino Demo", "telefono": "+56912345678", "foto": imagen_png(),
+            "tipo_declarado": "ejecucion", "beneficiario_declarado": "otro",
         }
         datos.update(cambios)
         return datos
@@ -224,6 +225,8 @@ class ColaDeValidacion(BaseVistas):
         pendiente = self.crear_evidencia()
         resuelta = self.crear_evidencia()
         resuelta.aprobar(self.delegado)
+        resuelta.actividad.revisar_puntaje(self.delegado, revision=resuelta.actividad.revision_puntaje,
+                                           tipo="ejecucion", beneficiario="otro", puntuar=False)
         ajena = self.evidencia_ajena()
         self.entrar(self.delegado)
         respuesta = self.client.get(url("cola_validacion"))

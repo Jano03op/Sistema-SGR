@@ -17,8 +17,8 @@
 .agenda-tubo .tubo-tarjeta-realizada { border-left-color:var(--ok); }
 .agenda-tubo small,.agenda-tubo .tubo-meta { color:var(--muted); }
 .agenda-tubo .tubo-tabs { display:flex; gap:24px; border-bottom:1px solid var(--line); margin-bottom:16px; }
-.agenda-tubo .tubo-tabs button { border:0; border-bottom:3px solid var(--accent); background:none; padding:12px 0; font:inherit; font-weight:700; color:var(--accent); cursor:pointer; }
-.agenda-tubo .tubo-tabs button[aria-pressed=false] { border-color:var(--line); color:var(--muted); }
+.agenda-tubo .tubo-tabs a { border:0; border-bottom:3px solid var(--accent); background:none; padding:12px 0; font:inherit; font-weight:700; color:var(--accent); cursor:pointer; }
+.agenda-tubo .tubo-tabs a:not([aria-current]) { border-color:var(--line); color:var(--muted); }
 .agenda-tubo > .tubo-filtros { padding:16px; background:var(--surface); border:1px solid var(--line); border-radius:8px; margin-bottom:16px; }
 .agenda-tubo .tubo-filtros .tubo-filtros { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
 .agenda-tubo .tubo-toolbar .tubo-filtros { grid-template-columns:2fr repeat(3,minmax(0,1fr)); }

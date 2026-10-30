@@ -74,7 +74,7 @@ def pautas(periodo, delegacion_id=None):
 
 
 def avances_aprobados(queryset, periodo):
-    filas = en_periodo(queryset, periodo).filter(evidencia__estado=Evidencia.Estado.APROBADA)
+    filas = Actividad.puntuables(en_periodo(queryset, periodo))
     resultado = defaultdict(dict)
     for fila in filas.values('funcionario_id', 'item_id').annotate(n=Count('pk')):
         resultado[fila['funcionario_id']][fila['item_id']] = fila['n']
@@ -83,8 +83,8 @@ def avances_aprobados(queryset, periodo):
 
 def avances_cargo(delegacion_id, periodo):
     """Evidencias aprobadas por (delegación, cargo) e ítem: el avance que comparte todo el cargo."""
-    filas = en_periodo(Actividad.objects.filter(item__delegacion_id=delegacion_id) if delegacion_id is not None
-                       else Actividad.objects.all(), periodo).filter(evidencia__estado=Evidencia.Estado.APROBADA)
+    filas = Actividad.puntuables(en_periodo(Actividad.objects.filter(item__delegacion_id=delegacion_id) if delegacion_id is not None
+                       else Actividad.objects.all(), periodo))
     resultado = defaultdict(dict)
     for fila in filas.values('item__delegacion_id', 'item__cargo_id', 'item_id').annotate(n=Count('pk')):
         resultado[(fila['item__delegacion_id'], fila['item__cargo_id'])][fila['item_id']] = fila['n']
@@ -162,14 +162,32 @@ def funcionario_delegacion(delegado, pk):
 
 def tubo(usuario, periodo, parametros):
     from .lectura_tubo import listado_tubo, seleccion_cargo
+    from .seguimiento import validar_filtros
+    validar_filtros(usuario, parametros)
     cargo_id, cargos = seleccion_cargo(usuario, parametros)
-    base = en_periodo(listado_tubo(usuario, Actividad, cargo_id), periodo).filter(ingresa_agenda=True)
+    seccion = parametros.get('seccion')
+    if seccion is None:
+        seccion = 'realizadas' if any(parametros.get(k) for k in ('codigo', 'item', 'estado', 'funcionario', 'pagina')) else 'tubo'
+    if seccion not in ('tubo', 'realizadas', 'mis') or (seccion == 'mis' and usuario.rol != Rol.FUNCIONARIO):
+        raise BadRequest('Sección inválida para este alcance.')
     globales = usuario.rol in (Rol.COORDINADOR, Rol.ADMINISTRADOR)
     item = identificador(parametros.get('item', ''))
     funcionario = identificador(parametros.get('funcionario', ''))
     estado = parametros.get('estado', '')
     if estado not in ('', 'sin_evidencia', *Evidencia.Estado.values) or (globales and funcionario):
         raise BadRequest('Filtro inválido para este alcance.')
+    comun = {'seccion': seccion, 'globales': globales, 'cargos': cargos,
+             'f_cargo': str(cargo_id or ''), 'es_delegado': usuario.rol == Rol.DELEGADO,
+             'filtrado': any(v for k, v in parametros.items() if k not in ('seccion', 'periodo'))}
+    if seccion == 'tubo':
+        from .seguimiento import contexto as contexto_seguimiento
+        comun['seguimiento'] = contexto_seguimiento(usuario, parametros)
+        return comun
+    base = en_periodo(listado_tubo(usuario, Actividad, cargo_id), periodo)
+    if seccion == 'mis':
+        base = base.filter(funcionario=usuario)
+    else:
+        base = base.filter(ingresa_agenda=True, evidencia__estado=Evidencia.Estado.APROBADA)
     # Todas las opciones parten del mismo queryset que las filas, nunca del catálogo global.
     items = list(base.order_by('item__nombre', 'item_id').values('item_id', 'item__nombre').distinct())
     funcionarios = [] if globales else list(base.order_by('funcionario__first_name', 'funcionario_id').values(
@@ -200,6 +218,5 @@ def tubo(usuario, periodo, parametros):
             numero=Count('pk')).order_by('item__nombre', 'evidencia__estado'))
     else:
         contexto['actividades'] = filtrado.select_related('funcionario', 'item__cargo', 'evidencia').order_by('-fecha', '-pk')
-    from .seguimiento import contexto as contexto_seguimiento
-    contexto['seguimiento'] = contexto_seguimiento(usuario, parametros)
+    contexto.update(comun)
     return contexto

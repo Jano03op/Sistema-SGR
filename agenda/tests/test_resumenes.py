@@ -9,7 +9,7 @@ from django.test.utils import CaptureQueriesContext
 from actividades.tests.base import BaseActividades, crear_usuario
 from cuentas.validadores import Rol
 from indicadores.models import Periodo
-from . import tests as pruebas_base
+from . import test_portal as pruebas_base
 
 
 @override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
@@ -34,6 +34,7 @@ class ResumenTests(BaseActividades):
 
     def test_conteos_personales_y_cargo_compartido(self):
         self.evidencia.aprobar(self.delegado)
+        pruebas_base.confirmar_puntaje(self.propia, self.delegado)
         self.evidencia_colega.rechazar(self.delegado, 'Revisar')
         self.crear_evidencia(self.crear_actividad())
         from organizacion.models import Cargo
@@ -58,6 +59,7 @@ class ResumenTests(BaseActividades):
 
     def test_orden_publico_y_validacion(self):
         self.evidencia.aprobar(self.delegado)
+        pruebas_base.confirmar_puntaje(self.propia, self.delegado)
         self.evidencia_colega.rechazar(self.delegado, 'Revisar')
         self.crear_evidencia(self.crear_actividad())
         campos = [('nombre', 'Nombre'), ('cargo', 'Cargo'), ('cumplimiento_cargo', 'Cumplimiento del cargo'),

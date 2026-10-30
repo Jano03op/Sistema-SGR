@@ -6,7 +6,7 @@ from django.test import Client, TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 
 from cuentas.validadores import Rol
-from .models import Cargo, Delegacion
+from organizacion.models import Cargo, Delegacion
 
 
 @override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])

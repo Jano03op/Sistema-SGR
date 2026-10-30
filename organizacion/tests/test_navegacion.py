@@ -6,7 +6,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from cuentas.validadores import Rol
-from .models import Cargo, Delegacion
+from organizacion.models import Cargo, Delegacion
 
 
 class EnlacesNavbar(HTMLParser):

@@ -14,11 +14,29 @@ Use **Registrar actividad** desde el menú, inicio, Mi cumplimiento, Mis activid
 
 El ítem debe estar activo y corresponder al cargo y delegación de la persona autenticada. No se permite elegir otro responsable. Para una solicitud futura, el contacto es obligatorio; la acción y la dependencia se conservan como avance en El Tubo. Junta de vecinos y dependencia externa requieren fecha futura para no perder datos que una actividad realizada no puede almacenar.
 
-Para una actividad realizada, **Guardar actividad** registra sin mostrarla en el Tubo; **Guardar e ingresar al Tubo** registra una sola actividad y la incluye en el listado. Ambos usan el mismo ingreso canónico, sin duplicar solicitudes ni actividades. Con fecha futura, cualquiera de los botones conserva el flujo de solicitud en el Tubo.
+Para una actividad realizada, **Guardar actividad** registra sin mostrarla en el Tubo; **Guardar e ingresar al Tubo** registra una sola actividad y la incluye en el listado. Ambos usan el mismo ingreso canónico, sin duplicar solicitudes ni actividades. Con JavaScript y fecha futura se muestra una sola acción: **Ingresar solicitud al Tubo** (`accion_guardado=tubo`). Sin JavaScript, cualquiera de los dos botones conserva el flujo de solicitud en el Tubo.
 
 Los POST antiguos sin botón conservan `ingresa_agenda` para actividades realizadas. Con fecha futura, esa casilla marcada sigue produciendo un error sin guardar datos ni fotos: desmárquela, porque las solicitudes ya ingresan al Tubo. No combine la casilla antigua con los nuevos botones; una acción desconocida también se rechaza.
 
 El lunes 12 de octubre de 2026 se admiten las actividades del 5 al 11, incluidos sábado y domingo. El martes 13 ya no se admiten: la fecha mínima es el lunes 12. No hay prórroga por feriado. El rechazo ocurre antes de reclamar cupo diario o guardar fotos, también en la asignación del delegado y el POST antiguo.
+
+## Formulario guiado en una página
+
+La fecha aparece primero. Una tarjeta anuncia **Actividad realizada** para hoy o antes, o **Solicitud futura** para después de hoy. La comparación usa la fecha local del servidor (`form.hoy`), no el reloj UTC del navegador. Una fecha vacía mantiene una indicación para completarla; no confirma ningún guardado. El mínimo semanal y la validación del servidor siguen vigentes.
+
+Cada etiqueta distingue obligatorio y opcional. Contacto se exige en el navegador solo para fecha futura; el servidor siempre decide la validez. Junta de vecinos, dependencia, territorio, origen y área/persona se muestran y habilitan solo para solicitudes futuras. Alternar la fecha conserva lo escrito en la página, pero no envía esos campos al guardar una actividad realizada. Si abandona la página sin guardar, esos datos no se conservan.
+
+Sin JavaScript todos los grupos permanecen visibles, con sus ayudas de destino, y los dos botones originales funcionan. Un POST rechazado mantiene los valores que el servidor conserva y muestra un resumen con enlaces y errores junto a los campos. Con JavaScript el foco va a ese resumen, nunca salta al cambiar la fecha. La fotografía debe seleccionarse nuevamente después de un rechazo, como exige el control de archivo del navegador.
+
+No se muestran cupos restantes ni puntuaciones estimadas. La regla de siete registros diarios es informativa, no un contador de uso. La foto es opcional, con formatos, límite y revisión explicados junto al control. No cambia el cierre semanal, el consumo de cupo, la revisión ni el cálculo de metas.
+
+## Verificación del registro guiado
+
+Pasaron 27 pruebas focalizadas y 678 de la suite completa, la comprobación de sintaxis JavaScript y la revisión del diff. No se capturó una ejecución RED antes de implementar; las pruebas posteriores no constituyen evidencia retroactiva de test-first.
+
+Ego Lite comprobó en una base de pruebas en memoria los cambios hoy/futuro: destino y botones correctos, contacto requerido solo para futuro, campos municipales excluidos del envío de actividades realizadas y valores conservados al alternar. El guardado futuro abrió el detalle de una solicitud **Ingresado** con territorio y área persistidos; el guardado de hoy apareció en **Mis actividades**. Se inspeccionaron capturas de escritorio y, tras autorización para completar solo móvil, a 390 px en claro/oscuro: una columna y sin desbordamiento de página. Capturas locales en `design/registro-funcionario/review-desktop-futuro.png`, `review-mobile-light.png` y `review-mobile-dark.png`.
+
+La prueba de navegador sin JavaScript se interrumpió por un timeout CDP y no se repitió; no se afirma que haya pasado. Los errores y la preservación de campos sí están cubiertos por las pruebas HTTP. No se hizo una auditoría completa de accesibilidad, zoom o todos los tamaños. El navegador de prueba no modificó la base poblada. Canvas y evaluación nativa no estuvieron disponibles por la configuración de directorio/alcance; no se atribuye aprobación nativa.
 
 ## Evidencia y seguimiento
 

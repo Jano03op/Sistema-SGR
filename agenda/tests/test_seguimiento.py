@@ -35,7 +35,7 @@ class SeguimientoTests(BaseActividades):
             self.assertEqual(respuesta.status_code, 200)
             self.assertEqual(respuesta.context['seguimiento']['pagina'].paginator.count, numero)
         respuesta = self.tubo()
-        for texto in ('Por verificar', 'Realizado', 'Vencida', 'Por vencer', 'Actividades ya registradas',
+        for texto in ('Por verificar', 'Realizado', 'Vencida', 'Por vencer', 'Realizadas y aprobadas',
                       'Solo suman a las metas cuando el delegado aprueba la foto'):
             self.assertContains(respuesta, texto)
         otro = Periodo.objects.create(nombre='Futuro', fecha_inicio=HOY + timedelta(days=500),
@@ -81,11 +81,12 @@ class SeguimientoTests(BaseActividades):
             self.assertEqual(respuesta_invalida.status_code, 400)
             self.assertEqual(self.tubo().context['seguimiento']['total'], 1)
             self.assertContains(self.client.get(reverse('actividades:mis_actividades')), actividad.codigo)
-        respuesta = self.tubo(codigo=actividad.codigo, estado='sin_evidencia',
+        self.crear_evidencia(actividad).aprobar(self.delegado)
+        respuesta = self.tubo(codigo=actividad.codigo, estado='aprobada',
                               item=self.item.pk, funcionario=self.funcionario.pk)
         self.assertContains(respuesta, actividad.codigo)
         self.assertEqual(respuesta.context['pagina'].paginator.count, 1)
-        self.assertEqual(respuesta.context['seguimiento']['total'], 1)
+        self.assertNotIn('seguimiento', respuesta.context)
         self.assertContains(self.client.get(reverse('actividades:mis_actividades')), actividad.codigo)
         for nombre in ('actividades:registrar', 'agenda:perfil'):
             respuesta_ingreso = self.client.get(reverse(nombre))
@@ -97,13 +98,13 @@ class SeguimientoTests(BaseActividades):
     def test_orden_paginacion_y_parametros_independientes(self):
         for dias in range(22):
             self.solicitud(dias)
-        params = dict(periodo=self.periodo.pk, codigo='ACT', estado='sin_evidencia',
+        params = dict(seccion='tubo', periodo=self.periodo.pk, codigo='ACT', estado='sin_evidencia',
                       solicitud_estado='ingresado', solicitud_urgencia='en_plazo')
         respuesta = self.tubo(**params)
         pagina = respuesta.context['seguimiento']['pagina']
         self.assertEqual(pagina.paginator.count, 14)
         self.assertEqual(pagina[0].fecha_limite, HOY + timedelta(days=8))
-        respuesta = self.tubo(periodo=self.periodo.pk, codigo='ACT', solicitud_estado='ingresado')
+        respuesta = self.tubo(seccion='tubo', periodo=self.periodo.pk, codigo='ACT', solicitud_estado='ingresado')
         self.assertContains(respuesta, 'solicitud_pagina=2')
         self.assertContains(respuesta, 'codigo=ACT')
         self.assertContains(respuesta, f'periodo={self.periodo.pk}')

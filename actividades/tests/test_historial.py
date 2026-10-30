@@ -156,6 +156,7 @@ class PantallasDelHistorialTests(BaseActividades):
         r = self.client.post(reverse("actividades:registrar"), {
             "fecha": "2026-10-15", "item": self.item.pk, "descripcion": "Visita por pantalla",
             "accion": "Orientación", "contacto": "Vecino Demo", "telefono": "+56912345678", "foto": imagen_png(),
+            "tipo_declarado": "ejecucion", "beneficiario_declarado": "otro",
         })
         self.assertEqual(r.status_code, 302)
         actividad = Actividad.objects.get(descripcion="Visita por pantalla")

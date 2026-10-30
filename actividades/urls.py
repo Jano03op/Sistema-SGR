@@ -18,6 +18,7 @@ urlpatterns = [
     path('evidencia/<int:pk>/corregir/', views.corregir, name='corregir'),
     path('evidencia/<int:pk>/archivo/', views.archivo_evidencia, name='archivo_evidencia'),
     path('validacion/', views.cola_validacion, name='cola_validacion'),
+    path('<int:pk>/puntaje/', views.revisar_puntaje, name='revisar_puntaje'),
     path('validacion/<int:pk>/', views.validar, name='validar'),
     path('historial/', views.historial_validaciones, name='historial_validaciones'),
     path('cambios/', vistas_historial.cambios, name='cambios'),

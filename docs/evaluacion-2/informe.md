@@ -35,9 +35,9 @@ El proyecto se divide en Cuentas, Organización, Indicadores, Actividades y Agen
 | Área | Evidencia existente | Límite frente a la pauta |
 |---|---|---|
 | Cuentas | [Pruebas de CRUD](../../cuentas/tests/test_crud_usuarios.py): altas, consulta, edición, eliminación y autorización | Sin demostración CRUD en navegador/AWS |
-| Delegaciones y cargos | [Integración Organización](../../organizacion/test_integracion.py), fichas CP-ORG-001/002 | La interfaz usa baja lógica y reactivación; debe confirmarse si satisface «eliminar» en la pauta |
-| Ítems, períodos y metas | [Gestión de indicadores](../../indicadores/test_gestion.py), CP-IND-001/002: pautas y redistribución | No acredita CRUD maestro completo de metas ni eliminación de todos los catálogos |
-| Navegación | [Pruebas de navegación](../../organizacion/test_navegacion.py) | Persisten destinos `#`, incluidos Cargos y metas y Auditoría; no se consideran pantallas terminadas |
+| Delegaciones y cargos | [Integración Organización](../../organizacion/tests/test_integracion.py), fichas CP-ORG-001/002 | La interfaz usa baja lógica y reactivación; debe confirmarse si satisface «eliminar» en la pauta |
+| Ítems, períodos y metas | [Gestión de indicadores](../../indicadores/tests/test_gestion.py), CP-IND-001/002: pautas y redistribución | No acredita CRUD maestro completo de metas ni eliminación de todos los catálogos |
+| Navegación | [Pruebas de navegación](../../organizacion/tests/test_navegacion.py) | Persisten destinos `#`, incluidos Cargos y metas y Auditoría; no se consideran pantallas terminadas |
 | Validaciones | CP-IND-002 comprueba rechazo atómico; CP-ORG-002 rechaza nombre vacío | Cada garantía se limita a las tablas y variantes comparadas por su prueba |
 
 No se declara que todos los CRUD estén completos. El informe original exige unicidad de delegación en P100, mientras CP-ORG-002 documenta duplicados permitidos: esa diferencia requiere acuerdo de requisitos, no una afirmación de conformidad.

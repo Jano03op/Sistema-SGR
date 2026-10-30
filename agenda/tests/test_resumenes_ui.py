@@ -70,7 +70,7 @@ class ResumenUITests(BaseActividades):
                             self.assertContains(respuesta, f'<dt>{etiqueta}</dt>')
 
     def test_css_contratos_semanticos(self):
-        css = (Path(__file__).parent / 'static/agenda/resumenes.css').read_text()
+        css = (Path(__file__).parent.parent / 'static/agenda/resumenes.css').read_text()
         self.assertRegex(css, r'\.resumenes\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s*;')
         self.assertRegex(css, r'\.resumenes\s*>\s*\*\s*\{[^}]*min-width:\s*0\s*;')
         for regla in ('overflow-x: auto', 'min-height: 44px', ':focus-visible',

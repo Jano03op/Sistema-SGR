@@ -34,7 +34,7 @@ def asignar_actividad(delegado, actividad):
 
 
 @transaction.atomic
-def entregar_evidencia(funcionario, actividad, archivo):
+def entregar_evidencia(funcionario, actividad, archivo, *, tipo_declarado=None, beneficiario_declarado=None):
     funcionario = Usuario.objects.get(pk=funcionario.pk)
     if (not funcionario.is_active or funcionario.rol != Rol.FUNCIONARIO
             or funcionario.pk != actividad.funcionario_id):
@@ -43,5 +43,10 @@ def entregar_evidencia(funcionario, actividad, archivo):
         raise ValidationError("Esta actividad no admite una entrega inicial.")
     evidencia = Evidencia(actividad=actividad, archivo=archivo)
     evidencia._verificar_periodo_abierto()
+    if tipo_declarado is not None and beneficiario_declarado is not None:
+        actividad.tipo_declarado = tipo_declarado
+        actividad.beneficiario_declarado = beneficiario_declarado
+        actividad._actor_cambio = funcionario
+        actividad.save(update_fields=['tipo_declarado', 'beneficiario_declarado'])
     evidencia.save()  # Incluye validación canónica de imágenes; siempre pendiente.
     return evidencia

@@ -126,7 +126,8 @@ class IngresoFuncionario(BaseVistas):
         datos = dict(fecha_limite="2027-01-10", item=self.item.pk,
                      descripcion="Solicitud heredada", contacto="Contacto",
                      telefono="123456789", junta_vecinos="Junta demo",
-                     dependencia="Respuesta externa", funcionario=self.companero.pk,
+                     dependencia="Respuesta externa", tipo_declarado="ejecucion",
+                     beneficiario_declarado="otro", funcionario=self.companero.pk,
                      estado="realizado")
         respuesta = self.client.post(url("solicitud_nueva"), datos)
         solicitud = Solicitud.objects.get()

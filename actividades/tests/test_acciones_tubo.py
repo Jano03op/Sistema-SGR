@@ -55,6 +55,10 @@ class AccionesTubo(BaseVistas):
         actividad = self.crear_actividad(ingresa_agenda=True)
         evidencia = self.crear_evidencia(actividad)
         evidencia.aprobar(self.delegado)
+        from indicadores.models import MetaItem
+        MetaItem.objects.create(item=self.item, periodo=self.periodo, objetivo=1, peso=100)
+        actividad.revisar_puntaje(self.delegado, revision=actividad.revision_puntaje,
+                                  tipo="ejecucion", beneficiario="otro", puntuar=True)
         antes = Actividad.objects.values().get(pk=actividad.pk)
         ev_antes = type(evidencia).objects.values().get(pk=evidencia.pk)
         validaciones = list(Validacion.objects.values())
@@ -135,7 +139,15 @@ class AccionesTubo(BaseVistas):
     def test_control_solo_en_actividad_propia_no_en_solicitudes(self):
         propia = self.crear_actividad(ingresa_agenda=True)
         ajena = self.crear_actividad(funcionario=self.companero, ingresa_agenda=True)
-        respuesta = self.client.get(reverse("agenda:tubo"))
+        self.client.post(url("registrar"), self.datos(
+            foto="", fecha=(HOY + timedelta(days=1)).isoformat(), accion_guardado="tubo"))
+        solicitudes = self.client.get(reverse("agenda:tubo"), {"seccion": "tubo"})
+        self.assertContains(solicitudes, Solicitud.objects.get().codigo)
+        self.assertNotContains(solicitudes, "Retirar del Tubo")
+        self.assertNotContains(solicitudes, propia.codigo)
+        respuesta = self.client.get(reverse("agenda:tubo"), {"seccion": "mis"})
+        self.assertContains(respuesta, propia.codigo)
+        self.assertNotContains(respuesta, ajena.codigo)
         self.assertContains(respuesta, url("retirar_tubo", propia.pk))
         self.assertNotContains(respuesta, url("retirar_tubo", ajena.pk))
         self.assertContains(respuesta, 'name="csrfmiddlewaretoken"')

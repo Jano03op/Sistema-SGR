@@ -9,6 +9,7 @@ from actividades.models import Actividad, Evidencia, Validacion
 from actividades.tests.base import BaseActividades
 from indicadores.models import MetaItem
 from agenda.cumplimiento import cumplimiento_item
+from agenda.tests.test_portal import confirmar_puntaje
 
 
 class LimiteTests(SimpleTestCase):
@@ -43,11 +44,15 @@ class TopePublicoTests(BaseActividades):
     def test_aprobaciones_comparten_tope_y_preservan_registros_y_privacidad(self):
         MetaItem.objects.create(item=self.item, periodo=self.periodo, peso=100, objetivo=10)
         for _ in range(10):
-            self.crear_evidencia().aprobar(self.delegado)
+            evidencia = self.crear_evidencia()
+            evidencia.aprobar(self.delegado)
+            confirmar_puntaje(evidencia.actividad, self.delegado)
         for cantidad, esperado in ((10, 100), (12, 120), (13, 120)):
             if cantidad > 10:
                 for _ in range(cantidad - Actividad.objects.count()):
-                    self.crear_evidencia().aprobar(self.delegado)
+                    evidencia = self.crear_evidencia()
+                    evidencia.aprobar(self.delegado)
+                    confirmar_puntaje(evidencia.actividad, self.delegado)
             antes = [list(m.objects.order_by('pk').values()) for m in (Actividad, Evidencia, Validacion)]
             perfil = self.abrir(self.funcionario, '/agenda/perfil/')
             self.assertContains(perfil, f'<b>{esperado}%</b>')
