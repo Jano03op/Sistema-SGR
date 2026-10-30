@@ -1,10 +1,10 @@
 # Requisitos de octubre de 2026 adaptados al prototipo
 
-**Estado: límite diario, acciones del Tubo, cierre semanal y tope del 120% implementados. La revisión independiente del puntaje (R3–R4 y R9) está implementada en el worktree de `feat/tubo-municipal-vista`, con cierre de entrega todavía pendiente.** El diagnóstico base corresponde a `main`, commit `e2d05d67d8d9274f171c57aeb8746d48d0e4b7c7`. La migración aditiva `actividades.0008_elegibilidad_puntaje` no se ha aplicado a la base poblada: implementación en código no equivale a activación sobre sus datos.
+**Estado: R1–R5 y R9 implementados; la revisión independiente del puntaje ya está activada en la base local poblada.** Código en `feat/tubo-municipal-vista`, entrega `60cbc47` y cierre `2a1fb64`. El diagnóstico histórico corresponde a `main`, commit `e2d05d67d8d9274f171c57aeb8746d48d0e4b7c7`. Se aplicó `actividades.0008_elegibilidad_puntaje` a la única `db_agenda.sqlite3` local después de un respaldo verificado. Esto no implica despliegue, push ni merge a `main`.
 
 ## Decisiones acordadas
 
-Las precisiones del usuario prevalecen sobre los ejemplos iniciales y sobre la planilla. El sistema es un prototipo con historial ficticio: se usará un único conjunto de reglas para registros nuevos y existentes, sin versiones históricas del cálculo. La activación del conjunto completo sigue pendiente. La primera entrega requiere la migración de estructura del cupo antes de usarse en una base existente; no se aplicó a la base del equipo.
+Las precisiones del usuario prevalecen sobre los ejemplos iniciales y sobre la planilla. El sistema es un prototipo con historial ficticio: se usará un único conjunto de reglas para registros nuevos y existentes, sin versiones históricas del cálculo. El conjunto R1–R10 todavía no está completo. La base local ya tiene las migraciones del cupo y de elegibilidad; otras instalaciones deben aplicar sus migraciones antes de usar estas reglas.
 
 | ID | Regla de destino |
 | --- | --- |
@@ -66,10 +66,12 @@ El control debe cubrir las rutas de creación autorizadas, no solo el formulario
 
 - [Revisión de puntaje](elegibilidad-puntaje.md): evidencia aprobada y decisión de puntuar son independientes. El cálculo comparte un único filtro de elegibilidad; los conteos operativos de aprobaciones se conservan.
 - El funcionario declara ejecución/preparación y beneficiario; el delegado confirma al revisar. Las solicitudes futuras asignadas por el delegado permiten completar la declaración al entregar la foto.
-- Las actividades aprobadas existentes quedan sin puntaje hasta una revisión explícita del delegado. No se infieren clasificaciones a partir del texto libre, no se inventan decisiones ni se borran evidencias o historial. Esta transición requiere aplicar primero la migración aditiva a la base que se vaya a utilizar.
+- Las actividades aprobadas existentes quedan sin puntaje hasta una revisión explícita del delegado. No se infieren clasificaciones a partir del texto libre, no se inventan decisiones ni se borran evidencias o historial. Esta transición requiere la migración aditiva, ya aplicada a la base local poblada. No se asignaron decisiones positivas automáticamente.
 - No puntúan preparación, beneficiario delegado o contacto sin nombre o teléfono; sin meta aplicable tampoco hay aporte. La confirmación puede corregir una declaración, pero no eludir estas exclusiones. Se conserva el tope del 120%.
 - Las revisiones concurrentes o desactualizadas responden con conflicto 409 sin duplicar decisiones. La validación independiente reprodujo y comprobó la corrección del conflicto SQLite; no implica aprobación de revisión nativa ni publicación.
-- P4 y P5 se resolvieron con las opciones «Funcionario declara; delegado confirma» y «Revisión del delegado (recomendado)». Evidencia y cierre de entrega: `odd/tasks/score-eligibility-app-structure.md`. Base poblada, activación, commits y publicación no se declaran completados aquí.
+- P4 y P5 se resolvieron con las opciones «Funcionario declara; delegado confirma» y «Revisión del delegado (recomendado)». Evidencia de código: `odd/tasks/score-eligibility-app-structure.md`.
+- Activación local: respaldo previo verificado, migración `0008` aplicada e integridad/relaciones correctas. Se conservaron los valores originales de 24 tablas de dominio, incluidos usuarios, contraseñas, evidencias, historial y cupos; 16.583 actividades históricas quedaron pendientes de decisión de puntaje.
+- Verificación independiente: autenticación y navegación reales de los cuatro roles; circuito funcionario–delegado con CSRF sobre una copia poblada aislada, sin agregar gestiones de prueba a la base activa. Las sesiones y `last_login` pueden cambiar por los accesos; las contraseñas y los datos de dominio no cambiaron. Evidencia: `odd/tasks/activate-score-eligibility.md`. No se realizó revisión visual ni una nueva ejecución de la suite de código de 712 pruebas, porque esta entrega solo activó la migración ya probada.
 
 ## Diagnóstico base antes de la primera entrega
 
@@ -102,11 +104,10 @@ La frase del documento sobre resultados equilibrados del equipo se conserva como
 
 ## Orden sugerido para lo pendiente
 
-1. Cerrar la entrega y la activación de la elegibilidad ya implementada; conservar separada la decisión de aplicar la migración a la base poblada.
-2. Extender la solicitud de corrección por el delegado (R8), sin reabrir períodos ni permitir eludir límites. La corrección existente de evidencias rechazadas se conserva.
-3. Resolver P3; registrar ausencias y ajuste manual de metas reutilizando la gestión del delegado.
-4. Incorporar felicitaciones y reclamos informativos sin alterar el cálculo.
-5. Retomar organizaciones comunitarias dentro de esta etapa, previa validación de la planilla.
+1. Extender la solicitud de corrección por el delegado (R8), sin reabrir períodos ni permitir eludir límites. La corrección existente de evidencias rechazadas se conserva.
+2. Resolver P3; registrar ausencias y ajuste manual de metas reutilizando la gestión del delegado.
+3. Incorporar felicitaciones y reclamos informativos sin alterar el cálculo.
+4. Retomar organizaciones comunitarias dentro de esta etapa, previa validación de la planilla.
 
 Este orden no autoriza implementación, migraciones, borrado de datos ni publicación. Cada cambio de comportamiento deberá incluir pruebas de sus reglas y de los flujos existentes que comparta.
 
