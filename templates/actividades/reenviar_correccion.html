@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block title %}Corregir actividad · SGR{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>Corregir actividad {{ actividad.codigo }}</h2>
+  <p>Fecha, ítem, responsable y código no cambian. La foto es opcional; aun conservándola se requiere nueva aprobación.</p>
+  <form method="post" enctype="multipart/form-data">{% csrf_token %}{{ form.as_p }}
+    <button class="btn" type="submit">Enviar para revisión</button>
+  </form>
+</div>
+{% endblock %}

@@ -20,6 +20,7 @@ class CambioActividad(models.Model):
         APROBADA = "aprobada", "Evidencia aprobada"
         RECHAZADA = "rechazada", "Evidencia rechazada"
         PUNTAJE = "puntaje", "Decisión de puntaje"
+        SOLICITUD_CORRECCION = "solicitud_correccion", "Corrección solicitada"
 
     actividad = models.ForeignKey(
         "actividades.Actividad", on_delete=models.PROTECT, related_name="cambios")
@@ -62,9 +63,11 @@ class CambioActividad(models.Model):
         if self.accion == self.Accion.EVIDENCIA_ENTREGADA:
             return "Entregó la evidencia"
         if self.accion == self.Accion.EVIDENCIA_CORREGIDA:
-            return "Corrigió la evidencia con una nueva foto"
+            return "Reenvió la corrección para revisión" if d.get('version_id') else "Corrigió la evidencia con una nueva foto"
         if self.accion == self.Accion.APROBADA:
             return "Aprobó la evidencia"
+        if self.accion == self.Accion.SOLICITUD_CORRECCION:
+            return f"Solicitó corrección: {d.get('motivo', '')}"
         if self.accion == self.Accion.PUNTAJE:
             return f"Decidió puntaje: {'sí' if d.get('puntuar') else 'no'} · {d.get('tipo')} · {d.get('beneficiario')}"
         motivo = d.get("observacion")

@@ -61,6 +61,24 @@ class FormularioEntrega(forms.Form):
     beneficiario_declarado = forms.ChoiceField(label='Beneficiario', choices=Actividad.BENEFICIARIO_CHOICES, required=True)
 
 
+class FormularioCorreccionSolicitada(forms.ModelForm):
+    revision = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
+    foto = forms.ImageField(label='Nueva foto (opcional)', required=False, validators=[validar_archivo_evidencia])
+
+    class Meta:
+        model = Actividad
+        fields = ['descripcion', 'accion', 'contacto', 'telefono', 'tipo_declarado', 'beneficiario_declarado']
+
+    def _update_errors(self, errors):
+        from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
+        if hasattr(errors, 'error_dict'):
+            mapped = {}
+            for campo, mensajes in errors.error_dict.items():
+                mapped.setdefault(campo if campo in self.fields else NON_FIELD_ERRORS, []).extend(mensajes)
+            errors = ValidationError(mapped)
+        super()._update_errors(errors)
+
+
 class FormularioCorregir(forms.Form):
     """Reenvío de la foto de una evidencia rechazada."""
 

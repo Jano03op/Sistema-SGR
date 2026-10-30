@@ -1,6 +1,6 @@
 # Requisitos de octubre de 2026 adaptados al prototipo
 
-**Estado: R1–R5 y R9 implementados; la revisión independiente del puntaje ya está activada en la base local poblada.** Código en `feat/tubo-municipal-vista`, entrega `60cbc47` y cierre `2a1fb64`. El diagnóstico histórico corresponde a `main`, commit `e2d05d67d8d9274f171c57aeb8746d48d0e4b7c7`. Se aplicó `actividades.0008_elegibilidad_puntaje` a la única `db_agenda.sqlite3` local después de un respaldo verificado. Esto no implica despliegue, push ni merge a `main`.
+**Estado: R1–R5, R8 y R9 implementados. La revisión independiente del puntaje está activada en la base local poblada; R8 está implementado y verificado en `feat/r8-correcciones`, todavía sin activar allí.** Código en `feat/tubo-municipal-vista`, entrega `60cbc47` y cierre `2a1fb64`. El diagnóstico histórico corresponde a `main`, commit `e2d05d67d8d9274f171c57aeb8746d48d0e4b7c7`. Se aplicó `actividades.0008_elegibilidad_puntaje` a la única `db_agenda.sqlite3` local después de un respaldo verificado. Esto no implica despliegue, push ni merge a `main`.
 
 ## Decisiones acordadas
 
@@ -58,7 +58,7 @@ El control debe cubrir las rutas de creación autorizadas, no solo el formulario
 
 - R2 reemplaza la ventana móvil: semana lunes–domingo, plazo hasta el lunes siguiente inclusive, sin prórroga por feriados. Funcionario y Delegado no pueden eludirla por otra entrada de actividad original. No limita solicitudes futuras, conversión de solicitudes ni entrega/corrección de evidencia existente.
 - R5 usa el [tope del 120% por ítem](limite-cumplimiento.md), antes del ponderador, en Agenda, Metas y resúmenes. Denominadores y suma de ponderadores siguen en 100%; los umbrales del semáforo no cambian. Barras y anillo usan escala 0–120 con etiquetas reales.
-- No hay nuevas migraciones ni recálculo escrito en la base: el resultado se calcula desde las evidencias aprobadas existentes. No se implementó una decisión adicional de puntuación (R3/R4) ni el nuevo circuito de solicitud de corrección del delegado (R8).
+- No hay nuevas migraciones ni recálculo escrito en la base: el resultado se calcula desde las evidencias aprobadas existentes. Aquella ampliación no incluyó la decisión adicional de puntuación (R3/R4) ni el circuito R8; ambas entregas posteriores se describen a continuación.
 - La regla diaria de siete registros sigue contando por fecha real de carga, no por fecha de realización. Ver [ingreso actual](ingreso-funcionario.md) y [límite diario](cupo-diario.md).
 - Verificación final: 640 pruebas aisladas aprobadas, revisión independiente con diferencial contra la base y recheck dirigido de la regresión de fechas corregida; Ego Lite verificó bloqueo semanal sin crear registros y escala accesible 120. La copia poblada se reinició conservando 16.581 actividades, 16.094 evidencias, 332 usuarios y sus claves. Sin capturas por ventana minimizada ni cambios en bases originales.
 
@@ -72,6 +72,15 @@ El control debe cubrir las rutas de creación autorizadas, no solo el formulario
 - P4 y P5 se resolvieron con las opciones «Funcionario declara; delegado confirma» y «Revisión del delegado (recomendado)». Evidencia de código: `odd/tasks/score-eligibility-app-structure.md`.
 - Activación local: respaldo previo verificado, migración `0008` aplicada e integridad/relaciones correctas. Se conservaron los valores originales de 24 tablas de dominio, incluidos usuarios, contraseñas, evidencias, historial y cupos; 16.583 actividades históricas quedaron pendientes de decisión de puntaje.
 - Verificación independiente: autenticación y navegación reales de los cuatro roles; circuito funcionario–delegado con CSRF sobre una copia poblada aislada, sin agregar gestiones de prueba a la base activa. Las sesiones y `last_login` pueden cambiar por los accesos; las contraseñas y los datos de dominio no cambiaron. Evidencia: `odd/tasks/activate-score-eligibility.md`. No se realizó revisión visual ni una nueva ejecución de la suite de código de 712 pruebas, porque esta entrega solo activó la migración ya probada.
+
+## Ampliación: correcciones solicitadas por el delegado (R8)
+
+- [Circuito R8](correcciones-r8.md): el delegado solicita con motivo una corrección de una evidencia aprobada; el aporte al puntaje se suspende inmediatamente sin borrar la aprobación anterior.
+- El responsable corrige descripción, acción, contacto, teléfono, clasificación y foto opcional. Fecha, ítem, responsable y código quedan fijos. Corregir no crea otra actividad ni consume otro cupo.
+- Se conservan las fotos originales e intermedias mediante referencias privadas y enlaces protegidos en el historial. Las solicitudes futuras convertidas mantienen su foto original.
+- Tras reenviar hacen falta nueva aprobación de evidencia y nueva decisión de puntaje. El rechazo permite otra corrección; una decisión de puntaje negativa puede cerrar el circuito sin sumar. El cierre semanal no impide corregir, pero el período de evaluación debe seguir abierto en cada transición.
+- Verificación: 728 pruebas aprobadas, migración sobre copia poblada sin alterar filas existentes, tres carreras CAS y circuito HTTP independiente con CSRF, privacidad, historial y rechazos sin efectos secundarios. El diferencial de rutas anteriores dio stdout, stderr y códigos de salida idénticos contra la base.
+- Entrega aislada en `feat/r8-correcciones`, encadenada desde `d239db2`. La migración `actividades.0009_correccion_actividad` todavía no se aplicó a la base activa. El servidor local sigue usando la versión con `0008`; activación, push y merge son pasos separados. No se realizó revisión visual nueva. Evidencia: `odd/tasks/r8-correcciones.md`.
 
 ## Diagnóstico base antes de la primera entrega
 
@@ -104,7 +113,7 @@ La frase del documento sobre resultados equilibrados del equipo se conserva como
 
 ## Orden sugerido para lo pendiente
 
-1. Extender la solicitud de corrección por el delegado (R8), sin reabrir períodos ni permitir eludir límites. La corrección existente de evidencias rechazadas se conserva.
+1. Preparar la activación controlada de R8, con respaldo de la base y aplicación de `0009` solo cuando se autorice; su implementación ya está terminada en la rama aislada.
 2. Resolver P3; registrar ausencias y ajuste manual de metas reutilizando la gestión del delegado.
 3. Incorporar felicitaciones y reclamos informativos sin alterar el cálculo.
 4. Retomar organizaciones comunitarias dentro de esta etapa, previa validación de la planilla.

@@ -81,6 +81,10 @@ class Actividad(models.Model):
             self.codigo = f"ACT-{self.fecha.year}-{self.pk:06d}"
             super().save(update_fields=["codigo"])
 
+    @property
+    def correccion_activa(self):
+        return next((c for c in self.correcciones.all() if c.estado in CorreccionActividad.ESTADOS_ACTIVOS), None)
+
     def puede_editar(self, usuario):
         """True si el usuario es el dueño y no hay evidencia bloqueante (pendiente o aprobada)."""
         if usuario.pk != self.funcionario_id:
@@ -98,11 +102,12 @@ class Actividad(models.Model):
         from django.db.models.functions import Trim
         from indicadores.models import MetaItem
 
+        activas = CorreccionActividad.objects.filter(actividad_id=OuterRef('pk'), estado__in=CorreccionActividad.ESTADOS_ACTIVOS)
         metas = MetaItem.objects.filter(item_id=OuterRef('item_id'),
             periodo__fecha_inicio__lte=OuterRef('fecha'), periodo__fecha_fin__gte=OuterRef('fecha'))
-        return (queryset.annotate(_tiene_meta=Exists(metas), _nombre_limpio=Trim('contacto'),
+        return (queryset.annotate(_tiene_meta=Exists(metas), _correccion_activa=Exists(activas), _nombre_limpio=Trim('contacto'),
                                   _telefono_limpio=Trim('telefono'))
-                .filter(_tiene_meta=True, evidencia__estado=Evidencia.Estado.APROBADA,
+                .filter(_tiene_meta=True, _correccion_activa=False, evidencia__estado=Evidencia.Estado.APROBADA,
                         puntuar=True, tipo_confirmado='ejecucion', beneficiario_confirmado='otro')
                 .exclude(_nombre_limpio='').exclude(_telefono_limpio=''))
 
@@ -126,6 +131,8 @@ class Actividad(models.Model):
             abierto=True, fecha_inicio__lte=actual.fecha, fecha_fin__gte=actual.fecha).first()
         if not periodo:
             raise ValidationError('El período de esta actividad está cerrado.')
+        if CorreccionActividad.objects.filter(actividad=actual, estado__in=('solicitada', 'enviada')).exists():
+            raise ValidationError('La corrección solicitada está pendiente.')
         if not Evidencia.objects.filter(actividad=actual, estado=Evidencia.Estado.APROBADA).exists():
             raise ValidationError('La evidencia debe estar aprobada.')
         if tipo not in ('ejecucion', 'preparacion') or beneficiario not in ('otro', 'delegado') or not isinstance(puntuar, bool):
@@ -133,10 +140,14 @@ class Actividad(models.Model):
         if puntuar and (tipo != 'ejecucion' or beneficiario != 'otro' or
                         not actual.contacto.strip() or not actual.telefono.strip()):
             raise ValidationError('Esta gestión está excluida del puntaje.')
-        if not Actividad.objects.filter(pk=self.pk, revision_puntaje=revision).update(
+        from django.db.models import Exists, OuterRef
+        activas = CorreccionActividad.objects.filter(actividad_id=OuterRef('pk'), estado__in=('solicitada', 'enviada'))
+        if not Actividad.objects.filter(pk=self.pk, revision_puntaje=revision, evidencia__estado=Evidencia.Estado.APROBADA).alias(
+                _correccion_activa=Exists(activas)).filter(_correccion_activa=False).update(
                 tipo_confirmado=tipo, beneficiario_confirmado=beneficiario,
                 puntuar=puntuar, revision_puntaje=models.F('revision_puntaje') + 1):
             raise ValidationError('La decisión cambió. Recargue antes de reintentar.')
+        CorreccionActividad.objects.filter(actividad=actual, estado='aprobada').update(estado='resuelta')
         registrar(actual, CambioActividad.Accion.PUNTAJE, actor,
                   {'tipo': tipo, 'beneficiario': beneficiario, 'puntuar': puntuar})
         self.refresh_from_db()
@@ -199,7 +210,7 @@ class Evidencia(models.Model):
                 or fresco.delegacion_id != delegacion_actividad):
             raise PermissionDenied("Solo el Delegado activo de la delegación puede validar.")
 
-    def _resolver(self, usuario, estado, observacion):
+    def _resolver(self, usuario, estado, observacion, revision=None):
         from django.utils import timezone
 
         self._verificar_delegado(usuario)
@@ -216,6 +227,19 @@ class Evidencia(models.Model):
             "observacion": observacion,
         }
         with transaction.atomic():
+            periodo = Periodo.objects.select_for_update().filter(abierto=True,
+                fecha_inicio__lte=self.actividad.fecha, fecha_fin__gte=self.actividad.fecha).first()
+            if not periodo:
+                raise ValidationError('El período de esta actividad está cerrado.')
+            correccion = CorreccionActividad.objects.filter(actividad_id=self.actividad_id,
+                estado__in=CorreccionActividad.ESTADOS_ACTIVOS).first()
+            if correccion:
+                if correccion.estado != 'enviada' or revision is None or not Actividad.objects.filter(
+                        pk=self.actividad_id, revision_puntaje=revision).update(
+                        revision_puntaje=models.F('revision_puntaje') + 1):
+                    raise ValidationError('La evidencia cambió. Recargue antes de reintentar.')
+                correccion.estado = 'aprobada' if estado == self.Estado.APROBADA else 'solicitada'
+                correccion.save(update_fields=['estado'])
             # La condición se evalúa al escribir: una instancia vieja no decide dos veces.
             actualizadas = Evidencia.objects.filter(
                 pk=self.pk, estado=self.Estado.PENDIENTE,
@@ -236,14 +260,16 @@ class Evidencia(models.Model):
                 abierto=True, fecha_inicio__lte=fecha, fecha_fin__gte=fecha).exists():
             raise ValidationError("El período de esta actividad está cerrado.")
 
-    def aprobar(self, usuario):
-        self._resolver(usuario, self.Estado.APROBADA, "")
+    def aprobar(self, usuario, *, revision=None):
+        self._resolver(usuario, self.Estado.APROBADA, "", revision)
 
-    def rechazar(self, usuario, motivo):
-        self._resolver(usuario, self.Estado.RECHAZADA, motivo)
+    def rechazar(self, usuario, motivo, *, revision=None):
+        self._resolver(usuario, self.Estado.RECHAZADA, motivo, revision)
 
     def corregir(self, usuario, nuevo_archivo):
         """El dueño reenvía la evidencia cuando fue rechazada."""
+        if CorreccionActividad.objects.filter(actividad_id=self.actividad_id, estado__in=CorreccionActividad.ESTADOS_ACTIVOS).exists():
+            raise ValidationError('Use la corrección solicitada para reenviar.')
         if self.estado != self.Estado.RECHAZADA:
             raise ValidationError("Solo se puede corregir una evidencia rechazada.")
         if usuario.pk != self.actividad.funcionario_id:
@@ -256,14 +282,64 @@ class Evidencia(models.Model):
         self.full_clean()
         with transaction.atomic():
             # Reclamar el estado persistido antes de escribir la foto, también en SQLite.
+            from django.db.models import Exists, OuterRef
+            activas = CorreccionActividad.objects.filter(actividad_id=OuterRef('actividad_id'), estado__in=CorreccionActividad.ESTADOS_ACTIVOS)
             actualizadas = Evidencia.objects.filter(
                 pk=self.pk, estado=self.Estado.RECHAZADA,
-            ).update(estado=self.Estado.PENDIENTE)
+            ).alias(_activa=Exists(activas)).filter(_activa=False).update(estado=self.Estado.PENDIENTE)
             if not actualizadas:
                 raise ValidationError("Solo se puede corregir una evidencia rechazada.")
             self.save(update_fields=[
                 "archivo", "estado", "validador_id", "validada_en", "observacion",
             ])
+
+
+class CorreccionActividad(models.Model):
+    """Solicitud explícita y referencia privada a la evidencia previa."""
+
+    class Estado(models.TextChoices):
+        SOLICITADA = 'solicitada', 'Solicitada'
+        ENVIADA = 'enviada', 'Enviada'
+        APROBADA = 'aprobada', 'Aprobada; espera puntaje'
+        RESUELTA = 'resuelta', 'Resuelta'
+
+    ESTADOS_ACTIVOS = ('solicitada', 'enviada', 'aprobada')
+    actividad = models.ForeignKey(Actividad, on_delete=models.PROTECT, related_name='correcciones')
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='correcciones_solicitadas')
+    motivo = models.TextField()
+    estado = models.CharField(max_length=10, choices=Estado.choices, default=Estado.SOLICITADA)
+    solicitada_en = models.DateTimeField(auto_now_add=True)
+    datos_originales = models.JSONField(default=dict)
+    foto_original = models.CharField(max_length=500)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['actividad'], condition=models.Q(estado__in=['solicitada', 'enviada', 'aprobada']), name='una_correccion_activa')]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            campos = ('actividad_id', 'actor_id', 'motivo', 'datos_originales', 'foto_original')
+            previo = type(self).objects.filter(pk=self.pk).values(*campos).first()
+            if previo and any(previo[campo] != getattr(self, campo) for campo in campos):
+                raise ValidationError('La solicitud y su instantánea original no se pueden modificar.')
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError('Las solicitudes de corrección no se pueden eliminar.')
+
+
+class VersionCorreccion(models.Model):
+    correccion = models.ForeignKey(CorreccionActividad, on_delete=models.PROTECT, related_name='versiones')
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    foto = models.CharField(max_length=500)
+    creada_en = models.DateTimeField(auto_now_add=True)
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValidationError('Las versiones no se pueden modificar.')
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError('Las versiones no se pueden eliminar.')
 
 
 class Validacion(models.Model):

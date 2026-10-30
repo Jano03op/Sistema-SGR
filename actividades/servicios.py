@@ -9,6 +9,103 @@ from .selectores import funcionarios_asignables, items_asignables
 
 
 @transaction.atomic
+def solicitar_correccion(usuario, pk, *, revision, motivo):
+    from django.db.models import Exists, F, OuterRef
+    from indicadores.models import Periodo
+    from .gestion_solicitudes import identidad
+    from .historial import CambioActividad
+    from .models import Actividad, CorreccionActividad
+    from .senales import registrar
+
+    actor = identidad(usuario)
+    if actor.rol != Rol.DELEGADO:
+        raise PermissionDenied
+    from django.shortcuts import get_object_or_404
+    actividad = get_object_or_404(Actividad.objects.select_related('funcionario', 'evidencia'),
+                                  pk=pk, funcionario__delegacion_id=actor.delegacion_id)
+    if not motivo.strip():
+        raise ValidationError('El motivo es obligatorio.')
+    periodo = Periodo.objects.select_for_update().filter(
+        abierto=True, fecha_inicio__lte=actividad.fecha, fecha_fin__gte=actividad.fecha).first()
+    if not periodo:
+        raise ValidationError('El período de esta actividad está cerrado.')
+    activas = CorreccionActividad.objects.filter(actividad_id=OuterRef('pk'), estado__in=CorreccionActividad.ESTADOS_ACTIVOS)
+    if not Actividad.objects.filter(pk=pk, revision_puntaje=revision,
+            evidencia__estado=Evidencia.Estado.APROBADA).alias(
+            _activa=Exists(activas)).filter(_activa=False).update(
+            revision_puntaje=F('revision_puntaje') + 1, puntuar=None,
+            tipo_confirmado='', beneficiario_confirmado=''):
+        raise ValidationError('La actividad cambió o no admite una corrección. Recargue antes de reintentar.')
+    actividad.refresh_from_db()
+    campos = ('descripcion', 'accion', 'contacto', 'telefono', 'tipo_declarado', 'beneficiario_declarado')
+    correccion = CorreccionActividad.objects.create(
+        actividad=actividad, actor=actor, motivo=motivo.strip(),
+        datos_originales={campo: getattr(actividad, campo) for campo in campos},
+        foto_original=actividad.evidencia.archivo.name)
+    registrar(actividad, CambioActividad.Accion.SOLICITUD_CORRECCION, actor,
+              {'motivo': correccion.motivo, 'correccion_id': correccion.pk})
+    return correccion
+
+
+def reenviar_correccion(usuario, pk, *, revision, datos, foto=None):
+    from django.core.files.storage import default_storage
+    from django.db.models import F
+    from django.shortcuts import get_object_or_404
+    from indicadores.models import Periodo
+    from .gestion_solicitudes import identidad
+    from .historial import CambioActividad
+    from .models import Actividad, CorreccionActividad, VersionCorreccion
+    from .senales import CAMPOS_SEGUIDOS, _legible, registrar
+
+    actor = identidad(usuario)
+    if actor.rol != Rol.FUNCIONARIO:
+        raise PermissionDenied
+    guardado = None
+    try:
+        with transaction.atomic():
+            actividad = get_object_or_404(Actividad.objects.select_related('evidencia'), pk=pk, funcionario=actor)
+            periodo = Periodo.objects.select_for_update().filter(abierto=True,
+                fecha_inicio__lte=actividad.fecha, fecha_fin__gte=actividad.fecha).first()
+            if not periodo:
+                raise ValidationError('El período de esta actividad está cerrado.')
+            correccion = CorreccionActividad.objects.filter(actividad=actividad, estado='solicitada').first()
+            if not correccion:
+                raise ValidationError('La corrección cambió. Recargue antes de reintentar.')
+            campos = ('descripcion', 'accion', 'contacto', 'telefono', 'tipo_declarado', 'beneficiario_declarado')
+            antes = {campo: getattr(actividad, campo) for campo in campos}
+            for campo in campos:
+                setattr(actividad, campo, datos[campo])
+            actividad.full_clean()
+            evidencia = actividad.evidencia
+            if foto:
+                evidencia.archivo = foto
+                evidencia.full_clean()
+            if not Actividad.objects.filter(pk=pk, revision_puntaje=revision,
+                    correcciones__pk=correccion.pk, correcciones__estado='solicitada').update(
+                    revision_puntaje=F('revision_puntaje') + 1):
+                raise ValidationError('La corrección cambió. Recargue antes de reintentar.')
+            if foto:
+                nombre = evidencia._meta.get_field('archivo').generate_filename(evidencia, foto.name)
+                guardado = default_storage.save(nombre, foto)
+            ruta = guardado or evidencia.archivo.name
+            version = VersionCorreccion.objects.create(correccion=correccion, actor=actor, foto=ruta)
+            Actividad.objects.filter(pk=pk).update(**{campo: getattr(actividad, campo) for campo in campos})
+            Evidencia.objects.filter(pk=evidencia.pk).update(archivo=ruta, estado=Evidencia.Estado.PENDIENTE,
+                validador=None, validada_en=None, observacion='')
+            correccion.estado = 'enviada'
+            correccion.save(update_fields=['estado'])
+            cambios = {CAMPOS_SEGUIDOS[c]: {'antes': _legible(c, antes[c]), 'despues': _legible(c, getattr(actividad, c))}
+                       for c in campos if antes[c] != getattr(actividad, c)}
+            registrar(actividad, CambioActividad.Accion.EVIDENCIA_CORREGIDA, actor,
+                      {'campos': cambios, 'motivo': correccion.motivo, 'version_id': version.pk})
+    except Exception:
+        if guardado:
+            default_storage.delete(guardado)
+        raise
+    return correccion
+
+
+@transaction.atomic
 def asignar_actividad(delegado, actividad):
     # No confiar en instancias de identidad ni catálogos retenidas por el cliente.
     delegado = Usuario.objects.get(pk=delegado.pk)

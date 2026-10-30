@@ -15,6 +15,9 @@
     </div>
   </div>
 
+  {% if actividad.correccion_activa %}
+  <div class="card"><p>Corrección solicitada · <a href="{% url 'actividades:foto_correccion' actividad.correccion_activa.pk %}">Ver foto anterior</a></p></div>
+  {% endif %}
   <div class="card">
     <p class="mini" style="margin-bottom:12px">{{ actividad.descripcion|truncatechars:200 }}</p>
     <ol class="linea-tiempo">
@@ -22,6 +25,8 @@
       <li>
         <div class="split"><b>{{ r.get_accion_display }}</b><span class="mini">{{ r.registrado_en|date:"d-m-Y H:i" }}</span></div>
         <p>{{ r.resumen }}</p>
+        {% if r.detalle.correccion_id %}<p><a href="{% url 'actividades:foto_correccion' r.detalle.correccion_id %}">Foto anterior a la solicitud</a></p>{% endif %}
+        {% if r.detalle.version_id %}<p><a href="{% url 'actividades:foto_version_correccion' r.detalle.version_id %}">Foto de versión</a></p>{% endif %}
         <p class="mini">Por {{ r.usuario.get_full_name|default:"Sistema" }}</p>
         {% if r.campos_modificados %}
         <ul class="mini">

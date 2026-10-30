@@ -27,6 +27,7 @@
           <td>
             {% if a.evidencia %}
               {{ a.evidencia.get_estado_display }}
+              {% if a.correccion_activa %}<br><span class="note">Corrección solicitada · {{ a.correccion_activa.motivo }}</span>{% if a.correccion_activa.estado == 'solicitada' %} · <a href="{% url 'actividades:reenviar_correccion' a.pk %}">Corregir datos y foto</a>{% endif %}{% endif %}
               {% if a.evidencia.estado == "rechazada" %}<br><span class="note">{{ a.evidencia.observacion }}</span>{% endif %}
             {% else %}Sin evidencia{% endif %}
           </td>
@@ -34,7 +35,7 @@
             {% if a.evidencia %}
               <a href="{% url 'actividades:archivo_evidencia' a.evidencia.pk %}" target="_blank" rel="noopener">Ver foto</a>
             {% endif %}
-            {% if a.evidencia.estado == "rechazada" %}
+            {% if a.evidencia.estado == "rechazada" and not a.correccion_activa %}
               · <a href="{% url 'actividades:corregir' a.evidencia.pk %}">Corregir</a>
             {% endif %}{% if not a.evidencia %}
               <a href="{% url 'actividades:entregar' a.pk %}">Entregar evidencia</a>{% endif %}

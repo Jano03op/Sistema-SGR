@@ -7,6 +7,7 @@ import sqlite3
 
 from django.db import IntegrityError, OperationalError, connection
 from django.http import FileResponse, Http404, HttpResponseBadRequest
+from django.core.files.storage import default_storage
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
@@ -80,13 +81,119 @@ def _pagina(request, consulta, parametro="pagina", por_pagina=20):
     return Paginator(consulta, por_pagina).get_page(request.GET.get(parametro))
 
 
+def _denegar_sesion_invalida(vista):
+    from functools import wraps
+    from django.contrib.auth import SESSION_KEY
+    from django.http import HttpResponseForbidden
+    from cuentas.views import limpiar_sesion_invalida
+
+    @wraps(vista)
+    def protegida(request, *args, **kwargs):
+        if not request.user.is_authenticated and SESSION_KEY in request.session:
+            return limpiar_sesion_invalida(lambda req: HttpResponseForbidden('La sesión no está activa.'))(request)
+        return vista(request, *args, **kwargs)
+    return protegida
+
+
+@_denegar_sesion_invalida
+@exigir_roles(Rol.DELEGADO)
+@require_http_methods(['GET', 'POST'])
+def solicitar_correccion(request, pk):
+    from .servicios import solicitar_correccion as solicitar
+    actividad = get_object_or_404(Actividad.objects.select_related('funcionario', 'evidencia'),
+        pk=pk, funcionario__delegacion_id=request.user.delegacion_id)
+    contexto = {'actividad': actividad}
+    if request.method == 'POST':
+        motivo = request.POST.get('motivo', '').strip()
+        try:
+            revision = int(request.POST.get('revision', ''))
+        except ValueError:
+            return HttpResponseBadRequest('Revisión inválida.')
+        if not motivo or revision < 1:
+            return HttpResponseBadRequest('El motivo y la revisión son obligatorios.')
+        try:
+            solicitar(request.user, pk, revision=revision, motivo=motivo)
+        except OperationalError as error:
+            codigo = getattr(error.__cause__, 'sqlite_errorcode', None)
+            if connection.vendor != 'sqlite' or codigo is None or (codigo & 0xff) not in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+                raise
+            contexto['error'] = 'La actividad cambió. Recargue antes de reintentar.'
+            return render(request, 'actividades/solicitar_correccion.html', contexto, status=409)
+        except ValidationError as error:
+            contexto['error'] = ' '.join(error.messages)
+            return render(request, 'actividades/solicitar_correccion.html', contexto, status=409)
+        messages.success(request, 'Corrección solicitada. El puntaje queda suspendido.')
+        return redirect('actividades:historial_actividad', pk=pk)
+    return render(request, 'actividades/solicitar_correccion.html', contexto)
+
+
+@exigir_roles(Rol.FUNCIONARIO, Rol.DELEGADO)
+@require_http_methods(['GET'])
+def foto_correccion(request, pk):
+    from .models import CorreccionActividad
+    correccion = get_object_or_404(CorreccionActividad.objects.select_related('actividad__funcionario'), pk=pk)
+    actividad = correccion.actividad
+    if ((request.user.rol == Rol.FUNCIONARIO and actividad.funcionario_id != request.user.pk) or
+            (request.user.rol == Rol.DELEGADO and actividad.funcionario.delegacion_id != request.user.delegacion_id)):
+        raise Http404
+    return FileResponse(default_storage.open(correccion.foto_original, 'rb'))
+
+
+@exigir_roles(Rol.FUNCIONARIO, Rol.DELEGADO)
+@require_http_methods(['GET'])
+def foto_version_correccion(request, pk):
+    from .models import VersionCorreccion
+    version = get_object_or_404(VersionCorreccion.objects.select_related('correccion__actividad__funcionario'), pk=pk)
+    actividad = version.correccion.actividad
+    if ((request.user.rol == Rol.FUNCIONARIO and actividad.funcionario_id != request.user.pk) or
+            (request.user.rol == Rol.DELEGADO and actividad.funcionario.delegacion_id != request.user.delegacion_id)):
+        raise Http404
+    return FileResponse(default_storage.open(version.foto, 'rb'))
+
+
+@_denegar_sesion_invalida
+@exigir_roles(Rol.FUNCIONARIO)
+@require_http_methods(['GET', 'POST'])
+def reenviar_correccion(request, pk):
+    from .formularios import FormularioCorreccionSolicitada
+    from .servicios import reenviar_correccion as reenviar
+    actividad = get_object_or_404(Actividad.objects.select_related('evidencia'), pk=pk, funcionario=request.user)
+    if request.method == 'POST' and any(k in request.POST or k in request.FILES for k in ('fecha', 'item', 'funcionario', 'codigo')):
+        return HttpResponseBadRequest('No se pueden modificar fecha, ítem, responsable ni código.')
+    form = FormularioCorreccionSolicitada(request.POST if request.method == 'POST' else None,
+        request.FILES or None, instance=actividad, initial={'revision': actividad.revision_puntaje})
+    contexto = {'form': form, 'actividad': actividad}
+    if request.method == 'POST':
+        from indicadores.models import Periodo
+        if not Periodo.objects.filter(abierto=True, fecha_inicio__lte=actividad.fecha, fecha_fin__gte=actividad.fecha).exists():
+            form.add_error(None, 'El período de esta actividad está cerrado.')
+            return render(request, 'actividades/reenviar_correccion.html', contexto, status=409)
+        if not form.is_valid():
+            return render(request, 'actividades/reenviar_correccion.html', contexto, status=400)
+        try:
+            reenviar(request.user, pk, revision=form.cleaned_data['revision'], datos=form.cleaned_data,
+                     foto=form.cleaned_data.get('foto'))
+        except ValidationError as error:
+            form.add_error(None, ' '.join(error.messages))
+            return render(request, 'actividades/reenviar_correccion.html', contexto, status=409)
+        except OperationalError as error:
+            codigo = getattr(error.__cause__, 'sqlite_errorcode', None)
+            if connection.vendor != 'sqlite' or codigo is None or (codigo & 0xff) not in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+                raise
+            form.add_error(None, 'La corrección cambió. Recargue antes de reintentar.')
+            return render(request, 'actividades/reenviar_correccion.html', contexto, status=409)
+        messages.success(request, 'Corrección enviada para nueva revisión.')
+        return redirect('actividades:mis_actividades')
+    return render(request, 'actividades/reenviar_correccion.html', contexto)
+
+
 # ---------------------------------------------------------------- Funcionario
 
 @exigir_roles(Rol.FUNCIONARIO)
 def mis_actividades(request):
     actividades = (
         Actividad.objects.filter(funcionario=request.user)
-        .select_related("item", "evidencia")
+        .select_related("item", "evidencia").prefetch_related('correcciones')
         .order_by("-fecha", "-pk")
     )
     codigo = request.GET.get("codigo", "").strip().upper()
@@ -140,11 +247,20 @@ def corregir(request, pk):
         actividad__funcionario=request.user,
         estado=Evidencia.Estado.RECHAZADA,
     )
+    if evidencia.actividad.correccion_activa:
+        return render(request, 'actividades/corregir_evidencia.html',
+                      {'form': FormularioCorregir(), 'evidencia': evidencia, 'error': 'Use la corrección solicitada.'}, status=409)
     if request.method == "POST":
         form = FormularioCorregir(request.POST, request.FILES)
         if form.is_valid():
             try:
                 evidencia.corregir(request.user, form.cleaned_data["foto"])
+            except OperationalError as error:
+                codigo = getattr(error.__cause__, 'sqlite_errorcode', None)
+                if connection.vendor != 'sqlite' or codigo is None or (codigo & 0xff) not in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+                    raise
+                form.add_error(None, 'La evidencia cambió. Recargue antes de reintentar.')
+                return render(request, 'actividades/corregir_evidencia.html', {'form': form, 'evidencia': evidencia}, status=409)
             except ValidationError as error:
                 evidencia.refresh_from_db()
                 form.add_error(None, " ".join(error.messages))
@@ -178,10 +294,11 @@ def cola_validacion(request):
         .order_by("subida_en", "pk")
     )
     pagina = _pagina(request, pendientes)
+    from .models import CorreccionActividad
     por_puntaje = Actividad.objects.filter(
         funcionario__delegacion_id=request.user.delegacion_id,
         evidencia__estado=Evidencia.Estado.APROBADA, puntuar__isnull=True
-    ).select_related('funcionario', 'item').order_by('-fecha', '-pk')
+    ).exclude(correcciones__estado__in=('solicitada', 'enviada')).select_related('funcionario', 'item').order_by('-fecha', '-pk')
     return render(
         request, "actividades/cola_validacion.html", {"evidencias": pagina, "pagina": pagina,
                                                        "por_puntaje": por_puntaje})
@@ -193,8 +310,12 @@ def revisar_puntaje(request, pk):
     from django import forms
 
     actividad = get_object_or_404(Actividad.objects.select_related('funcionario', 'evidencia'),
-        pk=pk, funcionario__delegacion_id=request.user.delegacion_id,
-        evidencia__estado=Evidencia.Estado.APROBADA)
+        pk=pk, funcionario__delegacion_id=request.user.delegacion_id)
+    if not hasattr(actividad, 'evidencia') or actividad.evidencia.estado != Evidencia.Estado.APROBADA:
+        if request.method == 'POST' and actividad.correccion_activa:
+            from django.http import HttpResponse
+            return HttpResponse('La corrección está pendiente.', status=409)
+        raise Http404
 
     class Revision(forms.Form):
         revision = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
@@ -244,10 +365,21 @@ def validar(request, pk):
         return render(request, plantilla, contexto)  # se corrige en pantalla (200)
 
     try:
+        token = request.POST.get('revision')
+        try:
+            revision = int(token) if token else None
+        except ValueError:
+            return HttpResponseBadRequest('Revisión inválida.')
         if accion == "aprobar":
-            evidencia.aprobar(request.user)
+            evidencia.aprobar(request.user, revision=revision)
         else:
-            evidencia.rechazar(request.user, observacion)
+            evidencia.rechazar(request.user, observacion, revision=revision)
+    except OperationalError as error:
+        codigo = getattr(error.__cause__, 'sqlite_errorcode', None)
+        if connection.vendor != 'sqlite' or codigo is None or (codigo & 0xff) not in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+            raise
+        contexto['error'] = 'La evidencia cambió. Recargue antes de reintentar.'
+        return render(request, plantilla, contexto, status=409)
     except ValidationError as error:
         # Por ejemplo, la evidencia ya fue resuelta: conflicto (409).
         evidencia.refresh_from_db()
