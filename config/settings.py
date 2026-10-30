@@ -11,6 +11,8 @@ from pathlib import Path
 from django.core.exceptions import ImproperlyConfigured
 from django.core.management.utils import get_random_secret_key
 
+from config.local_database import default_database_path
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -83,10 +85,17 @@ WSGI_APPLICATION = 'config.wsgi.application'
 AUTH_USER_MODEL = 'cuentas.Usuario'
 
 
-# Base local del equipo; no abrir la base anterior del esqueleto.
+# Una base local compartida entre worktrees; no abrir la base del esqueleto.
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
-nombre_base = os.environ.get('DJANGO_DB_NAME', 'db_equipo_demo.sqlite3').strip()
+try:
+    nombre_base = (
+        os.environ['DJANGO_DB_NAME'].strip()
+        if 'DJANGO_DB_NAME' in os.environ
+        else str(default_database_path(BASE_DIR))
+    )
+except ValueError as exc:
+    raise ImproperlyConfigured(str(exc)) from exc
 if not nombre_base:
     raise ImproperlyConfigured('DJANGO_DB_NAME no puede estar vacío.')
 if nombre_base != ':memory:':

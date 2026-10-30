@@ -9,7 +9,7 @@ Aplicación Django para gestionar usuarios, delegaciones, metas, actividades y e
 
 ## Preparar un clon nuevo (PowerShell)
 
-Requiere Python 3.12 o superior compatible con `requirements.txt`. Usar una base propia y nueva; no modificar la base compartida del equipo.
+Requiere Python 3.12 o superior compatible con `requirements.txt`. Para un clon nuevo sin datos, este bloque crea una base aislada explícita; no usarlo para reiniciar la base local compartida.
 
 ```powershell
 py -3.12 -m venv .venv
@@ -30,10 +30,12 @@ Abrir <http://127.0.0.1:8000/login/>. Crear delegaciones, cargos y usuarios desd
 
 ## Volver a iniciar
 
-En la misma terminal, usar la base y clave ya configuradas. En una terminal nueva, volver a definir esas variables: no ejecutar otra vez el bloque de creación.
+Por defecto se usa una sola `db_agenda.sqlite3` poblada en la raíz del clon principal, también desde sus worktrees. Las credenciales locales se guardan únicamente en `CREDENCIALES_LOCALES.md` ignorado en esa misma raíz; no están en la documentación versionada. Ver [base local](docs/base-local.md).
+
+Para usar esa base, quitar cualquier override anterior y conservar la clave de sesión configurada. No ejecutar otra vez el bloque de creación.
 
 ```powershell
-if (-not (Test-Path -LiteralPath $env:DJANGO_DB_NAME)) { throw 'Configure una base existente propia.' }
+Remove-Item Env:DJANGO_DB_NAME -ErrorAction SilentlyContinue
 .\.venv\Scripts\python.exe manage.py runserver 127.0.0.1:8000
 ```
 
@@ -55,7 +57,7 @@ Las pruebas usan una base efímera. No usar `--keepdb` para este recorrido.
 ## Configuración importante
 
 - No se cargan archivos `.env` automáticamente; usar variables del proceso.
-- `DJANGO_DB_NAME` prevalece sobre la base predeterminada `db_equipo_demo.sqlite3`. No usar la antigua `db.sqlite3`.
+- `DJANGO_DB_NAME` prevalece sobre la base única `db_agenda.sqlite3` del clon principal. Sin Git se usa la raíz del proyecto. No usar la antigua `db.sqlite3`.
 - Sin `DJANGO_SECRET_KEY`, desarrollo genera una clave temporal: reiniciar invalida sesiones.
 - El correo sale por consola por defecto. SMTP requiere configuración privada; ver la guía.
 - No subir bases, contraseñas, fotos privadas, claves ni `.venv/` a Git.

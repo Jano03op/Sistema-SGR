@@ -1,4 +1,5 @@
 # Secretos y configuración local
+CREDENCIALES_LOCALES.md
 .env
 .env.*
 !.env.example
