@@ -12,7 +12,7 @@
   <p class="banner" role="status">{{ mensaje }}</p>
 {% endfor %}
 
-<div class="ui-panel" style="padding: 24px;">
+<div class="ui-panel ui-panel--form">
   <form method="post" novalidate>
     {% csrf_token %}
     {% if form.non_field_errors %}
@@ -100,7 +100,7 @@
       </div>
     </div>
 
-    <div class="acts" style="display: flex; gap: 12px; align-items: center;">
+    <div class="acts ui-form-actions">
       <button class="ui-button ui-button--primary" type="submit">Ingresar solicitud</button>
       <a class="ui-button ui-button--text" href="{% url 'agenda:tubo' %}">Volver a El Tubo</a>
     </div>

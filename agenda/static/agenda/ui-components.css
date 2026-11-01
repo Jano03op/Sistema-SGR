@@ -175,3 +175,28 @@
   color: var(--muted);
   font-weight: 400;
 }
+.ui-panel--form {
+  padding: 24px;
+}
+.ui-form-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 24px;
+}
+@media (max-width: 600px) {
+  .ui-panel--form {
+    padding: 16px;
+  }
+}
+@media (max-width: 480px) {
+  .ui-form-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ui-form-actions .ui-button {
+    width: 100%;
+    justify-content: center;
+  }
+}

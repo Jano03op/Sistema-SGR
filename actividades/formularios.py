@@ -42,7 +42,9 @@ class FormularioAsignacion(forms.ModelForm):
     class Meta:
         model = Actividad
         fields = ["funcionario", "item", "fecha", "descripcion", "accion"]
-        widgets = {"fecha": forms.DateInput(attrs={"type": "date"})}
+        widgets = {"fecha": forms.DateInput(attrs={"type": "date"}),
+                   "accion": forms.Textarea(attrs={"rows": 2}),
+                   "descripcion": forms.Textarea(attrs={"rows": 3})}
 
     def __init__(self, *args, delegado, **kwargs):
         from .selectores import funcionarios_asignables, items_asignables
