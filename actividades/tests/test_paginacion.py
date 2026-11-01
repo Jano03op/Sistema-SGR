@@ -31,9 +31,9 @@ class PaginacionDeActividadesTests(BaseActividades):
 
     def test_cola_de_validacion(self):
         primera = self.abrir(self.delegado, "cola_validacion")
-        self.assertEqual(len(primera.context["evidencias"]), 20)
-        self.assertContains(primera, "de 25 evidencias por validar")
-        self.assertEqual(len(self.abrir(self.delegado, "cola_validacion", pagina=2).context["evidencias"]), 5)
+        self.assertEqual(len(primera.context["pagina"]), 20)
+        self.assertContains(primera, "de 25 actividades en revisión")
+        self.assertEqual(len(self.abrir(self.delegado, "cola_validacion", pagina=2).context["pagina"]), 5)
 
     def test_historial_de_validaciones(self):
         for actividad in self.actividades:

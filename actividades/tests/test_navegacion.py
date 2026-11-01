@@ -73,7 +73,7 @@ class NavegacionActividadesTests(BaseActividades):
         self.comprobar_destinos(self.delegado, {
             "Inicio / Resumen": "cuentas:inicio",
             "Agenda": "agenda:tubo",
-            "Validación / Evidencias": "actividades:cola_validacion",
+            "Revisión": "actividades:cola_validacion",
             "Asignar actividad": "actividades:asignar",
             "Funcionarios": "cuentas:funcionarios_list",
             "Metas y Objetivos": "indicadores:metas",

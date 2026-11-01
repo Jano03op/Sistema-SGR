@@ -87,7 +87,8 @@ class ElegibilidadTests(BaseActividades):
         self.client.force_login(self.delegado)
         respuesta = self.client.get(reverse('actividades:cola_validacion'))
         url = reverse('actividades:revisar_puntaje', args=[actividad.pk])
-        self.assertContains(respuesta, url)
+        self.assertContains(respuesta, f'actividad={actividad.pk}&amp;')
+        self.assertContains(self.client.get(reverse('actividades:cola_validacion'), {'actividad': actividad.pk}), url)
         self.assertContains(self.client.get(url), 'Sin declarar')
         datos = {'revision': 1, 'tipo': 'ejecucion', 'beneficiario': 'otro', 'puntuar': 'si'}
         self.assertEqual(self.client.post(url, datos).status_code, 302)
@@ -182,7 +183,8 @@ class ElegibilidadTests(BaseActividades):
             self.assertEqual(respuesta.status_code, 302)
             self.assertEqual(self.cuenta(), 0)
             cola = self.client.get(reverse('actividades:cola_validacion'))
-            actividad = cola.context['por_puntaje'].get(descripcion='Gestión asignada')
+            actividad = next(a for a in cola.context['pagina'] if a.descripcion == 'Gestión asignada')
+            self.assertContains(cola, f'actividad={actividad.pk}&amp;')
             url = reverse('actividades:revisar_puntaje', args=[actividad.pk])
             self.assertContains(self.client.get(url), 'Declaración: Ejecución · Otra persona')
             self.assertEqual(self.client.post(url, {'revision': 1, 'tipo': 'ejecucion',
@@ -207,7 +209,8 @@ class ElegibilidadTests(BaseActividades):
             self.assertEqual(self.client.post(reverse('actividades:solicitud_revisar', args=[pk]),
                                                {'revision': 2, 'accion': 'aprobar'}).status_code, 302)
             cola = self.client.get(reverse('actividades:cola_validacion'))
-            actividad = cola.context['por_puntaje'].get(descripcion='Solicitud propia')
+            actividad = next(a for a in cola.context['pagina'] if a.descripcion == 'Solicitud propia')
+            self.assertContains(cola, f'actividad={actividad.pk}&amp;')
             self.assertContains(self.client.get(reverse('actividades:revisar_puntaje', args=[actividad.pk])),
                                 'Declaración: Preparación · Otra persona')
             self.assertEqual(self.cuenta(), 0)

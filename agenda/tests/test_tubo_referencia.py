@@ -161,7 +161,9 @@ class TuboReferenciaTests(TuboDelegacionTests):
             bandeja = self.client.get(cola)
             if estado == 'pendiente':
                 self.assertNotContains(realizadas, pendiente.codigo)
-                self.assertContains(bandeja, revisar)
+                self.assertContains(bandeja, f'actividad={pendiente.pk}&amp;estado=')
+                detalle = self.client.get(cola, {'actividad': pendiente.pk})
+                self.assertContains(detalle, revisar)
                 self.assertContains(self.client.get(revisar), pendiente.descripcion)
             else:
                 self.assertNotContains(bandeja, revisar)

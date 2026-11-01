@@ -289,20 +289,14 @@ def _evidencias_de_mi_delegacion(request):
 
 @exigir_roles(Rol.DELEGADO)
 def cola_validacion(request):
-    from django.db.models import Exists, OuterRef
     from indicadores.models import Periodo
-    periodos_evidencia = Periodo.objects.filter(abierto=True,
-        fecha_inicio__lte=OuterRef('actividad__fecha'), fecha_fin__gte=OuterRef('actividad__fecha'))
-    pendientes = (
-        _evidencias_de_mi_delegacion(request)
-        .annotate(periodo_abierto=Exists(periodos_evidencia))
-        .filter(estado=Evidencia.Estado.PENDIENTE)
-        .order_by("subida_en", "pk")
-    )
-    pagina = _pagina(request, pendientes)
     from .forms import RevisionPuntaje
-    from .selectores_mesa import pendientes_delegado
-    revisiones, alertas, cantidad = pendientes_delegado(request.user)
+    from .selectores_revision import ESTADOS_REVISION, bandeja_revision
+
+    estado = request.GET.get('estado', '')
+    if estado not in dict(ESTADOS_REVISION):
+        estado = ''
+    pagina = _pagina(request, bandeja_revision(request.user, estado))
     seleccion = request.GET.get('actividad')
     actividad = None
     form = None
@@ -318,17 +312,11 @@ def cola_validacion(request):
         evidencia = getattr(actividad, 'evidencia', None)
         if abierto and evidencia and evidencia.estado == Evidencia.Estado.APROBADA and actividad.puntuar is None and not (correccion and correccion.estado in ('solicitada', 'enviada')):
             form = RevisionPuntaje(initial={'revision': actividad.revision_puntaje, 'tipo': actividad.tipo_declarado, 'beneficiario': actividad.beneficiario_declarado})
-    periodos_actividad = Periodo.objects.filter(abierto=True,
-        fecha_inicio__lte=OuterRef('fecha'), fecha_fin__gte=OuterRef('fecha'))
-    por_puntaje = Actividad.objects.annotate(periodo_abierto=Exists(periodos_actividad)).filter(
-        funcionario__delegacion_id=request.user.delegacion_id,
-        evidencia__estado=Evidencia.Estado.APROBADA, puntuar__isnull=True
-    ).exclude(correcciones__estado__in=('solicitada', 'enviada')).select_related('funcionario', 'item').order_by('-fecha', '-pk')
-    return render(
-        request, "actividades/cola_validacion.html", {"evidencias": pagina, "pagina": pagina,
-                                                       "por_puntaje": por_puntaje, "revisiones": revisiones,
-                                                       "alertas": alertas, "actividad": actividad,
-                                                       "correccion": correccion, "abierto": abierto, "form": form})
+    return render(request, "actividades/cola_validacion.html", {
+        "pagina": pagina, "estado": estado, "estados_revision": ESTADOS_REVISION,
+        "actividad": actividad, "correccion": correccion, "abierto": abierto, "form": form,
+        "registros_historial": actividad.cambios.select_related('usuario') if actividad else (),
+    })
 
 
 @exigir_roles(Rol.DELEGADO)
@@ -357,15 +345,15 @@ def revisar_puntaje(request, pk):
             if connection.vendor != 'sqlite' or codigo is None or (codigo & 0xff) not in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
                 raise
             form.add_error(None, 'La decisión cambió. Recargue antes de reintentar.')
-            return render(request, 'actividades/revisar_puntaje.html', {'form': form, 'actividad': actividad}, status=409)
+            return render(request, 'actividades/revision_individual.html', {'form': form, 'actividad': actividad, 'modo': 'puntaje'}, status=409)
         except ValidationError as error:
             form.add_error(None, error)
-            return render(request, 'actividades/revisar_puntaje.html', {'form': form, 'actividad': actividad}, status=409)
+            return render(request, 'actividades/revision_individual.html', {'form': form, 'actividad': actividad, 'modo': 'puntaje'}, status=409)
         messages.success(request, 'Decisión de puntaje registrada.')
         if request.POST.get('mesa') == '1':
             return redirect(f"{reverse('actividades:cola_validacion')}?actividad={actividad.pk}")
         return redirect('actividades:cola_validacion')
-    return render(request, 'actividades/revisar_puntaje.html', {'form': form, 'actividad': actividad})
+    return render(request, 'actividades/revision_individual.html', {'form': form, 'actividad': actividad, 'modo': 'puntaje'})
 
 
 @exigir_roles(Rol.DELEGADO)
@@ -373,8 +361,8 @@ def revisar_puntaje(request, pk):
 def validar(request, pk):
     # Una evidencia de otra delegación no existe para este delegado: 404.
     evidencia = get_object_or_404(_evidencias_de_mi_delegacion(request), pk=pk)
-    plantilla = "actividades/validar_evidencia.html"
-    contexto = {"evidencia": evidencia, "error": None}
+    plantilla = "actividades/revision_individual.html"
+    contexto = {"evidencia": evidencia, "error": None, "modo": "evidencia"}
 
     if request.method == "GET":
         return render(request, plantilla, contexto)

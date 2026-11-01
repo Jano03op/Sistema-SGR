@@ -17,11 +17,11 @@
 
 <div class="sidebar-group">
   <span class="sidebar-heading">OPERACIÓN & ACTIVIDADES</span>
-  <a href="{% url 'actividades:cola_validacion' %}" class="sidebar-item" title="Validación / Evidencias"{% if route == 'actividades:cola_validacion' or route == 'actividades:revisar_puntaje' %} aria-current="page"{% endif %}>
+  <a href="{% url 'actividades:cola_validacion' %}" class="sidebar-item" title="Revisión"{% if route == 'actividades:cola_validacion' or route == 'actividades:revisar_puntaje' %} aria-current="page"{% endif %}>
     <span class="delegado-icon" aria-hidden="true">
       <svg class="nav-icon" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="m8 12 3 3 5-6"/></svg>
     </span>
-    <span class="delegado-label">Validación / Evidencias</span>
+    <span class="delegado-label">Revisión</span>
     {% if conteos.pendientes %}<span class="sidebar-badge badge-warn">{{ conteos.pendientes }} pend.</span>{% elif mesa.cantidad %}<span class="sidebar-badge badge-warn">{{ mesa.cantidad }} pend.</span>{% endif %}
   </a>
   <a href="{% url 'actividades:asignar' %}" class="sidebar-item" title="Asignar actividad"{% if route == 'actividades:asignar' %} aria-current="page"{% endif %}>

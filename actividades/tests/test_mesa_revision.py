@@ -92,7 +92,7 @@ class MesaRevisionTests(BaseActividades):
         validacion = reverse('actividades:validar', args=[self.evidencia.pk])
         conflicto = self.client.post(validacion, {'revision': 2, 'accion': 'rechazar',
             'observacion': 'Revisar contexto', 'mesa': '1'})
-        self.assertContains(conflicto, 'name="observacion" rows="3">Revisar contexto</textarea>', status_code=409)
+        self.assertContains(conflicto, 'name="observacion" rows="3" id="revision-observacion" aria-describedby="revision-observacion-ayuda revision-evidencia-error">Revisar contexto</textarea>', status_code=409)
         self.assertContains(conflicto, 'name="mesa" value="1"', status_code=409)
         puntaje = reverse('actividades:revisar_puntaje', args=[self.actividad.pk])
         self.assertEqual(self.client.post(puntaje, {'revision': 3, 'tipo': 'ejecucion',
@@ -105,7 +105,7 @@ class MesaRevisionTests(BaseActividades):
         url = reverse('actividades:validar', args=[self.evidencia.pk])
         respuesta = self.client.post(url, {'accion': 'rechazar', 'observacion': '   ', 'revision': 1, 'mesa': '1'})
         self.assertContains(respuesta, 'El rechazo exige un motivo.')
-        self.assertContains(respuesta, 'name="observacion" rows="3">   </textarea>')
+        self.assertContains(respuesta, 'name="observacion" rows="3" id="revision-observacion" aria-describedby="revision-observacion-ayuda revision-evidencia-error">   </textarea>')
         self.assertContains(respuesta, 'name="mesa" value="1"')
         self.assertContains(respuesta, self.actividad.codigo)
 
@@ -139,7 +139,7 @@ class MesaRevisionTests(BaseActividades):
         self.crear_evidencia(otra).aprobar(self.delegado)
         self.assertRedirects(self.client.post(reverse('actividades:revisar_puntaje', args=[otra.pk]), datos), self.cola)
 
-    def test_listado_puntaje_limitado_y_evidencias_paginadas(self):
+    def test_puntaje_y_evidencias_accesibles_en_todas_las_paginas(self):
         self.evidencia.aprobar(self.delegado)
         actividades = [self.actividad]
         for _ in range(21):
@@ -149,9 +149,19 @@ class MesaRevisionTests(BaseActividades):
         for _ in range(21):
             self.crear_evidencia(self.crear_actividad())
         respuesta = self.client.get(self.cola)
-        self.assertContains(respuesta, 'Se muestran hasta 20.')
-        self.assertNotContains(respuesta, reverse('actividades:revisar_puntaje', args=[actividades[0].pk]))
-        self.assertContains(respuesta, reverse('actividades:revisar_puntaje', args=[actividades[-1].pk]))
         self.assertEqual(len(respuesta.context['pagina'].object_list), 20)
-        self.assertEqual(respuesta.context['pagina'].paginator.count, 21)
-        self.assertEqual(len(self.client.get(self.cola, {'pagina': 2}).context['pagina'].object_list), 1)
+        self.assertEqual(respuesta.context['pagina'].paginator.count, 43)
+        for estado, total in [('puntaje', 22), ('evidencia', 21)]:
+            with self.subTest(estado=estado):
+                primera = self.client.get(self.cola, {'estado': estado})
+                segunda = self.client.get(self.cola, {'estado': estado, 'pagina': 2})
+                self.assertEqual(len(primera.context['pagina'].object_list), 20)
+                self.assertEqual(len(segunda.context['pagina'].object_list), total - 20)
+                self.assertContains(primera, f'estado={estado}&amp;pagina=2')
+                for actividad in segunda.context['pagina']:
+                    self.assertContains(segunda, f'actividad={actividad.pk}&amp;estado={estado}&amp;pagina=2')
+                    detalle = self.client.get(self.cola, {'actividad': actividad.pk, 'estado': estado, 'pagina': 2})
+                    if estado == 'puntaje':
+                        self.assertContains(detalle, reverse('actividades:revisar_puntaje', args=[actividad.pk]))
+                    else:
+                        self.assertContains(detalle, reverse('actividades:validar', args=[actividad.evidencia.pk]))
