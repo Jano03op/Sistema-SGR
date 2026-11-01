@@ -1,11 +1,109 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Ingresar solicitud futura · SGR{% endblock %}
+{% block extra_head %}
+  <link rel="stylesheet" href="{% static 'agenda/ui-components.css' %}?v=ui-2">
+{% endblock %}
+
 {% block content %}
-<div class="hero"><div><span class="tag">Agenda y actividades futuras</span><h2>Ingresar solicitud</h2></div></div>
-<p>Registre lo solicitado por la persona o junta de vecinos, el ítem de la meta y la fecha límite. No necesita foto inicial. El plazo puede superar el período actual.</p>
-<p class="banner">La foto aprobada requiere además una decisión de puntaje del delegado para sumar a las metas.</p>
-<div class="card"><form method="post">
-  {% csrf_token %}{{ form.as_p }}
-  <div class="acts"><button class="btn" type="submit">Ingresar solicitud</button><a class="btn sec" href="{% url 'agenda:tubo' %}">Volver al Tubo</a></div>
-</form></div>
+{% include "actividades/partials/_asignar_nav.html" with modo="solicitud" %}
+
+{% for mensaje in messages %}
+  <p class="banner" role="status">{{ mensaje }}</p>
+{% endfor %}
+
+<div class="ui-panel" style="padding: 24px;">
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="ui-field-error" style="margin-bottom: 16px;" role="alert">
+        {{ form.non_field_errors }}
+      </div>
+    {% endif %}
+
+    <div class="ui-form-grid">
+      <div class="ui-field">
+        <label for="{{ form.funcionario.id_for_label }}">{{ form.funcionario.label }}{% if form.funcionario.field.required %} *{% endif %}</label>
+        {{ form.funcionario }}
+        {% if form.funcionario.help_text %}<span class="ui-field-help">{{ form.funcionario.help_text }}</span>{% endif %}
+        {% if form.funcionario.errors %}<div class="ui-field-error">{{ form.funcionario.errors }}</div>{% endif %}
+      </div>
+
+      <div class="ui-field">
+        <label for="{{ form.item.id_for_label }}">{{ form.item.label }}{% if form.item.field.required %} *{% endif %}</label>
+        {{ form.item }}
+        {% if form.item.help_text %}<span class="ui-field-help">{{ form.item.help_text }}</span>{% endif %}
+        {% if form.item.errors %}<div class="ui-field-error">{{ form.item.errors }}</div>{% endif %}
+      </div>
+
+      <div class="ui-field">
+        <label for="{{ form.fecha_limite.id_for_label }}">{{ form.fecha_limite.label }}{% if form.fecha_limite.field.required %} *{% endif %}</label>
+        {{ form.fecha_limite }}
+        <span class="ui-field-help">Puede superar el período actual.</span>
+        {% if form.fecha_limite.errors %}<div class="ui-field-error">{{ form.fecha_limite.errors }}</div>{% endif %}
+      </div>
+
+      <div class="ui-field">
+        <label for="{{ form.origen.id_for_label }}">{{ form.origen.label }}{% if form.origen.field.required %} *{% endif %}</label>
+        {{ form.origen }}
+        {% if form.origen.help_text %}<span class="ui-field-help">{{ form.origen.help_text }}</span>{% endif %}
+        {% if form.origen.errors %}<div class="ui-field-error">{{ form.origen.errors }}</div>{% endif %}
+      </div>
+
+      <div class="ui-field">
+        <label for="{{ form.contacto.id_for_label }}">{{ form.contacto.label }}{% if form.contacto.field.required %} *{% endif %}</label>
+        {{ form.contacto }}
+        {% if form.contacto.help_text %}<span class="ui-field-help">{{ form.contacto.help_text }}</span>{% endif %}
+        {% if form.contacto.errors %}<div class="ui-field-error">{{ form.contacto.errors }}</div>{% endif %}
+      </div>
+
+      <div class="ui-field">
+        <label for="{{ form.telefono.id_for_label }}">{{ form.telefono.label }}{% if form.telefono.field.required %} *{% endif %}</label>
+        {{ form.telefono }}
+        {% if form.telefono.help_text %}<span class="ui-field-help">{{ form.telefono.help_text }}</span>{% endif %}
+        {% if form.telefono.errors %}<div class="ui-field-error">{{ form.telefono.errors }}</div>{% endif %}
+      </div>
+
+      <div class="ui-field">
+        <label for="{{ form.junta_vecinos.id_for_label }}">{{ form.junta_vecinos.label }}{% if form.junta_vecinos.field.required %} *{% endif %}</label>
+        {{ form.junta_vecinos }}
+        {% if form.junta_vecinos.help_text %}<span class="ui-field-help">{{ form.junta_vecinos.help_text }}</span>{% endif %}
+        {% if form.junta_vecinos.errors %}<div class="ui-field-error">{{ form.junta_vecinos.errors }}</div>{% endif %}
+      </div>
+
+      <div class="ui-field">
+        <label for="{{ form.territorio.id_for_label }}">{{ form.territorio.label }}{% if form.territorio.field.required %} *{% endif %}</label>
+        {{ form.territorio }}
+        {% if form.territorio.help_text %}<span class="ui-field-help">{{ form.territorio.help_text }}</span>{% endif %}
+        {% if form.territorio.errors %}<div class="ui-field-error">{{ form.territorio.errors }}</div>{% endif %}
+      </div>
+
+      <div class="ui-field">
+        <label for="{{ form.area_persona.id_for_label }}">{{ form.area_persona.label }}{% if form.area_persona.field.required %} *{% endif %}</label>
+        {{ form.area_persona }}
+        {% if form.area_persona.help_text %}<span class="ui-field-help">{{ form.area_persona.help_text }}</span>{% endif %}
+        {% if form.area_persona.errors %}<div class="ui-field-error">{{ form.area_persona.errors }}</div>{% endif %}
+      </div>
+
+      <div class="ui-field ui-field--full">
+        <label for="{{ form.descripcion.id_for_label }}">{{ form.descripcion.label }}{% if form.descripcion.field.required %} *{% endif %}</label>
+        {{ form.descripcion }}
+        {% if form.descripcion.help_text %}<span class="ui-field-help">{{ form.descripcion.help_text }}</span>{% endif %}
+        {% if form.descripcion.errors %}<div class="ui-field-error">{{ form.descripcion.errors }}</div>{% endif %}
+      </div>
+
+      <div class="ui-field ui-field--full">
+        <label for="{{ form.dependencia.id_for_label }}">{{ form.dependencia.label }}{% if form.dependencia.field.required %} *{% endif %}</label>
+        {{ form.dependencia }}
+        {% if form.dependencia.help_text %}<span class="ui-field-help">{{ form.dependencia.help_text }}</span>{% endif %}
+        {% if form.dependencia.errors %}<div class="ui-field-error">{{ form.dependencia.errors }}</div>{% endif %}
+      </div>
+    </div>
+
+    <div class="acts" style="display: flex; gap: 12px; align-items: center;">
+      <button class="ui-button ui-button--primary" type="submit">Ingresar solicitud</button>
+      <a class="ui-button ui-button--text" href="{% url 'agenda:tubo' %}">Volver a El Tubo</a>
+    </div>
+  </form>
+</div>
 {% endblock %}
