@@ -1,35 +1,16 @@
 {% extends "base.html" %}
-{% load paginacion %}
-{% block title %}Cola de validación · SGR{% endblock %}
-
+{% load paginacion static %}
+{% block title %}Revisión · SGR{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'agenda/delegado_revision.css' %}">{% endblock %}
 {% block content %}
-  <div class="hero">
-    <div><span class="tag">Delegado</span><h2>Cola de validación</h2></div>
-        <div class="acts"><a class="btn lt" href="{% url 'actividades:historial_validaciones' %}">Historial</a></div>
-  </div>
-  <div class="card">
-    <div class="tw"><table>
-      <thead><tr><th>Código</th><th>Fecha</th><th>Funcionario</th><th>Ítem</th><th>Estado</th><th>Revisar</th></tr></thead>
-      <tbody>
-        {% for e in evidencias %}
-        <tr>
-          <td class="mono">{{ e.actividad.codigo }}</td>
-          <td>{{ e.actividad.fecha|date:"d-m-Y" }}</td>
-          <td>{{ e.actividad.funcionario.get_full_name }}</td>
-          <td>{{ e.actividad.item.nombre }}</td>
-          <td>{{ e.get_estado_display }}</td>
-          <td><a href="{% url 'actividades:validar' e.pk %}">Revisar</a> · <a href="{% url 'actividades:historial_actividad' e.actividad_id %}">Historial</a></td>
-        </tr>
-        {% empty %}
-        <tr><td colspan="6" class="vacio">No hay evidencias pendientes.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table></div>
-    {% paginador pagina param="pagina" etiqueta="evidencias por validar" %}
-  </div>
-  <div class="card">
-    <h3>Actividades aprobadas pendientes de decisión de puntaje</h3>
-    <p>La aprobación de evidencia no decide el puntaje.</p>
-    <ul>{% for a in por_puntaje %}<li>{{ a.codigo }} · {{ a.funcionario.get_full_name }} · <a href="{% url 'actividades:revisar_puntaje' a.pk %}">Revisar puntaje</a></li>{% empty %}<li>No hay decisiones pendientes.</li>{% endfor %}</ul>
-  </div>
+<div class="hero"><div><span class="tag">Delegado</span><h1>Revisión</h1><p>Evidencia y decisión de puntaje, en contexto.</p></div><a class="btn lt" href="{% url 'actividades:historial_validaciones' %}">Historial</a></div>
+<div class="revision-mesa">
+  <section class="card revision-cola"><h2>Cola de revisión</h2><p>Decisiones de períodos abiertos, más antiguas primero.</p>
+    {% for tarea in revisiones %}<a class="revision-item" href="?actividad={{ tarea.id }}" {% if actividad.pk == tarea.id %}aria-current="true"{% endif %}><strong>{{ tarea.activity.codigo }} · {{ tarea.activity.descripcion }}</strong><span>{{ tarea.activity.funcionario.get_full_name }} · {{ tarea.action }}</span><span>{% if tarea.trustworthy %}Pendiente desde {{ tarea.pending_since|date:"d-m-Y H:i" }}{% else %}Fecha histórica de ingreso desconocida{% endif %}</span></a>{% empty %}<p>No hay decisiones pendientes.</p>{% endfor %}
+    <h3>Seguimiento</h3>{% for tarea in alertas %}<a class="revision-item" href="?actividad={{ tarea.id }}">{{ tarea.activity.codigo }} · {% include 'actividades/mesa_estado.html' with etapa=tarea.stage only %}{% if tarea.closedperiod %} · Período cerrado{% endif %}</a>{% empty %}<p>No hay alertas.</p>{% endfor %}
+  </section>
+  <article class="card revision-detalle">{% if actividad %}{% include "actividades/mesa_detalle.html" %}{% else %}<h2>Seleccioná una actividad</h2><p>Elegí una revisión o una alerta para ver su detalle.</p>{% endif %}</article>
+</div>
+<div class="card"><h2>Evidencias pendientes</h2><p>Listado completo entre períodos; las actividades cerradas son de consulta.</p><ul>{% for e in evidencias %}<li><a href="?actividad={{ e.actividad_id }}">{{ e.actividad.codigo }} · {{ e.actividad.funcionario.get_full_name }}</a> · {% if e.periodo_abierto %}<a href="{% url 'actividades:validar' e.pk %}">Revisión individual</a>{% else %}Período cerrado: solo consulta{% endif %} · <a href="{% url 'actividades:historial_actividad' e.actividad_id %}">Historial</a></li>{% empty %}<li>No hay evidencias pendientes.</li>{% endfor %}</ul>{% paginador pagina param="pagina" etiqueta="evidencias por validar" %}</div>
+<div class="card"><h2>Actividades aprobadas pendientes de decisión de puntaje</h2><p>La aprobación de evidencia no decide el puntaje. Se muestran hasta 20.</p><ul>{% for a in por_puntaje|slice:":20" %}<li><a href="?actividad={{ a.pk }}">{{ a.codigo }} · {{ a.funcionario.get_full_name }}</a> · {% if a.periodo_abierto %}<a href="{% url 'actividades:revisar_puntaje' a.pk %}">Revisar puntaje</a>{% else %}Período cerrado: solo consulta{% endif %}</li>{% empty %}<li>No hay decisiones pendientes.</li>{% endfor %}</ul></div>
 {% endblock %}

@@ -28,7 +28,8 @@
     <form method="post">
       {% csrf_token %}
       <input type="hidden" name="revision" value="{{ evidencia.actividad.revision_puntaje }}">
-      <label>Observación (obligatoria para rechazar)<textarea name="observacion" rows="3"></textarea></label>
+      {% if request.POST.mesa == '1' %}<input type="hidden" name="mesa" value="1">{% endif %}
+      <label>Observación (obligatoria para rechazar)<textarea name="observacion" rows="3">{{ request.POST.observacion }}</textarea></label>
       <div class="acts" style="margin-top:12px">
         <button class="btn ok" name="accion" value="aprobar">Aprobar</button>
         <button class="btn bad" name="accion" value="rechazar">Rechazar</button>

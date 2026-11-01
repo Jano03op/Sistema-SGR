@@ -1,0 +1,10 @@
+.revision-mesa { display: grid; grid-template-columns: minmax(230px, 320px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.revision-cola, .revision-detalle { min-width: 0; }
+.revision-item { display: block; padding: 12px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.revision-item span, .revision-item strong { display: block; }
+.revision-item span { color: var(--muted); font-size: 13px; }
+.revision-item[aria-current] { background: var(--soft); }
+.revision-foto { max-width: 100%; max-height: 360px; object-fit: contain; }
+.revision-aviso { padding: 12px; background: var(--warn-bg); color: var(--warn); border-radius: 6px; }
+.revision-detalle textarea { width: 100%; }
+@media (max-width: 760px) { .revision-mesa { grid-template-columns: minmax(0, 1fr); } }

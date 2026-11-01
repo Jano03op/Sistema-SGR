@@ -1,0 +1,549 @@
+/* Mesa de delegación: Navegación SaaS moderna con sidebar categorizado y temas pulidos */
+:root {
+  --sidebar-w: 260px;
+}
+
+.delegado-shell {
+  display: grid;
+  grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+  min-height: 100vh;
+  align-content: start;
+  transition: grid-template-columns 0.22s cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Sidebar principal */
+.delegado-shell .delegado-sidebar {
+  grid-column: 1;
+  grid-row: 1 / 4;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  width: var(--sidebar-w);
+  padding: 16px 12px;
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overflow-x: hidden;
+  transition: width 0.22s cubic-bezier(0.2, 0, 0, 1), box-shadow 0.2s ease, padding 0.22s ease;
+  z-index: 100;
+  box-sizing: border-box;
+}
+
+/* Marca superior en el sidebar */
+.delegado-shell .sidebar-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 6px 16px 6px;
+  border-bottom: 1px solid var(--line);
+  min-height: 48px;
+  box-sizing: border-box;
+}
+
+.delegado-shell .brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  min-width: 0;
+}
+
+.delegado-shell .brand-logo-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.delegado-shell .brand-logo-mark svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.delegado-shell .brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.delegado-shell .brand-title {
+  font: 700 18px var(--f-display);
+  color: var(--ink);
+  letter-spacing: -0.01em;
+}
+
+.delegado-shell .brand-sub {
+  font: 12px var(--f-body);
+  color: var(--muted);
+}
+
+.delegado-shell .sidebar-collapse-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.delegado-shell .sidebar-collapse-toggle:hover {
+  background: var(--soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+/* Grupos y enlaces del sidebar */
+.delegado-shell .delegado-destinos {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.delegado-shell .sidebar-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.delegado-shell .sidebar-heading {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 6px 10px 4px 10px;
+}
+
+.delegado-shell .sidebar-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 500;
+  transition: background 0.15s ease, color 0.15s ease;
+  position: relative;
+}
+
+.delegado-shell .sidebar-item:hover {
+  background: var(--soft);
+  color: var(--accent);
+}
+
+.delegado-shell .sidebar-item[aria-current="page"] {
+  background: var(--soft);
+  color: var(--accent);
+  font-weight: 700;
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.delegado-shell .delegado-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+}
+
+.delegado-shell .nav-icon {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.delegado-shell .sidebar-badge {
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: 99px;
+  padding: 2px 8px;
+  margin-left: auto;
+  line-height: 1.2;
+}
+
+.delegado-shell .badge-warn {
+  background: var(--warn-bg);
+  color: var(--warn);
+  border: 1px solid rgba(229, 179, 90, 0.35);
+}
+
+/* Pie de sidebar */
+.delegado-shell .sidebar-footer {
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.delegado-shell .sidebar-footer-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  color: var(--muted);
+}
+
+.delegado-shell .sidebar-footer-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+  font-size: 12px;
+}
+
+.delegado-shell .sidebar-footer-text strong {
+  color: var(--ink);
+  font-size: 13px;
+}
+
+/* Header superior */
+.delegado-shell .delegado-header {
+  grid-column: 2;
+  padding: 0 24px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  position: sticky;
+  top: 0;
+  z-index: 90;
+}
+
+.delegado-shell .delegado-header-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 56px;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.delegado-shell .header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  max-width: 520px;
+}
+
+.delegado-shell .header-search-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 14px;
+  width: 100%;
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.delegado-shell .header-search-bar .search-icon {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2;
+}
+
+.delegado-shell .search-shortcut {
+  margin-left: auto;
+  font-size: 11px;
+  font-family: inherit;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.delegado-shell .header-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.delegado-shell .header-periodo-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 99px;
+  background: var(--soft);
+  color: var(--accent);
+}
+
+/* =========================================================
+   Contraste y visibilidad de controles de usuario en Header
+   (Tanto en modo claro como en modo oscuro)
+   ========================================================= */
+.delegado-shell .delegado-header .me {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.delegado-shell .delegado-header .me span {
+  color: var(--ink);
+}
+
+.delegado-shell .delegado-header .tema-sw {
+  display: inline-flex;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--bg);
+  overflow: hidden;
+  margin-right: 4px;
+}
+
+.delegado-shell .delegado-header .tema-sw button {
+  background: transparent;
+  border: 0;
+  color: var(--ink);
+  padding: 8px;
+  cursor: pointer;
+  opacity: 0.9;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.delegado-shell .delegado-header .tema-sw button:hover {
+  background: var(--soft);
+  color: var(--accent);
+  opacity: 1;
+}
+
+.delegado-shell .delegado-header .rolepill {
+  background: var(--soft);
+  color: var(--accent);
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 99px;
+  font-size: 11px;
+}
+
+.delegado-shell .delegado-header .av {
+  background: var(--soft);
+  color: var(--accent);
+  font-weight: 700;
+  border: 1px solid var(--line);
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+}
+
+.delegado-shell .delegado-header .perfil {
+  color: var(--ink) !important;
+  border: 1px solid var(--control-border) !important;
+  background: var(--bg) !important;
+  border-radius: 8px !important;
+  padding: 6px 12px !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  text-decoration: none !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  min-height: 36px !important;
+  transition: all 0.15s ease !important;
+}
+
+.delegado-shell .delegado-header .perfil:hover {
+  background: var(--soft) !important;
+  color: var(--accent) !important;
+  border-color: var(--accent) !important;
+}
+
+.delegado-shell .delegado-header .out {
+  color: var(--bad) !important;
+  border: 1px solid var(--line) !important;
+  background: var(--bg) !important;
+  border-radius: 8px !important;
+  padding: 6px 12px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  min-height: 36px !important;
+  transition: all 0.15s ease !important;
+}
+
+.delegado-shell .delegado-header .out:hover {
+  background: var(--bad-bg) !important;
+  color: var(--bad) !important;
+  border-color: var(--bad) !important;
+}
+
+/* =========================================================
+   Comportamiento Colapsado y Hover Inteligente (Rail)
+   ========================================================= */
+.delegado-shell.delegado-collapsed {
+  --sidebar-w: 68px;
+}
+
+.delegado-shell.delegado-collapsed .delegado-sidebar {
+  width: 68px !important;
+  min-width: 68px !important;
+  max-width: 68px !important;
+  padding: 16px 8px !important;
+}
+
+.delegado-shell.delegado-collapsed .delegado-label,
+.delegado-shell.delegado-collapsed .sidebar-heading,
+.delegado-shell.delegado-collapsed .sidebar-badge,
+.delegado-shell.delegado-collapsed .brand-text,
+.delegado-shell.delegado-collapsed .sidebar-footer-text {
+  display: none !important;
+}
+
+.delegado-shell.delegado-collapsed .sidebar-item {
+  justify-content: center !important;
+  padding: 10px 0 !important;
+}
+
+.delegado-shell.delegado-collapsed .sidebar-top {
+  justify-content: center !important;
+  padding: 4px 0 16px 0 !important;
+}
+
+.delegado-shell.delegado-collapsed .brand {
+  display: none !important;
+}
+
+.delegado-shell.delegado-collapsed .sidebar-collapse-toggle {
+  display: inline-flex !important;
+}
+
+.delegado-shell.delegado-collapsed .sidebar-footer-item {
+  justify-content: center !important;
+  padding: 6px 0 !important;
+}
+
+/* Hover sobre el sidebar colapsado: se expande como overlay sin saltos */
+.delegado-shell.delegado-collapsed .delegado-sidebar:hover {
+  width: 260px !important;
+  min-width: 260px !important;
+  max-width: 260px !important;
+  padding: 16px 12px !important;
+  box-shadow: 6px 0 24px rgba(0, 0, 0, 0.35) !important;
+}
+
+.delegado-shell.delegado-collapsed .delegado-sidebar:hover .brand {
+  display: flex !important;
+}
+
+.delegado-shell.delegado-collapsed .delegado-sidebar:hover .brand-text {
+  display: flex !important;
+}
+
+.delegado-shell.delegado-collapsed .delegado-sidebar:hover .delegado-label {
+  display: inline !important;
+}
+
+.delegado-shell.delegado-collapsed .delegado-sidebar:hover .sidebar-heading {
+  display: block !important;
+}
+
+.delegado-shell.delegado-collapsed .delegado-sidebar:hover .sidebar-badge {
+  display: inline-block !important;
+}
+
+.delegado-shell.delegado-collapsed .delegado-sidebar:hover .sidebar-footer-text {
+  display: flex !important;
+}
+
+.delegado-shell.delegado-collapsed .delegado-sidebar:hover .sidebar-item {
+  justify-content: flex-start !important;
+  padding: 8px 10px !important;
+}
+
+.delegado-shell.delegado-collapsed .delegado-sidebar:hover .sidebar-top {
+  justify-content: space-between !important;
+  padding: 4px 6px 16px 6px !important;
+}
+
+.delegado-shell.delegado-collapsed .delegado-sidebar:hover .sidebar-footer-item {
+  justify-content: flex-start !important;
+  padding: 6px 10px !important;
+}
+
+.delegado-shell > .page, .delegado-shell > .foot {
+  grid-column: 2;
+  width: 100%;
+}
+
+@media (max-width: 760px) {
+  .delegado-shell, .delegado-shell.delegado-collapsed {
+    display: block;
+    --sidebar-w: 100%;
+  }
+  .delegado-shell .delegado-sidebar {
+    position: static;
+    height: auto;
+    width: 100% !important;
+    padding: 10px 16px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    box-shadow: none !important;
+  }
+  .delegado-shell .delegado-destinos {
+    flex-direction: row;
+    overflow-x: auto;
+    margin-top: 4px;
+    gap: 8px;
+  }
+  .delegado-shell .sidebar-group {
+    flex-direction: row;
+  }
+  .delegado-shell .sidebar-heading {
+    display: none !important;
+  }
+  .delegado-shell .sidebar-item {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+  .delegado-shell .header-search-bar {
+    display: none;
+  }
+  .delegado-shell .delegado-header {
+    padding: 8px 16px;
+  }
+}

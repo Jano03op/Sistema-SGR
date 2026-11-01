@@ -71,7 +71,11 @@ def inicio(request):
                  Rol.COORDINADOR: resumen_coordinador,
                  Rol.DELEGADO: resumen_delegado,
                  Rol.FUNCIONARIO: resumen_funcionario}
-    return render(request, plantilla, resumenes[request.user.rol](request.user))
+    contexto = resumenes[request.user.rol](request.user)
+    if request.user.rol == Rol.DELEGADO:
+        from .selectores_mesa import contexto_mesa
+        contexto['mesa'] = contexto_mesa(request.user)
+    return render(request, plantilla, contexto)
 
 
 # Los resúmenes de cada inicio reutilizan los selectores de la agenda: así el inicio
@@ -88,9 +92,13 @@ def resumen_funcionario(usuario):
 
 def resumen_delegado(usuario):
     from agenda import selectores
+    from django.core.exceptions import PermissionDenied
+    fresco = Usuario.objects.filter(pk=usuario.pk, is_active=True, rol=Rol.DELEGADO).first()
+    if not fresco or not fresco.delegacion_id:
+        raise PermissionDenied
     periodo = selectores.periodo_consulta({})
-    datos = selectores.equipo_delegacion(usuario.delegacion_id, periodo)
-    conteos = selectores.conteos(selectores.en_periodo(selectores.actividades_visibles(usuario), periodo))
+    datos = selectores.equipo_delegacion(fresco.delegacion_id, periodo)
+    conteos = selectores.conteos(selectores.en_periodo(selectores.actividades_visibles(fresco), periodo))
     atrasados = sum(1 for e in datos["equipo"] if selectores.nivel(e["total"]) == "rojo")
     return {"periodo": periodo, "total": datos["total"], "equipo": datos["equipo"],
             "atrasados": atrasados, "conteos": conteos}

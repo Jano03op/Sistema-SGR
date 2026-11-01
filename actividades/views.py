@@ -9,6 +9,7 @@ from django.db import IntegrityError, OperationalError, connection
 from django.http import FileResponse, Http404, HttpResponseBadRequest
 from django.core.files.storage import default_storage
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
 from cuentas.validadores import Rol
@@ -288,26 +289,52 @@ def _evidencias_de_mi_delegacion(request):
 
 @exigir_roles(Rol.DELEGADO)
 def cola_validacion(request):
+    from django.db.models import Exists, OuterRef
+    from indicadores.models import Periodo
+    periodos_evidencia = Periodo.objects.filter(abierto=True,
+        fecha_inicio__lte=OuterRef('actividad__fecha'), fecha_fin__gte=OuterRef('actividad__fecha'))
     pendientes = (
         _evidencias_de_mi_delegacion(request)
+        .annotate(periodo_abierto=Exists(periodos_evidencia))
         .filter(estado=Evidencia.Estado.PENDIENTE)
         .order_by("subida_en", "pk")
     )
     pagina = _pagina(request, pendientes)
-    from .models import CorreccionActividad
-    por_puntaje = Actividad.objects.filter(
+    from .forms import RevisionPuntaje
+    from .selectores_mesa import pendientes_delegado
+    revisiones, alertas, cantidad = pendientes_delegado(request.user)
+    seleccion = request.GET.get('actividad')
+    actividad = None
+    form = None
+    correccion = None
+    abierto = False
+    if seleccion is not None:
+        if not seleccion.isascii() or not seleccion.isdecimal() or len(seleccion) > 18:
+            raise Http404
+        actividad = get_object_or_404(Actividad.objects.select_related('funcionario', 'item', 'evidencia'),
+            pk=int(seleccion), funcionario__delegacion_id=request.user.delegacion_id)
+        correccion = actividad.correccion_activa
+        abierto = Periodo.objects.filter(abierto=True, fecha_inicio__lte=actividad.fecha, fecha_fin__gte=actividad.fecha).exists()
+        evidencia = getattr(actividad, 'evidencia', None)
+        if abierto and evidencia and evidencia.estado == Evidencia.Estado.APROBADA and actividad.puntuar is None and not (correccion and correccion.estado in ('solicitada', 'enviada')):
+            form = RevisionPuntaje(initial={'revision': actividad.revision_puntaje, 'tipo': actividad.tipo_declarado, 'beneficiario': actividad.beneficiario_declarado})
+    periodos_actividad = Periodo.objects.filter(abierto=True,
+        fecha_inicio__lte=OuterRef('fecha'), fecha_fin__gte=OuterRef('fecha'))
+    por_puntaje = Actividad.objects.annotate(periodo_abierto=Exists(periodos_actividad)).filter(
         funcionario__delegacion_id=request.user.delegacion_id,
         evidencia__estado=Evidencia.Estado.APROBADA, puntuar__isnull=True
     ).exclude(correcciones__estado__in=('solicitada', 'enviada')).select_related('funcionario', 'item').order_by('-fecha', '-pk')
     return render(
         request, "actividades/cola_validacion.html", {"evidencias": pagina, "pagina": pagina,
-                                                       "por_puntaje": por_puntaje})
+                                                       "por_puntaje": por_puntaje, "revisiones": revisiones,
+                                                       "alertas": alertas, "actividad": actividad,
+                                                       "correccion": correccion, "abierto": abierto, "form": form})
 
 
 @exigir_roles(Rol.DELEGADO)
 @require_http_methods(["GET", "POST"])
 def revisar_puntaje(request, pk):
-    from django import forms
+    from .forms import RevisionPuntaje
 
     actividad = get_object_or_404(Actividad.objects.select_related('funcionario', 'evidencia'),
         pk=pk, funcionario__delegacion_id=request.user.delegacion_id)
@@ -317,13 +344,7 @@ def revisar_puntaje(request, pk):
             return HttpResponse('La corrección está pendiente.', status=409)
         raise Http404
 
-    class Revision(forms.Form):
-        revision = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
-        tipo = forms.ChoiceField(label='Tipo confirmado', choices=[('', 'Seleccione')] + Actividad.TIPO_CHOICES[1:])
-        beneficiario = forms.ChoiceField(label='Beneficiario confirmado', choices=[('', 'Seleccione')] + Actividad.BENEFICIARIO_CHOICES[1:])
-        puntuar = forms.ChoiceField(label='Decisión de puntaje', choices=[('', 'Seleccione'), ('si', 'Sí'), ('no', 'No')])
-
-    form = Revision(request.POST or None, initial={'revision': actividad.revision_puntaje,
+    form = RevisionPuntaje(request.POST or None, initial={'revision': actividad.revision_puntaje,
         'tipo': actividad.tipo_declarado, 'beneficiario': actividad.beneficiario_declarado})
     if request.method == 'POST' and form.is_valid():
         try:
@@ -341,6 +362,8 @@ def revisar_puntaje(request, pk):
             form.add_error(None, error)
             return render(request, 'actividades/revisar_puntaje.html', {'form': form, 'actividad': actividad}, status=409)
         messages.success(request, 'Decisión de puntaje registrada.')
+        if request.POST.get('mesa') == '1':
+            return redirect(f"{reverse('actividades:cola_validacion')}?actividad={actividad.pk}")
         return redirect('actividades:cola_validacion')
     return render(request, 'actividades/revisar_puntaje.html', {'form': form, 'actividad': actividad})
 
@@ -387,6 +410,8 @@ def validar(request, pk):
         return render(request, plantilla, contexto, status=409)
 
     messages.success(request, "Evidencia aprobada." if accion == "aprobar" else "Evidencia rechazada.")
+    if request.POST.get('mesa') == '1':
+        return redirect(f"{reverse('actividades:cola_validacion')}?actividad={evidencia.actividad_id}")
     return redirect("actividades:cola_validacion")
 
 

@@ -1,32 +1,121 @@
 {% extends "base.html" %}
-{% load agenda_extras %}
-{% block title %}Tablero de mi delegación · SGR{% endblock %}
-
+{% load agenda_extras static %}
+{% block title %}Inicio de mi delegación · SGR{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'agenda/delegado_inicio.css' %}?v=stitch-1">{% endblock %}
 {% block content %}
-  <div class="hero">
-    <div><span class="tag">Delegado</span><h2>Tablero de mi delegación</h2>
-      <p>{% if periodo %}{{ periodo.nombre }} · {{ periodo.fecha_inicio|date:"d-m-Y" }} al {{ periodo.fecha_fin|date:"d-m-Y" }}{% else %}No hay un período abierto.{% endif %}</p></div>
-    <div class="acts"><a class="btn lt" href="{% url 'actividades:cola_validacion' %}">Validar evidencias</a></div>
+<div class="hero">
+  <div>
+    <span class="tag"><span class="tag-dot">●</span> Delegado <span class="tag-sep">•</span> {{ request.user.delegacion.nombre }}{% if "datos ficticios" not in request.user.delegacion.nombre %} <span class="tag-sep">•</span> datos ficticios{% endif %}</span>
+    <h1>Resumen de la delegación</h1>
+    <p><span class="hero-icon" aria-hidden="true">📅</span> {% if periodo %}Período actual: {{ periodo.nombre }} · {{ periodo.fecha_inicio|date:"d-m-Y" }} al {{ periodo.fecha_fin|date:"d-m-Y" }}{% else %}No hay un período abierto.{% endif %}</p>
   </div>
-  <div class="grid g4">
-    <div class="card kpi"><div class="n">{{ total|entero }}%</div><div class="l">Resultado de mi equipo</div></div>
-    <div class="card kpi"><div class="n">{{ atrasados }}</div><div class="l">Funcionarios atrasados</div></div>
-    <div class="card kpi"><div class="n">{{ conteos.pendientes }}</div><div class="l">Evidencias por validar</div></div>
-    <div class="card kpi"><div class="n">{{ conteos.sin_evidencia }}</div><div class="l">Asignadas sin evidencia</div></div>
+  <div class="acts">
+    <a class="btn lt hero-btn" href="{% url 'agenda:dashboard' %}">Ver tablero detallado →</a>
   </div>
-  <div class="card">
-    <div class="sec-h"><h3>Mi equipo</h3><a href="{% url 'agenda:dashboard' %}">Ver detalle</a></div>
-    <div class="tw"><table>
-      <thead><tr><th>Funcionario</th><th>Cargo</th><th>Cumplimiento ponderado</th><th>Semáforo</th></tr></thead>
-      <tbody>
-        {% for e in equipo %}
-        <tr><td><a href="{% url 'agenda:funcionario_detalle' e.funcionario.pk %}">{{ e.funcionario.get_full_name }}</a></td>
-          <td>{{ e.funcionario.cargo.nombre }}</td><td>{{ e.total|entero }}%</td>
-          <td>{% include "agenda/partials/semaforo.html" with pct=e.total %}</td></tr>
-        {% empty %}
-        <tr><td colspan="4" class="vacio">Tu delegación no tiene funcionarios activos.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table></div>
+</div>
+
+<div class="grid g4 mesa-kpis">
+  <div class="card kpi">
+    <div class="n">{{ equipo|length }}</div>
+    <div class="l">Funcionarios del equipo</div>
+    <span class="kpi-tag"><span>Plantilla</span> <span>👥</span></span>
   </div>
+  <div class="card kpi">
+    <div class="n">{{ conteos.total }}</div>
+    <div class="l">Actividades registradas</div>
+    <span class="kpi-tag"><span>Período actual</span> <span>✓</span></span>
+  </div>
+  <div class="card kpi">
+    <div class="n">{{ total|entero }}%</div>
+    <div class="l">Resultado de mi equipo</div>
+    <div class="kpi-progreso"><div class="kpi-barra" style="width: {{ total|entero }}%"></div></div>
+  </div>
+  <div class="card kpi">
+    <div class="n">{{ atrasados }}</div>
+    <div class="l">Funcionarios atrasados</div>
+    <span class="kpi-tag"><span>Plantilla</span> <span>👥</span></span>
+  </div>
+  <div class="card kpi">
+    <div class="n">{{ conteos.pendientes }}</div>
+    <div class="l">Evidencias por validar</div>
+    <span class="kpi-tag"><span>Período actual</span> <span>⌛</span></span>
+  </div>
+  <div class="card kpi">
+    <div class="n">{{ mesa.cantidad }}</div>
+    <div class="l">Decisiones a tu cargo</div>
+    <span class="kpi-tag"><span>Períodos abiertos</span> <span>⏱</span></span>
+  </div>
+</div>
+
+<div class="mesa-columnas">
+  <section class="card mesa-col">
+    <div class="mesa-col-head">
+      <h2><span class="dot-status dot-red" aria-hidden="true">●</span> Revisiones pendientes</h2>
+      {% if mesa.revisiones %}<span class="badge-warn">{{ mesa.revisiones|length }} pendiente{{ mesa.revisiones|length|pluralize }}</span>{% endif %}
+    </div>
+    
+    <div class="triage-lista">
+      {% for tarea in mesa.revisiones %}
+      <article class="triage-card">
+        <div class="triage-card-header">
+          <strong class="triage-codigo">{{ tarea.activity.codigo }}</strong>
+          <span class="triage-fecha">{% if tarea.trustworthy %}Desde {{ tarea.pending_since|date:"d-m-Y" }}{% else %}Fecha histórica de ingreso desconocida{% endif %}</span>
+        </div>
+        <h3 class="triage-desc">{{ tarea.activity.descripcion }}</h3>
+        <div class="triage-chips">
+          <span class="triage-chip">
+            <span class="chip-avatar" aria-hidden="true">{{ tarea.activity.funcionario.first_name|slice:":1"|upper }}</span>
+            <span>{{ tarea.activity.funcionario.get_full_name }}</span>
+            <span class="chip-sep">·</span>
+            <span>{{ tarea.activity.item.nombre }}</span>
+          </span>
+        </div>
+        <div class="triage-acciones">
+          <a class="btn sm" href="{{ tarea.detail_url|default:tarea.url }}">{{ tarea.action }} ↗</a>
+        </div>
+      </article>
+      {% empty %}
+      <div class="triage-vacio">
+        <span class="vacio-icono" aria-hidden="true">✓</span>
+        <p>No hay decisiones pendientes en períodos abiertos.</p>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="mesa-col-footer">
+      <a class="link-sub" href="{% url 'actividades:cola_validacion' %}">Ver cola de validación →</a>
+    </div>
+  </section>
+
+  <section class="card mesa-col">
+    <div class="mesa-col-head">
+      <h2><span class="dot-status dot-green" aria-hidden="true">●</span> Pendientes y alertas</h2>
+      <span class="status-chip">{% if mesa.alertas %}{{ mesa.alertas|length }} activa{{ mesa.alertas|length|pluralize }}{% else %}Todo al día{% endif %}</span>
+    </div>
+    <p class="mesa-col-desc">Seguimiento entre períodos: responsable, motivo y próximo paso.</p>
+    
+    <div class="triage-lista">
+      {% for tarea in mesa.alertas %}
+      <article class="triage-card">
+        <div class="triage-card-header">
+          <strong class="triage-codigo">{{ tarea.activity.codigo }}</strong>
+          <span class="triage-estado">{% include 'actividades/mesa_estado.html' with etapa=tarea.stage only %}{% if tarea.closedperiod %} · Período cerrado: no admite decisiones{% endif %}</span>
+        </div>
+        <h3 class="triage-desc">{{ tarea.activity.descripcion }}</h3>
+        <p class="triage-subinfo">Responsable: {{ tarea.owner }}</p>
+        {% if tarea.motive %}<p class="triage-motivo">Motivo: {{ tarea.motive }}</p>{% endif %}
+        <p class="triage-siguiente">Siguiente paso: {% if tarea.closedperiod %}consultar historial{% elif tarea.stage == 'solicitada' %}esperar corrección del funcionario{% elif tarea.stage == 'sin_evidencia' %}esperar evidencia del funcionario{% else %}{{ tarea.action }}{% endif %}</p>
+        <div class="triage-acciones">
+          <a class="btn sm sec" href="{{ tarea.detail_url|default:tarea.url }}">{% if tarea.closedperiod %}Ver detalle e historial{% else %}{{ tarea.action }}{% endif %} ↗</a>
+        </div>
+      </article>
+      {% empty %}
+      <div class="triage-vacio">
+        <div class="vacio-circulo-verde" aria-hidden="true">✓</div>
+        <strong>No hay alertas pendientes</strong>
+        <p>No se registran bloqueos ni advertencias críticas de cumplimiento en esta delegación.</p>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
 {% endblock %}

@@ -1,16 +1,51 @@
-{# Cargo: Delegado. Ve solo su delegación, crea los ítems y valida las evidencias de su equipo. #}
-<nav class="nav">
-  <a class="brand" href="{% url 'cuentas:inicio' %}">SGR <small>Mi delegación</small></a>
-  <a class="l" href="{% url 'agenda:dashboard' %}">Tablero</a>
-  <a class="l" href="{% url 'cuentas:funcionarios_list' %}">Funcionarios</a>
-  <a class="l" href="{% url 'indicadores:metas' %}">Metas</a>
-  <a class="l" href="{% url 'indicadores:items' %}">Ítems</a>
-  <a class="l" href="{% url 'actividades:asignar' %}">Asignar actividad</a>
-  <a class="l" href="{% url 'actividades:cola_validacion' %}">Validación</a>
-  <a class="l" href="{% url 'actividades:historial_validaciones' %}">Historial</a>
-  <a class="l" href="{% url 'actividades:cambios' %}">Historial de cambios</a>
-  <a class="l" href="{% url 'agenda:tubo' %}">Agenda</a>
-  <a class="l" href="#">Alertas</a>
-  <a class="l" href="#">Informes</a>
-  {% include "includes/_usuario_nav.html" %}
-</nav>
+{# Navegación unificada de Delegación con sidebar categorizado y cabecera moderna #}
+<aside id="delegado-sidebar" class="delegado-sidebar" aria-label="Menú lateral">
+  <div class="sidebar-top">
+    <a class="brand" href="{% url 'cuentas:inicio' %}">
+      <span class="brand-logo-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+      </span>
+      <div class="brand-text">
+        <span class="brand-title">SGR</span>
+        <span class="brand-sub">Mi delegación</span>
+      </div>
+    </a>
+    <button id="sidebar-collapse-btn" class="sidebar-collapse-toggle" type="button" aria-label="Alternar menú lateral" title="Alternar menú lateral">
+      <svg class="nav-icon" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>
+    </button>
+  </div>
+  <nav class="delegado-destinos" aria-label="Destinos principales, lateral">
+    {% include 'includes/delegado_destinos.html' %}
+  </nav>
+  <div class="sidebar-footer">
+    <div class="sidebar-footer-item">
+      <span class="delegado-icon" aria-hidden="true">
+        <svg class="nav-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
+      </span>
+      <div class="sidebar-footer-text">
+        <strong>Soporte técnico</strong>
+        <span>Mesa de ayuda QA</span>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<header class="delegado-header">
+  <div class="delegado-header-main">
+    <div class="header-left">
+      <div class="header-search-bar" tabindex="0" role="search" aria-label="Buscar en el sistema">
+        <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        <span class="search-placeholder">Buscar actividad, funcionario, meta...</span>
+        <kbd class="search-shortcut">Ctrl + K</kbd>
+      </div>
+    </div>
+    
+    <div class="header-right">
+      <div class="header-periodo-pill" title="Período actual de gestión">
+        <span class="periodo-icon" aria-hidden="true">📅</span>
+        <span>{% if periodo %}{{ periodo.nombre }}{% else %}Período 2026{% endif %}</span>
+      </div>
+      {% include 'includes/_usuario_nav.html' %}
+    </div>
+  </div>
+</header>

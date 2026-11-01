@@ -71,12 +71,18 @@ class NavegacionActividadesTests(BaseActividades):
 
     def test_delegado_accede_a_validacion_e_historial(self):
         self.comprobar_destinos(self.delegado, {
-            "Validación": "actividades:cola_validacion",
-            "Historial": "actividades:historial_validaciones",
-            "Tablero": "agenda:dashboard",
+            "Inicio / Resumen": "cuentas:inicio",
             "Agenda": "agenda:tubo",
+            "Validación / Evidencias": "actividades:cola_validacion",
+            "Asignar actividad": "actividades:asignar",
+            "Funcionarios": "cuentas:funcionarios_list",
+            "Metas y Objetivos": "indicadores:metas",
             "Historial de cambios": "actividades:cambios",
-        }, ["Alertas", "Informes"])
+            "Ítems y Metas": "indicadores:items",
+        }, [])
+        menu = self.abrir_inicio(self.delegado)
+        self.assertNotIn("Alertas", menu.enlaces)
+        self.assertNotIn("Informes", menu.enlaces)
 
     def comprobar_cuenta_y_salida(self, usuario):
         self.client = Client(enforce_csrf_checks=True)

@@ -8,6 +8,6 @@
   <p>Contacto: {{ actividad.contacto|default:"Sin nombre" }} · Teléfono: {{ actividad.telefono|default:"Sin teléfono" }}</p>
   <p>Declaración: {{ actividad.get_tipo_declarado_display }} · {{ actividad.get_beneficiario_declarado_display }}</p>
   <p>La evidencia aprobada no implica puntaje. Una tarea preparatoria, un delegado beneficiario o un contacto incompleto no puntúan.</p>
-  <form method="post">{% csrf_token %}{{ form.as_p }}<button class="btn ok" type="submit">Guardar decisión</button></form>
+  <form method="post">{% csrf_token %}{% if request.POST.mesa == '1' %}<input type="hidden" name="mesa" value="1">{% endif %}{{ form.as_p }}<button class="btn ok" type="submit">Guardar decisión</button></form>
 </div>
 {% endblock %}

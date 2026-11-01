@@ -1,86 +1,55 @@
-# SGR: inventario histórico del sistema de partida
+# SGR · inventario del sistema visual actual
 
-**Histórico, no describe el estado implementado.** Inventario de fuentes de `main` al crear `fix/templates` desde `9565ac0`. No es una propuesta ni una aprobación del oscuro actual. La guía objetivo es [design.md](../design.md).
+Inventario de los estilos compartidos implementados, no una certificación de accesibilidad. La guía aprobada está en `design.md`. Fuentes de este inventario: `agenda/static/agenda/tema.css` (paletas y alias) y `agenda/static/agenda/base.css` (tipografía y componentes). No se modificaron las fuentes.
 
-## Fuentes y precedencia
+## Paletas
 
-1. `templates/base.html`: tokens de base, fuentes y componentes generales.
-2. `agenda/static/agenda/tema.css`: valores explícitos por tema y sobreescrituras globales.
-3. `agenda/static/agenda/agenda.css`: composición y componentes de agenda.
+Los 33 nombres siguientes existen en cada tema; los últimos siete son alias. El claro usa crema y marfil; el oscuro, carbón cálido. `tema.css` también aplica el oscuro por preferencia del sistema cuando no hay tema explícito.
 
-El inventario se sincronizó antes de definir la guía objetivo. No se modificaron esas fuentes. La declaración base crema/marfil no equivale al claro efectivo, que actualmente usa blanco.
+| Token | Claro | Oscuro | Uso |
+|---|---|---|---|
+| `--bg` | #F6F2EA | #1A1413 | Fondo |
+| `--surface` | #FFFDF9 | #251D1C | Superficie |
+| `--ink` | #1F2A33 | #F3ECE4 | Texto |
+| `--muted` | #4A5560 | #B5A9A0 | Texto secundario |
+| `--line` | #E2DACB | #493B38 | Borde decorativo |
+| `--accent` | #7A1B1E | #F2A3A8 | Enlaces |
+| `--action` | #7A1B1E | #9B2226 | Acción principal |
+| `--accent-fg` | #FFFFFF | #FFFFFF | Texto de acción |
+| `--nav` | #7A1B1E | #7A1B1E | Marca |
+| `--nav-2` | #591314 | #591314 | Marca profunda |
+| `--soft` | #F6E9E7 | #3A2223 | Selección suave |
+| `--focus` | #7A1B1E | #F2A3A8 | Foco |
+| `--control-border` | #897A69 | #A18E85 | Borde de control |
+| `--faro-a` | #7A1B1E | #F2A3A8 | Ilustración |
+| `--faro-b` | #0E5C68 | #5DB4C0 | Información |
+| `--faro-c` | #1F2A33 | #F3ECE4 | Ilustración |
+| `--faro-l` | #F6E9E7 | #3A2223 | Fondo de ilustración |
+| `--ok` | #166534 | #5FCB8A | Éxito |
+| `--warn` | #92400E | #E5B35A | Atención |
+| `--bad` | #991B1B | #F0827A | Error |
+| `--ok-bg` | #DCFCE7 | #16301F | Fondo éxito |
+| `--warn-bg` | #FEF3C7 | #33290F | Fondo atención |
+| `--bad-bg` | #FEE2E2 | #3A1B19 | Fondo error |
+| `--ok-action` | #166534 | #166534 | Acción positiva |
+| `--bad-action` | #991B1B | #991B1B | Acción peligrosa |
+| `--trazo` | #897A69 | #A18E85 | Borde |
+| `--granate` | `--action` | `--action` | Alias |
+| `--granate-oscuro` | `--nav-2` | `--nav-2` | Alias |
+| `--crema` | `--bg` | `--bg` | Alias |
+| `--tinta` | `--ink` | `--ink` | Alias |
+| `--tinta-suave` | `--muted` | `--muted` | Alias |
+| `--azul-costero` | `--faro-b` | `--faro-b` | Alias |
+| `--linea` | `--line` | `--line` | Alias |
 
-## Colores existentes
+Fuente: `agenda/static/agenda/tema.css`. El inventario contiene 26 nombres de color directo y 7 alias: 33 nombres por tema. Los valores repetidos no representan colores distintos.
 
-Son 22 tokens por paleta (incluidos los dos alias finales), no todos los colores literales de la aplicación.
+## Tipografía
 
-| Token | Base | Claro explícito | Oscuro explícito | Uso |
-|---|---|---|---|---|
-| `--bg` | `#F6F2EA` | `#FFFFFF` | `#121212` | Fondo |
-| `--surface` | `#FFFDF9` | `#FFFFFF` | `#1C1C1F` | Superficies |
-| `--ink` | `#1F2A33` | `#1F2A33` | `#ECECEE` | Texto |
-| `--muted` | `#4A5560` | `#4A5560` | `#A3A3AB` | Texto secundario |
-| `--line` | `#E2DACB` | `#E2DACB` | `#2E2E33` | Bordes |
-| `--accent` | `#7A1B1E` | `#7A1B1E` | `#E58A90` | Acento |
-| `--accent-fg` | `#FFFFFF` | `#FFFFFF` | `#FFFFFF` | Texto sobre acento |
-| `--nav` | `#7A1B1E` | `#7A1B1E` | `#7A1B1E` | Marca |
-| `--nav-2` | `#591314` | `#591314` | `#591314` | Marca profunda |
-| `--soft` | `#F6E9E7` | `#F6E9E7` | `#2A1A1C` | Fondo suave |
-| `--faro-a` | `#7A1B1E` | `#7A1B1E` | `#E58A90` | Ilustración |
-| `--faro-b` | `#0E5C68` | `#0E5C68` | `#5DB4C0` | Información |
-| `--faro-c` | `#1F2A33` | `#1F2A33` | `#ECECEE` | Ilustración |
-| `--faro-l` | `#F6E9E7` | `#F6E9E7` | `#2A1A1C` | Ilustración |
-| `--ok` | `#166534` | `#166534` | `#5FCB8A` | Éxito |
-| `--warn` | `#92400E` | `#92400E` | `#E5B35A` | Advertencia |
-| `--bad` | `#991B1B` | `#991B1B` | `#F0827A` | Error |
-| `--ok-bg` | `#DCFCE7` | `#DCFCE7` | `#16301F` | Fondo éxito |
-| `--warn-bg` | `#FEF3C7` | `#FEF3C7` | `#33290F` | Fondo advertencia |
-| `--bad-bg` | `#FEE2E2` | `#FEE2E2` | `#3A1B19` | Fondo error |
-| `--granate` | — | `#7A1B1E` | `#9B2226` | Alias landing |
-| `--crema` | — | `#FFFFFF` | `#121212` | Alias landing |
+Fuente: `agenda/static/agenda/base.css`. `--f-display`: Fraunces, Georgia, serif; `--f-body`: Inter, system-ui, sans-serif; `--f-mono`: JetBrains Mono, ui-monospace, monospace. Los tableros autónomos usan solo los fallbacks locales. Cuerpo 15 px / 1.5; títulos 32 / 23 / 17 px / 1.15; h1 28 px hasta 480 px; ayuda 13 px; mono .92em con cifras tabulares.
 
-Fuente de la columna Base: `templates/base.html`; columnas de temas: `agenda/static/agenda/tema.css`. En oscuro, este último también fija botones primarios a `#9B2226`, sin respetar las variantes `.ok` y `.bad`.
+## Geometría y componentes
 
-Otros alias de landing, todos en `tema.css`: `--granate-oscuro` (`#591314` en ambos), `--tinta` y `--tinta-suave` (iguales a ink y muted), `--azul-costero` (igual a faro-b), `--linea` (igual a line). `--trazo` oscuro vale `#2E2E33`.
+Fuente: `agenda/static/agenda/base.css`. No hay escala geométrica centralizada: ejemplos de espaciado 4, 8, 12, 14, 16 y 24 px; radios 4, 6, 8, 12 y 99 px. Contenedor máximo 1140 px, padding 20px 16px 56px. El diálogo usa `0 12px 32px rgba(0,0,0,.28)` y fondo `rgba(0,0,0,.45)`; son literales de la fuente, no tokens independientes.
 
-## Tipografía existente
-
-Fuente: `templates/base.html`. Tres familias:
-
-- `--f-display`: Fraunces, Georgia, serif; títulos 32 / 23 / 17 px; interlineado 1.15.
-- `--f-body`: Inter, system-ui, sans-serif; cuerpo 15 px / 1.5; botones y tablas 14 px; ayudas 13 px.
-- `--f-mono`: JetBrains Mono, ui-monospace, monospace; tamaño .92em y números tabulares.
-
-`agenda/static/agenda/agenda.css` fija el encabezado de página en 28 px. La aplicación carga fuentes de Google; el tablero de inventario usa solo sus fallbacks locales, sin recursos externos.
-
-## Geometría existente
-
-No hay tokens centralizados de geometría. Estos valores son literales observados, no una escala normalizada.
-
-| Grupo | Valores observados | Fuente |
-|---|---|---|
-| Espaciado: 6 ejemplos | 4, 8, 12, 14, 16, 24 px | `templates/base.html` |
-| Radios: 6 variantes | 4, 5, 6, 8, 12, 99 px | `templates/base.html`, `agenda/static/agenda/tema.css` |
-| Sombra tarjeta oscura | `0 1px 2px rgba(0,0,0,.4)` | `agenda/static/agenda/tema.css` |
-| Sombra notificación | `0 12px 32px rgba(0,0,0,.28)` | `agenda/static/agenda/tema.css` |
-| Sombra modal | `0 20px 40px rgba(0,0,0,.3)` | `agenda/static/agenda/agenda.css` |
-| Contenedor | max-width 1140 px; padding 20px 16px 56px | `templates/base.html` |
-
-## Componentes existentes
-
-| Grupo | Composición actual | Fuente |
-|---|---|---|
-| Navegación | `.nav`, `.brand`, `.me`, `.rolepill`, `.out` | `templates/base.html` |
-| Botones | `.btn`, `.sec`, `.lt`, `.sm`, `.ok`, `.bad` | `templates/base.html` |
-| Contenido | `.hero`, `.card`, `.kpi`, `.grid`, `.tw` | `templates/base.html` |
-| Formularios | `.form`, labels y controles globales, `.emsg` | `templates/base.html` |
-| Estados | `.st`, `.sem`, `.banner`, `.bar` | `templates/base.html` |
-| Paginación y avisos | `.pager`, `.swal`, autocierre visual a 5 s | `agenda/static/agenda/tema.css` |
-| Agenda | `.pg-head`, `.pill`, `.persona`, `.meter`, `.cum`, `.modal`, `.lienzo` | `agenda/static/agenda/agenda.css` |
-
-## Límites de este inventario
-
-- Incluye tokens principales y ejemplos de componentes, no certificación de contraste ni captura del renderizado.
-- `agenda.css` contiene reglas duplicadas y colores literales adicionales en tarjetas y estados.
-- `base.html` también declara una paleta bajo preferencia del sistema sin `data-theme`; el script inicial normalmente fija un tema explícito.
-- El tablero `system.html` ahora muestra las dos paletas aprobadas; es una muestra estática, no una implementación funcional. Las fuentes y valores de este inventario siguen siendo históricos.
+Navegación granate, tarjetas con borde y superficie, botones primarios y secundarios, etiquetas semánticas con texto, formularios con labels y bordes de control, tablas con scroll contenido y avisos persistentes. Controles y botones tienen mínimo 44 px; `:focus-visible` utiliza contorno de 2 px con separación de 2 px. La guía `design.md` añade recomendaciones de composición, contraste y movimiento reducido; no todas son declaraciones de CSS.
