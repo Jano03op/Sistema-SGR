@@ -4,6 +4,7 @@ from django.urls import reverse
 
 from actividades.tests.base import BaseActividades
 from indicadores.models import MetaItem
+from organizacion.tests.test_navegacion import EnlacesNavbar
 
 
 @override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
@@ -34,12 +35,16 @@ class InicioConDatosTests(BaseActividades):
         self.crear_evidencia()
         self.crear_evidencia().rechazar(self.delegado, 'Foto borrosa')
         r = self.inicio(self.funcionario)
-        self.assertContains(r, '<div class="n">1</div><div class="l">Actividades por validar')
-        self.assertContains(r, '<div class="n">1</div><div class="l">Evidencias a corregir')
-        self.assertContains(self.inicio(self.delegado), '<div class="n">1</div><div class="l">Evidencias por validar')
+        self.assertContains(r, '<div class="n">1</div><div class="l">Actividades por validar</div>', html=True)
+        self.assertContains(r, '<div class="n">1</div><div class="l">Evidencias a corregir</div>', html=True)
+        self.assertContains(self.inicio(self.delegado),
+                            '<div class="n">1</div><div class="l">Evidencias por validar</div>', html=True)
 
-    def test_tablas_listan_equipo_y_delegaciones(self):
-        self.assertContains(self.inicio(self.delegado), self.funcionario.get_full_name())
+    def test_inicio_enlaza_funcionarios_y_lista_delegaciones_e_items(self):
+        inicio = self.inicio(self.delegado)
+        destino = reverse('cuentas:funcionarios_list')
+        self.assertIn((destino, 'Funcionarios'), EnlacesNavbar(inicio.content.decode()).enlaces)
+        self.assertContains(self.client.get(destino), self.funcionario.get_full_name())
         self.assertContains(self.inicio(self.coordinador), self.delegacion.nombre)
         self.assertContains(self.inicio(self.funcionario), self.item.nombre)
 

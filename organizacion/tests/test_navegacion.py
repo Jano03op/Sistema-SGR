@@ -30,10 +30,26 @@ class EnlacesNavbar(HTMLParser):
 
     def handle_endtag(self, tag):
         if tag == 'a' and self.enlace is not None:
-            self.enlaces.append(tuple(self.enlace))
+            self.enlaces.append((self.enlace[0], ' '.join(self.enlace[1].split())))
             self.enlace = None
         if tag == 'nav':
             self.en_nav = False
+
+
+class EnlacesNavbarTests(TestCase):
+    def test_normaliza_espacios_sin_perder_destino_ni_texto(self):
+        html = '''<nav>
+          <a href="/funcionarios/">
+            <span><svg><path d="M0 0"></path></svg></span>
+            <span>Funcionarios\n del equipo</span>
+          </a>
+          <a href="/inicio/">SGR Administrador</a>
+        </nav>'''
+        enlaces = EnlacesNavbar(html).enlaces
+        self.assertEqual(enlaces, [('/funcionarios/', 'Funcionarios del equipo'),
+                                   ('/inicio/', 'SGR Administrador')])
+        self.assertNotIn(('/otro/', 'Funcionarios del equipo'), enlaces)
+        self.assertNotIn(('/funcionarios/', 'Funcionarios'), enlaces)
 
 
 @override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])

@@ -271,7 +271,7 @@ class MetasPorCargoTests(BaseActividades):
         self.assertContains(r, 'No hay un período abierto')
 
     def test_enlaces_del_menu(self):
-        for usuario, enlaces in ((self.delegado, [('indicadores:metas', 'Metas'), ('indicadores:items', 'Ítems')]),
+        for usuario, enlaces in ((self.delegado, [('indicadores:metas', 'Metas y Objetivos'), ('indicadores:items', 'Ítems y Metas')]),
                                  (self.administrador, [('indicadores:metas', 'Metas'), ('indicadores:items', 'Ítems')])):
             self.client.force_login(usuario)
             pagina = EnlacesNavbar(self.client.get(reverse('cuentas:inicio'), follow=True).content.decode()).enlaces

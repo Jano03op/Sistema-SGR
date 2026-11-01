@@ -1,0 +1,20 @@
+<form class="revision-form" method="post" action="{% url 'actividades:revisar_puntaje' actividad.pk %}">
+  {% csrf_token %}{{ form.revision }}
+  {% if mesa or request.POST.mesa == '1' %}<input type="hidden" name="mesa" value="1">{% endif %}
+  <div class="revision-identidad"><strong>Puntaje para</strong><div>{{ actividad.funcionario.get_full_name }}</div><p>La persona atendida no recibe el puntaje; corresponde al funcionario responsable.</p></div>
+  {% if form.non_field_errors %}<div class="revision-error">{{ form.non_field_errors }}</div>{% endif %}
+  {{ form.revision.errors }}
+  <fieldset class="revision-decision"><legend>Decisión de puntaje (obligatoria)</legend>
+    <p>La evidencia aprobada no asigna puntaje. Elegí una decisión.</p>
+    {{ form.puntuar.errors }}
+    <div class="revision-opciones ui-radio-grid">{% for radio in form.puntuar %}<label class="revision-opcion ui-radio" for="{{ radio.id_for_label }}">{{ radio.tag }} <span>{{ radio.choice_label }}</span></label>{% endfor %}</div>
+  </fieldset>
+  <details class="revision-criterios"{% if form.errors or form.tipo.value != 'ejecucion' and form.tipo.value != 'preparacion' or form.beneficiario.value != 'otro' and form.beneficiario.value != 'delegado' %} open{% endif %}>
+    <summary>Criterios de la gestión</summary>
+    <p>Declaración: {{ actividad.get_tipo_declarado_display }} · {{ actividad.get_beneficiario_declarado_display }}</p>
+    <p>La preparación, la atención a un delegado o la falta de nombre o teléfono excluyen el puntaje.</p>
+    <div class="revision-campo ui-field">{{ form.tipo.label_tag }} {{ form.tipo }}<p>Indicá si la gestión fue ejecución o preparación.</p>{{ form.tipo.errors }}</div>
+    <div class="revision-campo ui-field">{{ form.beneficiario.label_tag }} {{ form.beneficiario }}<p>Indicá si se atendió a un delegado o a otra persona.</p>{{ form.beneficiario.errors }}</div>
+  </details>
+  <button class="ui-button ui-button--primary" type="submit">Guardar decisión</button>
+</form>
