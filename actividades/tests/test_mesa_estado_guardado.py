@@ -28,8 +28,8 @@ class MesaEstadoGuardadoTests(BaseActividades):
                 self.assertNotContains(respuesta, 'name="puntuar"')
                 self.assertNotContains(respuesta, 'Guardar decisión')
                 self.assertContains(respuesta, f'Decisión guardada: {etiqueta}')
-                self.assertContains(respuesta, 'Tipo confirmado: Ejecución')
-                self.assertContains(respuesta, 'Beneficiario confirmado: Otra persona')
+                self.assertContains(respuesta, 'Tipo de gestión: Ejecución')
+                self.assertContains(respuesta, 'Persona atendida: Otra persona')
                 self.assertContains(respuesta, f'href="{puntaje}"')
                 # Intentional standalone re-review is an existing public capability.
                 explicita = self.client.get(puntaje)
