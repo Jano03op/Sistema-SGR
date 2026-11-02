@@ -35,7 +35,7 @@ def lista(request):
 def formulario(request, pk=None):
     actor = actor_vigente(request.user, escritura=True)
     objeto = get_object_or_404(OrganizacionComunitaria, pk=pk) if pk else None
-    if objeto and actor.rol == Rol.DELEGADO and objeto.delegacion_id != actor.delegacion_id:
+    if objeto and actor.rol in (Rol.DELEGADO, Rol.FUNCIONARIO) and objeto.delegacion_id != actor.delegacion_id:
         raise PermissionDenied('La organización pertenece a otra delegación.')
     if request.method != 'POST':
         form = OrganizacionComunitariaForm(instance=objeto, actor=actor)
@@ -45,12 +45,12 @@ def formulario(request, pk=None):
             with _identidad_serializada(request.user):
                 actor = actor_vigente(request.user, escritura=True, bloqueo=True)
                 objeto = objetivo_autorizado(actor, pk) if pk else None
-                if actor.rol == Rol.DELEGADO and 'delegacion' in request.POST and request.POST['delegacion'] != str(actor.delegacion_id):
+                if actor.rol in (Rol.DELEGADO, Rol.FUNCIONARIO) and 'delegacion' in request.POST and request.POST['delegacion'] != str(actor.delegacion_id):
                     raise PermissionDenied('No puede cambiar la delegación responsable.')
                 form = OrganizacionComunitariaForm(request.POST, instance=objeto, actor=actor)
                 if form.is_valid():
                     organizacion = form.save(commit=False)
-                    if actor.rol == Rol.DELEGADO:
+                    if actor.rol in (Rol.DELEGADO, Rol.FUNCIONARIO):
                         organizacion.delegacion_id = actor.delegacion_id
                     else:
                         delegacion = Delegacion.objects.select_for_update().filter(pk=organizacion.delegacion_id, activa=True).first()

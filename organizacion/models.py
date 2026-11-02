@@ -57,6 +57,18 @@ class OrganizacionComunitaria(models.Model):
     clave_nombre = models.CharField(max_length=64, unique=True, editable=False)
     delegacion = models.ForeignKey(Delegacion, on_delete=models.PROTECT, related_name='organizaciones_comunitarias')
     activa = models.BooleanField(default=True)
+    tipo = models.CharField('tipo', max_length=30, blank=True, choices=[
+        ('', 'Sin clasificar'), ('adulto_mayor', 'Adulto mayor'),
+        ('deportiva', 'Deportiva'), ('centro_madres', 'Centro de madres'),
+        ('cultural', 'Cultural'), ('juvenil', 'Juvenil'),
+        ('comite', 'Comité'), ('otra_funcional', 'Otra funcional'),
+    ])
+    domicilio_legal = models.CharField('domicilio legal', max_length=255, blank=True)
+    socios_activos = models.PositiveIntegerField('socios activos', null=True, blank=True)
+    fecha_constitucion = models.DateField('fecha constit.', null=True, blank=True)
+    numero_registro_pj = models.CharField('Nº REG. P.J.', max_length=100, blank=True)
+    fecha_inscripcion = models.DateField('fecha inscripc en reg.', null=True, blank=True)
+    registro_directorio = models.CharField('REG. DIR. Nº', max_length=100, blank=True)
 
     class Meta:
         verbose_name = 'organización comunitaria'

@@ -76,23 +76,13 @@ class ComunitariasTests(TestCase):
         lista = self.client.get(self.lista)
         self.assertEqual(len(lista.context['organizaciones']), 1)
 
-    def test_funcionario_consulta_sin_modificar_y_coordinador_denegado(self):
-        self.entrar(self.admin)
-        self.alta()
+    def test_funcionario_y_coordinador_administran(self):
         self.entrar(self.funcionario)
-        respuesta = self.client.get(self.lista)
-        self.assertContains(respuesta, 'Junta Norte')
-        self.assertNotContains(respuesta, 'Nuevo')
-        antes = self.foto()
-        self.assertEqual(self.alta('Ataque').status_code, 403)
-        self.assertEqual(self.foto(), antes)
+        self.assertEqual(self.alta('Propia').status_code, 302)
+        self.assertContains(self.client.get(self.lista), 'Propia')
         self.entrar(self.coordinador)
-        self.assertEqual(self.client.get(self.lista).status_code, 403)
-        self.assertEqual(self.foto(), antes)
-        self.assertEqual(self.alta('Ataque').status_code, 403)
-        self.assertEqual(self.foto(), antes)
-        self.entrar(self.admin)
-        self.assertNotContains(self.client.get(self.lista), 'Ataque')
+        self.assertEqual(self.alta('Otra', self.sur.pk).status_code, 302)
+        self.assertContains(self.client.get(self.lista), 'Otra')
 
     def test_delegacion_inactiva_y_csrf(self):
         self.entrar(self.delegado)
@@ -124,14 +114,15 @@ class ComunitariasTests(TestCase):
         self.entrar(self.delegado)
         Usuario.objects.filter(pk=self.delegado.pk).update(rol=Rol.COORDINADOR)
         antes = self.foto()
-        self.assertEqual(self.alta().status_code, 403)
-        self.assertEqual(self.foto(), antes)
+        self.assertEqual(self.alta().status_code, 302)
+        self.assertEqual(self.foto()[0], antes[0] + 1)
+        antes = self.foto()
         self.entrar(self.funcionario)
         self.norte.desactivar()
         self.assertEqual(self.client.get(self.lista).status_code, 403)
         self.assertEqual(self.foto(), antes)
         self.entrar(self.admin)
-        self.assertEqual(len(self.client.get(self.lista).context['organizaciones']), 0)
+        self.assertEqual(len(self.client.get(self.lista).context['organizaciones']), 1)
 
     def test_acentos_y_casefold(self):
         self.entrar(self.admin)
@@ -186,9 +177,9 @@ class ComunitariasTests(TestCase):
             self.assertContains(respuesta, 'Junta Norte')
             self.assertContains(respuesta, 'Norte')
             self.assertEqual(self.foto(), antes)
-        for actor in (self.funcionario, self.coordinador, self.otro):
+        for actor in (self.otro,):
             self.entrar(actor)
-            for ruta in (rutas if actor != self.otro else rutas[1:]):
+            for ruta in rutas[1:]:
                 with self.subTest(actor=actor.email, ruta=ruta):
                     self.assertEqual(self.client.post(ruta, {'nombre': 'Ataque', 'delegacion': self.sur.pk}).status_code, 403)
                     self.assertEqual(self.foto(), antes)
@@ -282,7 +273,7 @@ class ComunitariasTests(TestCase):
             def vigente(actor, **kwargs):
                 if kwargs.get('bloqueo'):
                     if cambio == 'rol':
-                        Usuario.objects.filter(pk=actor.pk).update(rol=Rol.COORDINADOR)
+                        Usuario.objects.filter(pk=actor.pk).update(rol=Rol.FUNCIONARIO, delegacion=self.sur, cargo=self.cargo)
                     elif cambio == 'activo':
                         Usuario._base_manager.filter(pk=actor.pk).update(is_active=False)
                     else:
@@ -369,15 +360,13 @@ class ComunitariasTests(TestCase):
                 self.assertEqual(respuesta.status_code, 200)
                 enlaces = EnlacesNavbar(respuesta.content.decode()).enlaces
                 enlace = (self.lista, 'Organizaciones comunitarias')
-                self.assertEqual(enlaces.count(enlace), 0 if actor == self.coordinador else 1)
-        for actor in (self.funcionario, self.otro):
+                self.assertEqual(enlaces.count(enlace), 1)
+        for actor in (self.otro,):
             self.entrar(actor)
             respuesta = self.client.get(self.lista)
             self.assertNotContains(respuesta, self.lista + f'{pk}/editar/')
             self.assertNotContains(respuesta, self.lista + f'{pk}/desactivar/')
             self.assertNotContains(respuesta, self.lista + f'{pk}/activar/')
-            if actor == self.funcionario:
-                self.assertNotContains(respuesta, self.crear)
 
     def test_csrf_tambien_protege_estado(self):
         self.entrar(self.admin)

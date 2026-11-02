@@ -9,7 +9,7 @@ def actor_vigente(actor, *, escritura=False, bloqueo=False):
     if not actor.is_authenticated or not actor.pk:
         raise PermissionDenied('La cuenta no está autorizada.')
     vigente = Usuario.objects.filter(pk=actor.pk).first()
-    roles = (Rol.ADMINISTRADOR, Rol.DELEGADO) if escritura else (Rol.ADMINISTRADOR, Rol.DELEGADO, Rol.FUNCIONARIO)
+    roles = (Rol.ADMINISTRADOR, Rol.COORDINADOR, Rol.DELEGADO, Rol.FUNCIONARIO)
     if not vigente or not vigente.is_active or vigente.rol not in roles:
         raise PermissionDenied('La cuenta no está autorizada.')
     if vigente.rol in (Rol.DELEGADO, Rol.FUNCIONARIO):
@@ -24,6 +24,6 @@ def objetivo_autorizado(actor, pk):
     if objetivo is None:
         from django.http import Http404
         raise Http404
-    if actor.rol == Rol.DELEGADO and objetivo.delegacion_id != actor.delegacion_id:
+    if actor.rol in (Rol.DELEGADO, Rol.FUNCIONARIO) and objetivo.delegacion_id != actor.delegacion_id:
         raise PermissionDenied('La organización pertenece a otra delegación.')
     return objetivo

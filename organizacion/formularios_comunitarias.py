@@ -5,11 +5,16 @@ from .models import Delegacion, OrganizacionComunitaria
 class OrganizacionComunitariaForm(forms.ModelForm):
     class Meta:
         model = OrganizacionComunitaria
-        fields = ('nombre', 'delegacion')
+        fields = ('nombre', 'delegacion', 'tipo', 'domicilio_legal', 'socios_activos',
+                  'fecha_constitucion', 'numero_registro_pj', 'fecha_inscripcion', 'registro_directorio')
+        widgets = {
+            'fecha_constitucion': forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date'}),
+            'fecha_inscripcion': forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date'}),
+        }
 
     def __init__(self, *args, actor, **kwargs):
         super().__init__(*args, **kwargs)
-        if actor.rol == 'Delegado':
+        if actor.rol in ('Delegado', 'Funcionario'):
             self.fields.pop('delegacion')
         else:
             self.fields['delegacion'].queryset = Delegacion.objects.filter(activa=True)

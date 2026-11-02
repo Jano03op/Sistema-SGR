@@ -2,7 +2,7 @@
 {% block title %}Organizaciones comunitarias · SGR{% endblock %}
 {% block content %}
 <div class="hero"><div><span class="tag">Organización</span><h2>Organizaciones comunitarias</h2></div>
-{% if actor.rol == 'Administrador' or actor.rol == 'Delegado' %}<div class="acts"><a class="btn lt" href="{% url 'organizacion:comunitaria_create' %}">+ Nueva organización</a></div>{% endif %}</div>
+{% if actor.rol == 'Administrador' or actor.rol == 'Coordinador' or actor.rol == 'Delegado' or actor.rol == 'Funcionario' %}<div class="acts"><a class="btn lt" href="{% url 'organizacion:comunitaria_create' %}">+ Nueva organización</a></div>{% endif %}</div>
 <form method="get" class="card acts">
   <label>Buscar por nombre<input type="text" name="q" value="{{ q }}"></label>
   <label>Estado<select name="estado"><option value="">Todos</option><option value="activo"{% if estado == 'activo' %} selected{% endif %}>Activos</option><option value="inactivo"{% if estado == 'inactivo' %} selected{% endif %}>Inactivos</option></select></label>
@@ -11,8 +11,16 @@
   {% if q or estado or delegacion %}<a class="btn sec" href="{% url 'organizacion:comunitaria_list' %}">Limpiar</a>{% endif %}
 </form>
 <div class="card"><div class="tw"><table><thead><tr><th>Nombre</th><th>Delegación responsable</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
-{% for organizacion in organizaciones %}<tr><td>{{ organizacion.nombre }}</td><td>{{ organizacion.delegacion.nombre }}</td><td>{% if organizacion.activa %}Activa{% else %}Inactiva{% endif %}</td><td>
-{% if actor.rol == 'Administrador' or actor.rol == 'Delegado' and actor.delegacion_id == organizacion.delegacion_id %}
+{% for organizacion in organizaciones %}<tr><td>{{ organizacion.nombre }}<br>{{ organizacion.get_tipo_display }}
+<details><summary>Ver ficha</summary>
+<p>Domicilio legal: {{ organizacion.domicilio_legal|default:'—' }}</p>
+<p>Socios activos: {{ organizacion.socios_activos|default_if_none:'—' }}</p>
+<p>Fecha constit.: {{ organizacion.fecha_constitucion|date:'d/m/Y'|default:'—' }}</p>
+<p>Nº REG. P.J.: {{ organizacion.numero_registro_pj|default:'—' }}</p>
+<p>Fecha inscripc en reg.: {{ organizacion.fecha_inscripcion|date:'d/m/Y'|default:'—' }}</p>
+<p>REG. DIR. Nº: {{ organizacion.registro_directorio|default:'—' }}</p>
+</details></td><td>{{ organizacion.delegacion.nombre }}</td><td>{% if organizacion.activa %}Activa{% else %}Inactiva{% endif %}</td><td>
+{% if actor.rol == 'Administrador' or actor.rol == 'Coordinador' or actor.rol == 'Delegado' and actor.delegacion_id == organizacion.delegacion_id or actor.rol == 'Funcionario' and actor.delegacion_id == organizacion.delegacion_id %}
 <a class="btn sm" href="{% url 'organizacion:comunitaria_update' organizacion.pk %}">Editar</a>
 {% if organizacion.activa %}<button type="button" class="btn sm" popovertarget="conf-{{ organizacion.pk }}">Desactivar</button>{% url 'organizacion:comunitaria_delete' organizacion.pk as url_estado %}{% include 'includes/_confirmar_desactivar.html' with id=organizacion.pk nombre=organizacion.nombre url=url_estado accion='desactivar' clase='bad' %}
 {% else %}<button type="button" class="btn sm ok" popovertarget="conf-{{ organizacion.pk }}">Activar</button>{% url 'organizacion:comunitaria_activar' organizacion.pk as url_estado %}{% include 'includes/_confirmar_desactivar.html' with id=organizacion.pk nombre=organizacion.nombre url=url_estado accion='activar' clase='ok' %}{% endif %}
