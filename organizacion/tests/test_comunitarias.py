@@ -109,6 +109,16 @@ class ComunitariasTests(TestCase):
         self.entrar(self.admin)
         self.assertNotContains(self.client.get(self.lista), 'Sin token')
 
+    def test_navegacion_y_sin_controles_en_registro_ajeno(self):
+        self.entrar(self.admin)
+        self.assertEqual(self.alta().status_code, 302)
+        for actor in (self.admin, self.delegado, self.funcionario):
+            self.entrar(actor)
+            self.assertContains(self.client.get(self.lista), 'href="/organizacion/comunitarias/"')
+        self.entrar(self.otro)
+        respuesta = self.client.get(self.lista)
+        self.assertNotContains(respuesta, self.lista+'1/editar/')
+        self.assertNotContains(respuesta, self.lista+'1/desactivar/')
 
     def test_cambio_de_rol_persistido_y_delegacion_inactiva_funcionario(self):
         self.entrar(self.delegado)
@@ -347,6 +357,27 @@ class ComunitariasTests(TestCase):
                 self.assertEqual(respuesta.status_code, 302)
                 self.assertEqual(self.foto(), inactiva)
 
+    def test_navegacion_representativa_y_controles_ocultos(self):
+        from organizacion.tests.test_navegacion import EnlacesNavbar
+        self.entrar(self.admin)
+        self.assertEqual(self.alta().status_code, 302)
+        pk = self.foto()[1][0][0]
+        for actor in (self.admin, self.delegado, self.funcionario, self.coordinador):
+            with self.subTest(actor=actor.rol):
+                self.entrar(actor)
+                respuesta = self.client.get('/cuentas/mi-cuenta/')
+                self.assertEqual(respuesta.status_code, 200)
+                enlaces = EnlacesNavbar(respuesta.content.decode()).enlaces
+                enlace = (self.lista, 'Organizaciones comunitarias')
+                self.assertEqual(enlaces.count(enlace), 0 if actor == self.coordinador else 1)
+        for actor in (self.funcionario, self.otro):
+            self.entrar(actor)
+            respuesta = self.client.get(self.lista)
+            self.assertNotContains(respuesta, self.lista + f'{pk}/editar/')
+            self.assertNotContains(respuesta, self.lista + f'{pk}/desactivar/')
+            self.assertNotContains(respuesta, self.lista + f'{pk}/activar/')
+            if actor == self.funcionario:
+                self.assertNotContains(respuesta, self.crear)
 
     def test_csrf_tambien_protege_estado(self):
         self.entrar(self.admin)
