@@ -1,0 +1,38 @@
+/* Solo el listado de organizaciones; la tabla de escritorio permanece intacta. */
+@media (max-width: 700px) {
+  .comunitarias-tabla,
+  .comunitarias-tabla tbody,
+  .comunitarias-tabla tr,
+  .comunitarias-tabla td {
+    display: block;
+    width: 100%;
+  }
+
+  .comunitarias-tabla thead {
+    display: none;
+  }
+
+  .comunitarias-tabla .comunitarias-fila {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .comunitarias-tabla .comunitarias-fila:last-child {
+    border-bottom: 0;
+  }
+
+  .comunitarias-tabla .comunitarias-fila td {
+    padding: 5px 0;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .comunitarias-tabla [data-label]::before {
+    content: attr(data-label) ": ";
+    font-weight: 600;
+  }
+
+  .comunitarias-tabla .comunitarias-acciones .btn {
+    margin: 4px 4px 0 0;
+  }
+}

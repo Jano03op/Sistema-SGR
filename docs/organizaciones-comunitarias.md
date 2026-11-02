@@ -4,7 +4,7 @@ El catálogo común conserva organizaciones y su delegación responsable. En la 
 
 ## Uso
 
-1. Busque por nombre o filtre por estado y delegación responsable; use **Limpiar** para volver al listado completo.
+1. Busque por nombre o filtre por estado y delegación responsable; use **Limpiar** para volver al listado completo. En pantallas pequeñas, cada organización aparece con sus datos apilados; abra **Ver ficha** para consultar los campos opcionales.
 2. Cree una organización: Administrador o Coordinador elige una delegación activa; Delegado y Funcionario quedan vinculados a su propia delegación.
 3. Complete la ficha opcional y edite los datos permitidos. Solo Administrador y Coordinador pueden cambiar la delegación responsable. Use **Desactivar** o **Activar** y confirme para cambiar el estado; el registro se conserva.
 

@@ -1,4 +1,6 @@
-# Organizaciones comunitarias: verificación funcional local completada
+# Organizaciones comunitarias v1: verificación funcional local completada
+
+Esta evidencia corresponde a la **versión inicial**. La ampliación de ficha y los nuevos permisos del Coordinador/Funcionario están en [verificación de la ampliación](organizaciones-ficha-permisos.md); sus resultados no se deducen de esta prueba histórica.
 
 El mantenedor está implementado, verificado y guardado localmente mediante pruebas HTTP, comprobación independiente y recorrido de navegador completado con prueba manual del usuario. No existe aprobación nativa de revisión; esto no completa toda la Evaluación 3 ni activa la migración en bases reales.
 
