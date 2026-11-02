@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% block title %}Organización comunitaria · SGR{% endblock %}
+{% block content %}
+<div class="hero"><div><span class="tag">Organización</span><h2>Organización comunitaria</h2></div></div>
+<div class="card"><form method="post">{% csrf_token %}{{ form.non_field_errors }}
+<div class="form">{% for field in form %}<label>{{ field.label }}{{ field }}{{ field.errors }}</label>{% endfor %}</div>
+<div class="acts"><button class="btn" type="submit">Guardar</button><a class="btn sec" href="{% url 'organizacion:comunitaria_list' %}">Cancelar</a></div>
+</form></div>
+{% endblock %}

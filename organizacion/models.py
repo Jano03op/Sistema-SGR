@@ -1,3 +1,5 @@
+import hashlib
+
 from django.db import models
 
 from cuentas.validadores import normalizar_nombre
@@ -48,6 +50,36 @@ class Delegacion(CatalogoIdentidad):
     class Meta:
         verbose_name = "delegación"
         verbose_name_plural = "delegaciones"
+
+
+class OrganizacionComunitaria(models.Model):
+    nombre = models.CharField('nombre', max_length=150)
+    clave_nombre = models.CharField(max_length=64, unique=True, editable=False)
+    delegacion = models.ForeignKey(Delegacion, on_delete=models.PROTECT, related_name='organizaciones_comunitarias')
+    activa = models.BooleanField(default=True)
+
+    class Meta:
+        verbose_name = 'organización comunitaria'
+        verbose_name_plural = 'organizaciones comunitarias'
+        ordering = ('nombre', 'pk')
+
+    def clean_fields(self, exclude=None):
+        self.nombre = normalizar_nombre(self.nombre)
+        self.clave_nombre = hashlib.sha256(' '.join(self.nombre.split()).casefold().encode('utf-8')).hexdigest()
+        super().clean_fields(exclude=exclude)
+
+    def save(self, *, force_insert=False, force_update=False, using=None, update_fields=None):
+        if update_fields is not None:
+            update_fields = set(update_fields)
+            if not update_fields:
+                return
+            if 'nombre' in update_fields:
+                update_fields.add('clave_nombre')
+        self.full_clean()
+        return super().save(force_insert=force_insert, force_update=force_update, using=using, update_fields=update_fields)
+
+    def __str__(self):
+        return self.nombre
 
 
 class Cargo(CatalogoIdentidad):
