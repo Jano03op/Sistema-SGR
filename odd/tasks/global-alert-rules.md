@@ -1,0 +1,25 @@
+# Reglas globales y alertas de solicitudes
+Objetivo: implementar la recomendación aceptada de reglas globales y avisos visuales; rama `feat/reglas-alertas-globales`, sin incluir cambios ajenos.
+Entrega: `auto-chain`, `chain_strategy=feature-branch-chain`; previsión 1000–1400 líneas autorales en cortes coherentes sobre 52d2a2d. Pruebas: `PYTHONUTF8=1 DJANGO_DB_NAME=:memory: python manage.py test`.
+
+## Specs
+S1. Solicitud original: «planifica reglas de alerta, y el sistema de alertas». Autorización: «dale vamos con tu recomendacion». Alcance aceptado: «empezar con **reglas globales y alertas visuales de vencimiento de solicitudes**»; «una bandeja persistente y el correo quedarían para después».
+S2. Mantenedor aceptado: «Crear, listar, buscar y editar reglas.»; «Desactivar y reactivar, sin borrado físico.»; «Mostrar quién realizó la última modificación y cuándo.» Campos propuestos aceptados: «Nombre», «Tipo», «Anticipación», «Prioridad», «Estado»; tipos «Solicitud por vencer o vencida», prioridad «Advertencia o crítica».
+S3. Restricciones aceptadas: «Configuración **global** inicialmente, sin variantes por delegación.»; «Una sola regla por tipo para evitar avisos contradictorios.»; «Solo **Administrador** administra las reglas.»; «Desactivar una regla deja de mostrar su aviso, pero **no cambia la fecha, el estado ni la condición real de vencimiento** de las solicitudes.»; «Una solicitud realizada nunca genera estos avisos.»
+S4. Sistema aceptado: «Actualizar tarjetas, filtros y etiquetas del Tubo.»; «Mostrar motivo y fecha límite»; ejemplos «Esta solicitud vence en 2 días» y «Está vencida hace 3 días»; «Permitir abrir la solicitud cuando el usuario tenga autorización.»; «Actualizar los resultados al consultar la pantalla.»; «son resultados calculados, no registros duplicados».
+S5. Compatibilidad aceptada: «Una alerta **nunca debe funcionar como atajo para saltarse permisos**.»; conservar alcances actuales de Delegado, Funcionario y agregados globales; «no los cambiaría en esta primera etapa» respecto de avisos de evidencia, corrección y puntaje de la mesa del delegado; «valores iniciales equivalentes al comportamiento actual»; «Una definición consistente para etiquetas, filtros y contadores; hoy el cálculo está duplicado.»
+S6. Verificación aceptada: «Límites: ayer, hoy, último día de anticipación y día siguiente.»; «Solicitudes realizadas y por verificar.»; «Cambio de anticipación y desactivación de reglas.»; «Coincidencia entre etiquetas, filtros y contadores.»; «Rechazo de configuraciones inválidas o duplicadas.»; «Permisos y ausencia de cambios en puntajes o metas.»; «Conservación de los avisos actuales de la mesa del delegado.»
+
+## Tasks
+T1 | S1,S3,S5,S6 | delegado | in_progress | Modelo/configuración global y motor de clasificación compatible, migración y pruebas de fronteras; Risk: item 1 (migración de configuración) / item 3 (lógica compartida); commit pendiente.
+T2 | S2,S3,S6 | delegado | pending | Mantenedor administrativo con validaciones, atribución de modificaciones, confirmación POST/CSRF y pruebas de permisos; Risk: item 2 (autorización); commit pendiente.
+T3 | S4,S5,S6 | delegado | pending | Integración de reglas activas en tarjetas, filtros y detalle; textos dinámicos, privacidad y regresiones; Risk: item 3 (selectores compartidos); commit pendiente.
+T4 | S1-S6 | inline + verificador independiente | pending | Verificación de cierre, navegador aislado, documentación, evidencia y corte final; commit pendiente.
+
+## Log
+L1. Solicitud del usuario, textual: «planifica reglas de alerta, y el sistema de alertas».
+L2. Autorización del usuario, textual: «dale vamos con tu recomendacion».
+L3. Base inspeccionada: `feat/eval3-organizaciones-04-movil` en 52d2a2d, con cambios previos sin commit que deben preservarse y excluirse de los commits de esta feature. Preview existente en 8001; no migrar la SQLite compartida ni intervenir EC2 sin autorización específica.
+L4. Evidencia: clasificación duplicada en `actividades/solicitudes.py` y `agenda/seguimiento.py`; vencida antes de hoy, por vencer hasta hoy+7 inclusive, realizada sin alerta. Contadores antes de filtros operativos y después de ámbito/cargo. La mesa del delegado es otro mecanismo y queda intacta.
+L5. Supuestos técnicos propuestos, no ampliaciones de producto: anticipación entera no negativa; tipo vencida conserva frontera anterior a hoy; la inactivación suprime avisos pero no falsea la clasificación del plazo. No bandeja persistente, cron, correo, push, reglas por delegación ni cambios de puntaje/metas. La configuración inicial se conserva mediante migración de datos; comprobar exclusivamente con bases aisladas antes de coordinar despliegue.
+L6. Previsión de entrega: aproximadamente 1000–1400 líneas incluyendo pruebas y documentación. Decisión interactiva: «Cadena sobre rama de funcionalidad — recomendado». Estrategia `auto-chain`, `feature-branch-chain`; cortes T1, T2, T3 y cierre, sin push, PR ni merge. Rama creada desde 52d2a2d; índice inicialmente vacío.

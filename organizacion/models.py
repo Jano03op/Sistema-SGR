@@ -1,8 +1,43 @@
 import hashlib
 
+from django.conf import settings
 from django.db import models
 
 from cuentas.validadores import normalizar_nombre
+
+
+class ReglaAlerta(models.Model):
+    class Tipo(models.TextChoices):
+        POR_VENCER = 'por_vencer', 'Por vencer'
+        VENCIDA = 'vencida', 'Vencida'
+
+    class Prioridad(models.TextChoices):
+        ADVERTENCIA = 'advertencia', 'Advertencia'
+        CRITICA = 'critica', 'Crítica'
+
+    nombre = models.CharField(max_length=150)
+    tipo = models.CharField(max_length=10, choices=Tipo.choices, unique=True)
+    dias_anticipacion = models.PositiveIntegerField(default=0)
+    prioridad = models.CharField(max_length=11, choices=Prioridad.choices)
+    activa = models.BooleanField(default=True)
+    actualizado_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
+                                        on_delete=models.PROTECT, related_name='reglas_alerta_actualizadas')
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(tipo__in=['por_vencer', 'vencida']), name='regla_alerta_tipo_valido'),
+            models.CheckConstraint(condition=models.Q(prioridad__in=['advertencia', 'critica']), name='regla_alerta_prioridad_valida'),
+            models.CheckConstraint(condition=models.Q(dias_anticipacion__gte=0), name='regla_alerta_dias_no_negativos'),
+            models.CheckConstraint(condition=~models.Q(tipo='vencida') | models.Q(dias_anticipacion=0), name='regla_alerta_vencida_dias_cero'),
+        ]
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.nombre
 
 
 class CatalogoIdentidad(models.Model):
