@@ -1,6 +1,6 @@
 # Organizaciones comunitarias: verificación funcional local completada
 
-El mantenedor está implementado y verificado localmente mediante pruebas HTTP, comprobación independiente y recorrido de navegador completado con prueba manual del usuario. El cierre de commits y evaluación nativa se registra aparte; esto no completa toda la Evaluación 3.
+El mantenedor está implementado, verificado y guardado localmente mediante pruebas HTTP, comprobación independiente y recorrido de navegador completado con prueba manual del usuario. No existe aprobación nativa de revisión; esto no completa toda la Evaluación 3 ni activa la migración en bases reales.
 
 ## Alcance implementado
 
@@ -59,5 +59,16 @@ Los cinco casos se dan por comprobados mediante esa prueba manual. No se atribuy
 
 MySQL, carrera simultánea de dos solicitudes, importación, selección en gestiones y EC2 no verificados ni ejecutados.
 La evaluación nativa sigue sin dictamen por el alcance con archivos sin seguimiento; no hay linaje, aprobación o recibo.
-El usuario eligió `feature-branch-chain`; el cierre de las unidades locales está en curso, sin PR, push ni publicación.
+El usuario eligió `feature-branch-chain`, sin PR, push ni publicación. `main` se verificó como rama principal remota; no se hizo fetch, pull, rebase o merge. Se conserva la base de integración actualizada `6dddb93`, sin mezclar cambios previos en los cortes de M7.
+
+| Corte local | Commit | Comprobación del árbol comprometido aislado |
+| --- | --- | --- |
+| Catálogo, permisos e identidad | `f7158d9e4436e1fa7b2904e944e68b812382a6c5` | 39 pruebas focalizadas aprobadas en 2,471 s; check y migración dry-run limpios. |
+| Navegación, dos pruebas y evidencia | `cf639a0ce013509e2a514013f36003666bc1295b` | 41 pruebas focalizadas aprobadas en 2,233 s; check y migración dry-run limpios. |
+
+Ramas locales: tracker `feat/eval3-organizaciones` → `feat/eval3-organizaciones-01-catalogo` → `feat/eval3-organizaciones-02-navegacion`. El corte de catálogo conserva sus guardas y pruebas HTTP juntas: 610 líneas cambiadas, 590 sin la migración generada. No se omitió cobertura para alcanzar el tamaño orientativo de 400.
+
+Ambos rangos comprometidos solicitaron evaluación nativa; se devolvió alcance no evaluable por archivos sin seguimiento, sin `reviewDue`, ruta START ni dictamen. No se abrió ni reconoció un linaje. La comprobación independiente y funcional sí está completa; no se presenta como una aprobación nativa.
+
+386 archivos rastreados ajenos a M7 conservan sus hashes iniciales y los tres menús conservan íntegros sus cambios previos además del nuevo enlace. El documento de selección permanece con las demás fichas anteriores sin seguimiento: no se añadió todo ese trabajo previo a los commits de este mantenedor.
 La verificación funcional ya está completa. La prueba de navegador automatizada quedó parcial históricamente; la prueba manual explícita completa los cinco casos restantes, no inventa un resultado del lote que terminó por timeout.
