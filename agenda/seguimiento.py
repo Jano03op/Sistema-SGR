@@ -1,6 +1,4 @@
 """Additive operational read model; never contributes to goal calculations."""
-from datetime import timedelta
-
 from django.core.exceptions import BadRequest
 from django.core.paginator import Paginator
 from django.db.models import Count, OuterRef, Q, Subquery
@@ -8,6 +6,7 @@ from django.utils import timezone
 
 from .lectura_tubo import listado_tubo, seleccion_cargo
 from actividades.models import Solicitud
+from actividades.alertas import cargar_configuracion, condiciones_plazo
 from cuentas.validadores import Rol
 
 URGENCIAS = (('vencida', 'Vencida'), ('por_vencer', 'Por vencer · hoy a 7 días'),
@@ -62,14 +61,10 @@ def contexto(usuario, parametros):
                             or len(responsable) > 9
                             or not funcionarios.filter(pk=int(responsable)).exists()):
             raise BadRequest('Responsable de solicitud inválido.')
-    hoy = timezone.localdate()
-    activas = ~Q(estado=Solicitud.Estado.REALIZADO)
-    condiciones = {
-        'vencida': activas & Q(fecha_limite__lt=hoy),
-        'por_vencer': activas & Q(fecha_limite__gte=hoy, fecha_limite__lte=hoy + timedelta(days=7)),
-        'en_plazo': activas & Q(fecha_limite__gt=hoy + timedelta(days=7)),
-        'realizado': Q(estado=Solicitud.Estado.REALIZADO),
-    }
+    configuracion = cargar_configuracion()
+    condiciones = condiciones_plazo(configuracion, hoy=timezone.localdate())
+    urgencias = tuple((valor, f'Por vencer · hoy a {configuracion.dias_anticipacion} días'
+                       if valor == 'por_vencer' else etiqueta) for valor, etiqueta in URGENCIAS)
     avisos = base.aggregate(**{clave: Count('pk', filter=condicion)
                                for clave, condicion in condiciones.items()})
     realizadas = avisos['realizado']
@@ -92,7 +87,8 @@ def contexto(usuario, parametros):
     if urgencia:
         base = base.filter(condiciones[urgencia])
     resultado = {'globales': globales, 'estado': estado, 'urgencia': urgencia,
-                 'estados': Solicitud.Estado.choices, 'urgencias': URGENCIAS,
+                 'estados': Solicitud.Estado.choices, 'urgencias': urgencias,
+                 'configuracion': configuracion,
                  'avisos': avisos, 'realizadas': realizadas, 'total': base.count(),
                  'preservados': [(k, v) for k, valores in parametros.lists()
                                 if k not in ('solicitud_estado', 'solicitud_urgencia', 'solicitud_pagina')
@@ -103,7 +99,7 @@ def contexto(usuario, parametros):
         resultado['por_estado'] = [(etiqueta, conteos.get(valor, 0))
                                    for valor, etiqueta in Solicitud.Estado.choices]
         resultado['por_plazo'] = [(etiqueta, base.filter(condiciones[valor]).count())
-                                  for valor, etiqueta in URGENCIAS]
+                                  for valor, etiqueta in urgencias]
     else:
         resultado.update(busqueda=busqueda, territorio=territorio, area=area,
                          origen=origen, funcionario=responsable,
@@ -118,4 +114,6 @@ def contexto(usuario, parametros):
             ultimo_avance=Subquery(movimientos.values('detalle')[:1]),
             ultimo_avance_fecha=Subquery(movimientos.values('creada_en')[:1]))
         resultado['pagina'] = Paginator(base.select_related('funcionario', 'item__cargo').order_by('fecha_limite', 'pk'), 20).get_page(int(pagina))
+        for solicitud in resultado['pagina']:
+            solicitud.configuracion_alertas = configuracion
     return resultado

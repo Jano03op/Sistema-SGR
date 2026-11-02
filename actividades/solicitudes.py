@@ -1,10 +1,10 @@
 """Future commitments, separate from completed activities counted toward goals."""
-from datetime import timedelta
-
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
-from django.utils import timezone
+from django.utils.functional import cached_property
+
+from .alertas import cargar_configuracion, clasificar, aviso_plazo
 
 from cuentas.validadores import Rol
 from .validadores import validar_archivo_evidencia, validar_telefono
@@ -58,16 +58,17 @@ class Solicitud(models.Model):
     def codigo(self):
         return f"SOL-{self.pk:06d}"
 
+    @cached_property
+    def configuracion_alertas(self):
+        return cargar_configuracion()
+
     @property
     def alerta(self):
-        if self.estado == self.Estado.REALIZADO:
-            return "realizado"
-        hoy = timezone.localdate()
-        if self.fecha_limite < hoy:
-            return "vencida"
-        if self.fecha_limite <= hoy + timedelta(days=7):
-            return "por_vencer"
-        return "en_plazo"
+        return clasificar(self.fecha_limite, self.estado, configuracion=self.configuracion_alertas)
+
+    @property
+    def aviso(self):
+        return aviso_plazo(self.fecha_limite, self.estado, configuracion=self.configuracion_alertas)
 
     def clean(self):
         errores = {}

@@ -10,7 +10,7 @@
   <h1>{{ solicitud.descripcion }}</h1>
   <div class="detalle-etiquetas">
     <span class="detalle-estado estado-{{ solicitud.estado }}">{{ solicitud.get_estado_display }}</span>
-    <span class="detalle-plazo plazo-{{ solicitud.alerta }}">Plazo: {% if solicitud.alerta == 'vencida' %}<strong>Vencida</strong> · La fecha límite ya pasó.{% elif solicitud.alerta == 'por_vencer' %}<strong>Por vencer</strong> · La fecha límite es hoy o dentro de 7 días.{% elif solicitud.alerta == 'realizado' %}Realizado · sin alerta de vencimiento.{% else %}En plazo · faltan más de 7 días.{% endif %}</span>
+    <span class="detalle-plazo{% if solicitud.aviso %} {% if solicitud.aviso.prioridad == 'critica' %}plazo-vencida{% else %}plazo-por_vencer{% endif %}{% endif %}">Plazo: {% if solicitud.alerta == 'vencida' %}<strong>Vencida</strong> · La fecha límite ya pasó.{% elif solicitud.alerta == 'por_vencer' %}<strong>Por vencer</strong> · La fecha límite es hoy o dentro de {{ solicitud.configuracion_alertas.dias_anticipacion }} días.{% elif solicitud.alerta == 'realizado' %}Realizado · sin alerta de vencimiento.{% else %}En plazo · faltan más de {{ solicitud.configuracion_alertas.dias_anticipacion }} días.{% endif %}{% if solicitud.aviso %} {{ solicitud.aviso.nombre }} · {{ solicitud.aviso.prioridad }} · {{ solicitud.aviso.mensaje }}{% elif solicitud.alerta == 'vencida' or solicitud.alerta == 'por_vencer' %} Aviso desactivado{% endif %}</span>
   </div>
 </header>
 {% if error %}<p class="banner" role="alert">{{ error }}</p>{% endif %}

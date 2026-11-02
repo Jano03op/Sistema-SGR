@@ -4,7 +4,7 @@ Las reglas iniciales calculan avisos de solicitudes por vencer (siete días, adv
 
 `cargar_configuracion()` lee una instantánea inmutable por consulta de pantalla, sin caché global ni escrituras. `clasificar()` y `condiciones_plazo()` comparten la frontera: antes de hoy vencida, desde hoy hasta el último día inclusive por vencer; una solicitud realizada siempre queda como realizada. `aviso_plazo()` entrega metadatos y mensaje solo cuando la regla correspondiente está activa. Desactivar o retirar una regla no cambia la condición real; si falta la regla por vencer se usan siete días para clasificar y no se emite su aviso.
 
-El motor aún no está integrado en las pantallas y filtros existentes; los avisos de la mesa del delegado no se modifican. No cambia solicitudes, metas ni puntajes.
+El Tubo y el detalle calculan los avisos al consultar con una instantánea por pantalla. Las tarjetas, filtros y clasificación describen el plazo operativo incluso si la regla está desactivada; en ese caso muestran «Aviso desactivado» sin mensaje ni decoración de alerta. La prioridad activa determina la severidad visual. Los avisos de la mesa del delegado no se modifican. No cambia solicitudes, metas ni puntajes.
 
 Solo una cuenta Administrador activa puede consultar o administrar las reglas en **Reglas de alerta**. La configuración es global, sin variantes por delegación. El listado permite buscar por nombre y filtrar por estado; muestra quién realizó la última modificación y cuándo.
 
