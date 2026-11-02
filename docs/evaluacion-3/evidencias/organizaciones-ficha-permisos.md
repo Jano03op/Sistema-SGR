@@ -1,6 +1,6 @@
 # Ficha comunitaria y nuevos permisos: verificación actual
 
-La ampliación está implementada y verificada funcionalmente. El usuario confirmó los casos nuevos 1–4; el caso 5 móvil falló, se reprodujo, se corrigió y su nueva presentación fue comprobada en navegador real. La suite final aprueba **835 pruebas**; el cierre de commits se registra aparte.
+La ampliación está implementada y verificada funcionalmente. El usuario confirmó los casos nuevos 1–4; el caso 5 móvil falló, se reprodujo, se corrigió y su nueva presentación fue comprobada en navegador real. La suite final aprueba **835 pruebas** y ambos cortes de código están guardados y comprobados aisladamente.
 
 ## Alcance aprobado
 
@@ -62,4 +62,17 @@ La fixture se recargó únicamente para cargar plantilla/recursos nuevos y reini
 
 Sin importación del Excel, asignación de datos reales, vínculos a actividades/solicitudes, despliegue ni migración compartida. La captura aportada se usó únicamente como referencia de columnas.
 La evaluación nativa sigue no disponible por archivos sin seguimiento; no hay linaje, dictamen, aprobación o recibo de esta ampliación.
-La prueba funcional de la ampliación y el arreglo móvil está completa. Se organiza su guardado en los cortes de ficha/permisos y corrección móvil; los commits de v1 se conservan sin modificar. Sin publicación, importación ni migración real.
+La prueba funcional de la ampliación y el arreglo móvil está completa. Los commits de v1 se conservan sin modificar.
+
+| Corte | Commit | Comprobación del árbol comprometido aislado |
+| --- | --- | --- |
+| Ficha opcional y permisos | `bd52ac4dbe1bde0490c15803daee8d2e73556b32` | 49 pruebas aprobadas en 3,092 s; check y migración dry-run limpios. |
+| Corrección móvil y capturas | `8e6eec0dca07042318fd1a114c37081dab627107` | 50 pruebas aprobadas en 2,702 s; check y migración dry-run limpios. |
+
+Cadena local: `feat/eval3-organizaciones-02-navegacion` → `feat/eval3-organizaciones-03-ficha` → `feat/eval3-organizaciones-04-movil`. Cortes de 328 y 240 líneas de texto, con pruebas/documentación de cada comportamiento, sin arrastrar el historial agregado anterior al alcance de revisión. Las capturas contienen únicamente datos ficticios.
+
+Los dos rangos comprometidos solicitaron evaluación nativa y ambos quedaron no evaluables por archivos sin seguimiento, sin `reviewDue` ni ruta START. No se pidió ni fabricó consentimiento, linaje o aprobación. La verificación independiente de permisos y la comprobación funcional sí están completas.
+
+Se preservaron 391 archivos rastreados de la base que no cambiaron por esta ampliación; los 13 archivos fuente/guía de la ampliación y el arreglo móvil coinciden con lo guardado. Los demás cambios previos siguen sin staging y la ficha general de selección continúa junto a las otras fichas previas sin seguimiento.
+
+La vista temporal de `8877` puede usarse mientras siga activo el monitor acotado del coordinador; no representa una base real ni una activación persistente. Sin publicación, importación, push/PR/merge ni migración real.
