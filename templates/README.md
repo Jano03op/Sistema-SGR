@@ -17,6 +17,10 @@ Conservar las pantallas en su módulo y reutilizar la base común. Esta organiza
 
 El inicio por rol de `cuentas/` y el tablero de `agenda/` son pantallas distintas. Antes de mover o retirar un template, comprobar sus referencias en vistas, herencia, includes y pruebas; nombres parecidos no demuestran duplicación.
 
+## Error 404
+
+Django muestra `404.html` automáticamente para páginas no encontradas cuando `DEBUG=False`. Con `DEBUG=True` se conserva intencionalmente la página técnica de Django; no es necesario cambiar la configuración para el desarrollo local.
+
 ## Estilos y scripts
 
 Los recursos compartidos permanecen en `agenda/static/agenda/`, sin cambiar la configuración de archivos estáticos.

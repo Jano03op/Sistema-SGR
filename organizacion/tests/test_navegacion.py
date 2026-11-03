@@ -95,7 +95,7 @@ class NavegacionOrganizacionTests(TestCase):
         self.client.force_login(self.usuarios[Rol.ADMINISTRADOR])
         enlaces = self.navbar(reverse('cuentas:inicio'))
         for destino, etiqueta in [(reverse('cuentas:usuarios_list'), 'Usuarios'),
-                                   (reverse('cuentas:inicio'), 'SGR Administrador')]:
+                                   (reverse('cuentas:inicio'), 'SGR Sistema de Gestión de Requerimientos Administrador')]:
             self.assertIn((destino, etiqueta), enlaces)
             self.assertEqual(self.client.get(destino, follow=True).status_code, 200)
         self.assertIn(('#', 'Auditoría'), enlaces)

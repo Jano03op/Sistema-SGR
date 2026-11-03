@@ -1,6 +1,6 @@
 {# Organización y cuentas mantienen sus rutas; la agenda solo agrega consultas. #}
 <nav class="nav">
-  <a class="brand" href="{% url 'cuentas:inicio' %}">SGR <small>Administrador</small></a>
+  <a class="brand" href="{% url 'cuentas:inicio' %}">{% include "includes/_marca.html" %}<small>Administrador</small></a>
   <a class="l" href="{% url 'agenda:panel_admin' %}">Panel</a>
   <a class="l" href="{% url 'agenda:delegaciones' %}">Resumen global</a>
   <a class="l" href="{% url 'agenda:tubo' %}">Agenda</a>

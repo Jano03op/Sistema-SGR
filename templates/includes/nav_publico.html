@@ -1,5 +1,5 @@
 <nav class="nav">
-  <a class="brand" href="{% url 'landing' %}">SGR <small>Delegaciones Municipales</small></a>
+  <a class="brand" href="{% url 'landing' %}">{% include "includes/_marca.html" %}</a>
   <span class="sp"></span>
   {% include "includes/_tema.html" %}
   <a class="out" href="{% url 'cuentas:login' %}">Iniciar sesión</a>
