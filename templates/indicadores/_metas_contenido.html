@@ -1,0 +1,23 @@
+{% load agenda_extras %}
+{% if delegacion and cargo %}
+{% if error %}<div class="banner bad" role="alert">No se guardó: {{ error }}</div>{% endif %}
+<div class="card">
+  <div class="mc-cab"><div><h3>Pauta general · {{ cargo.nombre }}</h3><p class="mc-sub">Aplica a todos los funcionarios del cargo · Ponderación total {{ total_peso }}%</p></div>
+    <button type="button" class="btn sec" data-open-panel="{% url 'indicadores:item_nuevo' %}?cargo={{ cargo.pk }}{% if es_admin %}&amp;delegacion={{ delegacion.pk }}{% endif %}">+ Agregar ítem</button>
+  </div>
+  <form method="post" data-metas-form>
+    {% csrf_token %}<input type="hidden" name="cargo" value="{{ cargo.pk }}">{% if periodo %}<input type="hidden" name="periodo" value="{{ periodo.pk }}">{% endif %}{% if es_admin %}<input type="hidden" name="delegacion" value="{{ delegacion.pk }}">{% endif %}
+    <div class="tw"><table class="mc-tabla"><thead><tr><th>Ítem</th><th class="r">Ponderador</th><th class="r">Meta trimestre</th><th class="r">Avance actual</th><th>% Cumplimiento</th><th class="r">Cumplimiento ponderado</th><th>Acciones</th></tr></thead><tbody>
+    {% for fila in filas %}<tr>
+      <td class="item">{{ fila.item.nombre }}{% if not fila.item.activo %} <span class="st no">inactivo</span>{% endif %}</td>
+      {% if editable and fila.campo_peso %}<td class="r">{{ fila.campo_peso }}</td><td class="r">{{ fila.campo_objetivo }}</td>{% else %}<td class="r">{% if fila.meta %}{{ fila.meta.peso }}%{% else %}—{% endif %}</td><td class="r">{% if fila.meta %}{{ fila.meta.objetivo }}{% else %}—{% endif %}</td>{% endif %}
+      <td class="r">{% if periodo %}{{ fila.avance }}{% else %}—{% endif %}</td>
+      <td>{% if fila.meta %}<span class="barra {{ fila.nivel }}" role="progressbar" aria-label="Cumplimiento de {{ fila.item.nombre }}" aria-valuemin="0" aria-valuemax="120" aria-valuenow="{{ fila.pct }}"><i style="width:{{ fila.pct|ancho_cumplimiento }}%"></i></span><b>{{ fila.pct }}%</b> · {{ fila.avance }}/{{ fila.meta.objetivo }}{% elif periodo %}<span class="note">Sin meta en este período</span>{% else %}—{% endif %}</td>
+      <td class="r">{% if fila.meta %}{{ fila.ponderado|floatformat:"-1" }}%{% else %}—{% endif %}</td>
+      <td><div class="item-acciones"><button type="button" class="btn sec" data-open-panel="{% url 'indicadores:item_editar' fila.item.pk %}">Editar</button><button type="button" class="btn sec" data-state-url="{% if fila.item.activo %}{% url 'indicadores:item_desactivar' fila.item.pk %}{% else %}{% url 'indicadores:item_activar' fila.item.pk %}{% endif %}" data-state-action="{% if fila.item.activo %}desactivar{% else %}activar{% endif %}" data-item-name="{{ fila.item.nombre }}">{% if fila.item.activo %}Desactivar{% else %}Activar{% endif %}</button></div></td>
+    </tr>{% empty %}<tr><td colspan="7" class="vacio">Este cargo no tiene ítems en tu delegación.</td></tr>{% endfor %}
+    </tbody>{% if filas and periodo %}<tfoot><tr><td>Total</td><td class="r">{{ total_peso }}%</td><td></td><td></td><td></td><td class="r">{{ total_pct }}%</td><td></td></tr></tfoot>{% endif %}</table></div>
+    {% if editable and filas %}<div class="acts"><button class="btn" type="submit">Guardar metas</button><span class="note">Los ponderadores deben sumar 100 %. Los ítems inactivos conservan su ponderación guardada. No se redistribuye automáticamente.</span></div>{% endif %}
+  </form>
+</div>
+{% endif %}

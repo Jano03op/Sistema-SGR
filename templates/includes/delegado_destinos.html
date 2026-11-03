@@ -45,11 +45,11 @@
     </span>
     <span class="delegado-label">Funcionarios</span>
   </a>
-  <a href="{% url 'indicadores:metas' %}" class="sidebar-item" title="Metas y Objetivos"{% if route == 'indicadores:metas' %} aria-current="page"{% endif %}>
+  <a href="{% url 'indicadores:metas' %}" class="sidebar-item" title="Ítems y Metas"{% if route == 'indicadores:metas' %} aria-current="page"{% endif %}>
     <span class="delegado-icon" aria-hidden="true">
       <svg class="nav-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
     </span>
-    <span class="delegado-label">Metas y Objetivos</span>
+    <span class="delegado-label">Ítems y Metas</span>
   </a>
 </div>
 
@@ -60,12 +60,6 @@
       <svg class="nav-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 14 14"/><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
     </span>
     <span class="delegado-label">Historial de cambios</span>
-  </a>
-  <a href="{% url 'indicadores:items' %}" class="sidebar-item" title="Ítems y Metas"{% if route == 'indicadores:items' %} aria-current="page"{% endif %}>
-    <span class="delegado-icon" aria-hidden="true">
-      <svg class="nav-icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
-    </span>
-    <span class="delegado-label">Ítems y Metas</span>
   </a>
 </div>
 {% endwith %}

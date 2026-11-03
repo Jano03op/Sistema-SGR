@@ -43,7 +43,7 @@ class PanelAdministradorTests(BaseActividades):
     def test_accesos_rapidos_a_los_mantenedores(self):
         html = self.inicio(self.administrador).content.decode()
         for nombre in ('cuentas:usuarios_list', 'organizacion:delegacion_list', 'organizacion:cargo_list',
-                       'indicadores:items', 'indicadores:metas', 'indicadores:periodos'):
+                       'indicadores:metas', 'indicadores:periodos'):
             with self.subTest(destino=nombre):
                 self.assertIn(f'class="card act" href="{reverse(nombre)}"', html)
 

@@ -2,7 +2,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.contrib.messages.views import SuccessMessageMixin
-from django.http import HttpResponseRedirect
+from django.http import HttpResponseRedirect, JsonResponse
 from django.urls import reverse, reverse_lazy
 from django.views.generic import CreateView, DeleteView, ListView, UpdateView
 from django.core.exceptions import ValidationError
@@ -129,7 +129,33 @@ class ItemListView(GestorItemsMixin, ListView):
         return contexto
 
 
-class ItemCreateView(GestorItemsMixin, SuccessMessageMixin, CreateView):
+class PanelItemMixin:
+    """Adapta los mismos formularios y permisos para el panel de metas."""
+
+    def es_panel(self):
+        return self.request.headers.get('X-Metas-Panel') == '1'
+
+    def render_to_response(self, context, **response_kwargs):
+        if not self.es_panel():
+            return super().render_to_response(context, **response_kwargs)
+        form = context['form']
+        item = getattr(self, 'object', None)
+        datos = self.request.POST if self.request.method == 'POST' else self.request.GET
+        cargo = item.cargo if item else Cargo.objects.filter(pk=datos.get('cargo') if str(datos.get('cargo', '')).isdecimal() else None, activo=True).first()
+        delegacion = (item.delegacion if item else self.request.user.delegacion if self.request.user.rol == Rol.DELEGADO
+                      else Delegacion.objects.filter(pk=datos.get('delegacion') if str(datos.get('delegacion', '')).isdecimal() else None, activa=True).first())
+        return render(self.request, 'indicadores/_item_panel.html', {
+            'form': form, 'item': item, 'cargo': cargo, 'delegacion': delegacion,
+        }, status=400 if form.is_bound else 200)
+
+    def form_valid(self, form):
+        if not self.es_panel():
+            return super().form_valid(form)
+        self.object = form.save()
+        return JsonResponse({'ok': True})
+
+
+class ItemCreateView(GestorItemsMixin, PanelItemMixin, SuccessMessageMixin, CreateView):
     template_name = 'indicadores/items_form.html'
     form_class = ItemFormulario
     success_url = reverse_lazy('indicadores:items')
@@ -140,10 +166,14 @@ class ItemCreateView(GestorItemsMixin, SuccessMessageMixin, CreateView):
 
     def get_initial(self):
         cargo = self.request.GET.get('cargo', '')
-        return {'cargo': int(cargo)} if cargo.isdecimal() else {}
+        initial = {'cargo': int(cargo)} if cargo.isdecimal() else {}
+        delegacion = self.request.GET.get('delegacion', '')
+        if self.es_panel() and delegacion.isdecimal():
+            initial['delegacion'] = int(delegacion)
+        return initial
 
 
-class ItemUpdateView(GestorItemsMixin, SuccessMessageMixin, UpdateView):
+class ItemUpdateView(GestorItemsMixin, PanelItemMixin, SuccessMessageMixin, UpdateView):
     template_name = 'indicadores/items_form.html'
     form_class = ItemFormulario
     success_url = reverse_lazy('indicadores:items')
@@ -169,6 +199,8 @@ class ItemEstadoView(GestorItemsMixin, DeleteView):
         item = self.get_object()
         item.activo = self.activar
         item.save(update_fields=['activo'])
+        if self.request.headers.get('X-Metas-Panel') == '1':
+            return JsonResponse({'ok': True})
         messages.success(self.request, f'Ítem «{item.nombre}» {"activado" if self.activar else "desactivado"}.')
         return HttpResponseRedirect(self.get_success_url())
 
@@ -198,9 +230,10 @@ def metas(request):
     editable = bool(delegacion and cargo and periodo and periodo.abierto)
     formulario = error = None
     if delegacion and cargo and periodo:
-        items_activos = [i for i in items_del_grupo(delegacion.pk, cargo) if i.activo]
+        items = list(items_del_grupo(delegacion.pk, cargo))
+        items_activos = [i for i in items if i.activo]
         if editable:
-            formulario = FormularioMetas(items_activos, metas_del_periodo(items_activos, periodo),
+            formulario = FormularioMetas(items_activos, metas_del_periodo(items, periodo),
                                          request.POST if request.method == 'POST' else None)
         if request.method == 'POST':
             try:
@@ -216,10 +249,11 @@ def metas(request):
                 error = ' '.join(exc.messages)
             except DatabaseError:
                 error = 'Conflicto al guardar; recargue y vuelva a intentar.'
-    hay = bool(delegacion and cargo and periodo)
+    hay = bool(delegacion and cargo)
     filas, total_peso, total = armar_filas(delegacion, cargo, periodo, formulario) if hay else ([], 0, 0)
     from agenda.cumplimiento import nivel, redondear
-    return render(request, 'indicadores/metas_cargo.html', {
+    plantilla = 'indicadores/_metas_contenido.html' if request.headers.get('X-Metas-Panel') == '1' and request.method == 'GET' else 'indicadores/metas_cargo.html'
+    return render(request, plantilla, {
         'cargos': cargos, 'cargo': cargo, 'periodo': periodo, 'periodos': Periodo.objects.order_by('-fecha_inicio'),
         'editable': editable, 'formulario': formulario, 'filas': filas, 'total_peso': total_peso,
         'total': total, 'total_pct': redondear(total), 'total_nivel': nivel(total), 'error': error,

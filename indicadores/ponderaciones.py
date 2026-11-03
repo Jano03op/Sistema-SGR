@@ -114,13 +114,11 @@ def guardar_metas(usuario, cargo, periodo, valores, delegacion=None):
 def armar_filas(delegacion, cargo, periodo, formulario=None):
     """Filas de la tabla: valores guardados, avance, % de cumplimiento y aporte ponderado."""
     items = list(items_del_grupo(delegacion.pk, cargo))
-    metas = metas_del_periodo(items, periodo)
-    avances = avances_por_item(delegacion.pk, cargo, periodo)
+    metas = metas_del_periodo(items, periodo) if periodo else {}
+    avances = avances_por_item(delegacion.pk, cargo, periodo) if periodo else {}
     filas, total_peso, total_ponderado = [], 0, 0
     for item in items:
         meta = metas.get(item.pk)
-        if not item.activo and meta is None:
-            continue
         avance = avances.get(item.pk, 0)
         porcentaje, ponderado = cumplimiento_item(meta.peso, meta.objetivo, avance) if meta else (0, 0)
         total_peso += meta.peso if meta else 0

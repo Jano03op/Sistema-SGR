@@ -32,7 +32,7 @@ class MesaNavegacionTests(BaseActividades):
         r = self.render(self.delegado)
         for nombre in ('cuentas:inicio', 'agenda:tubo', 'actividades:cola_validacion',
                        'actividades:asignar', 'cuentas:funcionarios_list', 'indicadores:metas',
-                       'actividades:cambios', 'indicadores:items', 'cuentas:mi_cuenta'):
+                       'actividades:cambios', 'cuentas:mi_cuenta'):
             with self.subTest(nombre=nombre):
                 self.assertContains(r, 'href="%s"' % reverse(nombre))
         self.assertNotContains(r, 'href="#"')

@@ -1,81 +1,22 @@
 {% extends "base.html" %}
-{% load static agenda_extras %}
-{% block title %}Metas por cargo · SGR{% endblock %}
+{% load static %}
+{% block title %}Ítems y Metas · SGR{% endblock %}
 {% block extra_head %}
 <link rel="stylesheet" href="{% static 'agenda/metas.css' %}">
+<link rel="stylesheet" href="{% static 'indicadores/items-metas.css' %}">
+<script src="{% static 'indicadores/items-metas.js' %}" defer></script>
 {% endblock %}
-
 {% block content %}
-  <div class="hero">
-    <div><span class="tag">{% if es_admin %}Administrador{% else %}Delegado{% endif %}{% if delegacion %} · {{ delegacion.nombre }}{% endif %}</span><h2>Metas por cargo</h2>
-      <p>Pauta general del proyecto · período trimestral{% if periodo %} {{ periodo.nombre }}{% endif %}. Rellena el ponderador y la meta de cada ítem.</p></div>
-  </div>
-
+<div class="items-metas" data-items-metas>
+  <div class="hero"><div><span class="tag">{% if es_admin %}Administrador{% else %}Delegado{% endif %}{% if delegacion %} · {{ delegacion.nombre }}{% endif %}</span><h2>Ítems y Metas</h2><p>Administra los ítems y sus metas por cargo y período.</p></div></div>
   <div class="card mc-barra">
-    {% if es_admin %}
-    <div class="mc-fila"><span class="mc-et">Delegación</span>
-      <nav class="mc-tabs mc-chips" aria-label="Delegaciones">
-        {% for d in delegaciones %}<a href="?delegacion={{ d.pk }}{% if cargo %}&amp;cargo={{ cargo.pk }}{% endif %}{% if periodo %}&amp;periodo={{ periodo.pk }}{% endif %}"{% if d.pk == delegacion.pk %} class="on" aria-current="true"{% endif %}>{{ d.nombre }}</a>
-        {% empty %}<span class="vacio">No hay delegaciones activas.</span>{% endfor %}
-      </nav></div>
-    {% endif %}
-    <div class="mc-fila"><span class="mc-et">Período</span>
-      <nav class="mc-tabs mc-chips" aria-label="Períodos">
-        {% for p in periodos %}<a href="?{% if es_admin and delegacion %}delegacion={{ delegacion.pk }}&amp;{% endif %}{% if cargo %}cargo={{ cargo.pk }}&amp;{% endif %}periodo={{ p.pk }}"{% if periodo.pk == p.pk %} class="on" aria-current="true"{% endif %}>{{ p.nombre }}{% if not p.abierto %} · cerrado{% endif %}</a>
-        {% empty %}<span class="vacio">No hay períodos.</span>{% endfor %}
-      </nav>
-      {% if periodo %}<span class="note">{{ periodo.fecha_inicio|date:"d-m-Y" }} al {{ periodo.fecha_fin|date:"d-m-Y" }}{% if not periodo.abierto %} · período cerrado: solo lectura{% endif %}</span>{% endif %}
-    </div>
+    {% if es_admin %}<div class="mc-fila"><span class="mc-et">Delegación</span><nav class="mc-tabs mc-chips" aria-label="Delegaciones">{% for d in delegaciones %}<a href="?delegacion={{ d.pk }}{% if cargo %}&amp;cargo={{ cargo.pk }}{% endif %}{% if periodo %}&amp;periodo={{ periodo.pk }}{% endif %}"{% if d.pk == delegacion.pk %} class="on" aria-current="true"{% endif %}>{{ d.nombre }}</a>{% empty %}<span class="vacio">No hay delegaciones activas.</span>{% endfor %}</nav></div>{% endif %}
+    <div class="mc-fila"><span class="mc-et">Período</span><nav class="mc-tabs mc-chips" aria-label="Períodos">{% for p in periodos %}<a href="?{% if es_admin and delegacion %}delegacion={{ delegacion.pk }}&amp;{% endif %}{% if cargo %}cargo={{ cargo.pk }}&amp;{% endif %}periodo={{ p.pk }}"{% if periodo.pk == p.pk %} class="on" aria-current="true"{% endif %}>{{ p.nombre }}{% if not p.abierto %} · cerrado{% endif %}</a>{% empty %}<span class="vacio">No hay períodos.</span>{% endfor %}</nav>{% if periodo %}<span class="note">{{ periodo.fecha_inicio|date:"d-m-Y" }} al {{ periodo.fecha_fin|date:"d-m-Y" }}{% if not periodo.abierto %} · período cerrado: solo lectura{% endif %}</span>{% endif %}</div>
   </div>
-
   {% if not periodo %}<p class="banner">No hay un período abierto. Pide al Administrador que abra uno, o elige uno del historial.</p>{% endif %}
-
-  <nav class="mc-tabs" aria-label="Cargos">
-    {% for c in cargos %}<a href="?{% if es_admin and delegacion %}delegacion={{ delegacion.pk }}&amp;{% endif %}cargo={{ c.pk }}{% if periodo %}&amp;periodo={{ periodo.pk }}{% endif %}"{% if c.pk == cargo.pk %} class="on" aria-current="page"{% endif %}>{{ c.nombre }}</a>
-    {% empty %}<span class="vacio">No hay cargos activos.</span>{% endfor %}
-  </nav>
-
-  {% if delegacion and cargo and periodo %}
-  {% if error %}<div class="banner bad" role="alert">No se guardó: {{ error }}</div>{% endif %}
-  <form method="post" class="card">
-    {% csrf_token %}
-    <input type="hidden" name="cargo" value="{{ cargo.pk }}"><input type="hidden" name="periodo" value="{{ periodo.pk }}">{% if es_admin %}<input type="hidden" name="delegacion" value="{{ delegacion.pk }}">{% endif %}
-    <div class="mc-cab">
-      <div><h3>Pauta general · {{ cargo.nombre }}</h3>
-        <p class="mc-sub">Aplica a todos los funcionarios del cargo · Ponderación total {{ total_peso }}%</p></div>
-      <div class="mc-der">
-        <span class="sem {% if total_nivel == 'verde' %}v{% elif total_nivel == 'ambar' %}a{% else %}r{% endif %}">{{ total_pct }}%</span>
-        <a class="btn sec" href="{% url 'indicadores:items' %}?cargo={{ cargo.pk }}">Editar ítems</a>
-      </div>
-    </div>
-    <div class="tw"><table class="mc-tabla">
-      <thead><tr><th>Ítem</th><th class="r">Ponderador</th><th class="r">Meta trimestre</th><th class="r">Avance actual</th><th>% Cumplimiento</th><th class="r">Cumplimiento ponderado</th></tr></thead>
-      <tbody>
-        {% for fila in filas %}
-        <tr>
-          <td class="item">{{ fila.item.nombre }}{% if not fila.item.activo %} <span class="st no">inactivo</span>{% endif %}</td>
-          {% if editable and fila.campo_peso %}
-            <td class="r">{{ fila.campo_peso }}</td><td class="r">{{ fila.campo_objetivo }}</td>
-          {% else %}
-            <td class="r">{% if fila.meta %}{{ fila.meta.peso }}%{% else %}—{% endif %}</td><td class="r">{% if fila.meta %}{{ fila.meta.objetivo }}{% else %}—{% endif %}</td>
-          {% endif %}
-          <td class="r">{{ fila.avance }}</td>
-          <td>{% if fila.meta %}<span class="barra {{ fila.nivel }}" role="progressbar" aria-label="Cumplimiento de {{ fila.item.nombre }}" aria-valuemin="0" aria-valuemax="120" aria-valuenow="{{ fila.pct }}"><i style="width:{{ fila.pct|ancho_cumplimiento }}%"></i></span><b>{{ fila.pct }}%</b> · {{ fila.avance }}/{{ fila.meta.objetivo }}{% else %}<span class="note">Sin meta en este período</span>{% endif %}</td>
-          <td class="r">{% if fila.meta %}{{ fila.ponderado|floatformat:"-1" }}%{% else %}—{% endif %}</td>
-        </tr>
-        {% empty %}
-        <tr><td colspan="6" class="vacio">Este cargo no tiene ítems en tu delegación. <a href="{% url 'indicadores:item_nuevo' %}?cargo={{ cargo.pk }}">Crea el primero</a>.</td></tr>
-        {% endfor %}
-      </tbody>
-      {% if filas %}<tfoot><tr><td>Total</td><td class="r">{{ total_peso }}%</td><td></td><td></td><td></td><td class="r">{{ total_pct }}%</td></tr></tfoot>{% endif %}
-    </table></div>
-    {% if editable and filas %}
-      <div class="acts" style="margin-top:14px">
-        <button class="btn" type="submit">Guardar metas</button>
-        <a class="btn sec" href="{% url 'indicadores:item_nuevo' %}?cargo={{ cargo.pk }}">+ Agregar ítem</a>
-        <span class="note">Los ponderadores deben sumar 100 %. Tope por ítem: 120 % antes de ponderar; barras en escala 0–120 %. Un ítem sin ponderador ni meta queda fuera de la pauta.</span>
-      </div>
-    {% endif %}
-  </form>
-  {% endif %}
+  <nav class="mc-tabs" aria-label="Cargos">{% for c in cargos %}<a href="?{% if es_admin and delegacion %}delegacion={{ delegacion.pk }}&amp;{% endif %}cargo={{ c.pk }}{% if periodo %}&amp;periodo={{ periodo.pk }}{% endif %}"{% if c.pk == cargo.pk %} class="on" aria-current="page"{% endif %}>{{ c.nombre }}</a>{% empty %}<span class="vacio">No hay cargos activos.</span>{% endfor %}</nav>
+  <p role="status" aria-live="polite" data-status></p>
+  <div data-workspace>{% include 'indicadores/_metas_contenido.html' %}</div>
+  <dialog data-panel aria-labelledby="item-panel-title"><div data-panel-content></div></dialog>
+</div>
 {% endblock %}

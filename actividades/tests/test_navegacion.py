@@ -76,9 +76,8 @@ class NavegacionActividadesTests(BaseActividades):
             "Revisión": "actividades:cola_validacion",
             "Asignar actividad": "actividades:asignar",
             "Funcionarios": "cuentas:funcionarios_list",
-            "Metas y Objetivos": "indicadores:metas",
+            "Ítems y Metas": "indicadores:metas",
             "Historial de cambios": "actividades:cambios",
-            "Ítems y Metas": "indicadores:items",
         }, [])
         menu = self.abrir_inicio(self.delegado)
         self.assertNotIn("Alertas", menu.enlaces)

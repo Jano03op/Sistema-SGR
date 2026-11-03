@@ -4,6 +4,7 @@ from datetime import date
 from django.test import override_settings
 from django.urls import reverse
 
+from actividades.models import Actividad, Evidencia, CupoDiario
 from actividades.tests.base import BaseActividades
 from agenda.tests.test_portal import confirmar_puntaje
 from cuentas.validadores import Rol
@@ -147,6 +148,60 @@ class MetasPorCargoTests(BaseActividades):
         self.client.force_login(usuario)
         return self.client.get(reverse('indicadores:metas'), datos or {})
 
+    def preparar_meta_inactiva(self, usuario):
+        activa = MetaItem.objects.create(item=self.item, periodo=self.periodo, peso=80, objetivo=10)
+        inactiva = MetaItem.objects.create(item=self.item2, periodo=self.periodo, peso=20, objetivo=5)
+        self.crear_actividad()
+        self.client.force_login(usuario)
+        respuesta = self.client.post(reverse('indicadores:item_desactivar', args=[self.item2.pk]))
+        self.assertEqual(respuesta.status_code, 302)
+        return activa, inactiva
+
+    def estado_metas(self):
+        return {modelo.__name__: list(modelo.objects.order_by('pk').values())
+                for modelo in (MetaItem, Item, Actividad, Evidencia, CupoDiario)}
+
+    def test_guardar_con_meta_inactiva_conserva_historial(self):
+        from django.db import transaction
+        for usuario in (self.delegado, self.administrador):
+            with self.subTest(rol=usuario.rol), transaction.atomic():
+                activa, inactiva = self.preparar_meta_inactiva(usuario)
+                antes = self.estado_metas()
+                datos = {'cargo': self.cargo.pk, 'periodo': self.periodo.pk,
+                         f'peso_{self.item.pk}': '80', f'objetivo_{self.item.pk}': '25'}
+                if usuario == self.administrador:
+                    datos['delegacion'] = self.delegacion.pk
+                respuesta = self.client.post(reverse('indicadores:metas'), datos)
+                destino = f'{reverse("indicadores:metas")}?cargo={self.cargo.pk}&periodo={self.periodo.pk}'
+                if usuario == self.administrador:
+                    destino += f'&delegacion={self.delegacion.pk}'
+                self.assertRedirects(respuesta, destino, fetch_redirect_response=False)
+                pagina = self.client.get(destino)
+                self.assertContains(pagina, 'Metas de «Cargo demo» guardadas correctamente.')
+                self.assertContains(pagina, self.item2.nombre)
+                self.assertNotContains(pagina, f'name="peso_{self.item2.pk}"')
+                self.assertNotContains(pagina, f'name="objetivo_{self.item2.pk}"')
+                activa.refresh_from_db()
+                inactiva.refresh_from_db()
+                self.assertEqual((activa.peso, activa.objetivo), (80, 25))
+                despues = self.estado_metas()
+                for fila in antes['MetaItem']:
+                    if fila['id'] == activa.pk:
+                        fila['objetivo'] = 25
+                self.assertEqual(despues, antes)
+                transaction.set_rollback(True)
+
+    def test_rechaza_sumas_con_meta_inactiva_sin_mutaciones(self):
+        self.preparar_meta_inactiva(self.delegado)
+        antes = self.estado_metas()
+        for peso, total in ((90, 110), (70, 90), (100, 120)):
+            with self.subTest(peso=peso):
+                datos = {'cargo': self.cargo.pk, 'periodo': self.periodo.pk,
+                         f'peso_{self.item.pk}': str(peso), f'objetivo_{self.item.pk}': '25'}
+                respuesta = self.client.post(reverse('indicadores:metas'), datos)
+                self.assertContains(respuesta, f'Los ponderadores deben sumar exactamente 100 % (ahora suman {total} %).', status_code=400)
+                self.assertEqual(self.estado_metas(), antes)
+
     def test_acceso_por_rol(self):
         self.assertEqual(self.client.get(reverse('indicadores:metas')).status_code, 302)
         for usuario in (self.funcionario, self.coordinador):
@@ -271,8 +326,8 @@ class MetasPorCargoTests(BaseActividades):
         self.assertContains(r, 'No hay un período abierto')
 
     def test_enlaces_del_menu(self):
-        for usuario, enlaces in ((self.delegado, [('indicadores:metas', 'Metas y Objetivos'), ('indicadores:items', 'Ítems y Metas')]),
-                                 (self.administrador, [('indicadores:metas', 'Metas'), ('indicadores:items', 'Ítems')])):
+        for usuario, enlaces in ((self.delegado, [('indicadores:metas', 'Ítems y Metas')]),
+                                 (self.administrador, [('indicadores:metas', 'Ítems y Metas')])):
             self.client.force_login(usuario)
             pagina = EnlacesNavbar(self.client.get(reverse('cuentas:inicio'), follow=True).content.decode()).enlaces
             for nombre, etiqueta in enlaces:
