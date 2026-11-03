@@ -1,7 +1,14 @@
 # EC2: guía de despliegue y evidencia
 
-**Plan, no evidencia de ejecución.** Destino seleccionado: `54.83.57.24`, usuario
-`ec2-user`, AL2023 x86_64; correo ACME `contacto.sistema.sgr@gmail.com`.
+**Infraestructura instalada y comprobada:** <https://54.83.57.24/login/>.
+Ver [resultados y capturas reales](evidencias/despliegue-54.83.57.24-ejecucion.md).
+Destino: `54.83.57.24`, usuario `ec2-user`, AL2023 x86_64; correo ACME
+`contacto.sistema.sgr@gmail.com`. La base tiene cero usuarios: falta crear el
+Administrador privadamente y verificar su sesión. Gmail sigue sin habilitar.
+
+**En esta instancia no repetir el paso 3:** los scripts son de una sola ejecución.
+Los pasos 1–4 describen la preparación y ejecución ya realizadas; para usar la
+instancia actual, continuar con el paso 5 y la configuración privada pendiente.
 Identidad SSH local, solo referencia del operador: `C:\Users\aleja\Downloads\backendeva3sgr.pem`.
 Nunca subir ni mostrar la clave. Inventario anterior: 1909 MiB RAM, raíz 8 GiB
 con 6,4 GiB libres, SELinux permissive, Python 3.9.25. Confirmar capacidad real
@@ -121,11 +128,12 @@ antes de uso real. Un dry-run no sustituye prueba de renovación real.
 
 | Evidencia | Estado |
 |---|---|
-| Certificado público y cadena verificados sin `-k` | [ ] pendiente |
-| Timer y renovación dry-run | [ ] pendiente |
-| Loopback, DB sin puerto y túnel | [ ] pendiente |
-| Login, tablas, lectura sin escritura | [ ] pendiente |
-| Persistencia, respaldo y recuperación | [ ] pendiente |
+| Certificado público y cadena verificados sin `-k` | [x] HTTPS 200 y HTTP 308; LE para la IP |
+| Timer y renovación dry-run | [x] activo/habilitado; simulación y servicio correctos |
+| Loopback, DB sin puerto y túnel | [x] bindings y acceso por túnel comprobados |
+| phpMyAdmin: login cookie, tablas, lectura sin escritura | [x] 27 tablas; INSERT rechazado 1142, sin cambios |
+| Login/operaciones autenticadas de SGR | [ ] crear Administrador privadamente; usuarios actuales: 0 |
+| Persistencia, respaldo y recuperación | [ ] mounts configurados; no se ensayó restauración |
 
 ## 5. Administrador y phpMyAdmin privados
 
@@ -134,6 +142,14 @@ obligatorios que solicite la aplicación; no usar contraseña predeterminada:
 
 ```sh
 sudo docker exec -it sgr-app python manage.py createsuperuser
+```
+
+Elegir **Administrador** cuando pregunte el rol. La contraseña se escribe solo
+en ese terminal privado; no copiarla al chat ni a las capturas. Para abrir la
+sesión interactiva desde Git Bash, con las variables verificadas del paso 2:
+
+```sh
+ssh -t "${SSH_OPTS[@]}" ec2-user@54.83.57.24 'sudo docker exec -it sgr-app python manage.py createsuperuser'
 ```
 
 Desde Git Bash en el equipo del operador, con `KEY` y `KH` definidos y
@@ -145,7 +161,9 @@ ssh -i "$KEY" -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$KH" -N -L 127
 
 Abrir `http://127.0.0.1:8080/` localmente. El operador lee **solo en privado**
 `/etc/sgr/phpmyadmin-reader.env` como root e introduce manualmente el usuario y
-contraseña en el login cookie; nunca mostrar en evidencia, chat o logs. Probar
+contraseña en el login cookie; nunca mostrar en evidencia, chat o logs. Puede
+abrir el archivo privadamente en su sesión SSH con `sudo less /etc/sgr/phpmyadmin-reader.env`;
+no grabar ni compartir ese terminal. Probar
 `SHOW TABLES` y comprobar que escritura es rechazada. El usuario `sgr_viewer`
 recibe solamente SELECT y SHOW VIEW en `sgr.*`; no usar credenciales root/app.
 No habilitar PMA_USER/PMA_PASSWORD ni selección arbitraria de servidor; esas
@@ -159,6 +177,20 @@ sin historial ni argumentos: `read -rs` en shell interactivo, escribir con
 de la variable y verificar permisos sin imprimir contenido. Usar únicamente
 placeholders al documentar; no registrar el valor. Configurar proveedor y prueba
 con destinatario autorizado antes de afirmar envío real.
+
+## 7. Advertencia de compatibilidad y límites
+
+El despliegue emitió `models.W036`: MySQL no crea la restricción única condicional
+`una_correccion_activa` de `actividades.CorreccionActividad` (flujo R8 preexistente).
+No se silenció ni se modificó ese comportamiento. Antes de asegurar equivalencia
+de concurrencia con SQLite o usarlo con datos reales, requiere adaptación y
+comprobación con alcance explícito. Ver el registro de ejecución para la advertencia
+y los pendientes; una instalación correcta no equivale a toda Eva3 entregada.
+
+Las credenciales antiguas de Gmail no se usaron. El administrador de SGR y la
+prueba completa de correo siguen siendo pasos privados pendientes. Los mounts
+se observaron; no se afirman reinicio integral, copia/restauración o una futura
+renovación automática ya observados.
 
 Referencias: [Let's Encrypt IP y certificados cortos](https://letsencrypt.org/2026/03/11/shorter-certs-certbot/),
 [phpMyAdmin setup](https://docs.phpmyadmin.net/en/latest/setup.html).
