@@ -51,7 +51,7 @@ un CRUD libre y completo de grupos para alcanzar ocho mantenedores. Ver [uso y l
 | T1 | **Registro y validación de actividades**: existen registro, evidencia, revisión y decisión de elegibilidad. | Intervienen funcionario, ítem, actividad, evidencia y revisor; conservar las reglas de puntuación y permisos. |
 | T2 | **Gestión de solicitudes futuras**: existen creación, responsable, avances, foto, revisión y conversión a actividad. | La conversión no consume nuevamente cupo por la misma gestión. |
 | T3 | **Registro de ausencias**: R6 pendiente. | Ajuste de metas solo manual; resolver P3 sobre ausencia individual y meta compartida por cargo antes del diseño. |
-| T4 | **Registro de felicitaciones y reclamos**: R7 pendiente. | Un flujo con dos tipos, sin efecto en puntaje y con respaldo formal cuando corresponda. |
+| T4 | **Registro de felicitaciones y reclamos**: R7 en implementación local. | Dos tipos por delegación, sin efecto en puntaje; respaldo adjunto diferido. [Alcance](../felicitaciones-reclamos.md). |
 
 T1 y T2 son dos vías de entrada que pueden converger en una actividad; revisión, foto y asignación
 no se cuentan como transacciones independientes. Agrupar guardados atómicos tampoco crea por sí

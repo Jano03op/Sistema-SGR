@@ -15,6 +15,8 @@ CAPACIDADES = {
     "periodos": "Gestionar períodos",
     "actividades": "Gestionar actividades y solicitudes según alcance",
     "tableros": "Consultar tableros según alcance",
+    "felicitaciones_lectura": "Consultar felicitaciones y reclamos según alcance",
+    "felicitaciones_creacion": "Registrar felicitaciones y reclamos de la delegación",
 }
 PERFILES = {
     "Administrador": ("usuarios", "delegaciones", "cargos", "alertas", "comunitarias", "indicadores", "periodos", "tableros"),
@@ -22,6 +24,9 @@ PERFILES = {
     "Delegado": ("funcionarios", "comunitarias", "indicadores", "actividades", "tableros"),
     "Funcionario": ("comunitarias", "actividades", "tableros"),
 }
+for _rol in PERFILES:
+    PERFILES[_rol] += ("felicitaciones_lectura",)
+PERFILES["Delegado"] += ("felicitaciones_creacion",)
 
 
 def nombre_grupo(rol):

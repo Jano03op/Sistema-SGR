@@ -1,0 +1,6 @@
+{% extends 'base.html' %}
+{% block title %}Detalle · SGR{% endblock %}
+{% block content %}
+<div class="hero"><div><span class="tag">Organización</span><h2>{{ registro.asunto }}</h2></div></div>
+<div class="card"><p>Tipo: {{ registro.get_tipo_display }}</p><p>Fecha: {{ registro.fecha|date:'d/m/Y' }}</p><p>Delegación: {{ registro.delegacion.nombre }}</p><p>Procedencia: {{ registro.procedencia }}</p><p>Descripción: {{ registro.descripcion|linebreaksbr }}</p><p>Registrado por: {{ registro.creado_por }}</p><p>Registrado el: {{ registro.creado_en }}</p><a class="btn sec" href="{% url 'organizacion:felicitacion_reclamo_list' %}">Volver</a></div>
+{% endblock %}

@@ -1,0 +1,8 @@
+{% extends 'base.html' %}
+{% block title %}Felicitaciones y reclamos · SGR{% endblock %}
+{% block content %}
+<div class="hero"><div><span class="tag">Organización</span><h2>Felicitaciones y reclamos</h2></div>{% if actor.rol == 'Delegado' %}<div class="acts"><a class="btn lt" href="{% url 'organizacion:felicitacion_reclamo_create' %}">+ Nuevo registro</a></div>{% endif %}</div>
+<form method="get" class="card acts"><label>Buscar<input name="q" value="{{ q }}"></label><button class="btn sec">Buscar</button>{% if q %}<a href="{% url 'organizacion:felicitacion_reclamo_list' %}">Limpiar</a>{% endif %}</form>
+<div class="card"><div class="tw"><table><thead><tr><th>Fecha</th><th>Tipo</th><th>Asunto</th><th>Delegación</th></tr></thead><tbody>{% for registro in pagina %}<tr><td>{{ registro.fecha|date:'d/m/Y' }}</td><td>{{ registro.get_tipo_display }}</td><td><a href="{% url 'organizacion:felicitacion_reclamo_detail' registro.pk %}">{{ registro.asunto }}</a></td><td>{{ registro.delegacion.nombre }}</td></tr>{% empty %}<tr><td colspan="4">Sin registros.</td></tr>{% endfor %}</tbody></table></div>
+<div class="acts">{% if pagina.has_previous %}<a href="?q={{ q|urlencode }}&amp;page={{ pagina.previous_page_number }}">Anterior</a>{% endif %}<span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>{% if pagina.has_next %}<a href="?q={{ q|urlencode }}&amp;page={{ pagina.next_page_number }}">Siguiente</a>{% endif %}</div></div>
+{% endblock %}

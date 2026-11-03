@@ -27,7 +27,9 @@ class CapacidadPerfilMiddleware:
             elif nombre.startswith("funcionarios_"):
                 capacidad = "funcionarios"
         elif espacio == "organizacion":
-            if nombre.startswith("delegacion_"):
+            if nombre.startswith("felicitacion_reclamo_"):
+                capacidad = "felicitaciones_creacion" if nombre == "felicitacion_reclamo_create" else "felicitaciones_lectura"
+            elif nombre.startswith("delegacion_"):
                 capacidad = "delegaciones"
             elif nombre.startswith("cargo_"):
                 capacidad = "cargos"

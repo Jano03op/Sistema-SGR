@@ -1,8 +1,11 @@
 from django.urls import path
-from . import views, vistas_comunitarias, vistas_alertas
+from . import views, vistas_comunitarias, vistas_alertas, vistas_felicitaciones_reclamos
 
 app_name = 'organizacion'
 urlpatterns = [
+    path('felicitaciones-reclamos/', vistas_felicitaciones_reclamos.lista, name='felicitacion_reclamo_list'),
+    path('felicitaciones-reclamos/nueva/', vistas_felicitaciones_reclamos.formulario, name='felicitacion_reclamo_create'),
+    path('felicitaciones-reclamos/<int:pk>/', vistas_felicitaciones_reclamos.detalle, name='felicitacion_reclamo_detail'),
     path('reglas-alerta/', vistas_alertas.lista, name='regla_alerta_list'),
     path('reglas-alerta/nueva/', vistas_alertas.formulario, name='regla_alerta_create'),
     path('reglas-alerta/<int:pk>/editar/', vistas_alertas.formulario, name='regla_alerta_update'),

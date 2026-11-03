@@ -129,6 +129,39 @@ class OrganizacionComunitaria(models.Model):
         return self.nombre
 
 
+class FelicitacionReclamo(models.Model):
+    class Tipo(models.TextChoices):
+        FELICITACION = 'felicitacion', 'Felicitación'
+        RECLAMO = 'reclamo', 'Reclamo'
+
+    tipo = models.CharField(max_length=12, choices=Tipo.choices)
+    fecha = models.DateField()
+    asunto = models.CharField(max_length=150)
+    descripcion = models.TextField(max_length=5000)
+    procedencia = models.CharField(max_length=255)
+    delegacion = models.ForeignKey(Delegacion, on_delete=models.PROTECT, related_name='felicitaciones_reclamos')
+    creado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='felicitaciones_reclamos_creados')
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ('-fecha', '-pk')
+        constraints = [models.CheckConstraint(condition=models.Q(tipo__in=['felicitacion', 'reclamo']), name='felicitacion_reclamo_tipo_valido')]
+
+    def clean_fields(self, exclude=None):
+        for campo in ('asunto', 'descripcion', 'procedencia'):
+            valor = getattr(self, campo)
+            if isinstance(valor, str):
+                setattr(self, campo, valor.strip())
+        super().clean_fields(exclude=exclude)
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.asunto
+
+
 class Cargo(CatalogoIdentidad):
     descripcion = models.TextField(blank=True)
     activo = models.BooleanField(default=True)
