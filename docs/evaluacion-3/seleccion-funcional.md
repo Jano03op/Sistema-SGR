@@ -24,7 +24,7 @@ flujo de negocio identificable; no equivale necesariamente a una transacción at
 
 | ID | Selección y situación | Pendiente o límite |
 | --- | --- | --- |
-| M1 | **Usuarios**: existe CRUD y búsqueda. | Asignación de grupos pendiente; revisar roles y alcance. |
+| M1 | **Usuarios**: CRUD y búsqueda; el rol asigna su grupo fijo de Django. | Matriz aprobada conservada, permisos efectivos visibles y barrera HTTP adicional. 888 pruebas globales y verificación independiente aprobadas; requiere aplicar `cuentas.0004_grupos_perfil` antes de activar en otra base. [Evidencia](evidencias/grupos-permisos.md). |
 | M2 | **Delegaciones**: crear, buscar por nombre, filtrar por estado, listar, editar, desactivar y reactivar. | Primera unidad: búsqueda/filtros y total de funcionarios corregido; evidencia local enlazada debajo. |
 | M3 | **Cargos**: crear, buscar por nombre o descripción, filtrar por estado, listar, editar, desactivar y reactivar. | Primera unidad: búsqueda/filtros verificados; evidencia local enlazada debajo. |
 | M4 | **Ítems**: crear, listar, editar, buscar por nombre, filtrar por cargo y estado, desactivar y reactivar. | Pantalla unificada con Metas: altas, nombres y estados sin abandonar el contexto; rutas anteriores conservadas. Interacción verificada. |
@@ -38,9 +38,11 @@ hasta siete días, en plazo y realizada sin alerta. Se propone estudiar reglas c
 alertas generadas son resultados, no un catálogo de alertas editadas manualmente. Referencia:
 [seguimiento](../../agenda/seguimiento.py) y [Tubo](../tubo-seguimiento.md).
 
-Los grupos y permisos de Django, incluida la asignación de grupos a usuarios, siguen siendo un
-requisito transversal. No se necesita un CRUD libre y completo de grupos únicamente para alcanzar
-ocho mantenedores. La sustitución es una candidata de trabajo, no una decisión final de producto.
+Los grupos y permisos de Django son un requisito transversal. Se implementaron grupos fijos por
+perfil, sincronizados al guardar el rol, sin asignación libre de grupos o permisos individuales en
+los formularios. Los permisos se comprueban junto con los controles previos de rol y alcance;
+no conceden acceso a otras delegaciones ni elevan autoridad por banderas técnicas. No se necesita
+un CRUD libre y completo de grupos para alcanzar ocho mantenedores. Ver [uso y límites](../grupos-permisos.md).
 
 ## Transacciones operacionales propuestas
 
