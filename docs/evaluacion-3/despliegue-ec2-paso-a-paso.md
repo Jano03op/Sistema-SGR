@@ -3,8 +3,8 @@
 **Infraestructura instalada y comprobada:** <https://54.83.57.24/login/>.
 Ver [resultados y capturas reales](evidencias/despliegue-54.83.57.24-ejecucion.md).
 Destino: `54.83.57.24`, usuario `ec2-user`, AL2023 x86_64; correo ACME
-`contacto.sistema.sgr@gmail.com`. La base tiene cero usuarios: falta crear el
-Administrador privadamente y verificar su sesión. Gmail sigue sin habilitar.
+`contacto.sistema.sgr@gmail.com`. El operador creó el Administrador, verificó el
+acceso a phpMyAdmin público y comprobó la recuperación de contraseña por SMTP con Gmail.
 
 **En esta instancia no repetir el paso 3:** los scripts son de una sola ejecución.
 Los pasos 1–4 describen la preparación y ejecución ya realizadas; para usar la
@@ -132,13 +132,15 @@ antes de uso real. Un dry-run no sustituye prueba de renovación real.
 | Timer y renovación dry-run | [x] activo/habilitado; simulación y servicio correctos |
 | Loopback, DB sin puerto y túnel | [x] bindings y acceso por túnel comprobados |
 | phpMyAdmin: login cookie, tablas, lectura sin escritura | [x] 27 tablas; INSERT rechazado 1142, sin cambios |
-| Login/operaciones autenticadas de SGR | [ ] crear Administrador privadamente; usuarios actuales: 0 |
+| Login/operaciones autenticadas de SGR y SMTP | [x] Administrador creado y recuperación de contraseña por Gmail verificada |
 | Persistencia, respaldo y recuperación | [ ] mounts configurados; no se ensayó restauración |
 
-## 5. Administrador y phpMyAdmin privados
+## 5. Administrador y acceso actual a phpMyAdmin
 
-Para la publicación pública propuesta y sus dos capas de autenticación, ver
-[phpMyAdmin público](phpmyadmin-publico.md); no reemplaza la evidencia privada histórica.
+phpMyAdmin ya está publicado en **<https://54.83.57.24/phpmyadmin/>**, sin filtro
+IP en Nginx y con dos autenticaciones. Seguir [la guía de acceso](phpmyadmin-publico.md)
+y consultar [la evidencia real](evidencias/phpmyadmin-publico-54.83.57.24.md).
+La prueba por túnel de la instalación inicial queda como evidencia histórica.
 
 Crear administrador de producto interactivamente, completar rol y demás campos
 obligatorios que solicite la aplicación; no usar contraseña predeterminada:
@@ -155,31 +157,30 @@ sesión interactiva desde Git Bash, con las variables verificadas del paso 2:
 ssh -t "${SSH_OPTS[@]}" ec2-user@54.83.57.24 'sudo docker exec -it sgr-app python manage.py createsuperuser'
 ```
 
-Desde Git Bash en el equipo del operador, con `KEY` y `KH` definidos y
-verificados como en la sección 2, abrir el túnel sin subir la clave:
+Para phpMyAdmin ya no hace falta túnel. No usar la antigua URL localhost:
+la configuración actual genera enlaces hacia el prefijo HTTPS público.
+SSH se conserva únicamente para administración y lectura privada de credenciales:
 
 ```sh
-ssh -i "$KEY" -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$KH" -N -L 127.0.0.1:8080:127.0.0.1:8080 ec2-user@54.83.57.24
+sudo less /etc/sgr/phpmyadmin-panel.env
+sudo less /etc/sgr/phpmyadmin-reader.env
 ```
 
-Abrir `http://127.0.0.1:8080/` localmente. El operador lee **solo en privado**
-`/etc/sgr/phpmyadmin-reader.env` como root e introduce manualmente el usuario y
-contraseña en el login cookie; nunca mostrar en evidencia, chat o logs. Puede
-abrir el archivo privadamente en su sesión SSH con `sudo less /etc/sgr/phpmyadmin-reader.env`;
-no grabar ni compartir ese terminal. Probar
-`SHOW TABLES` y comprobar que escritura es rechazada. El usuario `sgr_viewer`
-recibe solamente SELECT y SHOW VIEW en `sgr.*`; no usar credenciales root/app.
-No habilitar PMA_USER/PMA_PASSWORD ni selección arbitraria de servidor; esas
-variables cambian la autenticación por defecto según la documentación oficial.
+El primer diálogo usa `sgr_panel`/`PANEL_PASSWORD`; el formulario SQL usa
+`sgr_viewer`/`MYSQL_PASSWORD`. Salir de cada visor con `q`. No grabar ni compartir
+ese terminal; entregar las credenciales solo por canal privado a colegas autorizados.
+No compartir el PEM ni las contraseñas de SGR/Gmail. El lector conserva únicamente
+SELECT y SHOW VIEW en `sgr.*`; el panel rechaza otras cuentas SQL.
+No habilitar PMA_USER/PMA_PASSWORD ni selección arbitraria de servidor.
 
-## 6. SMTP pendiente
+## 6. SMTP habilitado y verificado
 
-La contraseña reemplazo se introduce solo por el operador en una sesión privada,
-sin historial ni argumentos: `read -rs` en shell interactivo, escribir con
-`umask 077` a un archivo root 600 mediante un procedimiento revisado, `unset`
-de la variable y verificar permisos sin imprimir contenido. Usar únicamente
-placeholders al documentar; no registrar el valor. Configurar proveedor y prueba
-con destinatario autorizado antes de afirmar envío real.
+La contraseña de aplicación reemplazo se introdujo privadamente en `/etc/sgr/app.env`
+(`root:root 600`) con `DJANGO_MAIL_MODE=smtp`, `DJANGO_SMTP_HOST=smtp.gmail.com`,
+`DJANGO_SMTP_PORT=587` y `DJANGO_SMTP_USER=contacto.sistema.sgr@gmail.com`,
+recreando `sgr-app` sobre la misma red y volúmenes. Se comprobó la apertura TLS
+del backend SMTP (`get_connection().open() == True`) y la recepción real del
+correo de restablecimiento de contraseña.
 
 ## 7. Advertencia de compatibilidad y límites
 
@@ -188,12 +189,12 @@ El despliegue emitió `models.W036`: MySQL no crea la restricción única condic
 No se silenció ni se modificó ese comportamiento. Antes de asegurar equivalencia
 de concurrencia con SQLite o usarlo con datos reales, requiere adaptación y
 comprobación con alcance explícito. Ver el registro de ejecución para la advertencia
-y los pendientes; una instalación correcta no equivale a toda Eva3 entregada.
+y los límites observados.
 
-Las credenciales antiguas de Gmail no se usaron. El administrador de SGR y la
-prueba completa de correo siguen siendo pasos privados pendientes. Los mounts
-se observaron; no se afirman reinicio integral, copia/restauración o una futura
-renovación automática ya observados.
+Las credenciales antiguas de Gmail no se usaron. El administrador de SGR, el
+acceso público protegido a phpMyAdmin y la prueba de recuperación de contraseña
+por correo quedaron verificados. Los mounts se observaron; no se afirman reinicio
+integral, copia/restauración o una futura renovación automática ya observados.
 
 Referencias: [Let's Encrypt IP y certificados cortos](https://letsencrypt.org/2026/03/11/shorter-certs-certbot/),
 [phpMyAdmin setup](https://docs.phpmyadmin.net/en/latest/setup.html).

@@ -1,6 +1,6 @@
 # Despliegue 54.83.57.24: ejecución y evidencias reales
 
-**Infraestructura instalada y verificada.** Aplicación: <https://54.83.57.24/login/>. phpMyAdmin está disponible únicamente por túnel SSH. Faltan crear el Administrador privadamente, comprobar sus operaciones autenticadas y habilitar Gmail con una credencial nueva. No se declara terminada la entrega completa de Eva3.
+**Infraestructura instalada y verificada.** Aplicación: <https://54.83.57.24/login/>. phpMyAdmin quedó publicado en <https://54.83.57.24/phpmyadmin/> con doble autenticación y modo solo lectura (ver [evidencia de publicación](phpmyadmin-publico-54.83.57.24.md)). Se creó el Administrador privadamente y se habilitó y comprobó Gmail SMTP con restablecimiento de contraseña real.
 
 ## Candidato y preparación
 
@@ -84,9 +84,9 @@ Ambas fueron tomadas en navegador real e inspeccionadas. La segunda muestra el f
 - [x] Bootstrap/finalización, migraciones y versiones observados.
 - [x] HTTPS público, redirección, media protegida y excepción ACME comprobados.
 - [x] Timer, dry-run y recarga de Nginx comprobados.
-- [x] phpMyAdmin privado, login cookie y lectura sin escritura comprobados.
-- [ ] Crear el Administrador privadamente y verificar login/operaciones autenticadas de SGR.
-- [ ] Configurar Gmail con una contraseña de aplicación nueva y demostrar restablecimiento completo.
+- [x] phpMyAdmin privado inicial y posterior publicación HTTPS con doble capa y solo lectura comprobados.
+- [x] Crear el Administrador privadamente y verificar acceso autenticado.
+- [x] Configurar Gmail con una contraseña de aplicación nueva en `/etc/sgr/app.env` y comprobar restablecimiento de contraseña real por correo.
 - [ ] Ensayar reinicio/persistencia y copia/restauración en estado aislado antes de uso con datos reales; aquí solo se verificaron los mounts.
 - [ ] Decidir la adaptación/validación MySQL de la restricción condicional R8.
 
