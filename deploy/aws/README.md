@@ -1,5 +1,7 @@
 # EC2 académico: despliegue aislado, pendiente de verificar
 
+Para el destino seleccionado y TLS confiable, seguir la [guía paso a paso](../../docs/evaluacion-3/despliegue-ec2-paso-a-paso.md). La referencia histórica siguiente no demuestra ejecución; no usar su IP de ejemplo para el destino seleccionado.
+
 Plan para una sola EC2 Amazon Linux 2023.12 x86_64: Nginx del host termina
 TLS → Gunicorn en `127.0.0.1:8000` → MySQL 8.4 en red Docker privada.
 No es evidencia de despliegue. Se confirmó el inventario del host; aún faltan
@@ -25,7 +27,7 @@ El padre/operador ejecuta remotamente; no ejecutar argumentos válidos en el PC.
 
    ```sh
    bash deploy/aws/bootstrap.sh --help
-   sudo bash /ruta/bootstrap.sh 3.84.187.127 /ruta/source.tar
+   sudo bash /ruta/bootstrap.sh 54.83.57.24 /ruta/source.tar
    ```
 
 El tar permite solo `manage.py`, `requirements.txt`, `requirements-deploy.txt`,
@@ -73,12 +75,12 @@ con contraseña en entorno, no argumentos. Deadline 180 s, sondas de máximo 5 s
 Solo después migra UNA vez y recolecta static con UID 10001, luego arranca app
 no root en loopback. No seed/import/reset ni administrador automático.
 
-TLS autofirmado dura **7 días**, SAN IPv4. Certificado y clave quedan en
+TLS autofirmado temporal dura **7 días**, SAN IPv4; no es confiable públicamente. Certificado y clave quedan en
 `/etc/sgr/tls` root 700 (archivos 600). Compartir únicamente el certificado
 público y verificar huella por canal independiente para confiar en el navegador;
 jamás compartir la clave ni saltarse TLS. Cambiar IP invalida hosts/SAN.
 La configuración propia tiene server_name explícito, sin default_server, y no
-modifica sitios empaquetados. HTTP solo redirige; media no tiene alias.
+modifica sitios empaquetados. HTTP redirige salvo la ruta ACME; media no tiene alias.
 `nginx -t` precede al arranque. SELinux no se desactiva ni se cambia su política:
 si bloquea proxy/static, detenerse y revisar etiquetas/permisos con el operador.
 Los bind mounts Docker usan `:Z`; una política enforcing puede necesitar una

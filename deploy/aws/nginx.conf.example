@@ -2,7 +2,12 @@
 server {
     listen 80;
     server_name <HOSTNAME>;
-    return 308 https://<HOSTNAME>$request_uri;
+    location ^~ /.well-known/acme-challenge/ {
+        root /srv/sgr/acme;
+    }
+    location / {
+        return 308 https://<HOSTNAME>$request_uri;
+    }
 }
 server {
     listen 443 ssl;

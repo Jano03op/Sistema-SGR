@@ -1,0 +1,164 @@
+# EC2: guía de despliegue y evidencia
+
+**Plan, no evidencia de ejecución.** Destino seleccionado: `54.83.57.24`, usuario
+`ec2-user`, AL2023 x86_64; correo ACME `contacto.sistema.sgr@gmail.com`.
+Identidad SSH local, solo referencia del operador: `C:\Users\aleja\Downloads\backendeva3sgr.pem`.
+Nunca subir ni mostrar la clave. Inventario anterior: 1909 MiB RAM, raíz 8 GiB
+con 6,4 GiB libres, SELinux permissive, Python 3.9.25. Confirmar capacidad real
+antes del build y las imágenes; no borrar datos para liberar espacio.
+
+## 1. Antes de conectar
+
+- Confirmar IP elástica, identidad del servidor y huella SSH por canal confiable.
+- AWS: SSH 22 únicamente desde la IP administrativa; 80 y 443 públicos. No abrir
+  8080, 8000 ni 3306. La DB será nueva y vacía; no importar datos locales.
+- Revocar/reemplazar la contraseña de aplicación de Gmail expuesta. SMTP queda
+  en consola hasta introducir la sustituta privadamente; nunca usar la anterior.
+- Bootstrap es de **una sola ejecución**, no actualizador ni recuperación.
+  Tras fallo conservar recursos y diagnosticar: no repetirlo ni borrar volúmenes.
+
+## 2. Preparar una versión inmutable
+
+Desde la raíz del checkout, tras revisión semántica de todos los archivos del
+commit seleccionado y confirmación por el operador de HEAD:
+
+```sh
+git archive --format=tar HEAD manage.py requirements.txt requirements-deploy.txt .dockerignore config cuentas actividades agenda indicadores organizacion templates deploy/aws/Dockerfile deploy/aws/nginx.conf.example > source.tar
+python deploy/aws/validate_release.py source.tar
+sha256sum source.tar
+```
+
+Excluir claves, known_hosts, `.venv`, docs, evidencia, DB local, media y secretos.
+El validador revisa estructura, **no garantiza ausencia de secretos dentro de
+archivos**. No ejecutar ni extraer archivos no revisados. Antes de transferir,
+confirmar que los tres scripts del checkout coinciden con el HEAD revisado:
+
+```sh
+git diff --exit-code HEAD -- deploy/aws/bootstrap.sh deploy/aws/secure_finalize.sh deploy/aws/validate_release.py
+```
+
+En Git Bash, usar el known_hosts local ignorado del inventario. Antes de
+continuar, verificar su huella con `ssh-keygen -lf "$KH"` y por un canal
+independiente con el operador; el primer contacto anterior fue TOFU, no prueba
+independiente. Si falta o no coincide, detenerse y verificar la identidad antes
+de registrar la clave pública del host; nunca desactivar la comprobación.
+
+```sh
+KEY='C:/Users/aleja/Downloads/backendeva3sgr.pem'
+KH="$PWD/.venv/deploy-54.83.57.24/known_hosts"
+ssh-keygen -lf "$KH"
+SSH_OPTS=(-i "$KEY" -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$KH")
+sha256sum source.tar deploy/aws/bootstrap.sh deploy/aws/secure_finalize.sh deploy/aws/validate_release.py
+SHA=$(sha256sum source.tar); SHA=${SHA%% *}
+STAGE=$(ssh "${SSH_OPTS[@]}" ec2-user@54.83.57.24 'umask 077; mktemp -d /tmp/sgr-upload.XXXXXXXX')
+scp "${SSH_OPTS[@]}" source.tar deploy/aws/bootstrap.sh deploy/aws/secure_finalize.sh deploy/aws/validate_release.py "ec2-user@54.83.57.24:$STAGE/"
+ssh "${SSH_OPTS[@]}" ec2-user@54.83.57.24 "sha256sum '$STAGE/source.tar' '$STAGE/bootstrap.sh' '$STAGE/secure_finalize.sh' '$STAGE/validate_release.py'"
+```
+
+Comparar **los cuatro hashes** remotos con los locales antes de seguir. Solo se
+transfieren esos cuatro archivos, nunca el PEM. Si coinciden, crear la copia
+privada root sin adoptar un directorio preexistente, verificar de nuevo el tar
+contra SHA local y ejecutar el validador de la copia root antes de bootstrap:
+
+```sh
+ssh "${SSH_OPTS[@]}" ec2-user@54.83.57.24 "sudo test ! -e /root/sgr-release && sudo install -d -o root -g root -m 700 /root/sgr-release && sudo install -o root -g root -m 600 '$STAGE/source.tar' '$STAGE/bootstrap.sh' '$STAGE/secure_finalize.sh' '$STAGE/validate_release.py' /root/sgr-release/"
+ssh "${SSH_OPTS[@]}" ec2-user@54.83.57.24 "printf '%s  %s\\n' '$SHA' /root/sgr-release/source.tar | sudo sha256sum -c - && sudo python3 /root/sgr-release/validate_release.py /root/sgr-release/source.tar"
+```
+
+Comprobar también los hashes de los tres scripts root contra los locales antes
+de ejecutarlos:
+
+```sh
+ssh "${SSH_OPTS[@]}" ec2-user@54.83.57.24 'sudo sha256sum /root/sgr-release/bootstrap.sh /root/sgr-release/secure_finalize.sh /root/sgr-release/validate_release.py'
+```
+
+Si falla cualquier comando o comparación, detenerse. El archivo root debe
+permanecer inmutable frente a otros usuarios durante validación y extracción;
+no repetir la preparación a ciegas si falla a medias.
+
+## 3. Inicializar y finalizar una vez
+
+Solo después de verificar host, ingress, archivo, capacidad y estado vacío:
+
+```sh
+sudo bash /root/sgr-release/bootstrap.sh 54.83.57.24 /root/sgr-release/source.tar
+sudo bash /root/sgr-release/secure_finalize.sh --plan 54.83.57.24 contacto.sistema.sgr@gmail.com
+sudo bash /root/sgr-release/secure_finalize.sh 54.83.57.24 contacto.sistema.sgr@gmail.com
+```
+
+Bootstrap crea DB, migraciones y static con TLS autofirmado **temporal**, no
+confiable públicamente. Finalización usa Certbot 5.4 en Docker y ACME webroot:
+staging separado, luego producción IP `sgr-ip`, con términos CA aceptados.
+Cualquier error conserva estado y secretos; detenerse y revisar la fase, sin
+repetir ciegamente ninguno de los dos scripts ni borrar volúmenes. Una falla
+puede dejar TLS, cuenta, timer o contenedor parcialmente creados; reanudar solo
+tras diagnóstico y decisión explícita. No cambiar SELinux silenciosamente.
+
+## 4. Comprobar externamente y registrar evidencia
+
+```sh
+curl -I http://54.83.57.24/
+curl -I https://54.83.57.24/
+sudo systemctl status sgr-certbot.timer
+sudo systemctl list-timers sgr-certbot.timer
+sudo docker run --rm -v /etc/letsencrypt:/etc/letsencrypt -v /var/lib/letsencrypt:/var/lib/letsencrypt -v /srv/sgr/acme:/var/www/acme certbot/certbot:v5.4.0 renew --cert-name sgr-ip --dry-run
+sudo docker image inspect --format '{{.Id}} {{json .RepoDigests}}' certbot/certbot:v5.4.0 phpmyadmin:5.2-apache mysql:8.4 sgr-app:academic
+sudo docker port sgr-db
+sudo docker port sgr-phpmyadmin
+sudo bash /root/sgr-release/secure_finalize.sh --check-phpmyadmin
+```
+
+El diagnóstico `--check-phpmyadmin` solo consulta puertos Docker y espera la
+respuesta HTTP local: no crea contenedores ni modifica usuarios o datos. Limita
+cada petición a cinco segundos y los reintentos a un plazo aproximado de un minuto.
+
+No usar `-k` para demostrar confianza. Registrar resolución de patch phpMyAdmin,
+digests y fecha sin `docker inspect` completo (puede revelar entorno). Confirmar
+HTTP 308 salvo ACME, HTTPS confiable y acceso externo no disponible en 3306/8080.
+Verificar persistencia DB y media, autorización de media, login y funcionalidad;
+definir respaldo y prueba de restauración privados de volumen MySQL y media
+antes de uso real. Un dry-run no sustituye prueba de renovación real.
+
+| Evidencia | Estado |
+|---|---|
+| Certificado público y cadena verificados sin `-k` | [ ] pendiente |
+| Timer y renovación dry-run | [ ] pendiente |
+| Loopback, DB sin puerto y túnel | [ ] pendiente |
+| Login, tablas, lectura sin escritura | [ ] pendiente |
+| Persistencia, respaldo y recuperación | [ ] pendiente |
+
+## 5. Administrador y phpMyAdmin privados
+
+Crear administrador de producto interactivamente, completar rol y demás campos
+obligatorios que solicite la aplicación; no usar contraseña predeterminada:
+
+```sh
+sudo docker exec -it sgr-app python manage.py createsuperuser
+```
+
+Desde Git Bash en el equipo del operador, con `KEY` y `KH` definidos y
+verificados como en la sección 2, abrir el túnel sin subir la clave:
+
+```sh
+ssh -i "$KEY" -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$KH" -N -L 127.0.0.1:8080:127.0.0.1:8080 ec2-user@54.83.57.24
+```
+
+Abrir `http://127.0.0.1:8080/` localmente. El operador lee **solo en privado**
+`/etc/sgr/phpmyadmin-reader.env` como root e introduce manualmente el usuario y
+contraseña en el login cookie; nunca mostrar en evidencia, chat o logs. Probar
+`SHOW TABLES` y comprobar que escritura es rechazada. El usuario `sgr_viewer`
+recibe solamente SELECT y SHOW VIEW en `sgr.*`; no usar credenciales root/app.
+No habilitar PMA_USER/PMA_PASSWORD ni selección arbitraria de servidor; esas
+variables cambian la autenticación por defecto según la documentación oficial.
+
+## 6. SMTP pendiente
+
+La contraseña reemplazo se introduce solo por el operador en una sesión privada,
+sin historial ni argumentos: `read -rs` en shell interactivo, escribir con
+`umask 077` a un archivo root 600 mediante un procedimiento revisado, `unset`
+de la variable y verificar permisos sin imprimir contenido. Usar únicamente
+placeholders al documentar; no registrar el valor. Configurar proveedor y prueba
+con destinatario autorizado antes de afirmar envío real.
+
+Referencias: [Let's Encrypt IP y certificados cortos](https://letsencrypt.org/2026/03/11/shorter-certs-certbot/),
+[phpMyAdmin setup](https://docs.phpmyadmin.net/en/latest/setup.html).
