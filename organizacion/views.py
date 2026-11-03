@@ -4,6 +4,7 @@ from cuentas.models import Usuario
 from cuentas.validadores import Rol
 from cuentas.servicios import _identidad_serializada
 from django.core.exceptions import PermissionDenied
+from django.db.models import Count, Q
 from .models import Delegacion, Cargo
 from django.views.generic import ListView, CreateView, UpdateView,DeleteView
 from django.urls import reverse_lazy
@@ -37,6 +38,24 @@ class DelegacionListView(GestionDelegacionMixin, ListView):
     model=Delegacion
     template_name='organizacion/delegacion_list.html'
     context_object_name='delegaciones'
+
+    def get_queryset(self):
+        queryset = super().get_queryset().annotate(
+            total_funcionarios=Count('usuarios', filter=Q(usuarios__rol=Rol.FUNCIONARIO))
+        )
+        q = self.request.GET.get('q', '').strip()
+        estado = self.request.GET.get('estado', '')
+        if q:
+            queryset = queryset.filter(nombre__icontains=q)
+        if estado in ('activo', 'inactivo'):
+            queryset = queryset.filter(activa=estado == 'activo')
+        return queryset
+
+    def get_context_data(self, **kwargs):
+        contexto = super().get_context_data(**kwargs)
+        contexto['q'] = self.request.GET.get('q', '').strip()
+        contexto['f_estado'] = self.request.GET.get('estado', '')
+        return contexto
 
 class DelegacionCreateView(GestionDelegacionMixin, SuccessMessageMixin, CreateView):
     model=Delegacion
@@ -79,6 +98,22 @@ class CargoListView(AdministradorOrganizacionMixin, ListView):
     model=Cargo
     template_name='organizacion/cargo_list.html'
     context_object_name='cargos'
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        q = self.request.GET.get('q', '').strip()
+        estado = self.request.GET.get('estado', '')
+        if q:
+            queryset = queryset.filter(Q(nombre__icontains=q) | Q(descripcion__icontains=q))
+        if estado in ('activo', 'inactivo'):
+            queryset = queryset.filter(activo=estado == 'activo')
+        return queryset
+
+    def get_context_data(self, **kwargs):
+        contexto = super().get_context_data(**kwargs)
+        contexto['q'] = self.request.GET.get('q', '').strip()
+        contexto['f_estado'] = self.request.GET.get('estado', '')
+        return contexto
 
 
 class CargoCreateView(AdministradorOrganizacionMixin, SuccessMessageMixin, CreateView):

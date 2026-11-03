@@ -6,11 +6,17 @@ Coordinación administra delegaciones y cuentas de Delegado. Cada Delegado admin
 
 | Rol | Navegación | Alcance | Operaciones |
 | --- | --- | --- | --- |
-| Administrador | Usuarios, Delegaciones, Cargos | Administración existente | Sin cambios en sus rutas ni protecciones |
-| Coordinador | Delegaciones | Todas las delegaciones | Crear, listar, editar nombre, activar y desactivar; nunca borrar |
+| Administrador | Usuarios, Delegaciones, Cargos | Administración existente | Crear, listar, buscar, editar, activar y desactivar catálogos; rutas y protecciones existentes |
+| Coordinador | Delegaciones | Todas las delegaciones | Crear, listar, buscar, editar nombre, activar y desactivar; nunca borrar |
 | Coordinador | Delegados | Solo cuentas con rol Delegado, de cualquier delegación | Crear, listar, editar, activar y desactivar |
 | Delegado | Funcionarios | Solo rol Funcionario de su delegación persistida y activa | Crear, listar, editar, activar y desactivar |
 | Funcionario | Sin gestión de cuentas | Ninguno | Sin acceso |
+
+## Búsqueda de catálogos
+
+En Delegaciones se busca por nombre; en Cargos, por nombre o descripción. La búsqueda ignora mayúsculas y espacios al inicio y al final. El estado permite ver activos, inactivos o todos; se combina con el texto mediante **Filtrar**. **Limpiar** vuelve al listado completo, que incluye inactivos. La tabla distingue una búsqueda sin coincidencias de un catálogo sin registros.
+
+El total de funcionarios de cada delegación cuenta únicamente usuarios asignados con rol Funcionario, tanto activos como inactivos; no incluye otros roles. Activar y desactivar no elimina registros ni modifica esas asignaciones.
 
 ## Uso cotidiano
 

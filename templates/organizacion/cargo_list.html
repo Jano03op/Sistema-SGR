@@ -6,6 +6,18 @@
     <div><span class="tag">Organización</span><h2>Cargos</h2></div>
     <div class="acts"><a class="btn lt" href="{% url 'organizacion:cargo_create'%}">+ Nuevo cargo</a></div>
   </div>
+  <form method="get" class="card acts">
+    <label>Buscar por nombre o descripción<input type="text" name="q" value="{{ q }}"></label>
+    <label>Estado
+      <select name="estado">
+        <option value="">Todos</option>
+        <option value="activo"{% if f_estado == 'activo' %} selected{% endif %}>Activos</option>
+        <option value="inactivo"{% if f_estado == 'inactivo' %} selected{% endif %}>Inactivos</option>
+      </select>
+    </label>
+    <button class="btn sec" type="submit">Filtrar</button>
+    {% if q or f_estado %}<a class="btn sec" href="{% url 'organizacion:cargo_list' %}">Limpiar</a>{% endif %}
+  </form>
   <div class="card">
     <div class="tw"><table>
       <thead><tr><th>Cargo</th><th>Descripción</th><th>Estado</th><th>Acciones</th></tr></thead>
@@ -33,7 +45,7 @@
           </td>
         </tr>
       {% empty %}
-        <tr><td colspan="4" class="vacio">Sin registros todavía.</td></tr>
+        <tr><td colspan="4" class="vacio">{% if q or f_estado %}Ningún registro coincide con el filtro.{% else %}Sin registros todavía.{% endif %}</td></tr>
       {% endfor %}
       </tbody>
     </table></div>
