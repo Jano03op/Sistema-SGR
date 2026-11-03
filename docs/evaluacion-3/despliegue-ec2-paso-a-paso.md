@@ -137,6 +137,9 @@ antes de uso real. Un dry-run no sustituye prueba de renovación real.
 
 ## 5. Administrador y phpMyAdmin privados
 
+Para la publicación pública propuesta y sus dos capas de autenticación, ver
+[phpMyAdmin público](phpmyadmin-publico.md); no reemplaza la evidencia privada histórica.
+
 Crear administrador de producto interactivamente, completar rol y demás campos
 obligatorios que solicite la aplicación; no usar contraseña predeterminada:
 
