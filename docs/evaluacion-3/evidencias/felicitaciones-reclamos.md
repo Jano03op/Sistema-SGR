@@ -25,6 +25,10 @@ Pruebas sobre bases aisladas. No se migró la base activa, no se modificó EC2 n
 
 SQLite en memoria, seis cuentas ficticias y dos delegaciones en `127.0.0.1:8891`; ningún dato de la base activa. El Delegado creó ambos tipos sin archivo y consultó su listado/detalle. El Funcionario vio los dos registros propios, sin botón de alta ni archivos; detalle ajeno 404 y alta 403. Se comprobó la consulta global sin alta para Administrador y Coordinador.
 
-Captura móvil inspeccionada a 390 px: [consulta de un Funcionario](felicitaciones-funcionario-movil.png). El respaldo sigue diferido. La evaluación del candidato se registra al cerrar el corte local.
+Captura móvil inspeccionada a 390 px: [consulta de un Funcionario](felicitaciones-funcionario-movil.png). El respaldo sigue diferido. El espacio de navegador terminó y el servidor aislado fue detenido.
+
+## Corte local
+
+`9e1ce94` en `feat/eva3-felicitaciones-reclamos`, sobre `6658426`: 607 líneas autorales incluyendo pruebas y documentación, con un único comportamiento coherente. ASSESS nativo sobre ese rango devolvió riesgo medio y `reviewDue=false` (`under_budget`); la elevación por seguridad mantuvo la verificación independiente ya satisfecha. No se inició revisión nativa ni se afirma aprobación o consumo de autoridad nativa. Sin push ni cambios de la base activa.
 
 Ver [uso](../../felicitaciones-reclamos.md) y [seguimiento](../../../odd/tasks/eva3-delivery.md).
