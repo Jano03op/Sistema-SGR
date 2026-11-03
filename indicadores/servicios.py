@@ -53,11 +53,18 @@ def gestionar_periodo(usuario, accion, formulario, identificador=None):
     list(Periodo.objects.select_for_update().values_list('pk', flat=True))
     if accion == 'crear':
         periodo = formulario.save(commit=False)
-    elif accion in ('abrir', 'cerrar'):
+    elif accion in ('abrir', 'cerrar', 'renombrar'):
         try:
             periodo = Periodo.objects.get(pk=identificador)
         except (Periodo.DoesNotExist, ValueError, TypeError):
             raise ValidationError('Seleccione un período válido.') from None
+        if accion == 'renombrar':
+            if not formulario.is_valid():
+                raise ValidationError([str(e) for errores in formulario.errors.values() for e in errores])
+            periodo.nombre = formulario.cleaned_data['nombre']
+            # No escribir fechas ni estado al corregir una etiqueta histórica.
+            periodo.save(update_fields=['nombre'])
+            return
         periodo.abierto = accion == 'abrir'
     else:
         raise ValidationError('Acción no admitida.')

@@ -11,7 +11,7 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 from cuentas.validadores import Rol
 from organizacion.models import Cargo
-from .formularios import FilasMetas, ItemFormulario, PeriodoFormulario, SeleccionPauta
+from .formularios import FilasMetas, ItemFormulario, PeriodoFormulario, PeriodoNombreFormulario, SeleccionPauta
 from .models import Item, Periodo
 from organizacion.models import Delegacion
 from .ponderaciones import FormularioMetas, actor_de_metas, armar_filas, guardar_metas, items_del_grupo, metas_del_periodo
@@ -53,24 +53,36 @@ def pautas(request):
 @require_http_methods(['GET', 'POST'])
 def periodos(request):
     actor_activo(request.user, Rol.ADMINISTRADOR)
-    formulario = PeriodoFormulario(request.POST if request.method == 'POST' else None)
+    accion = request.POST.get('accion') if request.method == 'POST' else None
+    formulario = PeriodoFormulario(request.POST if accion == 'crear' else None)
+    nombre_formulario = PeriodoNombreFormulario(request.POST if accion == 'renombrar' else None)
     error = None
     if request.method == 'POST':
         accion = request.POST.get('accion')
         try:
             if accion == 'crear' and not formulario.is_valid():
                 raise ValidationError([str(e) for errores in formulario.errors.values() for e in errores])
-            gestionar_periodo(request.user, accion, formulario, request.POST.get('periodo'))
-            texto = {'crear': 'Período creado correctamente.', 'abrir': 'Período abierto.', 'cerrar': 'Período cerrado.'}
+            gestionar_periodo(request.user, accion,
+                nombre_formulario if accion == 'renombrar' else formulario, request.POST.get('periodo'))
+            texto = {'crear': 'Período creado correctamente.', 'abrir': 'Período abierto.',
+                     'cerrar': 'Período cerrado.', 'renombrar': 'Nombre del período actualizado.'}
             if accion in texto:
                 messages.success(request, texto[accion])
-            return redirect('indicadores:periodos')
+            consulta = request.GET.urlencode()
+            return redirect(request.path + ('?' + consulta if consulta else ''))
         except ValidationError as exc:
             error = ' '.join(exc.messages)
         except DatabaseError:
             error = 'Conflicto al guardar; recargue y vuelva a intentar.'
+    q = request.GET.get('q', '').strip()
+    estado = request.GET.get('estado', '')
+    periodos = Periodo.objects.order_by('-fecha_inicio')
+    if q:
+        periodos = periodos.filter(nombre__icontains=q)
+    if estado in ('abierto', 'cerrado'):
+        periodos = periodos.filter(abierto=estado == 'abierto')
     return render(request, 'indicadores/gestion_periodos.html', {'formulario': formulario,
-        'periodos': Periodo.objects.order_by('-fecha_inicio'), 'error': error}, status=400 if error else 200)
+        'periodos': periodos, 'q': q, 'f_estado': estado, 'error': error}, status=400 if error else 200)
 
 
 # ----------------------------------------------------------------------------- mantenedor de Ítems

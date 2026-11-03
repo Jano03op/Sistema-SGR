@@ -38,6 +38,10 @@ class GrupoMetas(BaseFormSet):
 FilasMetas = formset_factory(FilaMeta, formset=GrupoMetas, extra=1, max_num=100, validate_max=True)
 
 
+class PeriodoNombreFormulario(forms.Form):
+    nombre = forms.CharField(label='Nombre del período', max_length=60)
+
+
 class PeriodoFormulario(forms.ModelForm):
     class Meta:
         model = Periodo
