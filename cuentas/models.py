@@ -104,10 +104,13 @@ class Usuario(AbstractUser):
         if self._state.adding:
             self.version_sesion = 0
             self.full_clean()
-            resultado = super().save(
-                force_insert=force_insert, force_update=force_update,
-                using=using, update_fields=update_fields,
-            )
+            from .grupos import sincronizar_perfil
+            with transaction.atomic(using=using):
+                resultado = super().save(
+                    force_insert=force_insert, force_update=force_update,
+                    using=using, update_fields=update_fields,
+                )
+                sincronizar_perfil(self, self.rol, using)
             self._estado_activo_cargado = self.is_active
             return resultado
 
@@ -142,6 +145,9 @@ class Usuario(AbstractUser):
             for campo in self._meta.concrete_fields:
                 if campo.name in campos or campo.attname in campos:
                     setattr(self, campo.attname, getattr(candidato, campo.attname))
+            if candidato.rol != persistido.rol:
+                from .grupos import sincronizar_perfil
+                sincronizar_perfil(self, candidato.rol, using)
             restantes = campos - {"is_active", "version_sesion"}
             if restantes:
                 super().save(

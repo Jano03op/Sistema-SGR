@@ -112,7 +112,11 @@ class ComunitariasTests(TestCase):
 
     def test_cambio_de_rol_persistido_y_delegacion_inactiva_funcionario(self):
         self.entrar(self.delegado)
-        Usuario.objects.filter(pk=self.delegado.pk).update(rol=Rol.COORDINADOR)
+        # Persistir el perfil por la API pública sincroniza su grupo; el actor
+        # de la sesión permanece con la identidad anterior hasta la petición.
+        vigente = Usuario.objects.get(pk=self.delegado.pk)
+        vigente.rol = Rol.COORDINADOR
+        vigente.save(update_fields=["rol"])
         antes = self.foto()
         self.assertEqual(self.alta().status_code, 302)
         self.assertEqual(self.foto()[0], antes[0] + 1)

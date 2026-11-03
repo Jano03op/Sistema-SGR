@@ -111,6 +111,26 @@ class FormularioUsuario(forms.ModelForm):
             campo.error_messages["required"] = "Este campo es obligatorio."
 
     @property
+    def perfil_efectivo(self):
+        from .grupos import CAPACIDADES, PERFILES, nombre_grupo, tiene_capacidad
+        if self.instance._state.adding:
+            return None
+        usuario = Usuario.objects.using(self.instance._state.db).filter(pk=self.instance.pk).first()
+        if not usuario:
+            return None
+        nombre = nombre_grupo(usuario.rol)
+        miembro = usuario.groups.filter(name=nombre).exists()
+        permisos = [CAPACIDADES[c] for c in PERFILES.get(usuario.rol, ())
+                    if tiene_capacidad(usuario, c)]
+        return nombre if miembro else None, permisos
+
+    @property
+    def perfiles_permisos(self):
+        from .grupos import CAPACIDADES, PERFILES, nombre_grupo
+        return [(nombre_grupo(rol), [CAPACIDADES[c] for c in capacidades])
+                for rol, capacidades in PERFILES.items()]
+
+    @property
     def advertencias_catalogos(self):
         """Informar requisitos con los querysets actuales, sin cambiar la validación."""
         advertencias = []
