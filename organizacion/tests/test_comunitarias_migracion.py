@@ -15,6 +15,7 @@ class MigracionPerfilTests(TransactionTestCase):
         self.assertTrue(connection.settings_dict['NAME'].startswith('file:memorydb_') or
                         connection.settings_dict['NAME'] == ':memory:')
         executor = MigrationExecutor(connection)
+        esquema_completo = executor.loader.graph.leaf_nodes()
         anterior = [('organizacion', '0003_organizacioncomunitaria')]
         actual = [('organizacion', '0004_perfil_organizacion_comunitaria')]
         try:
@@ -28,6 +29,15 @@ class MigracionPerfilTests(TransactionTestCase):
             Organizacion.objects.create(nombre='Junta Norte', clave_nombre=clave, delegacion_id=norte.pk, activa=True)
             Organizacion.objects.create(nombre='Club Sur', clave_nombre=hashlib.sha256(b'club sur').hexdigest(), delegacion_id=sur.pk, activa=False)
             MigrationExecutor(connection).migrate(actual)
+            perfiles = MigrationExecutor(connection).loader.project_state(actual).apps.get_model(
+                'organizacion', 'OrganizacionComunitaria')
+            for perfil in perfiles.objects.all():
+                self.assertEqual((perfil.tipo, perfil.domicilio_legal, perfil.socios_activos,
+                                  perfil.fecha_constitucion, perfil.numero_registro_pj,
+                                  perfil.fecha_inscripcion, perfil.registro_directorio),
+                                 ('', '', None, None, '', None, ''))
+            # Las vistas actuales requieren el esquema actual, incluida la campana.
+            MigrationExecutor(connection).migrate(esquema_completo)
             admin = Usuario.objects.create_user(email='admin@ejemplo.cl', password='Clave!Prueba873',
                 first_name='Ana', last_name='Prueba', rol=Rol.ADMINISTRADOR)
             self.client.force_login(admin)
@@ -45,4 +55,4 @@ class MigracionPerfilTests(TransactionTestCase):
             self.assertContains(duplicado, 'Ya existe una organización con ese nombre.')
             self.assertEqual(len(self.client.get('/organizacion/comunitarias/').context['organizaciones']), 2)
         finally:
-            MigrationExecutor(connection).migrate(actual)
+            MigrationExecutor(connection).migrate(esquema_completo)
