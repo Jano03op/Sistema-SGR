@@ -1,6 +1,6 @@
 # SGR · inventario del sistema visual actual
 
-Inventario de los estilos compartidos implementados, no una certificación de accesibilidad. La guía aprobada está en `design.md`. Fuentes de este inventario: `agenda/static/agenda/tema.css` (paletas y alias) y `agenda/static/agenda/base.css` (tipografía y componentes). No se modificaron las fuentes.
+Inventario de los estilos compartidos implementados, no una certificación de accesibilidad. La guía aprobada está en `design.md`. Fuentes de este inventario: `agenda/static/agenda/tema.css` (paletas y alias), `agenda/static/agenda/base.css` (tipografía y componentes) y `agenda/static/agenda/auth.css` (superficies de acceso). No se modificaron las fuentes.
 
 ## Paletas
 
@@ -53,3 +53,11 @@ Fuente: `agenda/static/agenda/base.css`. `--f-display`: Fraunces, Georgia, serif
 Fuente: `agenda/static/agenda/base.css`. No hay escala geométrica centralizada: ejemplos de espaciado 4, 8, 12, 14, 16 y 24 px; radios 4, 6, 8, 12 y 99 px. Contenedor máximo 1140 px, padding 20px 16px 56px. El diálogo usa `0 12px 32px rgba(0,0,0,.28)` y fondo `rgba(0,0,0,.45)`; son literales de la fuente, no tokens independientes.
 
 Navegación granate, tarjetas con borde y superficie, botones primarios y secundarios, etiquetas semánticas con texto, formularios con labels y bordes de control, tablas con scroll contenido y avisos persistentes. Controles y botones tienen mínimo 44 px; `:focus-visible` utiliza contorno de 2 px con separación de 2 px. La guía `design.md` añade recomendaciones de composición, contraste y movimiento reducido; no todas son declaraciones de CSS.
+
+## Superficies de acceso
+
+Fuente: `agenda/static/agenda/auth.css`, cargada por `templates/cuentas/base_auth.html` después de `base.css`.
+
+La marca es el escudo de `templates/includes/_marca.html`: trazo `#B81428` sobre superficie, blanco sobre el panel granate. El panel de acceso usa `--nav` y `--nav-2`, que valen igual en ambos temas, con texto en blanco translúcido; no introduce colores fuera de los tokens. La tarjeta simple `.card.login` sigue sirviendo a las cuatro pantallas de recuperación de contraseña; el panel partido es exclusivo de `templates/cuentas/login.html` y colapsa a una franja de marca por debajo de 980 px.
+
+La ilustración del Faro Monumental se retiró junto con `templates/includes/_faro.html`: ninguna superficie visible la usa. Los tokens `--faro-a/b/c/l` permanecen en `tema.css` porque `base.css` (avisos `.swal`), `agenda.css` y `tubo.css` los consumen, y `--azul-costero` los referencia.
