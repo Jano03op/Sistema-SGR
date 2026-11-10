@@ -84,10 +84,12 @@ def inicio(request):
 
 def resumen_funcionario(usuario):
     from agenda import selectores
+    from .models import ausencia_activa
     periodo = selectores.periodo_consulta({})
     datos = selectores.perfil(usuario, periodo)
+    ausencia = ausencia_activa(usuario)
     return {"periodo": periodo, "total": datos["total"], "filas": datos["filas"],
-            "conteos": datos["conteos"]}
+            "conteos": datos["conteos"], "ausencia_activa": ausencia}
 
 
 def resumen_delegado(usuario):

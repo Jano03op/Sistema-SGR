@@ -44,6 +44,16 @@ def asignar(request):
 @exigir_roles(Rol.FUNCIONARIO)
 @require_http_methods(["GET", "POST"])
 def entregar(request, pk):
+    from cuentas.models import ausencia_activa
+    ausencia = ausencia_activa(request.user)
+    if ausencia:
+        dias_faltan = ausencia.dias_restantes
+        texto_tiempo = f"en {dias_faltan + 1} día(s)" if dias_faltan >= 0 else "mañana"
+        return render(request, "actividades/actividad_bloqueada_ausencia.html", {
+            "ausencia": ausencia,
+            "texto_tiempo": texto_tiempo,
+        })
+
     from .formularios import FormularioEntrega
     from .servicios import entregar_evidencia
 
@@ -209,6 +219,15 @@ def mis_actividades(request):
 @exigir_roles(Rol.FUNCIONARIO)
 @require_http_methods(["GET", "POST"])
 def registrar(request):
+    from cuentas.models import ausencia_activa
+    ausencia = ausencia_activa(request.user)
+    if ausencia:
+        dias_faltan = ausencia.dias_restantes
+        texto_tiempo = f"en {dias_faltan + 1} día(s)" if dias_faltan >= 0 else "mañana"
+        return render(request, "actividades/actividad_bloqueada_ausencia.html", {
+            "ausencia": ausencia,
+            "texto_tiempo": texto_tiempo,
+        })
     datos = request.POST.copy() if request.method == "POST" else None
     if datos is not None and "fecha" not in datos and "fecha_limite" in datos:
         # Compatibilidad del POST antiguo sin redirección que pierda el cuerpo.

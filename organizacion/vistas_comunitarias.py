@@ -5,6 +5,7 @@ from django.db import IntegrityError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
+from cuentas.models import ausencia_activa
 from cuentas.servicios import _identidad_serializada
 from cuentas.validadores import Rol
 from .comunitarias import actor_vigente, objetivo_autorizado
@@ -15,6 +16,7 @@ from .models import Delegacion, OrganizacionComunitaria
 @login_required
 def lista(request):
     actor = actor_vigente(request.user)
+    esta_ausente = bool(actor.rol == Rol.FUNCIONARIO and ausencia_activa(actor))
     organizaciones = OrganizacionComunitaria.objects.select_related('delegacion').all()
     q = request.GET.get('q', '').strip()
     estado = request.GET.get('estado', '')
@@ -28,12 +30,15 @@ def lista(request):
     return render(request, 'organizacion/comunitaria_list.html', {
         'organizaciones': organizaciones, 'delegaciones': Delegacion.objects.all(),
         'q': q, 'estado': estado, 'delegacion': delegacion, 'actor': actor,
+        'esta_ausente': esta_ausente,
     })
 
 
 @login_required
 def formulario(request, pk=None):
     actor = actor_vigente(request.user, escritura=True)
+    if actor.rol == Rol.FUNCIONARIO and ausencia_activa(actor):
+        raise PermissionDenied('Usted se encuentra en período de ausencia justificada. No puede registrar ni modificar organizaciones.')
     objeto = get_object_or_404(OrganizacionComunitaria, pk=pk) if pk else None
     if objeto and actor.rol in (Rol.DELEGADO, Rol.FUNCIONARIO) and objeto.delegacion_id != actor.delegacion_id:
         raise PermissionDenied('La organización pertenece a otra delegación.')
@@ -75,6 +80,8 @@ def formulario(request, pk=None):
 def estado(request, pk, activa):
     with _identidad_serializada(request.user):
         actor = actor_vigente(request.user, escritura=True, bloqueo=True)
+        if actor.rol == Rol.FUNCIONARIO and ausencia_activa(actor):
+            raise PermissionDenied('Usted se encuentra en período de ausencia justificada.')
         objeto = objetivo_autorizado(actor, pk)
         objeto.activa = activa
         objeto.save(update_fields=['activa'])

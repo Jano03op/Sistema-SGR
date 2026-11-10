@@ -36,6 +36,19 @@ class FormularioSolicitud(forms.ModelForm):
             self.fields["item"].queryset = items_asignables(usuario)
         self.fields["junta_vecinos"].help_text = "Deje vacío si no pertenece a una junta de vecinos."
 
+    def clean_funcionario(self):
+        funcionario = self.cleaned_data.get("funcionario")
+        if funcionario and self.instance.creador.rol != Rol.FUNCIONARIO:
+            from cuentas.models import ausencia_activa
+            ausencia = ausencia_activa(funcionario)
+            if ausencia:
+                raise forms.ValidationError(
+                    f"El funcionario {funcionario.get_full_name() or funcionario.email} se encuentra en período de "
+                    f"ausencia justificada ({ausencia.get_motivo_display()}) hasta el {ausencia.fecha_fin.strftime('%d/%m/%Y')}. "
+                    f"No es posible asignarle solicitudes."
+                )
+        return funcionario
+
 
 class FormularioEstado(forms.Form):
     revision = forms.IntegerField(min_value=1, widget=forms.HiddenInput)

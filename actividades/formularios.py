@@ -53,6 +53,19 @@ class FormularioAsignacion(forms.ModelForm):
         self.fields["funcionario"].queryset = funcionarios_asignables(delegado)
         self.fields["item"].queryset = items_asignables(delegado)
 
+    def clean_funcionario(self):
+        funcionario = self.cleaned_data.get("funcionario")
+        if funcionario:
+            from cuentas.models import ausencia_activa
+            ausencia = ausencia_activa(funcionario)
+            if ausencia:
+                raise forms.ValidationError(
+                    f"El funcionario {funcionario.get_full_name() or funcionario.email} se encuentra en período de "
+                    f"ausencia justificada ({ausencia.get_motivo_display()}) hasta el {ausencia.fecha_fin.strftime('%d/%m/%Y')}. "
+                    f"No es posible asignarle actividades."
+                )
+        return funcionario
+
 
 class FormularioEntrega(forms.Form):
     """Primera foto de una actividad asignada; sin campos de aprobación."""
