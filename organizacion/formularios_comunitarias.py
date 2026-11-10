@@ -5,7 +5,7 @@ from .models import Delegacion, OrganizacionComunitaria
 class OrganizacionComunitariaForm(forms.ModelForm):
     class Meta:
         model = OrganizacionComunitaria
-        fields = ('nombre', 'delegacion', 'tipo', 'domicilio_legal', 'socios_activos',
+        fields = ('nombre', 'delegacion', 'tipo', 'domicilio_legal', 'socios_activos', 'socios_detalle',
                   'fecha_constitucion', 'numero_registro_pj', 'fecha_inscripcion', 'registro_directorio')
         widgets = {
             'fecha_constitucion': forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date'}),

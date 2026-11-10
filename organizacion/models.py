@@ -100,6 +100,7 @@ class OrganizacionComunitaria(models.Model):
     ])
     domicilio_legal = models.CharField('domicilio legal', max_length=255, blank=True)
     socios_activos = models.PositiveIntegerField('socios activos', null=True, blank=True)
+    socios_detalle = models.CharField(max_length=100, blank=True)
     fecha_constitucion = models.DateField('fecha constit.', null=True, blank=True)
     numero_registro_pj = models.CharField('Nº REG. P.J.', max_length=100, blank=True)
     fecha_inscripcion = models.DateField('fecha inscripc en reg.', null=True, blank=True)
