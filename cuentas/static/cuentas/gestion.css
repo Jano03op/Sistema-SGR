@@ -1,5 +1,8 @@
 .gestion-cuentas{display:grid;gap:24px;min-width:0;max-width:100%}
-.gestion-cuentas .gestion-cabecera{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;min-width:0}
+.gestion-cuentas .gestion-cabecera{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;min-width:0}
+.gestion-cuentas .gestion-cabecera-titulos{display:grid;gap:8px;min-width:0;flex:1}
+.gestion-cuentas .gestion-cabecera-botones{display:flex;flex-direction:column;gap:10px;align-items:flex-end}
+.gestion-cuentas .gestion-cabecera-botones .btn{min-width:160px;text-align:center;justify-content:center}
 .gestion-cuentas .note{max-width:80ch;overflow-wrap:anywhere}
 .gestion-cuentas .gestion-busqueda{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:16px;padding:20px;background:var(--surface);border:1px solid var(--line);border-radius:8px;min-width:0}
 .gestion-cuentas .gestion-campo{display:grid;gap:8px;min-width:0}
@@ -23,5 +26,7 @@
   .gestion-cuentas .gestion-busqueda{grid-template-columns:minmax(0,1fr);padding:16px}
   .gestion-cuentas .gestion-filtros{align-items:stretch}
   .gestion-cuentas .gestion-filtros .btn{flex:1}
-  .gestion-cuentas .gestion-cabecera .btn{width:100%}
+  .gestion-cuentas .gestion-cabecera .btn,
+  .gestion-cuentas .gestion-cabecera-botones,
+  .gestion-cuentas .gestion-cabecera-botones .btn{width:100%;align-items:stretch}
 }
