@@ -159,3 +159,103 @@ class Usuario(AbstractUser):
 
     def __str__(self):
         return self.email
+
+
+class Ausencia(models.Model):
+    """Registro de ausencias (vacaciones, licencias médicas, días administrativos, días libres, otro) de funcionarios."""
+
+    class Motivo(models.TextChoices):
+        VACACIONES = 'vacaciones', 'Vacaciones'
+        LICENCIA_MEDICA = 'licencia_medica', 'Licencia médica'
+        DIA_ADMINISTRATIVO = 'dia_administrativo', 'Día administrativo'
+        DIA_LIBRE = 'dia_libre', 'Día libre'
+        OTRO = 'otro', 'Otro...'
+
+    funcionario = models.ForeignKey(
+        Usuario, on_delete=models.PROTECT, related_name='ausencias',
+        verbose_name='funcionario',
+    )
+    motivo = models.CharField('motivo', max_length=25, choices=Motivo.choices)
+    fecha_inicio = models.DateField('fecha de inicio')
+    dias = models.PositiveIntegerField('días ausente', default=1)
+    observaciones = models.TextField('observaciones', blank=True, max_length=500)
+    registrado_por = models.ForeignKey(
+        Usuario, on_delete=models.PROTECT, related_name='ausencias_registradas',
+        verbose_name='registrado por',
+    )
+    creado_en = models.DateTimeField('registrado en', auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'ausencia'
+        verbose_name_plural = 'ausencias'
+        ordering = ('-fecha_inicio', '-creado_en')
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(motivo__in=['vacaciones', 'licencia_medica', 'dia_administrativo', 'dia_libre', 'otro']),
+                name='ausencia_motivo_valido',
+            ),
+            models.CheckConstraint(
+                condition=models.Q(dias__gte=1),
+                name='ausencia_dias_minimo_uno',
+            ),
+        ]
+
+    def __str__(self):
+        nombre = self.funcionario.get_full_name() or self.funcionario.email
+        return f"{nombre} - {self.get_motivo_display()} ({self.dias} d)"
+
+    @property
+    def fecha_fin(self):
+        import datetime
+        if self.fecha_inicio and self.dias:
+            return self.fecha_inicio + datetime.timedelta(days=max(0, self.dias - 1))
+        return self.fecha_inicio
+
+    @property
+    def fecha_reincorporacion(self):
+        import datetime
+        return self.fecha_fin + datetime.timedelta(days=1)
+
+    @property
+    def dias_restantes(self):
+        import datetime
+        hoy = datetime.date.today()
+        if self.fecha_fin >= hoy:
+            return (self.fecha_fin - hoy).days
+        return 0
+
+    def clean(self):
+        super().clean()
+        if self.funcionario_id:
+            if self.funcionario.rol != Rol.FUNCIONARIO:
+                raise ValidationError({'funcionario': 'Solo se pueden registrar ausencias para funcionarios.'})
+        if self.dias is not None and self.dias < 1:
+            raise ValidationError({'dias': 'El número de días debe ser al menos 1.'})
+        if self.motivo == self.Motivo.OTRO and not (self.observaciones or '').strip():
+            raise ValidationError({'observaciones': 'Debe ingresar una descripción u observaciones obligatoriamente cuando el motivo es "Otro...".'})
+        if self.funcionario_id and self.fecha_inicio and self.dias:
+            fin_actual = self.fecha_fin
+            otras = Ausencia.objects.filter(funcionario_id=self.funcionario_id)
+            if self.pk:
+                otras = otras.exclude(pk=self.pk)
+            for otra in otras:
+                if self.fecha_inicio <= otra.fecha_fin and fin_actual >= otra.fecha_inicio:
+                    raise ValidationError(
+                        f"El funcionario ya tiene una ausencia registrada que se solapa en esas fechas: "
+                        f"{otra.get_motivo_display()} ({otra.fecha_inicio.strftime('%d/%m/%Y')} al {otra.fecha_fin.strftime('%d/%m/%Y')})."
+                    )
+
+
+def ausencia_activa(funcionario, fecha=None):
+    """Retorna la Ausencia activa para el funcionario en la fecha dada (por defecto hoy), o None."""
+    import datetime
+    if not funcionario or not getattr(funcionario, 'pk', None):
+        return None
+    if not fecha:
+        fecha = datetime.date.today()
+    for a in Ausencia.objects.filter(funcionario=funcionario, fecha_inicio__lte=fecha).order_by('-fecha_inicio'):
+        if a.fecha_fin >= fecha:
+            return a
+    return None
+
+
