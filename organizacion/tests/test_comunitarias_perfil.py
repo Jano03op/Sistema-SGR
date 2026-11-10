@@ -78,6 +78,18 @@ class PerfilComunitarioTests(TestCase):
         self.assertContains(formulario, 'value="2020-02-03"')
         self.assertContains(formulario, 'value="2021-04-05"')
 
+    def test_socios_detalle_se_guarda_junto_al_numero(self):
+        from organizacion.models import OrganizacionComunitaria
+        self.client.force_login(self.admin)
+        datos = {'nombre': 'Club', 'delegacion': self.norte.pk,
+                 'socios_activos': '6', 'socios_detalle': '6 CLUBES'}
+        self.assertEqual(self.client.post(self.crear, datos).status_code, 302)
+        organizacion = OrganizacionComunitaria.objects.get(nombre='Club')
+        self.assertEqual((organizacion.socios_activos, organizacion.socios_detalle), (6, '6 CLUBES'))
+        self.assertEqual(self.client.post(self.crear, {'nombre': 'Otro', 'delegacion': self.norte.pk,
+                                                       'socios_activos': '15'}).status_code, 302)
+        self.assertEqual(OrganizacionComunitaria.objects.get(nombre='Otro').socios_detalle, '')
+
     def test_coordinador_administra_catalogo(self):
         self.client.force_login(self.coordinador)
         self.assertEqual(self.client.post(self.crear, {'nombre': 'Club Sur', 'delegacion': self.sur.pk}).status_code, 302)
