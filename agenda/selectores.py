@@ -10,6 +10,7 @@ from django.db.models import Count
 from django.shortcuts import get_object_or_404
 
 from actividades.models import Actividad, Evidencia
+from actividades.selectores_revision import bandeja_revision
 from cuentas.models import Usuario
 from cuentas.validadores import Rol
 from indicadores.models import MetaItem, Periodo
@@ -179,6 +180,9 @@ def tubo(usuario, periodo, parametros):
     comun = {'seccion': seccion, 'globales': globales, 'cargos': cargos,
              'f_cargo': str(cargo_id or ''), 'es_delegado': usuario.rol == Rol.DELEGADO,
              'filtrado': any(v for k, v in parametros.items() if k not in ('seccion', 'periodo'))}
+    if usuario.rol == Rol.DELEGADO:
+        # Acceso real a la cola de evidencias por verificar; nunca cuenta Solicitud.
+        comun['pendientes_verificacion'] = bandeja_revision(usuario, 'evidencia').count()
     if seccion == 'tubo':
         from .seguimiento import contexto as contexto_seguimiento
         comun['seguimiento'] = contexto_seguimiento(usuario, parametros)

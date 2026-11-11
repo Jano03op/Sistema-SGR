@@ -6,7 +6,7 @@ Aplicación Django para gestionar usuarios, delegaciones, metas, actividades y e
 - [Requisitos de octubre de 2026](docs/requerimientos-octubre-2026.md): implementados el [límite diario](docs/cupo-diario.md), acciones del Tubo, [cierre semanal](docs/ingreso-funcionario.md) y [tope del 120% por ítem](docs/limite-cumplimiento.md). Decisión adicional de puntaje y demás ampliaciones pendientes.
 - Evaluación 2: [informe actualizado](docs/evaluacion-2/informe.md) · [matriz de veinte dimensiones](docs/evaluacion-2/matriz-cumplimiento.md) · [arquitectura 4+1](docs/evaluacion-2/arquitectura.md). AWS y ampliación del Tubo pendientes.
 - [Plan de pruebas — Evaluación 2](docs/evaluacion-2/plan-pruebas.md): dos fichas por aplicación y matriz del resto.
-- [Selección funcional — Evaluación 3](docs/evaluacion-3/seleccion-funcional.md): alcance y avances por unidad; [integración sobre la base actualizada](docs/evaluacion-3/integracion-base-actualizada.md), con sus pruebas y límites.
+- Evaluación 3: [rúbrica y evidencias](docs/evaluacion-3/rubrica.md) · [selección funcional](docs/evaluacion-3/seleccion-funcional.md) · [integración sobre la base actualizada](docs/evaluacion-3/integracion-base-actualizada.md), con sus pruebas y límites.
 
 ## Preparar un clon nuevo (PowerShell)
 

@@ -25,6 +25,10 @@ class ReglasIntegracionTests(BaseActividades):
     def tubo(self, **datos):
         return self.client.get(reverse('agenda:tubo'), datos)
 
+    def seguimiento(self, respuesta):
+        """Descarta la campana del encabezado: el resumen es la sección de seguimiento."""
+        return respuesta.content.decode().split('<section id="tracking"', 1)[1]
+
     def test_fronteras_contadores_filtros_y_modelo(self):
         solicitudes = [self.solicitud(d) for d in (-1, 0, 2, 5, 7, 8)]
         verificacion = self.solicitud(-3, estado='por_verificar')
@@ -53,14 +57,21 @@ class ReglasIntegracionTests(BaseActividades):
         respuesta = self.tubo()
         self.assertContains(respuesta, 'Esta solicitud vence en 2 días')
         self.assertContains(respuesta, 'Está vencida hace 3 días')
+        # Solo la regla de vencidas es crítica; la próxima conserva la marca de advertencia.
+        self.assertEqual(self.seguimiento(respuesta).count('tubo-meta tubo-plazo plazo-vencida'), 1)
         self.client.force_login(self.administrador)
         url = reverse('organizacion:regla_alerta_update', args=[self.regla.pk])
         self.assertEqual(self.client.post(url, {'nombre': 'Prioridad nueva', 'tipo': 'por_vencer',
             'dias_anticipacion': 2, 'prioridad': 'critica'}).status_code, 302)
         self.client.force_login(self.funcionario)
         respuesta = self.tubo()
-        self.assertContains(respuesta, 'Prioridad nueva')
-        self.assertContains(respuesta, 'critica')
+        # La prioridad configurada sigue decidiendo la severidad de la fila: la solicitud
+        # próxima pasa de la marca de advertencia a la de plazo vencido. El nombre y la
+        # etiqueta de la regla ya no se imprimen en el resumen (la campana los conserva).
+        seguimiento = self.seguimiento(respuesta)
+        self.assertEqual(seguimiento.count('tubo-meta tubo-plazo plazo-vencida'), 2)
+        self.assertNotIn('Prioridad nueva', seguimiento)
+        self.assertNotIn('critica', seguimiento)
         self.assertContains(self.client.get(reverse('actividades:solicitud_detalle', args=[proxima.pk])),
                             'Esta solicitud vence en 2 días')
         ReglaAlerta.objects.update(activa=False)

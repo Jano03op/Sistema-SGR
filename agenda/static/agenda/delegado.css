@@ -304,6 +304,72 @@
 }
 
 /* =========================================================
+   Controles del menú móvil: ocultos en escritorio.
+   Sólo se muestran bajo html.delegado-js en pantallas angostas,
+   de modo que sin JavaScript el menú siga siendo una lista usable.
+   ========================================================= */
+.delegado-shell .delegado-menu-btn,
+.delegado-shell .delegado-menu-cerrar,
+.delegado-shell .delegado-menu-capa,
+.delegado-shell .sidebar-cuenta-movil {
+  display: none;
+}
+
+.delegado-shell .delegado-menu-btn {
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: 600 13px var(--f-body);
+  cursor: pointer;
+}
+
+.delegado-shell .delegado-menu-btn .nav-icon {
+  width: 20px;
+  height: 20px;
+}
+
+.delegado-shell .delegado-menu-btn:hover,
+.delegado-shell .delegado-menu-btn[aria-expanded="true"] {
+  background: var(--soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.delegado-shell .delegado-menu-cerrar {
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  flex: 0 0 44px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.delegado-shell .delegado-menu-cerrar:hover {
+  background: var(--soft);
+  color: var(--accent);
+}
+
+.delegado-shell .delegado-menu-btn:focus-visible,
+.delegado-shell .delegado-menu-cerrar:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* =========================================================
    Contraste y visibilidad de controles de usuario en Header
    (Tanto en modo claro como en modo oscuro)
    ========================================================= */
@@ -414,7 +480,9 @@
 
 /* =========================================================
    Comportamiento Colapsado y Hover Inteligente (Rail)
+   Sólo escritorio: en móvil el riel no aplica y el cajón manda.
    ========================================================= */
+@media (min-width: 761px) {
 .delegado-shell.delegado-collapsed {
   --sidebar-w: 68px;
 }
@@ -504,46 +572,282 @@
   justify-content: flex-start !important;
   padding: 6px 10px !important;
 }
+}
 
 .delegado-shell > .page, .delegado-shell > .foot {
   grid-column: 2;
   width: 100%;
 }
 
+/* =========================================================
+   Móvil (<=760px): cabecera sticky compacta de una línea y
+   menú lateral como cajón fuera del flujo cuando hay JavaScript.
+   Sin JavaScript el menú queda visible y usable como lista.
+   ========================================================= */
 @media (max-width: 760px) {
-  .delegado-shell, .delegado-shell.delegado-collapsed {
+  .delegado-shell {
     display: block;
     --sidebar-w: 100%;
   }
+
+  /* Cabecera compacta: una sola línea, alto de toque suficiente. */
+  .delegado-shell .delegado-header {
+    position: sticky;
+    top: 0;
+    padding: 6px 12px;
+    z-index: 90;
+  }
+
+  .delegado-shell .delegado-header-main {
+    min-height: 44px;
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .delegado-shell .header-left {
+    flex: 0 0 auto;
+    max-width: none;
+  }
+
+  .delegado-shell .header-search-bar {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    padding: 0;
+    gap: 0;
+    justify-content: center;
+  }
+
+  .delegado-shell .header-search-bar .search-placeholder,
+  .delegado-shell .header-search-bar .search-shortcut {
+    display: none;
+  }
+
+  .delegado-shell .header-right {
+    flex: 1 1 auto;
+    justify-content: flex-end;
+    gap: 6px;
+    min-width: 0;
+    flex-wrap: nowrap;
+  }
+
+  .delegado-shell .header-periodo-pill {
+    max-width: 9rem;
+    min-width: 0;
+    flex: 0 1 auto;
+    min-height: 36px;
+    padding: 6px 10px;
+    overflow: hidden;
+  }
+
+  .delegado-shell .delegado-menu-btn {
+    flex: 0 0 auto;
+  }
+
+  .delegado-shell .sidebar-collapse-toggle {
+    display: none;
+  }
+
+  .delegado-shell .header-periodo-pill .periodo-texto {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Una sola fila: tema y alertas no se envuelven ni parten la cabecera.
+     La píldora del período es lo único que cede ancho (texto con ellipsis).
+     En 320px el rótulo del disparador se oculta más abajo, sin perder su
+     nombre accesible. */
+  .delegado-shell .delegado-header .me {
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+
+  .delegado-shell .delegado-header .me > span:not(.tema-sw) {
+    display: none;
+  }
+
+  .delegado-shell .delegado-header .tema-sw {
+    margin-right: 0;
+  }
+
+  .delegado-shell .delegado-header .tema-sw button {
+    min-width: 36px;
+    min-height: 36px;
+    padding: 8px;
+  }
+
+  .delegado-shell .delegado-header .campana-boton {
+    width: 36px;
+    height: 36px;
+  }
+
+  /* Fallback sin JavaScript: menú estático y desplazable en horizontal. */
   .delegado-shell .delegado-sidebar {
     position: static;
     height: auto;
     width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
     padding: 10px 16px;
     border-right: 0;
     border-bottom: 1px solid var(--line);
     box-shadow: none !important;
+    overflow-x: hidden;
+    overflow-y: visible;
   }
+
   .delegado-shell .delegado-destinos {
     flex-direction: row;
     overflow-x: auto;
     margin-top: 4px;
     gap: 8px;
   }
+
   .delegado-shell .sidebar-group {
     flex-direction: row;
   }
+
   .delegado-shell .sidebar-heading {
-    display: none !important;
-  }
-  .delegado-shell .sidebar-item {
-    flex: 0 0 auto;
-    white-space: nowrap;
-  }
-  .delegado-shell .header-search-bar {
     display: none;
   }
+
+  .delegado-shell .sidebar-item {
+    flex: 0 0 auto;
+    min-height: 44px;
+    white-space: nowrap;
+  }
+
+  /* Con JavaScript: disparador visible y menú como cajón desplazable. */
+  html.delegado-js .delegado-shell .delegado-menu-btn,
+  html.delegado-js .delegado-shell .delegado-menu-cerrar {
+    display: inline-flex;
+  }
+
+  html.delegado-js .delegado-shell .delegado-sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: min(86vw, 320px) !important;
+    min-width: 0 !important;
+    max-width: 320px !important;
+    height: 100dvh;
+    padding: 12px 12px calc(12px + env(safe-area-inset-bottom)) 12px !important;
+    border-right: 1px solid var(--line);
+    border-bottom: 0;
+    background: var(--surface);
+    box-shadow: 0 0 32px rgba(0, 0, 0, 0.28) !important;
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition: transform 0.2s cubic-bezier(0.2, 0, 0, 1), visibility 0.2s;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    z-index: 200;
+  }
+
+  html.delegado-js .delegado-shell.delegado-menu-abierto .delegado-sidebar {
+    transform: translateX(0);
+    visibility: visible;
+  }
+
+  html.delegado-js .delegado-shell.delegado-menu-abierto .delegado-menu-capa {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.45);
+    border: 0;
+    z-index: 150;
+  }
+
+  html.delegado-js .delegado-shell .delegado-destinos {
+    flex: 0 0 auto;
+    flex-direction: column;
+    overflow: visible;
+    gap: 12px;
+  }
+
+  html.delegado-js .delegado-shell .sidebar-footer {
+    flex: 0 0 auto;
+  }
+
+  html.delegado-js .delegado-shell .sidebar-group {
+    flex-direction: column;
+  }
+
+  html.delegado-js .delegado-shell .sidebar-heading {
+    display: block;
+  }
+
+  html.delegado-js .delegado-shell .sidebar-item {
+    white-space: normal;
+  }
+
+  html.delegado-js .delegado-shell .sidebar-cuenta-movil {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  html.delegado-js .delegado-shell .sidebar-cuenta-movil form {
+    display: block;
+  }
+
+  html.delegado-js .delegado-shell .sidebar-cuenta-movil .perfil,
+  html.delegado-js .delegado-shell .sidebar-cuenta-movil .out {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 12px !important;
+    border: 1px solid var(--control-border) !important;
+    border-radius: 8px !important;
+    background: var(--bg) !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+  }
+
+  html.delegado-js .delegado-shell .sidebar-cuenta-movil .perfil {
+    color: var(--ink) !important;
+    text-decoration: none !important;
+  }
+
+  html.delegado-js .delegado-shell .sidebar-cuenta-movil .out {
+    color: var(--bad) !important;
+    cursor: pointer !important;
+  }
+
+  html.delegado-js body.delegado-shell.delegado-menu-bloqueado {
+    overflow: hidden;
+  }
+}
+
+/* =========================================================
+   Pantallas muy angostas (<=360px, p. ej. 320px): la cabecera
+   sigue en una sola fila. El disparador queda sólo con icono y
+   conserva su aria-label; el período conserva icono, title y
+   texto con ellipsis. Tema, alertas, perfil y salida no se ocultan.
+   ========================================================= */
+@media (max-width: 360px) {
+  .delegado-shell .delegado-menu-btn {
+    padding: 0;
+  }
+
+  .delegado-shell .delegado-menu-btn-rotulo {
+    display: none;
+  }
+
+  .delegado-shell .header-periodo-pill {
+    padding: 6px 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .delegado-shell,
+  .delegado-shell .delegado-sidebar,
   .delegado-shell .delegado-header {
-    padding: 8px 16px;
+    transition: none !important;
   }
 }
