@@ -47,7 +47,12 @@ class NavigationBrandTests(SimpleTestCase):
             with self.subTest(role=role):
                 request = RequestFactory().get('/')
                 request.user = SimpleNamespace(is_authenticated=bool(role), rol=role)
-                html = render_to_string('base.html', request=request)
+                # Brand-only unit test: supply display context instead of querying periods.
+                html = render_to_string('base.html', {
+                    'periodo': SimpleNamespace(nombre='Trimestre de prueba'),
+                }, request=request)
+                if role == 'Delegado':
+                    self.assertIn('Trimestre de prueba', html)
                 self.assertIn('class="sgr-brand-logo"', html)
                 self.assertIn('Sistema de Gestión de Requerimientos', html)
                 self.assertIn('stroke="#B81428"', html)
