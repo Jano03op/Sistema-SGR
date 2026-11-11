@@ -1,4 +1,6 @@
 """Contratos renderizados de El Tubo; el responsive requiere prueba en navegador."""
+from pathlib import Path
+
 from django.test import override_settings
 from django.urls import reverse
 
@@ -25,7 +27,7 @@ class TuboUITests(BaseActividades):
         for usuario in (self.funcionario, self.delegado):
             r = self.abrir(usuario, periodo=self.periodo.pk, item=self.item.pk,
                            estado='aprobada', funcionario=self.funcionario.pk, pagina=1)
-            for texto in ('agenda/tubo.css?v=tubo-pestanas-5', 'class="agenda-tubo"',
+            for texto in ('agenda/tubo.css?v=tubo-composicion-4', 'class="agenda-tubo"',
                           'for="tubo-item"', 'id="tubo-item"', 'for="tubo-estado"',
                           'id="tubo-estado"', 'for="tubo-funcionario"', 'id="tubo-funcionario"',
                           '<option value="aprobada" selected>Aprobada</option>',
@@ -101,3 +103,57 @@ class TuboUITests(BaseActividades):
         self.assertNotContains(r, self.colega.descripcion)
         self.assertNotContains(r, self.colega.codigo)
         self.assertNotContains(r, self.propia.codigo)
+
+    def test_funcionario_conserva_solo_su_detalle_y_su_foto(self):
+        self.evidencia.aprobar(self.delegado)
+        self.crear_evidencia(self.colega).aprobar(self.delegado)
+        r = self.abrir(self.funcionario)
+        self.assertContains(r, '<summary>Ver detalles</summary>')
+        self.assertContains(r, reverse('actividades:archivo_evidencia', args=[self.evidencia.pk]))
+        self.assertNotContains(r, reverse('actividades:archivo_evidencia',
+                                          args=[self.colega.evidencia.pk]))
+        self.assertContains(r, 'Solo consulta del equipo')
+        self.assertNotContains(r, 'Revisar evidencia')
+
+    def test_controles_de_tabla_con_apariencia_de_boton(self):
+        """S4: abrir/seleccionar y foto protegida son botones reales legibles."""
+        self.evidencia.aprobar(self.delegado)
+        r = self.abrir(self.funcionario)
+        # La descripción sigue siendo el control de selección y el enlace
+        # protegido sigue siendo un <a>; la apariencia vive en el CSS acotado.
+        self.assertContains(r, 'class="tubo-select"')
+        self.assertContains(r, 'class="tubo-enlace"')
+        css = Path('agenda/static/agenda/tubo.css').read_text(encoding='utf-8')
+        for regla in ('.agenda-tubo .tubo-select {', '.agenda-tubo .tubo-enlace {'):
+            self.assertIn(regla, css)
+        self.assertIn('min-height:44px', css)
+        self.assertIn('var(--control-border)', css)
+        # El código queda como dato secundario via clase propia, no rojo/audaz.
+        self.assertIn('.tubo-codigo', css)
+        self.assertTrue(Path('agenda/static/agenda/tubo.css').exists())
+
+    def test_jerarquia_de_datos_en_la_tabla_historica(self):
+        """S4: responsable destacado, fecha con peso y fila con hover acotado."""
+        self.evidencia.aprobar(self.delegado)
+        r = self.abrir(self.funcionario)
+        self.assertContains(r, f'<span class="tubo-dato-principal">{self.funcionario.get_full_name()}</span>')
+        css = Path('agenda/static/agenda/tubo.css').read_text(encoding='utf-8')
+        self.assertIn('.agenda-tubo .tubo-dato-principal', css)
+        self.assertIn('.agenda-tubo .tubo-detalle time { font-weight:600', css)
+        self.assertIn('.agenda-tubo .tubo-detalle tbody tr:hover', css)
+        # Etiquetas de estado/plazo legibles, no texto diminuto atenuado.
+        self.assertIn('font-size:12px', css)
+
+    def test_jerarquia_de_datos_en_la_mesa_de_solicitudes(self):
+        """S4: el responsable de la solicitud es dato primario en el Tubo."""
+        self.client.force_login(self.funcionario)
+        self.assertEqual(self.client.post('/actividades/solicitudes/nueva/', {
+            'item': self.item.pk, 'descripcion': 'Solicitud jerarquía',
+            'contacto': 'Ana Vecina', 'telefono': '+56912345678',
+            'junta_vecinos': 'Junta Los Aromos', 'fecha_limite': '2027-02-10',
+            'dependencia': 'Respuesta de Tránsito',
+            'tipo_declarado': 'ejecucion', 'beneficiario_declarado': 'otro',
+        }).status_code, 302)
+        r = self.abrir(self.delegado, seccion='tubo')
+        self.assertContains(r, '<span class="tubo-dato-principal">')
+        self.assertContains(r, '</span><small class="tubo-meta">')

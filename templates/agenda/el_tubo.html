@@ -1,24 +1,24 @@
 {% extends "agenda/base_agenda.html" %}
 {% load static paginacion %}
 {% block title %}El Tubo · SGR{% endblock %}
-{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'agenda/tubo.css' %}?v=tubo-pestanas-5"><script src="{% static 'agenda/tubo-mesa.js' %}?v=5" defer></script>{% endblock %}
+{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'agenda/tubo.css' %}?v=tubo-composicion-4"><script src="{% static 'agenda/tubo-mesa.js' %}?v=7" defer></script>{% endblock %}
 {% block agenda_content %}
 <section class="agenda-tubo">
 <header class="tubo-cabecera">
-  <div><span class="tubo-ceja">Gestión territorial · {{ request.user.get_rol_display }}</span><h1>El Tubo de trabajo</h1><p class="pg-sub">{% if globales %}Consulta agregada, sin identidades, contactos ni imágenes.{% else %}Qué hay que resolver, quién lo lleva y para cuándo.{% endif %}</p></div>
-  {% if not globales %}{% if request.user.rol == 'Funcionario' %}<a class="btn" href="{% url 'actividades:registrar' %}">Agregar actividad</a>{% else %}<a class="btn" href="{% url 'actividades:solicitud_nueva' %}">Ingresar solicitud futura</a>{% endif %}{% endif %}
+  <div><span class="tubo-ceja">Gestión territorial · {{ request.user.get_rol_display }}{% if request.user.delegacion %} · {{ request.user.delegacion.nombre }}{% endif %}</span><h1>El Tubo de trabajo</h1><p class="pg-sub">{% if globales %}Consulta agregada, sin identidades, contactos ni imágenes.{% else %}Qué hay que resolver, quién lo lleva y para cuándo.{% endif %}</p></div>
+  {% if not globales %}{% if request.user.rol == 'Funcionario' %}<a class="btn" href="{% url 'actividades:registrar' %}">Agregar actividad</a>{% else %}<a class="btn" href="{% url 'actividades:solicitud_nueva' %}">Ingresar Actividad</a>{% endif %}{% endif %}
 </header>
 {% if seccion == 'tubo' %}
 <section class="tubo-tarjetas" aria-label="Resumen de solicitudes">
-  <div class="tubo-tarjeta" aria-describedby="tubo-alcance-filtrado"><span>En seguimiento</span><strong>{{ seguimiento.total }}</strong><small>Con filtros aplicados</small></div>
-  <div class="tubo-tarjeta{% if seguimiento.configuracion.vencida.activa %} {% if seguimiento.configuracion.vencida.prioridad == 'critica' %}tubo-tarjeta-vencida{% else %}tubo-tarjeta-alerta{% endif %}{% endif %}" aria-describedby="tubo-alcance-previo"><span>Vencidas</span><strong>{{ seguimiento.avisos.vencida }}</strong><small>{% if seguimiento.configuracion.vencida.activa %}Necesita actualización{% else %}Aviso desactivado{% endif %}</small></div>
-  <div class="tubo-tarjeta{% if seguimiento.configuracion.por_vencer.activa %} {% if seguimiento.configuracion.por_vencer.prioridad == 'critica' %}tubo-tarjeta-vencida{% else %}tubo-tarjeta-alerta{% endif %}{% endif %}" aria-describedby="tubo-alcance-previo"><span>Por vencer</span><strong>{{ seguimiento.avisos.por_vencer }}</strong><small>Hoy y próximos {{ seguimiento.configuracion.dias_anticipacion }} días{% if not seguimiento.configuracion.por_vencer.activa %} · Aviso desactivado{% endif %}</small></div>
-  <div class="tubo-tarjeta tubo-tarjeta-realizada" aria-describedby="tubo-alcance-previo"><span>Realizadas</span><strong>{{ seguimiento.realizadas }}</strong><small>Evidencia aprobada</small></div>
+  <div class="tubo-tarjeta" aria-describedby="tubo-alcance-filtrado"><span>En seguimiento</span><strong>{{ seguimiento.total }}</strong><small class="tubo-marca tubo-marca-filtrado">Con filtros</small></div>
+  <div class="tubo-tarjeta{% if seguimiento.configuracion.vencida.activa %} {% if seguimiento.configuracion.vencida.prioridad == 'critica' %}tubo-tarjeta-vencida{% else %}tubo-tarjeta-alerta{% endif %}{% endif %}" aria-describedby="tubo-alcance-previo"><span>Vencidas</span><strong>{{ seguimiento.avisos.vencida }}</strong><small class="tubo-marca">Antes de filtros{% if seguimiento.configuracion.vencida.activa %} · Necesita actualización{% else %} · Aviso desactivado{% endif %}</small></div>
+  <div class="tubo-tarjeta{% if seguimiento.configuracion.por_vencer.activa %} {% if seguimiento.configuracion.por_vencer.prioridad == 'critica' %}tubo-tarjeta-vencida{% else %}tubo-tarjeta-alerta{% endif %}{% endif %}" aria-describedby="tubo-alcance-previo"><span>Por vencer</span><strong>{{ seguimiento.avisos.por_vencer }}</strong><small class="tubo-marca">Antes de filtros · Hoy y próximos {{ seguimiento.configuracion.dias_anticipacion }} días{% if not seguimiento.configuracion.por_vencer.activa %} · Aviso desactivado{% endif %}</small></div>
+  <div class="tubo-tarjeta tubo-tarjeta-realizada" aria-describedby="tubo-alcance-previo"><span>Realizadas</span><strong>{{ seguimiento.realizadas }}</strong><small class="tubo-marca">Antes de filtros · Evidencia aprobada</small></div>
   <p id="tubo-alcance-filtrado" class="tubo-solo-lectores">Resultados con los filtros de seguimiento; total del alcance autorizado, no solo de esta página.</p>
   <p id="tubo-alcance-previo" class="tubo-solo-lectores">Antes de filtrar estado y plazo y demás filtros de seguimiento, incluidos búsqueda, responsable y campos municipales; cargo y alcance autorizados, no solo esta página.</p>
 </section>
 {% endif %}
-<nav class="tubo-tabs" aria-label="Sección de trabajo"><a href="?seccion=tubo"{% if seccion == 'tubo' %} aria-current="page"{% endif %}>Tubo</a><a href="?seccion=realizadas"{% if seccion == 'realizadas' %} aria-current="page"{% endif %}>Realizadas y aprobadas</a>{% if request.user.rol == 'Funcionario' %}<a href="?seccion=mis"{% if seccion == 'mis' %} aria-current="page"{% endif %}>Mis actividades</a>{% endif %}</nav>
+<nav class="tubo-tabs" aria-label="Sección de trabajo"><a href="?seccion=tubo"{% if seccion == 'tubo' %} aria-current="page"{% endif %}>Tubo</a><a href="?seccion=realizadas"{% if seccion == 'realizadas' %} aria-current="page"{% endif %}>Realizadas y aprobadas</a>{% if request.user.rol == 'Funcionario' %}<a href="?seccion=mis"{% if seccion == 'mis' %} aria-current="page"{% endif %}>Mis actividades</a>{% endif %}{% if es_delegado %}<a href="{% url 'actividades:cola_validacion' %}?estado=evidencia">Por verificar · {{ pendientes_verificacion }}</a>{% endif %}</nav>
 <form method="get" class="tubo-filtros" aria-label="Filtros del Tubo">
   <input type="hidden" name="seccion" value="{{ seccion }}">
   {% if seccion == 'tubo' %}<div class="tubo-toolbar">
@@ -58,7 +58,7 @@
 <thead><tr><th scope="col">Actividad</th><th scope="col">Responsable / cargo</th><th scope="col">Contacto</th><th scope="col">Fecha registrada</th><th scope="col">Evidencia</th></tr></thead>
 <tbody>{% for act in actividades %}<tr>
 <td>{% if act.ingresa_agenda and request.user.rol == 'Funcionario' and request.user.is_active and act.funcionario_id == request.user.pk %}<form method="post" action="{% url 'actividades:retirar_tubo' act.pk %}">{% csrf_token %}<button class="btn sec" type="submit">Retirar del Tubo</button></form>{% endif %}<button type="button" class="tubo-select" data-ficha="actividad-ficha-{{ act.pk }}" aria-controls="tubo-ficha" aria-pressed="false" hidden>{{ act.descripcion }}</button><strong class="tubo-titulo-sin-js">{{ act.descripcion }}</strong><span class="tubo-meta">{{ act.item.nombre }}</span><span class="tubo-codigo">{{ act.codigo }}</span>{% if es_delegado or act.funcionario_id == request.user.pk %}<details><summary>Ver detalles</summary><p>{{ act.accion|default:'—' }}</p></details>{% endif %}</td>
-<td>{{ act.funcionario.get_full_name }}<span class="tubo-meta">{{ act.item.cargo.nombre }}</span></td>
+<td><span class="tubo-dato-principal">{{ act.funcionario.get_full_name }}</span><span class="tubo-meta">{{ act.item.cargo.nombre }}</span></td>
 <td>{{ act.contacto|default:'—' }}<span class="tubo-meta">{{ act.telefono|default:'—' }}</span></td>
 <td><time datetime="{{ act.fecha|date:'Y-m-d' }}">{{ act.fecha|date:'d-m-Y' }}</time></td>
 <td>{% include 'agenda/partials/estado_evidencia.html' with estado=act.evidencia.estado %}{% if es_delegado or act.funcionario_id == request.user.pk %}{% if act.evidencia %}<a class="tubo-enlace" href="{% url 'actividades:archivo_evidencia' act.evidencia.pk %}">Ver foto protegida</a>{% if es_delegado and request.user.is_active and act.evidencia.estado == 'pendiente' %}<a class="tubo-enlace" href="{% url 'actividades:validar' act.evidencia.pk %}">Revisar evidencia</a>{% endif %}{% endif %}{% endif %}</td>
