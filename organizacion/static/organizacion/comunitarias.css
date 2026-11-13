@@ -1,4 +1,5 @@
-/* Solo el listado de organizaciones; la tabla de escritorio permanece intacta. */
+/* Estilos propios del catálogo de organizaciones comunitarias. */
+/* La tabla de escritorio permanece intacta; solo se apila en pantallas pequeñas. */
 @media (max-width: 700px) {
   .comunitarias-tabla,
   .comunitarias-tabla tbody,
@@ -35,4 +36,85 @@
   .comunitarias-tabla .comunitarias-acciones .btn {
     margin: 4px 4px 0 0;
   }
+}
+
+/* Estado de vigencia: el color acompaña al texto, nunca lo reemplaza. */
+.estado {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--line);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.estado-vigente {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+
+.estado-proximo {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+
+.estado-vencido {
+  background: var(--bad-bg);
+  color: var(--bad);
+}
+
+.estado-futuro {
+  background: var(--soft);
+  color: var(--ink);
+}
+
+.estado-sin-fechas {
+  background: var(--line);
+  color: var(--muted);
+}
+
+.estado-alerta {
+  outline: 1px solid currentColor;
+}
+
+.chip {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.aviso {
+  padding: 10px 12px;
+  border-left: 3px solid var(--warn);
+  background: var(--warn-bg);
+  border-radius: 4px;
+}
+
+.comunitarias-alta {
+  align-items: flex-start;
+}
+
+.comunitarias-alta label {
+  min-width: 180px;
+}
+
+.comunitarias-alta small,
+.comunitarias-check small {
+  display: block;
+  font-weight: 400;
+}
+
+.comunitarias-check {
+  align-items: center;
+}
+
+.comunitarias-tabla td .chip {
+  margin-top: 4px;
 }

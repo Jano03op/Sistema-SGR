@@ -1,17 +1,32 @@
 {% extends "base.html" %}
-{% block title %}Directiva de {{ organizacion.nombre }} · SGR{% endblock %}
+{% load static %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'organizacion/comunitarias.css' %}">{% endblock %}
+{% block title %}{{ titulo }} · {{ organizacion.nombre }} · SGR{% endblock %}
 {% block content %}
-<div class="hero"><div><span class="tag">Organización</span><h2>{{ organizacion.nombre }}</h2></div>
+<div class="hero"><div><span class="tag">Organización</span><h2>{{ titulo }} · {{ organizacion.nombre }}</h2></div>
 <div class="acts"><a class="btn sec" href="{% url 'organizacion:comunitaria_detail' organizacion.pk %}">Volver a la ficha</a></div></div>
 <div class="card">
   <form method="post">
     {% csrf_token %}
     {{ form.non_field_errors }}
     <div class="form">
-      <label>Cargo{{ form.cargo }}{{ form.cargo.errors }}</label>
+    {% if persona %}
+      <p class="muted">{{ persona.nombre }}{% if persona.rut %} · {{ persona.rut_formateado }}{% else %} · RUT sin completar{% endif %}</p>
+      {% if compartida %}<p class="aviso">El contacto es compartido: los cambios se aplican a todas las organizaciones vinculadas a esta persona.</p>{% endif %}
+      <label>RUT{{ form.rut }}{{ form.rut.errors }}<small class="muted">{{ form.rut.help_text }}</small></label>
       <label>Nombre{{ form.nombre }}{{ form.nombre.errors }}</label>
-      <label>Teléfono{{ form.telefono }}{{ form.telefono.errors }}</label>
-      <label>Email{{ form.email }}{{ form.email.errors }}</label>
+      <label>Teléfono{{ form.telefono }}{{ form.telefono.errors }}<small class="muted">{{ form.telefono.help_text }}</small></label>
+      <label>Email{{ form.email }}{{ form.email.errors }}<small class="muted">Se comparte con todas las organizaciones vinculadas.</small></label>
+    {% else %}
+      <p class="muted">{{ asignacion.persona.nombre }}{% if asignacion.persona.rut %} · {{ asignacion.persona.rut_formateado }}{% endif %}{% if asignacion.es_contacto %} · Contacto sin cargo{% endif %}</p>
+      {% if asignacion.fecha_termino_efectiva %}<p class="aviso">Esta asignación está cerrada: registre una nueva asignación para un reemplazo.</p>{% endif %}
+      {% if form.cargo %}<label>Cargo{{ form.cargo }}{{ form.cargo.errors }}</label>{% endif %}
+      {% if form.tipo %}<label>Tipo{{ form.tipo }}{{ form.tipo.errors }}</label>{% endif %}
+      <label>Inicio{{ form.fecha_inicio }}{{ form.fecha_inicio.errors }}<small class="muted">{{ form.fecha_inicio.help_text }}</small></label>
+      <label>Término previsto{{ form.fecha_termino_prevista }}{{ form.fecha_termino_prevista.errors }}<small class="muted">{{ form.fecha_termino_prevista.help_text }}</small></label>
+      <label>Fecha del respaldo{{ form.respaldo_fecha }}{{ form.respaldo_fecha.errors }}</label>
+      <label>Referencia del respaldo{{ form.respaldo_referencia }}{{ form.respaldo_referencia.errors }}<small class="muted">{{ form.respaldo_referencia.help_text }}</small></label>
+    {% endif %}
     </div>
     <div class="acts" style="margin-top:14px">
       <button class="btn" type="submit">Guardar</button>

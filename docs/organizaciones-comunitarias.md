@@ -7,6 +7,7 @@ El catálogo común conserva organizaciones y su delegación responsable. En la 
 1. Busque por nombre, Nº REG. P.J. o REG. DIR. Nº, y filtre por estado, categoría y delegación responsable; use **Limpiar** para volver al listado completo. El listado muestra 50 organizaciones por página con navegación numerada que conserva los filtros. En pantallas pequeñas, cada organización aparece con sus datos apilados; use **Ver ficha** para abrir `comunitarias/<pk>/`, donde están todos los campos y las acciones editar, activar y desactivar.
 2. Cree una organización: Administrador o Coordinador elige una delegación activa; Delegado y Funcionario quedan vinculados a su propia delegación.
 3. Complete la ficha opcional y edite los datos permitidos. Solo Administrador y Coordinador pueden cambiar la delegación responsable. Use **Desactivar** o **Activar** y confirme para cambiar el estado; el registro se conserva.
+4. Registre a las personas de la directiva y a los contactos sin cargo desde la ficha, y consulte su historial y su auditoría en la misma pantalla.
 
 | Rol | Alcance |
 | --- | --- |
@@ -20,6 +21,44 @@ El catálogo común conserva organizaciones y su delegación responsable. En la 
 La ficha tiene URL propia (`organizacion/comunitarias/<pk>/`) y concentra todos los campos con las acciones editar, activar y desactivar; el listado ya no despliega el detalle dentro de la tabla.
 
 La categoría puede dejarse **Sin clasificar**. También son opcionales domicilio legal, socios activos (entero no negativo) con un detalle de texto libre (por ejemplo `6 CLUBES`), fechas de constitución e inscripción y los identificadores de texto Nº REG. P.J. y REG. DIR. Nº. La delegación responsable representa el territorio. Los registros anteriores permanecen sin clasificar y con la ficha vacía; no se infiere una figura legal.
+
+## Personas y directiva
+
+La ficha registra a las personas en dos tablas relacionadas: **Persona** (RUT, nombre, teléfono y correo) y **Asignación** (organización, cargo —si corresponde—, tipo titular o suplente, fechas y respaldo documental). La interfaz ya no escribe en la tabla anterior `PersonaDirectiva`; sus datos se preservaron en la migración `organizacion.0010_persona_asignaciondirectiva_registroauditoria` y se siguen mostrando.
+
+- El **RUT es obligatorio** al registrar una persona nueva y se guarda normalizado; se acepta con puntos, sin puntos o sin guion. Una persona preservada de la directiva anterior puede seguir sin RUT y completarlo después, pero nunca se le inventa uno.
+- La persona se **reutiliza por RUT normalizado**: el mismo RUT puede vincularse a varias organizaciones y su contacto es **compartido**. Al reutilizarlo, la ficha avisa que el contacto se comparte; los cambios de teléfono o correo se aplican a todas las organizaciones vinculadas.
+- Las personas con el mismo nombre y distinto RUT **no se fusionan**: cada registro mantiene su identidad.
+- Cada organización puede registrar **un titular por cargo y suplentes** en el mismo período. Dos titulares con períodos superpuestos se rechazan; los suplentes identificados como tales se permiten.
+- Un **contacto sin cargo** no integra la directiva: se registra sin cargo ni tipo, con fechas opcionales, y aparece en su propia tarjeta de la ficha.
+
+## Vigencias, historial y respaldo
+
+Cada asignación admite **fecha de inicio**, **término previsto**, **término efectivo**, **fecha del respaldo documental** y **referencia** del acta, certificado o documento que acredita la directiva. La carga de archivos queda para una etapa posterior. Una fecha desconocida, incluida la de inicio, puede quedar sin completar: no se infiere ni se calcula un vencimiento legal automático.
+
+| Estado | Cuándo se muestra |
+| --- | --- |
+| Vigente | El período ya comenzó y el término conocido está a más de 30 días o no existe. |
+| Próximo a vencer | El término previsto vence en 30 días o menos; también se marca en el listado. |
+| Vencido | El término efectivo o el previsto ya pasó. |
+| Futuro | La fecha de inicio es posterior a hoy. |
+| Sin fechas suficientes | No hay fecha de inicio para determinar cuándo comenzó. |
+
+El **cierre** guarda el término efectivo y mueve la asignación al **historial**, donde se conserva junto con reelecciones y reemplazos. No hay borrado de personas ni de asignaciones, y una asignación cerrada no se puede reescribir: un reemplazo se registra como una asignación nueva.
+
+## Búsqueda y filtros
+
+El listado agrega tres filtros que se combinan con los anteriores y nunca duplican una organización:
+
+- **Persona o RUT**: busca por nombre o por RUT, con o sin puntos y guion.
+- **Cargo de la directiva**: muestra las organizaciones con ese cargo y vigencia abierta (sin término efectivo y con término previsto no vencido).
+- **Próximo a vencer (30 días)**: muestra solo las organizaciones con algún término previsto dentro de los próximos 30 días.
+
+## Privacidad y auditoría
+
+La ficha y el listado son visibles para Administrador, Coordinador, Delegado y Funcionario. Las escrituras sobre personas, asignaciones y contactos requieren administrar la organización: Administrador y Coordinador en todo el catálogo, Delegado y Funcionario solo en su delegación activa. Una persona compartida puede actualizarse desde cualquiera de las organizaciones vinculadas.
+
+Cada alta, modificación y cierre deja un registro de auditoría con la fecha, la acción, la cuenta responsable y los **nombres de los campos** modificados. La auditoría no duplica RUT, teléfono, correo ni nombre, y la constancia sobrevive aunque la cuenta responsable se elimine. El registro y su auditoría se confirman juntos: si falla la auditoría, no se guarda el cambio. Las mutaciones comprueban la identidad persistida, bloquean la organización y la persona implicadas, y rechazan referencias a personas o asignaciones de otra organización.
 
 ## Identidad y estado
 
@@ -39,7 +78,7 @@ Los valores opcionales inválidos no interrumpen la importación: por ejemplo un
 
 ## Mantenimiento técnico
 
-La clave única persistida es el SHA-256 del nombre normalizado con espacios colapsados y `casefold`; la restricción de base de datos protege inserciones simultáneas. Las mutaciones comprueban de nuevo la cuenta persistida bajo `_identidad_serializada` y bloquean las filas pertinentes. La migración `organizacion.0004_perfil_organizacion_comunitaria` agrega campos opcionales sin clasificar los registros existentes; verifíquela primero en una base aislada. No aplicar en una base compartida sin el proceso de despliegue correspondiente. La migración `organizacion.0007_socios_detalle_comunitaria` agrega `socios_detalle` y también requiere el mismo cuidado.
+La clave única persistida es el SHA-256 del nombre normalizado con espacios colapsados y `casefold`; la restricción de base de datos protege inserciones simultáneas. Las mutaciones comprueban de nuevo la cuenta persistida bajo `_identidad_serializada` y bloquean las filas pertinentes. La migración `organizacion.0004_perfil_organizacion_comunitaria` agrega campos opcionales sin clasificar los registros existentes; verifíquela primero en una base aislada. No aplicar en una base compartida sin el proceso de despliegue correspondiente. La migración `organizacion.0007_socios_detalle_comunitaria` agrega `socios_detalle` y también requiere el mismo cuidado. La migración `organizacion.0010_persona_asignaciondirectiva_registroauditoria` agrega personas, asignaciones y auditoría, y copia la directiva anterior sin inventar RUT ni fusionar nombres iguales; la tabla `PersonaDirectiva` se conserva intacta como respaldo.
 
 ## Importación desde la planilla municipal
 

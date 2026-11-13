@@ -1,27 +1,63 @@
+"""Catálogo comunitario: organizaciones, personas y vigencias (S1-S9).
+
+Las escrituras sobre personas usan ``Persona`` y ``AsignacionDirectiva`` dentro
+de la transacción y los bloqueos de ``_identidad_serializada`` + la organización
++ la persona. El historial no se borra: las vigencias se cierran con su término
+efectivo y toda alta o cambio queda en la auditoría (S3, S9).
+"""
+
+from datetime import date, datetime
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import IntegrityError
-from django.db.models import Q
+from django.db.models import Count, Q
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from cuentas.servicios import _identidad_serializada
 from cuentas.validadores import Rol
 from .comunitarias import actor_vigente, objetivo_autorizado
-from .formularios_comunitarias import OrganizacionComunitariaForm, PersonaDirectivaForm
-from .models import CategoriaOrganizacion, Delegacion, OrganizacionComunitaria, PersonaDirectiva
+from .formularios_comunitarias import (
+    AsignacionDirectivaEdicionForm,
+    AsignacionDirectivaForm,
+    OrganizacionComunitariaForm,
+    PersonaForm,
+)
+from .models import (
+    AsignacionDirectiva,
+    CargoDirectiva,
+    CategoriaOrganizacion,
+    Delegacion,
+    OrganizacionComunitaria,
+    Persona,
+)
+from .personas import (
+    anotar_vencimientos,
+    auditorias_de,
+    filtrar_catalogo,
+    organizaciones_vinculadas,
+    secciones_de_directiva,
+)
 
 
 @login_required
 def lista(request):
     actor = actor_vigente(request.user)
-    organizaciones = OrganizacionComunitaria.objects.select_related('delegacion').all()
+    organizaciones = anotar_vencimientos(
+        OrganizacionComunitaria.objects.select_related('delegacion').all())
     q = request.GET.get('q', '').strip()
     estado = request.GET.get('estado', '')
     delegacion = request.GET.get('delegacion', '')
     categoria = request.GET.get('categoria', '')
+    persona = request.GET.get('persona', '').strip()
+    cargo = request.GET.get('cargo', '')
+    if cargo not in CargoDirectiva.values:
+        cargo = ''
+    proximo = request.GET.get('proximo') == '1'
     categorias = CategoriaOrganizacion.objects.all()
     if q:
         organizaciones = organizaciones.filter(Q(nombre__icontains=q) | Q(numero_registro_pj__icontains=q) |
@@ -34,29 +70,46 @@ def lista(request):
         organizaciones = organizaciones.filter(categoria__isnull=True)
     elif categoria.isdigit():
         organizaciones = organizaciones.filter(categoria_id=categoria)
+    organizaciones = filtrar_catalogo(
+        organizaciones, texto_persona=persona, cargo=cargo, proximo=proximo)
     pagina = Paginator(organizaciones, 50).get_page(request.GET.get('page'))
     return render(request, 'organizacion/comunitaria_list.html', {
         'organizaciones': pagina, 'pagina': pagina, 'delegaciones': Delegacion.objects.all(),
         'categorias': categorias, 'q': q, 'estado': estado, 'delegacion': delegacion,
-        'categoria': categoria, 'actor': actor,
+        'categoria': categoria, 'persona': persona, 'cargo': cargo, 'proximo': proximo,
+        'cargos': CargoDirectiva.choices, 'actor': actor,
     })
 
 
-JERARQUIA_CARGOS = tuple(cargo for cargo, _ in PersonaDirectiva.Cargo.choices)
-
-
 def _puede_editar(actor, organizacion):
+    """Administrador y Coordinador editan todo; Delegado y Funcionario, su delegación."""
     if actor.rol in (Rol.DELEGADO, Rol.FUNCIONARIO):
         return organizacion.delegacion_id == actor.delegacion_id
     return True
 
 
 def _contexto_organizacion(organizacion, actor, form_directiva=None):
-    directiva = sorted(organizacion.directiva.all(),
-                       key=lambda persona: JERARQUIA_CARGOS.index(persona.cargo))
-    return {'organizacion': organizacion, 'actor': actor, 'directiva': directiva,
-            'puede_editar': _puede_editar(actor, organizacion),
-            'form_directiva': form_directiva or PersonaDirectivaForm()}
+    """Contexto de la ficha: directiva abierta, contactos, historial y auditoría (S3, S6, S9)."""
+    contexto = secciones_de_directiva(organizacion)
+    _anotar_organizaciones_compartidas(contexto['directiva'] + contexto['contactos'])
+    contexto.update({
+        'organizacion': organizacion,
+        'actor': actor,
+        'puede_editar': _puede_editar(actor, organizacion),
+        'form_directiva': form_directiva or AsignacionDirectivaForm(organizacion=organizacion),
+        'auditorias': auditorias_de(organizacion),
+    })
+    return contexto
+
+
+def _anotar_organizaciones_compartidas(asignaciones):
+    """Cuenta las organizaciones vinculadas a cada persona para avisar el contacto compartido (L6)."""
+    personas = [asignacion.persona_id for asignacion in asignaciones]
+    totales = dict(AsignacionDirectiva.objects.filter(persona_id__in=personas)
+                   .values_list('persona_id')
+                   .annotate(total=Count('organizacion_id', distinct=True)))
+    for asignacion in asignaciones:
+        asignacion.persona.organizaciones_compartidas = totales.get(asignacion.persona_id, 1)
 
 
 def _organizacion_autorizada(request, pk, *, bloqueo=False):
@@ -68,6 +121,57 @@ def _organizacion_autorizada(request, pk, *, bloqueo=False):
         if actor.rol in (Rol.DELEGADO, Rol.FUNCIONARIO) and organizacion.delegacion_id != actor.delegacion_id:
             raise PermissionDenied('La organización pertenece a otra delegación.')
     return actor, organizacion
+
+
+def _asignacion_de_la_organizacion(organizacion, asignacion_id, *, bloqueo=False):
+    """Asignación de la organización de la URL; una referencia ajena no existe (S9)."""
+    consulta = (AsignacionDirectiva.objects.select_for_update() if bloqueo
+                else AsignacionDirectiva.objects)
+    registro = consulta.filter(pk=asignacion_id, organizacion=organizacion).first()
+    if registro is None:
+        raise Http404
+    return registro
+
+
+def _persona_de_la_organizacion(organizacion, persona_id, *, bloqueo=False):
+    """Persona vinculada a la organización de la URL; una referencia ajena no existe (S9)."""
+    if not organizacion.asignaciones.filter(persona_id=persona_id).exists():
+        raise Http404
+    consulta = Persona.objects.select_for_update() if bloqueo else Persona.objects
+    registro = consulta.filter(pk=persona_id).first()
+    if registro is None:
+        raise Http404
+    return registro
+
+
+def _agregar_errores(form, error):
+    """Vuelca en el formulario los errores de validación del modelo."""
+    if hasattr(error, 'message_dict'):
+        for campo, mensajes in error.message_dict.items():
+            form.add_error(campo if campo in form.fields else None, mensajes)
+    else:
+        form.add_error(None, error.messages)
+
+
+def _texto_errores(error):
+    """Mensaje legible de una validación del modelo o de una fecha inválida."""
+    if hasattr(error, 'message_dict'):
+        return ' '.join(mensaje for mensajes in error.message_dict.values()
+                        for mensaje in mensajes)
+    if hasattr(error, 'messages'):
+        return ' '.join(error.messages)
+    return str(error)
+
+
+def _fecha_efectiva(texto):
+    """Término efectivo informado al cerrar; vacío significa hoy (S5)."""
+    texto = (texto or '').strip()
+    if not texto:
+        return date.today()
+    try:
+        return datetime.strptime(texto, '%Y-%m-%d').date()
+    except ValueError:
+        raise ValueError('Indique una fecha de término efectiva válida.') from None
 
 
 @login_required
@@ -82,57 +186,112 @@ def detalle(request, pk):
 @login_required
 @require_POST
 def directiva_crear(request, pk):
+    """Alta de una asignación o contacto; reutiliza la persona por RUT (S1, S2, S4)."""
     with _identidad_serializada(request.user):
         actor, organizacion = _organizacion_autorizada(request, pk, bloqueo=True)
-        form = PersonaDirectivaForm(request.POST)
+        form = AsignacionDirectivaForm(request.POST, organizacion=organizacion)
         if form.is_valid():
-            persona = form.save(commit=False)
-            persona.organizacion = organizacion
             try:
-                persona.save()
+                persona, asignacion, reutilizada = form.guardar(actor=actor)
+            except IntegrityError:
+                form.add_error('rut', 'Ya existe una persona con ese RUT.')
             except ValidationError as error:
-                form.add_error(None, error)
-                return render(request, 'organizacion/comunitaria_detail.html',
-                              _contexto_organizacion(organizacion, actor, form), status=200)
-            messages.success(request, 'Persona agregada a la directiva.')
-            return redirect('organizacion:comunitaria_detail', pk=organizacion.pk)
+                _agregar_errores(form, error)
+            else:
+                messages.success(request, 'Contacto agregado a la organización.' if asignacion.es_contacto
+                                 else 'Persona agregada a la directiva.')
+                if reutilizada:
+                    messages.info(request, (
+                        f'Se reutilizó la persona con RUT {persona.rut} ({persona.nombre}); '
+                        'su contacto es compartido por todas las organizaciones vinculadas.'))
+                return redirect('organizacion:comunitaria_detail', pk=organizacion.pk)
         return render(request, 'organizacion/comunitaria_detail.html',
                       _contexto_organizacion(organizacion, actor, form), status=200)
 
 
 @login_required
-def directiva_editar(request, pk, persona):
+def directiva_editar(request, pk, asignacion):
+    """Edición de una asignación abierta; el contacto se edita por separado (S3, S9)."""
     if request.method != 'POST':
         actor, organizacion = _organizacion_autorizada(request, pk)
-        registro = get_object_or_404(PersonaDirectiva, pk=persona, organizacion=organizacion)
-        return render(request, 'organizacion/comunitaria_directiva_form.html',
-                      {'organizacion': organizacion, 'persona': registro,
-                       'form': PersonaDirectivaForm(instance=registro)})
+        registro = _asignacion_de_la_organizacion(organizacion, asignacion)
+        if registro.fecha_termino_efectiva:
+            messages.error(request, 'La asignación está cerrada: registre una nueva '
+                                    'asignación para un reemplazo.')
+            return redirect('organizacion:comunitaria_detail', pk=organizacion.pk)
+        return render(request, 'organizacion/comunitaria_directiva_form.html', {
+            'organizacion': organizacion, 'asignacion': registro, 'titulo': 'Editar asignación',
+            'form': AsignacionDirectivaEdicionForm(instance=registro)})
     with _identidad_serializada(request.user):
         actor, organizacion = _organizacion_autorizada(request, pk, bloqueo=True)
-        registro = get_object_or_404(PersonaDirectiva, pk=persona, organizacion=organizacion)
-        form = PersonaDirectivaForm(request.POST, instance=registro)
+        registro = _asignacion_de_la_organizacion(organizacion, asignacion, bloqueo=True)
+        if registro.fecha_termino_efectiva:
+            messages.error(request, 'La asignación está cerrada: registre una nueva '
+                                    'asignación para un reemplazo.')
+            return redirect('organizacion:comunitaria_detail', pk=organizacion.pk)
+        form = AsignacionDirectivaEdicionForm(request.POST, instance=registro)
         if form.is_valid():
             try:
-                form.save()
+                form.save(actor=actor)
             except ValidationError as error:
-                form.add_error(None, error)
+                _agregar_errores(form, error)
             else:
-                messages.success(request, 'Persona de la directiva actualizada.')
+                messages.success(request, 'Asignación actualizada.')
                 return redirect('organizacion:comunitaria_detail', pk=organizacion.pk)
-        return render(request, 'organizacion/comunitaria_directiva_form.html',
-                      {'organizacion': organizacion, 'persona': registro, 'form': form})
+        return render(request, 'organizacion/comunitaria_directiva_form.html', {
+            'organizacion': organizacion, 'asignacion': registro, 'titulo': 'Editar asignación',
+            'form': form}, status=200)
 
 
 @login_required
 @require_POST
-def directiva_quitar(request, pk, persona):
+def directiva_cerrar(request, pk, asignacion):
+    """Cierra la vigencia con el término efectivo; el registro no se borra (S3, S9)."""
     with _identidad_serializada(request.user):
         actor, organizacion = _organizacion_autorizada(request, pk, bloqueo=True)
-        registro = get_object_or_404(PersonaDirectiva, pk=persona, organizacion=organizacion)
-        registro.delete()
-    messages.success(request, 'Persona quitada de la directiva.')
+        registro = _asignacion_de_la_organizacion(organizacion, asignacion, bloqueo=True)
+        if registro.fecha_termino_efectiva:
+            messages.error(request, 'La asignación ya está cerrada; no se puede volver a cerrar.')
+        else:
+            try:
+                registro.cerrar(_fecha_efectiva(request.POST.get('fecha_efectiva', '')), actor=actor)
+            except (ValidationError, ValueError) as error:
+                messages.error(request, _texto_errores(error))
+            else:
+                messages.success(request, 'Vigencia cerrada. La asignación se conserva en el historial.')
     return redirect('organizacion:comunitaria_detail', pk=organizacion.pk)
+
+
+@login_required
+def persona_editar(request, pk, persona):
+    """Edita el contacto compartido desde cualquier organización vinculada (L6, L7, S9)."""
+    if request.method != 'POST':
+        actor, organizacion = _organizacion_autorizada(request, pk)
+        registro = _persona_de_la_organizacion(organizacion, persona)
+        return render(request, 'organizacion/comunitaria_directiva_form.html', {
+            'organizacion': organizacion, 'persona': registro, 'titulo': 'Editar contacto',
+            'compartida': organizaciones_vinculadas(registro).count() > 1,
+            'form': PersonaForm(instance=registro)})
+    with _identidad_serializada(request.user):
+        actor, organizacion = _organizacion_autorizada(request, pk, bloqueo=True)
+        registro = _persona_de_la_organizacion(organizacion, persona, bloqueo=True)
+        form = PersonaForm(request.POST, instance=registro)
+        if form.is_valid():
+            try:
+                guardada = form.save(actor=actor)
+            except IntegrityError:
+                form.add_error('rut', 'Ya existe una persona con ese RUT.')
+            except ValidationError as error:
+                _agregar_errores(form, error)
+            else:
+                messages.success(request, 'Datos de la persona actualizados.')
+                if organizaciones_vinculadas(guardada).count() > 1:
+                    messages.info(request, 'El contacto es compartido: los cambios se aplican '
+                                           'a todas las organizaciones vinculadas.')
+                return redirect('organizacion:comunitaria_detail', pk=organizacion.pk)
+        return render(request, 'organizacion/comunitaria_directiva_form.html', {
+            'organizacion': organizacion, 'persona': registro, 'titulo': 'Editar contacto',
+            'compartida': organizaciones_vinculadas(registro).count() > 1, 'form': form}, status=200)
 
 
 @login_required
