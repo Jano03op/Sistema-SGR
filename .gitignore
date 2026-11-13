@@ -37,3 +37,6 @@ htmlcov/
 Thumbs.db
 .DS_Store
 ~$*.docx
+
+# Datos generados desde planillas municipales (no se versionan)
+data/organizaciones-comunitarias.csv

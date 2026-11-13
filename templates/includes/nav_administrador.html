@@ -1,11 +1,14 @@
 {# Organización y cuentas mantienen sus rutas; la agenda solo agrega consultas. #}
 <nav class="nav">
   <a class="brand" href="{% url 'cuentas:inicio' %}">{% include "includes/_marca.html" %}<small>Administrador</small></a>
+  <input type="checkbox" id="nav-menu" class="nav-check">
+  <label class="nav-toggle" for="nav-menu">Menú</label>
   <a class="l" href="{% url 'agenda:panel_admin' %}">Panel</a>
   <a class="l" href="{% url 'agenda:delegaciones' %}">Resumen global</a>
   <a class="l" href="{% url 'agenda:tubo' %}">Agenda</a>
   <a class="l" href="{% url 'organizacion:delegacion_list' %}">Delegaciones</a>
   <a class="l" href="{% url 'organizacion:cargo_list' %}">Cargos</a>
+  <a class="l" href="{% url 'organizacion:categoria_list' %}">Categorías de organizaciones</a>
   <a class="l" href="{% url 'organizacion:regla_alerta_list' %}">Reglas de alerta</a>
   <a class="l" href="{% url 'organizacion:comunitaria_list' %}">Organizaciones comunitarias</a>
   <a class="l" href="{% url 'organizacion:felicitacion_reclamo_list' %}">Felicitaciones y reclamos</a>

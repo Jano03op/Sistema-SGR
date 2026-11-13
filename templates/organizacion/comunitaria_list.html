@@ -1,32 +1,26 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static paginacion %}
 {% block extra_head %}<link rel="stylesheet" href="{% static 'organizacion/comunitarias.css' %}">{% endblock %}
 {% block title %}Organizaciones comunitarias · SGR{% endblock %}
 {% block content %}
 <div class="hero"><div><span class="tag">Organización</span><h2>Organizaciones comunitarias</h2></div>
 {% if actor.rol == 'Administrador' or actor.rol == 'Coordinador' or actor.rol == 'Delegado' or actor.rol == 'Funcionario' %}<div class="acts"><a class="btn lt" href="{% url 'organizacion:comunitaria_create' %}">+ Nueva organización</a></div>{% endif %}</div>
 <form method="get" class="card acts">
-  <label>Buscar por nombre<input type="text" name="q" value="{{ q }}"></label>
+  <label>Buscar por nombre, Nº REG. P.J. o REG. DIR. Nº<input type="text" name="q" value="{{ q }}"></label>
   <label>Estado<select name="estado"><option value="">Todos</option><option value="activo"{% if estado == 'activo' %} selected{% endif %}>Activos</option><option value="inactivo"{% if estado == 'inactivo' %} selected{% endif %}>Inactivos</option></select></label>
+  <label>Categoría<select name="categoria"><option value="">Todas</option><option value="sin_clasificar"{% if categoria == 'sin_clasificar' %} selected{% endif %}>Sin clasificar</option>{% for c in categorias %}<option value="{{ c.pk }}"{% if categoria == c.pk|stringformat:'s' %} selected{% endif %}>{{ c.nombre }}</option>{% endfor %}</select></label>
   <label>Delegación responsable<select name="delegacion"><option value="">Todas</option>{% for d in delegaciones %}<option value="{{ d.pk }}"{% if delegacion == d.pk|stringformat:'s' %} selected{% endif %}>{{ d.nombre }}</option>{% endfor %}</select></label>
   <button class="btn sec" type="submit">Filtrar</button>
-  {% if q or estado or delegacion %}<a class="btn sec" href="{% url 'organizacion:comunitaria_list' %}">Limpiar</a>{% endif %}
+  {% if q or estado or delegacion or categoria %}<a class="btn sec" href="{% url 'organizacion:comunitaria_list' %}">Limpiar</a>{% endif %}
 </form>
 <div class="card"><div class="tw"><table class="comunitarias-tabla"><thead><tr><th>Nombre</th><th>Delegación responsable</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
-{% for organizacion in organizaciones %}<tr class="comunitarias-fila"><td>{{ organizacion.nombre }}<br>{{ organizacion.get_tipo_display }}
-<details><summary>Ver ficha</summary>
-<p>Domicilio legal: {{ organizacion.domicilio_legal|default:'—' }}</p>
-<p>Socios activos: {{ organizacion.socios_activos|default_if_none:'—' }}</p>
-<p>Fecha constit.: {{ organizacion.fecha_constitucion|date:'d/m/Y'|default:'—' }}</p>
-<p>Nº REG. P.J.: {{ organizacion.numero_registro_pj|default:'—' }}</p>
-<p>Fecha inscripc en reg.: {{ organizacion.fecha_inscripcion|date:'d/m/Y'|default:'—' }}</p>
-<p>REG. DIR. Nº: {{ organizacion.registro_directorio|default:'—' }}</p>
-</details></td><td data-label="Delegación responsable">{{ organizacion.delegacion.nombre }}</td><td data-label="Estado">{% if organizacion.activa %}Activa{% else %}Inactiva{% endif %}</td><td class="comunitarias-acciones">
+{% for organizacion in organizaciones %}<tr class="comunitarias-fila"><td>{{ organizacion.nombre }}<br>{{ organizacion.categoria.nombre|default:'Sin clasificar' }}<br><a class="btn sm" href="{% url 'organizacion:comunitaria_detail' organizacion.pk %}">Ver ficha</a></td><td data-label="Delegación responsable">{{ organizacion.delegacion.nombre }}</td><td data-label="Estado">{% if organizacion.activa %}Activa{% else %}Inactiva{% endif %}</td><td class="comunitarias-acciones">
 {% if actor.rol == 'Administrador' or actor.rol == 'Coordinador' or actor.rol == 'Delegado' and actor.delegacion_id == organizacion.delegacion_id or actor.rol == 'Funcionario' and actor.delegacion_id == organizacion.delegacion_id %}
 <a class="btn sm" href="{% url 'organizacion:comunitaria_update' organizacion.pk %}">Editar</a>
-{% if organizacion.activa %}<button type="button" class="btn sm" popovertarget="conf-{{ organizacion.pk }}">Desactivar</button>{% url 'organizacion:comunitaria_delete' organizacion.pk as url_estado %}{% include 'includes/_confirmar_desactivar.html' with id=organizacion.pk nombre=organizacion.nombre url=url_estado accion='desactivar' clase='bad' %}
-{% else %}<button type="button" class="btn sm ok" popovertarget="conf-{{ organizacion.pk }}">Activar</button>{% url 'organizacion:comunitaria_activar' organizacion.pk as url_estado %}{% include 'includes/_confirmar_desactivar.html' with id=organizacion.pk nombre=organizacion.nombre url=url_estado accion='activar' clase='ok' %}{% endif %}
+{% if organizacion.activa %}<button type="button" class="btn sm" popovertarget="conf-{{ organizacion.pk }}">Desactivar</button>{% url 'organizacion:comunitaria_delete' organizacion.pk as url_estado %}{% include 'includes/_confirmar_desactivar.html' with id=organizacion.pk nombre=organizacion.nombre url=url_estado accion='desactivar' clase='bad' campo1='volver' valor1='lista' %}
+{% else %}<button type="button" class="btn sm ok" popovertarget="conf-{{ organizacion.pk }}">Activar</button>{% url 'organizacion:comunitaria_activar' organizacion.pk as url_estado %}{% include 'includes/_confirmar_desactivar.html' with id=organizacion.pk nombre=organizacion.nombre url=url_estado accion='activar' clase='ok' campo1='volver' valor1='lista' %}{% endif %}
 {% endif %}</td></tr>
-{% empty %}<tr><td colspan="4" class="vacio">{% if q or estado or delegacion %}Ningún registro coincide con el filtro.{% else %}Sin registros todavía.{% endif %}</td></tr>{% endfor %}
-</tbody></table></div></div>
+{% empty %}<tr><td colspan="4" class="vacio">{% if q or estado or delegacion or categoria %}Ningún registro coincide con el filtro.{% else %}Sin registros todavía.{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>
+{% paginador pagina param="page" etiqueta="organizaciones" %}</div>
 {% endblock %}

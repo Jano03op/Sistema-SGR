@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Directiva de {{ organizacion.nombre }} · SGR{% endblock %}
+{% block content %}
+<div class="hero"><div><span class="tag">Organización</span><h2>{{ organizacion.nombre }}</h2></div>
+<div class="acts"><a class="btn sec" href="{% url 'organizacion:comunitaria_detail' organizacion.pk %}">Volver a la ficha</a></div></div>
+<div class="card">
+  <form method="post">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <div class="form">
+      <label>Cargo{{ form.cargo }}{{ form.cargo.errors }}</label>
+      <label>Nombre{{ form.nombre }}{{ form.nombre.errors }}</label>
+      <label>Teléfono{{ form.telefono }}{{ form.telefono.errors }}</label>
+      <label>Email{{ form.email }}{{ form.email.errors }}</label>
+    </div>
+    <div class="acts" style="margin-top:14px">
+      <button class="btn" type="submit">Guardar</button>
+      <a class="btn sec" href="{% url 'organizacion:comunitaria_detail' organizacion.pk %}">Cancelar</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

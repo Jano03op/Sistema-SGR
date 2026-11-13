@@ -1,6 +1,8 @@
 {# Cargo: Coordinador. Supervisa todas las delegaciones; define metas. #}
 <nav class="nav">
   <a class="brand" href="{% url 'cuentas:inicio' %}">{% include "includes/_marca.html" %}<small>Coordinación</small></a>
+  <input type="checkbox" id="nav-menu" class="nav-check">
+  <label class="nav-toggle" for="nav-menu">Menú</label>
   <a class="l" href="{% url 'agenda:delegaciones' %}">Tablero</a>
   <a class="l" href="{% url 'organizacion:delegacion_list' %}">Delegaciones</a>
   <a class="l" href="{% url 'organizacion:comunitaria_list' %}">Organizaciones comunitarias</a>

@@ -1,6 +1,8 @@
 {# Cargo: Funcionario. Registra actividades y evidencias. #}
 <nav class="nav">
   <a class="brand" href="{% url 'cuentas:inicio' %}">{% include "includes/_marca.html" %}<small>Mi ficha</small></a>
+  <input type="checkbox" id="nav-menu" class="nav-check">
+  <label class="nav-toggle" for="nav-menu">Menú</label>
   <a class="l" href="{% url 'agenda:perfil' %}">Mi cumplimiento</a>
   <a class="l" href="{% url 'actividades:registrar' %}">Registrar actividad</a>
   <a class="l" href="{% url 'actividades:mis_actividades' %}">Mis actividades</a>

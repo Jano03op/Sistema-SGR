@@ -4,7 +4,7 @@ El catálogo común conserva organizaciones y su delegación responsable. En la 
 
 ## Uso
 
-1. Busque por nombre o filtre por estado y delegación responsable; use **Limpiar** para volver al listado completo. En pantallas pequeñas, cada organización aparece con sus datos apilados; abra **Ver ficha** para consultar los campos opcionales.
+1. Busque por nombre, Nº REG. P.J. o REG. DIR. Nº, y filtre por estado, categoría y delegación responsable; use **Limpiar** para volver al listado completo. El listado muestra 50 organizaciones por página con navegación numerada que conserva los filtros. En pantallas pequeñas, cada organización aparece con sus datos apilados; use **Ver ficha** para abrir `comunitarias/<pk>/`, donde están todos los campos y las acciones editar, activar y desactivar.
 2. Cree una organización: Administrador o Coordinador elige una delegación activa; Delegado y Funcionario quedan vinculados a su propia delegación.
 3. Complete la ficha opcional y edite los datos permitidos. Solo Administrador y Coordinador pueden cambiar la delegación responsable. Use **Desactivar** o **Activar** y confirme para cambiar el estado; el registro se conserva.
 
@@ -17,11 +17,13 @@ El catálogo común conserva organizaciones y su delegación responsable. En la 
 
 ## Ficha opcional
 
-El tipo específico puede dejarse **Sin clasificar**. También son opcionales domicilio legal, socios activos (entero no negativo), fechas de constitución e inscripción y los identificadores de texto Nº REG. P.J. y REG. DIR. Nº. La delegación responsable representa el territorio. Los registros anteriores permanecen sin clasificar y con la ficha vacía; no se infiere una figura legal.
+La ficha tiene URL propia (`organizacion/comunitarias/<pk>/`) y concentra todos los campos con las acciones editar, activar y desactivar; el listado ya no despliega el detalle dentro de la tabla.
+
+La categoría puede dejarse **Sin clasificar**. También son opcionales domicilio legal, socios activos (entero no negativo) con un detalle de texto libre (por ejemplo `6 CLUBES`), fechas de constitución e inscripción y los identificadores de texto Nº REG. P.J. y REG. DIR. Nº. La delegación responsable representa el territorio. Los registros anteriores permanecen sin clasificar y con la ficha vacía; no se infiere una figura legal.
 
 ## Identidad y estado
 
-El nombre es único globalmente, incluso entre delegaciones y registros inactivos. Se ignoran mayúsculas y espacios sobrantes para comparar; los acentos se conservan. Un nombre duplicado debe corregirse o recuperarse mediante la reactivación del registro existente. No hay borrado. La importación técnica se describe a continuación.
+El nombre es único globalmente, incluso entre delegaciones y registros inactivos. Se ignoran mayúsculas y espacios sobrantes para comparar; los acentos se conservan. Un nombre duplicado debe corregirse o recuperarse mediante la reactivación del registro existente. No hay borrado; la importación técnica desde un CSV local y la carga masiva desde la planilla municipal se describen más abajo.
 
 La desactivación conserva los datos. La selección de organizaciones activas en gestiones futuras queda fuera de este mantenedor: aún no está vinculada a actividades ni solicitudes.
 
@@ -37,4 +39,39 @@ Los valores opcionales inválidos no interrumpen la importación: por ejemplo un
 
 ## Mantenimiento técnico
 
-La clave única persistida es el SHA-256 del nombre normalizado con espacios colapsados y `casefold`; la restricción de base de datos protege inserciones simultáneas. Las mutaciones comprueban de nuevo la cuenta persistida bajo `_identidad_serializada` y bloquean las filas pertinentes. La migración `organizacion.0004_perfil_organizacion_comunitaria` agrega campos opcionales sin clasificar los registros existentes; verifíquela primero en una base aislada. No aplicar en una base compartida sin el proceso de despliegue correspondiente.
+La clave única persistida es el SHA-256 del nombre normalizado con espacios colapsados y `casefold`; la restricción de base de datos protege inserciones simultáneas. Las mutaciones comprueban de nuevo la cuenta persistida bajo `_identidad_serializada` y bloquean las filas pertinentes. La migración `organizacion.0004_perfil_organizacion_comunitaria` agrega campos opcionales sin clasificar los registros existentes; verifíquela primero en una base aislada. No aplicar en una base compartida sin el proceso de despliegue correspondiente. La migración `organizacion.0007_socios_detalle_comunitaria` agrega `socios_detalle` y también requiere el mismo cuidado.
+
+## Importación desde la planilla municipal
+
+Los datos municipales no se versionan en Git. El CSV de origen se genera en local desde el libro municipal con un script que usa solo la biblioteca estándar (sin dependencias nuevas):
+
+```
+python scripts/generar_csv_organizaciones.py --xlsx "<ruta del libro municipal>"
+```
+
+Escribe `data/organizaciones-comunitarias.csv` con las columnas `nombre`, `domicilio_legal`, `territorio`, `socios_activos`, `fecha_constitucion`, `numero_registro_pj`, `fecha_inscripcion` y `registro_directorio`, e imprime su `sha256`. El archivo usado en la verificación de esta entrega tiene `sha256:10f9635e607680a2d6ffd7e2804a1b9b761e0fad2efdf1dec1f0124ae93ca03c`; compará ese valor con el que imprime el script. El comando de importación no necesita dependencias nuevas y es idempotente:
+
+```
+python manage.py importar_organizaciones --csv data/organizaciones-comunitarias.csv --dry-run
+```
+
+| Opción | Efecto |
+| --- | --- |
+| `--csv` | CSV de origen (por defecto `data/organizaciones-comunitarias.csv`). |
+| `--reporte` | CSV de rechazos (por defecto `data/rechazos-organizaciones.csv`). |
+| `--dry-run` | Valida y escribe el reporte, sin crear registros. |
+
+Cada ejecución escribe el reporte con las columnas `fila`, `organizacion`, `columna` y `motivo`, de modo que ninguna fila se pierde en silencio. Volver a ejecutar no duplica: los registros que ya existen se reportan como `ya existe`.
+
+| Territorio de la planilla | Delegación |
+| --- | --- |
+| `CIAS` | Las Compañías |
+| `CENTRO` | Centro |
+| `PAMPA` | La Pampa |
+| `RURAL` | Rural |
+| `ANTENA` | La Antena |
+| `AV DEL MAR` | Avenida del Mar |
+| `ALFALFARES` | Rechazado: no existe la delegación. |
+| *(vacío)* | Rechazado: territorio vacío. |
+
+Solo `nombre` y `territorio` son obligatorios; el resto de campos vacíos se guardan en blanco como en el mantenedor. Un valor presente pero inválido sí rechaza la fila: socios sin número, fecha no convertible o fecha fuera del rango 1900-01-01 a hoy. Los marcadores conocidos de la planilla (`S/Inf.` y `SIN INF.`, con o sin punto) se consideran ausencia de dato y quedan en blanco; cualquier otro texto en una columna de fecha rechaza la fila. Las fechas llegan como serial Excel y se convierten a fecha real. SOCIOS ACTIVOS conserva el número y el texto original en `socios_detalle` (por ejemplo `6 CLUBES`).

@@ -1,6 +1,7 @@
 import hashlib
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 
 from cuentas.validadores import normalizar_nombre
@@ -87,17 +88,37 @@ class Delegacion(CatalogoIdentidad):
         verbose_name_plural = "delegaciones"
 
 
+class CategoriaOrganizacion(CatalogoIdentidad):
+    clave_nombre = models.CharField(max_length=64, unique=True, editable=False)
+    descripcion = models.TextField('descripción', blank=True)
+    activa = models.BooleanField(default=True)
+
+    class Meta:
+        verbose_name = 'categoría de organización'
+        verbose_name_plural = 'categorías de organización'
+        ordering = ('nombre',)
+
+    def clean_fields(self, exclude=None):
+        self.nombre = normalizar_nombre(self.nombre)
+        self.clave_nombre = hashlib.sha256(' '.join(self.nombre.split()).casefold().encode('utf-8')).hexdigest()
+        super().clean_fields(exclude=exclude)
+
+    def desactivar(self):
+        self.activa = False
+        self.save(update_fields=['activa'])
+
+    def activar(self):
+        self.activa = True
+        self.save(update_fields=['activa'])
+
+
 class OrganizacionComunitaria(models.Model):
     nombre = models.CharField('nombre', max_length=150)
     clave_nombre = models.CharField(max_length=64, unique=True, editable=False)
     delegacion = models.ForeignKey(Delegacion, on_delete=models.PROTECT, related_name='organizaciones_comunitarias')
     activa = models.BooleanField(default=True)
-    tipo = models.CharField('tipo', max_length=30, blank=True, choices=[
-        ('', 'Sin clasificar'), ('adulto_mayor', 'Adulto mayor'),
-        ('deportiva', 'Deportiva'), ('centro_madres', 'Centro de madres'),
-        ('cultural', 'Cultural'), ('juvenil', 'Juvenil'),
-        ('comite', 'Comité'), ('otra_funcional', 'Otra funcional'),
-    ])
+    categoria = models.ForeignKey(CategoriaOrganizacion, on_delete=models.PROTECT, null=True, blank=True,
+                                  related_name='organizaciones', verbose_name='categoría')
     domicilio_legal = models.CharField('domicilio legal', max_length=255, blank=True)
     socios_activos = models.PositiveIntegerField('socios activos', null=True, blank=True)
     socios_detalle = models.CharField(max_length=100, blank=True)
@@ -128,6 +149,43 @@ class OrganizacionComunitaria(models.Model):
 
     def __str__(self):
         return self.nombre
+
+
+class PersonaDirectiva(models.Model):
+    """Persona de la directiva de una organización comunitaria (S5, S7)."""
+
+    class Cargo(models.TextChoices):
+        PRESIDENTE = 'presidente', 'Presidente'
+        VICEPRESIDENTE = 'vicepresidente', 'Vicepresidente'
+        SECRETARIO = 'secretario', 'Secretario'
+        TESORERO = 'tesorero', 'Tesorero'
+        DIRECTOR = 'director', 'Director'
+
+    organizacion = models.ForeignKey(OrganizacionComunitaria, on_delete=models.CASCADE,
+                                     related_name='directiva')
+    cargo = models.CharField('cargo', max_length=20, choices=Cargo.choices)
+    nombre = models.CharField('nombre', max_length=150)
+    telefono = models.CharField('teléfono', max_length=30, blank=True)
+    email = models.EmailField('email', blank=True)
+
+    class Meta:
+        verbose_name = 'persona de la directiva'
+        verbose_name_plural = 'personas de la directiva'
+        ordering = ('cargo', 'nombre')
+        constraints = [models.UniqueConstraint(fields=['organizacion', 'cargo'],
+                                               name='directiva_cargo_unico')]
+
+    def clean(self):
+        super().clean()
+        if not (self.telefono or '').strip() and not (self.email or '').strip():
+            raise ValidationError({'telefono': 'Indique al menos un contacto: teléfono o email.'})
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f'{self.get_cargo_display()}: {self.nombre}'
 
 
 class FelicitacionReclamo(models.Model):

@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% load static %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'organizacion/comunitarias.css' %}">{% endblock %}
+{% block title %}{{ organizacion.nombre }} · Organizaciones comunitarias · SGR{% endblock %}
+{% block content %}
+<div class="hero"><div><span class="tag">Organización</span><h2>{{ organizacion.nombre }}</h2></div>
+<div class="acts"><a class="btn sec" href="{% url 'organizacion:comunitaria_list' %}">Volver al catálogo</a></div></div>
+<div class="card">
+  <p>Delegación responsable: {{ organizacion.delegacion.nombre }}</p>
+  <p>Estado: {% if organizacion.activa %}Activa{% else %}Inactiva{% endif %}</p>
+  <p>Categoría: {{ organizacion.categoria.nombre|default:'Sin clasificar' }}</p>
+  <p>Domicilio legal: {{ organizacion.domicilio_legal|default:'—' }}</p>
+  <p>Socios activos: {{ organizacion.socios_activos|default_if_none:'—' }}{% if organizacion.socios_detalle %} ({{ organizacion.socios_detalle }}){% endif %}</p>
+  <p>Fecha constit.: {{ organizacion.fecha_constitucion|date:'d/m/Y'|default:'—' }}</p>
+  <p>Nº REG. P.J.: {{ organizacion.numero_registro_pj|default:'—' }}</p>
+  <p>Fecha inscripc en reg.: {{ organizacion.fecha_inscripcion|date:'d/m/Y'|default:'—' }}</p>
+  <p>REG. DIR. Nº: {{ organizacion.registro_directorio|default:'—' }}</p>
+  <div class="acts comunitarias-acciones">
+  {% if puede_editar %}
+    <a class="btn sm" href="{% url 'organizacion:comunitaria_update' organizacion.pk %}">Editar</a>
+    {% if organizacion.activa %}<button type="button" class="btn sm" popovertarget="conf-{{ organizacion.pk }}">Desactivar</button>{% url 'organizacion:comunitaria_delete' organizacion.pk as url_estado %}{% include 'includes/_confirmar_desactivar.html' with id=organizacion.pk nombre=organizacion.nombre url=url_estado accion='desactivar' clase='bad' campo1='volver' valor1='ficha' %}
+    {% else %}<button type="button" class="btn sm ok" popovertarget="conf-{{ organizacion.pk }}">Activar</button>{% url 'organizacion:comunitaria_activar' organizacion.pk as url_estado %}{% include 'includes/_confirmar_desactivar.html' with id=organizacion.pk nombre=organizacion.nombre url=url_estado accion='activar' clase='ok' campo1='volver' valor1='ficha' %}{% endif %}
+  {% endif %}
+  </div>
+</div>
+<div class="card">
+  <h3>Directiva</h3>
+  <div class="tw"><table class="comunitarias-tabla">
+    <thead><tr><th>Cargo</th><th>Nombre</th><th>Teléfono</th><th>Email</th>{% if puede_editar %}<th>Acciones</th>{% endif %}</tr></thead>
+    <tbody>
+    {% for persona in directiva %}
+      <tr class="comunitarias-fila">
+        <td data-label="Cargo">{{ persona.get_cargo_display }}</td>
+        <td data-label="Nombre">{{ persona.nombre }}</td>
+        <td data-label="Teléfono">{{ persona.telefono|default:'—' }}</td>
+        <td data-label="Email">{{ persona.email|default:'—' }}</td>
+        {% if puede_editar %}
+        <td class="comunitarias-acciones">
+          <a class="btn sm" href="{% url 'organizacion:comunitaria_directiva_update' organizacion.pk persona.pk %}">Editar</a>
+          {% with pk_texto=persona.pk|stringformat:'s' %}
+          <button type="button" class="btn sm" popovertarget="conf-directiva-{{ pk_texto }}">Quitar</button>
+          {% url 'organizacion:comunitaria_directiva_delete' organizacion.pk persona.pk as url_quitar %}
+          {% include 'includes/_confirmar_desactivar.html' with id='directiva-'|add:pk_texto nombre=persona.nombre url=url_quitar accion='quitar' clase='bad' %}
+          {% endwith %}
+        </td>
+        {% endif %}
+      </tr>
+    {% empty %}
+      <tr><td colspan="5" class="vacio">Sin personas registradas.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% if puede_editar %}
+  <form method="post" action="{% url 'organizacion:comunitaria_directiva_create' organizacion.pk %}" class="acts">
+    {% csrf_token %}
+    {{ form_directiva.non_field_errors }}
+    <label>Cargo{{ form_directiva.cargo }}{{ form_directiva.cargo.errors }}</label>
+    <label>Nombre{{ form_directiva.nombre }}{{ form_directiva.nombre.errors }}</label>
+    <label>Teléfono{{ form_directiva.telefono }}{{ form_directiva.telefono.errors }}</label>
+    <label>Email{{ form_directiva.email }}{{ form_directiva.email.errors }}</label>
+    <button class="btn" type="submit">Agregar persona</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

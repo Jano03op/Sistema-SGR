@@ -5,12 +5,16 @@ from cuentas.validadores import Rol
 from cuentas.servicios import _identidad_serializada
 from django.core.exceptions import PermissionDenied
 from django.db.models import Count, Q
-from .models import Delegacion, Cargo
-from django.views.generic import ListView, CreateView, UpdateView,DeleteView
+from .models import CategoriaOrganizacion, Delegacion, Cargo
+from django.views.generic import CreateView, DeleteView, ListView, UpdateView
+from django.views import View
+from django.views.generic.detail import SingleObjectMixin
 from django.urls import reverse_lazy
 from django.http import HttpResponseRedirect
 from django.contrib import messages
 from django.contrib.messages.views import SuccessMessageMixin
+
+from .formularios_categorias import CategoriaOrganizacionForm
 
 class AdministradorOrganizacionMixin(LoginRequiredMixin, UserPassesTestMixin):
     """Authorize before resolving catalog objects or processing forms."""
@@ -155,3 +159,72 @@ class CargoActivarView(AdministradorOrganizacionMixin, DeleteView):
         cargo2.activar()
         messages.success(self.request, f'Cargo «{cargo2.nombre}» activado.')
         return HttpResponseRedirect(self.get_success_url())
+
+
+class CategoriaListView(AdministradorOrganizacionMixin, ListView):
+    model = CategoriaOrganizacion
+    template_name = 'organizacion/categoria_list.html'
+    context_object_name = 'categorias'
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        q = self.request.GET.get('q', '').strip()
+        estado = self.request.GET.get('estado', '')
+        if q:
+            queryset = queryset.filter(Q(nombre__icontains=q) | Q(descripcion__icontains=q))
+        if estado in ('activo', 'inactivo'):
+            queryset = queryset.filter(activa=estado == 'activo')
+        return queryset
+
+    def get_context_data(self, **kwargs):
+        contexto = super().get_context_data(**kwargs)
+        contexto.update({'q': self.request.GET.get('q', '').strip(),
+                         'f_estado': self.request.GET.get('estado', '')})
+        return contexto
+
+
+class CategoriaCreateView(AdministradorOrganizacionMixin, SuccessMessageMixin, CreateView):
+    model = CategoriaOrganizacion
+    form_class = CategoriaOrganizacionForm
+    success_message = 'Categoría «%(nombre)s» creada correctamente.'
+    template_name = 'organizacion/categoria_form.html'
+    success_url = reverse_lazy('organizacion:categoria_list')
+
+
+class CategoriaUpdateView(AdministradorOrganizacionMixin, SuccessMessageMixin, UpdateView):
+    # El estado se cambia con los botones Activar / Desactivar, no en el formulario.
+    model = CategoriaOrganizacion
+    form_class = CategoriaOrganizacionForm
+    success_message = 'Categoría «%(nombre)s» actualizada correctamente.'
+    template_name = 'organizacion/categoria_form.html'
+    success_url = reverse_lazy('organizacion:categoria_list')
+
+
+class CategoriaEstadoMixin(AdministradorOrganizacionMixin, SingleObjectMixin, View):
+    """Cambia el estado de la categoría sin borrarla nunca.
+
+    El POST está escrito a mano para que el comportamiento no dependa de cómo
+    resuelve Django el `form_valid` de `DeleteView`: acá no se borra nada.
+    """
+
+    model = CategoriaOrganizacion
+    http_method_names = ['post']
+    activa = None
+
+    def post(self, request, *args, **kwargs):
+        categoria = self.get_object()
+        if self.activa:
+            categoria.activar()
+            messages.success(request, f'Categoría «{categoria.nombre}» activada.')
+        else:
+            categoria.desactivar()
+            messages.success(request, f'Categoría «{categoria.nombre}» desactivada.')
+        return HttpResponseRedirect(reverse_lazy('organizacion:categoria_list'))
+
+
+class CategoriaDeleteView(CategoriaEstadoMixin):
+    activa = False
+
+
+class CategoriaActivarView(CategoriaEstadoMixin):
+    activa = True
