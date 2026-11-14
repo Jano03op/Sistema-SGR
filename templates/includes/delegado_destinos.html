@@ -33,7 +33,7 @@
 
 <div class="sidebar-group">
   <span class="sidebar-heading">EQUIPO & METAS</span>
-  <a href="{% url 'organizacion:comunitaria_list' %}" class="sidebar-item" title="Organizaciones comunitarias">
+  <a href="{% url 'organizacion:comunitaria_list' %}" class="sidebar-item" title="Organizaciones comunitarias"{% if route and 'organizacion:comunitaria_' in route %} aria-current="page"{% endif %}>
     <span class="delegado-icon" aria-hidden="true">
       <svg class="nav-icon" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7M5 9v12h14V9M9 21v-6h6v6"/><path d="M9 10h6"/></svg>
     </span>

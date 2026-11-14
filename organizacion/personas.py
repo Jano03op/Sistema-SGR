@@ -8,6 +8,7 @@ nunca vence solo, porque no existe un plazo legal automático (S5).
 """
 
 from datetime import date, timedelta
+import unicodedata
 
 from django.core.exceptions import ValidationError
 from django.db.models import Count, Q
@@ -153,6 +154,15 @@ def persona_por_rut(rut, *, bloqueo=False):
     return consulta.filter(rut=normalizado).first()
 
 
+def normalizar_busqueda(texto):
+    """Normaliza un texto para búsquedas sin distinguir tildes ni mayúsculas."""
+    sin_tildes = ''.join(
+        caracter for caracter in unicodedata.normalize('NFKD', texto or '')
+        if not unicodedata.combining(caracter)
+    )
+    return ' '.join(sin_tildes.split()).casefold()
+
+
 def filtrar_catalogo(organizaciones, *, texto_persona='', cargo='', proximo=False, hoy=None):
     """Filtra organizaciones por persona o RUT, cargo vigente y vencimiento próximo (S8).
 
@@ -162,13 +172,20 @@ def filtrar_catalogo(organizaciones, *, texto_persona='', cargo='', proximo=Fals
     hoy = hoy or date.today()
     if texto_persona:
         texto = texto_persona.strip()
-        busqueda = (Q(persona__nombre__icontains=texto) | Q(persona__rut__icontains=texto))
+        termino = normalizar_busqueda(texto)
+        busqueda = Q(persona__rut__icontains=texto)
         try:
             rut = normalizar_rut(texto)
         except ValidationError:
             rut = ''
         if rut:
             busqueda |= Q(persona__rut=rut)
+        if termino:
+            pks_personas = [
+                pk for pk, nombre in Persona.objects.values_list('pk', 'nombre')
+                if termino in normalizar_busqueda(nombre)
+            ]
+            busqueda |= Q(persona_id__in=pks_personas)
         organizaciones = organizaciones.filter(
             pk__in=AsignacionDirectiva.objects.filter(busqueda).values('organizacion_id'))
     if cargo:

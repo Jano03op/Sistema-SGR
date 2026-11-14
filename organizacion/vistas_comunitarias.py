@@ -7,6 +7,7 @@ efectivo y toda alta o cambio queda en la auditoría (S3, S9).
 """
 
 from datetime import date, datetime
+from urllib.parse import urlencode, urlparse
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -16,6 +17,8 @@ from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from cuentas.servicios import _identidad_serializada
@@ -39,9 +42,43 @@ from .personas import (
     anotar_vencimientos,
     auditorias_de,
     filtrar_catalogo,
+    normalizar_busqueda,
     organizaciones_vinculadas,
     secciones_de_directiva,
 )
+
+
+def _url_catalogo_segura(request, candidato):
+    """Valida que la URL de retorno apunte solo al catálogo local (sin redirecciones abiertas)."""
+    catalogo = reverse('organizacion:comunitaria_list')
+    valor = (candidato or '').strip()
+    if not valor or '\\' in valor:
+        return catalogo
+    if not url_has_allowed_host_and_scheme(
+        valor,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return catalogo
+    analizada = urlparse(valor)
+    if analizada.scheme or analizada.netloc or analizada.path != catalogo:
+        return catalogo
+    return f'{catalogo}?{analizada.query}' if analizada.query else catalogo
+
+
+def _retorno_catalogo_desde_request(request):
+    """Obtiene una URL segura de regreso al catálogo desde POST o GET."""
+    return _url_catalogo_segura(request, request.POST.get('next') or request.GET.get('next'))
+
+
+def _url_ficha_con_retorno(request, organizacion_pk, url_retorno=None):
+    """Construye la URL de la ficha conservando el retorno seguro al catálogo si existe."""
+    ficha = reverse('organizacion:comunitaria_detail', kwargs={'pk': organizacion_pk})
+    catalogo = reverse('organizacion:comunitaria_list')
+    retorno = _url_catalogo_segura(request, url_retorno) if url_retorno is not None else _retorno_catalogo_desde_request(request)
+    if retorno != catalogo:
+        return f'{ficha}?{urlencode({"next": retorno})}'
+    return ficha
 
 
 @login_required
@@ -60,8 +97,16 @@ def lista(request):
     proximo = request.GET.get('proximo') == '1'
     categorias = CategoriaOrganizacion.objects.all()
     if q:
-        organizaciones = organizaciones.filter(Q(nombre__icontains=q) | Q(numero_registro_pj__icontains=q) |
-                                                Q(registro_directorio__icontains=q))
+        termino = normalizar_busqueda(q)
+        pks_q = [
+            pk for pk, nombre, pj, reg_dir in organizaciones.values_list(
+                'pk', 'nombre', 'numero_registro_pj', 'registro_directorio'
+            )
+            if termino in normalizar_busqueda(nombre)
+            or termino in normalizar_busqueda(pj)
+            or termino in normalizar_busqueda(reg_dir)
+        ]
+        organizaciones = organizaciones.filter(pk__in=pks_q)
     if estado in ('activo', 'inactivo'):
         organizaciones = organizaciones.filter(activa=estado == 'activo')
     if delegacion.isdigit():
@@ -73,11 +118,22 @@ def lista(request):
     organizaciones = filtrar_catalogo(
         organizaciones, texto_persona=persona, cargo=cargo, proximo=proximo)
     pagina = Paginator(organizaciones, 50).get_page(request.GET.get('page'))
+    filtros_adicionales = sum(
+        1 for valor in (persona, cargo, estado, categoria, delegacion, proximo) if valor
+    )
+    hay_filtros = bool(q or filtros_adicionales)
+    consulta_actual = request.GET.urlencode()
+    catalogo = reverse('organizacion:comunitaria_list')
+    url_retorno = f'{catalogo}?{consulta_actual}' if consulta_actual else catalogo
     return render(request, 'organizacion/comunitaria_list.html', {
         'organizaciones': pagina, 'pagina': pagina, 'delegaciones': Delegacion.objects.all(),
         'categorias': categorias, 'q': q, 'estado': estado, 'delegacion': delegacion,
         'categoria': categoria, 'persona': persona, 'cargo': cargo, 'proximo': proximo,
         'cargos': CargoDirectiva.choices, 'actor': actor,
+        'filtros_adicionales': filtros_adicionales,
+        'hay_filtros': hay_filtros,
+        'total_resultados': pagina.paginator.count,
+        'url_retorno': url_retorno,
     })
 
 
@@ -88,16 +144,22 @@ def _puede_editar(actor, organizacion):
     return True
 
 
-def _contexto_organizacion(organizacion, actor, form_directiva=None):
+def _contexto_organizacion(organizacion, actor, form_directiva=None, *, abrir_alta=False, url_volver_catalogo=None):
     """Contexto de la ficha: directiva abierta, contactos, historial y auditoría (S3, S6, S9)."""
     contexto = secciones_de_directiva(organizacion)
     _anotar_organizaciones_compartidas(contexto['directiva'] + contexto['contactos'])
+    catalogo = reverse('organizacion:comunitaria_list')
+    retorno = url_volver_catalogo or catalogo
+    next_param = retorno if retorno != catalogo else ''
     contexto.update({
         'organizacion': organizacion,
         'actor': actor,
         'puede_editar': _puede_editar(actor, organizacion),
         'form_directiva': form_directiva or AsignacionDirectivaForm(organizacion=organizacion),
         'auditorias': auditorias_de(organizacion),
+        'abrir_alta': abrir_alta,
+        'url_volver_catalogo': retorno,
+        'next_param': next_param,
     })
     return contexto
 
@@ -180,13 +242,17 @@ def detalle(request, pk):
     organizacion = get_object_or_404(
         OrganizacionComunitaria.objects.select_related('delegacion'), pk=pk)
     return render(request, 'organizacion/comunitaria_detail.html',
-                  _contexto_organizacion(organizacion, actor))
+                  _contexto_organizacion(
+                      organizacion, actor,
+                      url_volver_catalogo=_retorno_catalogo_desde_request(request),
+                  ))
 
 
 @login_required
 @require_POST
 def directiva_crear(request, pk):
     """Alta de una asignación o contacto; reutiliza la persona por RUT (S1, S2, S4)."""
+    url_volver = _retorno_catalogo_desde_request(request)
     with _identidad_serializada(request.user):
         actor, organizacion = _organizacion_autorizada(request, pk, bloqueo=True)
         form = AsignacionDirectivaForm(request.POST, organizacion=organizacion)
@@ -209,31 +275,39 @@ def directiva_crear(request, pk):
                     messages.info(request, (
                         f'Se reutilizó la persona con RUT {persona.rut} ({persona.nombre}); '
                         'su contacto es compartido por todas las organizaciones vinculadas.'))
-                return redirect('organizacion:comunitaria_detail', pk=organizacion.pk)
+                return redirect(_url_ficha_con_retorno(request, organizacion.pk, url_volver))
         return render(request, 'organizacion/comunitaria_detail.html',
-                      _contexto_organizacion(organizacion, actor, form), status=200)
+                      _contexto_organizacion(
+                          organizacion, actor, form,
+                          abrir_alta=True,
+                          url_volver_catalogo=url_volver,
+                      ), status=200)
 
 
 @login_required
 def directiva_editar(request, pk, asignacion):
     """Edición de una asignación abierta; el contacto se edita por separado (S3, S9)."""
+    url_volver = _retorno_catalogo_desde_request(request)
+    url_ficha = _url_ficha_con_retorno(request, pk, url_volver)
+    next_param = url_volver if url_volver != reverse('organizacion:comunitaria_list') else ''
     if request.method != 'POST':
         actor, organizacion = _organizacion_autorizada(request, pk)
         registro = _asignacion_de_la_organizacion(organizacion, asignacion)
         if registro.fecha_termino_efectiva:
             messages.error(request, 'La asignación está cerrada: registre una nueva '
                                     'asignación para un reemplazo.')
-            return redirect('organizacion:comunitaria_detail', pk=organizacion.pk)
+            return redirect(url_ficha)
         return render(request, 'organizacion/comunitaria_directiva_form.html', {
             'organizacion': organizacion, 'asignacion': registro, 'titulo': 'Editar asignación',
-            'form': AsignacionDirectivaEdicionForm(instance=registro)})
+            'form': AsignacionDirectivaEdicionForm(instance=registro),
+            'url_ficha': url_ficha, 'next_param': next_param})
     with _identidad_serializada(request.user):
         actor, organizacion = _organizacion_autorizada(request, pk, bloqueo=True)
         registro = _asignacion_de_la_organizacion(organizacion, asignacion, bloqueo=True)
         if registro.fecha_termino_efectiva:
             messages.error(request, 'La asignación está cerrada: registre una nueva '
                                     'asignación para un reemplazo.')
-            return redirect('organizacion:comunitaria_detail', pk=organizacion.pk)
+            return redirect(url_ficha)
         form = AsignacionDirectivaEdicionForm(request.POST, instance=registro)
         if form.is_valid():
             try:
@@ -242,16 +316,17 @@ def directiva_editar(request, pk, asignacion):
                 _agregar_errores(form, error)
             else:
                 messages.success(request, 'Asignación actualizada.')
-                return redirect('organizacion:comunitaria_detail', pk=organizacion.pk)
+                return redirect(url_ficha)
         return render(request, 'organizacion/comunitaria_directiva_form.html', {
             'organizacion': organizacion, 'asignacion': registro, 'titulo': 'Editar asignación',
-            'form': form}, status=200)
+            'form': form, 'url_ficha': url_ficha, 'next_param': next_param}, status=200)
 
 
 @login_required
 @require_POST
 def directiva_cerrar(request, pk, asignacion):
     """Cierra la vigencia con el término efectivo; el registro no se borra (S3, S9)."""
+    url_volver = _retorno_catalogo_desde_request(request)
     with _identidad_serializada(request.user):
         actor, organizacion = _organizacion_autorizada(request, pk, bloqueo=True)
         registro = _asignacion_de_la_organizacion(organizacion, asignacion, bloqueo=True)
@@ -264,19 +339,23 @@ def directiva_cerrar(request, pk, asignacion):
                 messages.error(request, _texto_errores(error))
             else:
                 messages.success(request, 'Vigencia cerrada. La asignación se conserva en el historial.')
-    return redirect('organizacion:comunitaria_detail', pk=organizacion.pk)
+    return redirect(_url_ficha_con_retorno(request, organizacion.pk, url_volver))
 
 
 @login_required
 def persona_editar(request, pk, persona):
     """Edita el contacto compartido desde cualquier organización vinculada (L6, L7, S9)."""
+    url_volver = _retorno_catalogo_desde_request(request)
+    url_ficha = _url_ficha_con_retorno(request, pk, url_volver)
+    next_param = url_volver if url_volver != reverse('organizacion:comunitaria_list') else ''
     if request.method != 'POST':
         actor, organizacion = _organizacion_autorizada(request, pk)
         registro = _persona_de_la_organizacion(organizacion, persona)
         return render(request, 'organizacion/comunitaria_directiva_form.html', {
             'organizacion': organizacion, 'persona': registro, 'titulo': 'Editar contacto',
             'compartida': organizaciones_vinculadas(registro).count() > 1,
-            'form': PersonaForm(instance=registro)})
+            'form': PersonaForm(instance=registro),
+            'url_ficha': url_ficha, 'next_param': next_param})
     with _identidad_serializada(request.user):
         actor, organizacion = _organizacion_autorizada(request, pk, bloqueo=True)
         registro = _persona_de_la_organizacion(organizacion, persona, bloqueo=True)
@@ -297,10 +376,11 @@ def persona_editar(request, pk, persona):
                 if organizaciones_vinculadas(guardada).count() > 1:
                     messages.info(request, 'El contacto es compartido: los cambios se aplican '
                                            'a todas las organizaciones vinculadas.')
-                return redirect('organizacion:comunitaria_detail', pk=organizacion.pk)
+                return redirect(url_ficha)
         return render(request, 'organizacion/comunitaria_directiva_form.html', {
             'organizacion': organizacion, 'persona': registro, 'titulo': 'Editar contacto',
-            'compartida': organizaciones_vinculadas(registro).count() > 1, 'form': form}, status=200)
+            'compartida': organizaciones_vinculadas(registro).count() > 1, 'form': form,
+            'url_ficha': url_ficha, 'next_param': next_param}, status=200)
 
 
 @login_required
@@ -309,6 +389,7 @@ def formulario(request, pk=None):
     objeto = get_object_or_404(OrganizacionComunitaria, pk=pk) if pk else None
     if objeto and actor.rol in (Rol.DELEGADO, Rol.FUNCIONARIO) and objeto.delegacion_id != actor.delegacion_id:
         raise PermissionDenied('La organización pertenece a otra delegación.')
+    url_volver = _retorno_catalogo_desde_request(request)
     if request.method != 'POST':
         form = OrganizacionComunitariaForm(instance=objeto, actor=actor)
     else:
@@ -331,7 +412,7 @@ def formulario(request, pk=None):
                     if not form.errors:
                         organizacion.save()
                         messages.success(request, 'Organización guardada correctamente.')
-                        return redirect('organizacion:comunitaria_list')
+                        return redirect(url_volver)
         except IntegrityError:
             form.add_error('nombre', 'Ya existe una organización con ese nombre.')
         except ValidationError as error:
@@ -339,12 +420,15 @@ def formulario(request, pk=None):
                 form.add_error('nombre', 'Ya existe una organización con ese nombre.')
             else:
                 form.add_error(None, error)
-    return render(request, 'organizacion/comunitaria_form.html', {'form': form, 'object': objeto})
+    return render(request, 'organizacion/comunitaria_form.html', {
+        'form': form, 'object': objeto, 'url_volver_catalogo': url_volver,
+    })
 
 
 @login_required
 @require_POST
 def estado(request, pk, activa):
+    url_volver = _retorno_catalogo_desde_request(request)
     with _identidad_serializada(request.user):
         actor = actor_vigente(request.user, escritura=True, bloqueo=True)
         objeto = objetivo_autorizado(actor, pk)
@@ -352,5 +436,5 @@ def estado(request, pk, activa):
         objeto.save(update_fields=['activa'])
     messages.success(request, 'Estado de la organización actualizado.')
     if request.POST.get('volver') == 'ficha':
-        return redirect('organizacion:comunitaria_detail', pk=objeto.pk)
-    return redirect('organizacion:comunitaria_list')
+        return redirect(_url_ficha_con_retorno(request, objeto.pk, url_volver))
+    return redirect(url_volver)

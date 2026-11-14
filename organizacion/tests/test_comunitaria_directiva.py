@@ -193,10 +193,9 @@ class DirectivaComunitariaTests(TestCase):
         self.assertIn('class="comunitarias-tabla"', html,
                       'la tabla de la directiva debe reusar el apilado móvil del catálogo')
 
-    def test_el_menu_movil_funciona_sin_javascript(self):
+    def test_el_menu_movil_usa_boton_accesible(self):
         self.client.force_login(self.admin)
         html = self.client.get(f'{self.lista}{self.propia.pk}/').content.decode()
-        self.assertIn('class="nav-check"', html,
-                      'el menú móvil debe abrirse con un checkbox, no con JavaScript')
-        self.assertIn('class="nav-toggle" for="nav-menu"', html)
-        self.assertNotIn('nav.js', html)
+        self.assertIn('<button type="button" class="nav-toggle"', html)
+        self.assertIn('aria-expanded="false"', html)
+        self.assertIn('data-nav-toggle', html)
