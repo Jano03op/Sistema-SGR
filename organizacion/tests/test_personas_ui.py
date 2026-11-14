@@ -193,7 +193,7 @@ class AltaDirectivaTests(BasePersonasUI):
                                       'telefono': '229876543', 'email': ''})
         self.assertEqual(respuesta.status_code, 302)
         persona.refresh_from_db()
-        self.assertEqual((persona.rut, persona.telefono), ('', '229876543'))
+        self.assertEqual((persona.rut, persona.telefono), (None, '229876543'))
 
     def test_exige_un_contacto_al_crear_una_persona_nueva(self):
         self.client.force_login(self.admin)

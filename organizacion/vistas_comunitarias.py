@@ -12,7 +12,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -192,7 +192,12 @@ def directiva_crear(request, pk):
         form = AsignacionDirectivaForm(request.POST, organizacion=organizacion)
         if form.is_valid():
             try:
-                persona, asignacion, reutilizada = form.guardar(actor=actor)
+                # El punto de guardado aísla el rechazo de la base por RUT duplicado:
+                # el motor marca la transacción como fallida al lanzar el
+                # IntegrityError y, sin este punto de guardado, la ficha no podría
+                # volver a consultarse para mostrar el aviso en el formulario.
+                with transaction.atomic():
+                    persona, asignacion, reutilizada = form.guardar(actor=actor)
             except IntegrityError:
                 form.add_error('rut', 'Ya existe una persona con ese RUT.')
             except ValidationError as error:
@@ -278,7 +283,11 @@ def persona_editar(request, pk, persona):
         form = PersonaForm(request.POST, instance=registro)
         if form.is_valid():
             try:
-                guardada = form.save(actor=actor)
+                # Igual que en el alta, el punto de guardado permite capturar el
+                # rechazo de unicidad de la base y seguir usando la transacción
+                # para volver a mostrar el formulario (L4).
+                with transaction.atomic():
+                    guardada = form.save(actor=actor)
             except IntegrityError:
                 form.add_error('rut', 'Ya existe una persona con ese RUT.')
             except ValidationError as error:

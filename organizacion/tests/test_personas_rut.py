@@ -98,7 +98,7 @@ class PersonaModeloTests(TestCase):
         historica = Persona(nombre='Ana Histórica', telefono='221234567', preservada=True)
         historica.save()
         historica.refresh_from_db()
-        self.assertEqual(historica.rut, '')
+        self.assertIsNone(historica.rut)
         historica.rut = '12.345.678-5'
         historica.save(update_fields=['rut'])
         historica.refresh_from_db()

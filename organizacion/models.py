@@ -266,11 +266,17 @@ class Persona(ModeloAuditado):
     personas preservadas de la directiva anterior conservan su registro sin un
     RUT inventado y pueden completarlo después. No se fusiona por nombre: dos
     personas con el mismo nombre siguen siendo registros distintos (L9).
+    El RUT ausente se guarda como ``NULL``, nunca como cadena vacía: MySQL solo
+    admite varios valores repetidos en un índice ``UNIQUE`` cuando son ``NULL``
+    (S1, L2).
     """
 
     CAMPOS_AUDITADOS = ('rut', 'nombre', 'telefono', 'email')
 
-    rut = models.CharField('RUT', max_length=12, blank=True)
+    # ``unique=True`` con ``null=True`` crea un índice UNIQUE ordinario que MySQL
+    # sí aplica y que admite varias filas sin RUT; la restricción condicional de
+    # la migración 0010 no existe en esa base (L2, L3).
+    rut = models.CharField('RUT', max_length=12, unique=True, null=True, blank=True)
     nombre = models.CharField('nombre', max_length=150)
     telefono = models.CharField('teléfono', max_length=30, blank=True)
     email = models.EmailField('email', blank=True)
@@ -281,15 +287,13 @@ class Persona(ModeloAuditado):
         verbose_name = 'persona'
         verbose_name_plural = 'personas'
         ordering = ('nombre', 'pk')
-        constraints = [
-            models.UniqueConstraint(fields=['rut'], condition=~models.Q(rut=''),
-                                    name='persona_rut_unico'),
-        ]
 
     def clean_fields(self, exclude=None):
         self.nombre = normalizar_nombre(self.nombre)
         try:
-            self.rut = normalizar_rut(self.rut)
+            # Un RUT vacío queda en ``None``: el índice único no cuenta los NULL y
+            # así varias personas preservadas sin RUT pueden convivir (S3, L2).
+            self.rut = normalizar_rut(self.rut) or None
         except ValidationError as error:
             raise ValidationError({'rut': error.messages}) from None
         super().clean_fields(exclude=exclude)
@@ -311,7 +315,8 @@ class Persona(ModeloAuditado):
         """Devuelve la persona con ese RUT normalizado, o ``None`` si no existe.
 
         Permite reutilizar la misma persona en varias organizaciones sin
-        fusionarla con otras que solo comparten el nombre (L6, L9).
+        fusionarla con otras que solo comparten el nombre (L6, L9). Un RUT vacío
+        o ausente no identifica a nadie y devuelve ``None``.
         """
         normalizado = normalizar_rut(rut)
         if not normalizado:
