@@ -17,6 +17,7 @@ from indicadores.models import MetaItem, Periodo
 from organizacion.models import Cargo, Delegacion
 
 from .cumplimiento import calcular_filas, nivel, promedio, total_filas
+from .reconocimientos_selectores import ajuste_de_funcionario, conteos_por_grupo
 
 
 def identificador(valor):
@@ -105,7 +106,10 @@ def perfil(funcionario, periodo):
     actividades = Actividad.objects.filter(funcionario=funcionario)
     avances = avances_cargo(funcionario.delegacion_id, periodo)
     filas = calcular_filas(pautas(periodo, funcionario.delegacion_id).get(grupo, []), avances.get(grupo, {}))
-    return {'persona': funcionario, 'filas': filas, 'total': total_filas(filas),
+    total = total_filas(filas)
+    # El total sigue siendo el del cargo; el ajuste individual se agrega aparte.
+    return {'persona': funcionario, 'filas': filas, 'total': total,
+            'reconocimiento': ajuste_de_funcionario(funcionario, total, periodo),
             'conteos': conteos(en_periodo(actividades, periodo))}
 
 
@@ -113,11 +117,17 @@ def equipo_delegacion(delegacion_id, periodo):
     personal = list(personal_activo(delegacion_id).select_related('cargo').order_by('first_name', 'last_name', 'pk'))
     metas = pautas(periodo, delegacion_id)
     avances = avances_cargo(delegacion_id, periodo)
+    reconocimientos = conteos_por_grupo([(persona.pk, delegacion_id) for persona in personal], periodo)
     equipo = []
     for persona in personal:
         grupo = (delegacion_id, persona.cargo_id)
         filas = calcular_filas(metas.get(grupo, []), avances.get(grupo, {}))
-        equipo.append({'funcionario': persona, 'total': total_filas(filas)})
+        total = total_filas(filas)
+        equipo.append({'funcionario': persona, 'total': total,
+                       'reconocimiento': ajuste_de_funcionario(
+                           persona, total, periodo, delegacion_id,
+                           conteos=reconocimientos[(persona.pk, delegacion_id)],
+                           incluir_meta=False)})
     return {'equipo': equipo, 'total': promedio(e['total'] for e in equipo)}
 
 

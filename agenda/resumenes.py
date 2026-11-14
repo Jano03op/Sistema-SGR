@@ -8,6 +8,7 @@ from django.db.models import Count
 from actividades.models import Actividad, Evidencia
 from . import selectores
 from .cumplimiento import calcular_filas, total_filas
+from .reconocimientos_selectores import ajuste_de_conteos, conteos_por_grupo
 
 CAMPOS_DELEGACION = [('nombre', 'Nombre'), ('cumplimiento', 'Cumplimiento de la delegación'),
                      ('funcionarios', 'Funcionarios activos'), ('total', 'Actividades'),
@@ -34,6 +35,7 @@ def contexto(periodo, parametros, delegacion_id=None):
     personal = list(selectores.personal_activo(delegacion_id).values(
         'pk', 'delegacion_id', 'cargo_id', 'first_name', 'last_name', 'cargo__nombre'))
     cumplimiento_cargos = {}
+    reconocimientos = {}
     if delegacion_id is not None:
         # Reutilizar el cálculo canónico por ID, sin asociar nombres homónimos
         # ni depender del orden implícito de dos consultas independientes.
@@ -44,6 +46,9 @@ def contexto(periodo, parametros, delegacion_id=None):
             if grupo not in cumplimiento_cargos:
                 cumplimiento_cargos[grupo] = total_filas(calcular_filas(
                     metas.get(grupo, []), avances.get(grupo, {})))
+        # El ajuste individual usa el mismo lote agregado que el tablero: una consulta.
+        reconocimientos = conteos_por_grupo(
+            [(persona['pk'], persona['delegacion_id']) for persona in personal], periodo)
     por_persona = defaultdict(vacios)
     actividades = selectores.en_periodo(Actividad.objects.filter(
         funcionario_id__in=[p['pk'] for p in personal]), periodo)
@@ -66,7 +71,10 @@ def contexto(periodo, parametros, delegacion_id=None):
             cargo = persona['cargo__nombre'] or 'Sin cargo'
             cumplimiento = cumplimiento_cargos[(persona['delegacion_id'], persona['cargo_id'])]
             empleados.append(dict(pk=persona['pk'], nombre=(persona['first_name'] + ' ' + persona['last_name']).strip(),
-                                  cargo=cargo, cumplimiento_cargo=cumplimiento, **conteos))
+                                  cargo=cargo, cumplimiento_cargo=cumplimiento,
+                                  reconocimiento=ajuste_de_conteos(cumplimiento, reconocimientos[
+                                      (persona['pk'], persona['delegacion_id'])]),
+                                  **conteos))
     filas = empleados if delegacion_id is not None else resumen
 
     def valor(fila):

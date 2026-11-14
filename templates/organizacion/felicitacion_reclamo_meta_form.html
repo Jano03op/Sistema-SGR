@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block title %}Fijar meta trimestral · SGR{% endblock %}
+{% block content %}
+<div class="hero"><div><span class="tag">Organización</span><h2>Fijar meta trimestral</h2></div></div>
+<div class="card"><form method="post">{% csrf_token %}{{ form.non_field_errors }}
+<p>Elija un funcionario activo de su delegación y el trimestre calendario. La meta de felicitaciones y el máximo de reclamos son cantidades no negativas; 0 es válido. Volver a fijar la misma meta del mismo trimestre la actualiza, sin crear otra fila.</p>
+<div class="form">{% for field in form %}<label>{{ field.label }}{{ field }}{{ field.errors }}</label>{% endfor %}</div>
+<div class="acts"><button class="btn" type="submit">Guardar meta</button><a class="btn sec" href="{% url 'organizacion:meta_felicitacion_reclamo_list' %}">Cancelar</a></div>
+</form></div>
+{% endblock %}

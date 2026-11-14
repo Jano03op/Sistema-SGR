@@ -6,9 +6,10 @@ from django.db import connection
 from django.test import override_settings
 from django.test.utils import CaptureQueriesContext
 
-from actividades.tests.base import BaseActividades, crear_usuario
+from actividades.tests.base import BaseActividades, crear_usuario, imagen_png
 from cuentas.validadores import Rol
 from indicadores.models import Periodo
+from organizacion.felicitaciones_reclamos import crear
 from . import test_portal as pruebas_base
 
 
@@ -46,16 +47,48 @@ class ResumenTests(BaseActividades):
         self.assertContains(respuesta, 'ColegaCentinela')
         filas = re.findall(r'<tr data-persona="(\d+)">(.*?)</tr>', respuesta.content.decode(), re.S)
         datos = {int(pk): re.findall(r'<td>(.*?)</td>', fila, re.S) for pk, fila in filas}
-        self.assertEqual(datos[self.funcionario.pk][2:], ['25%', '3', '1', '1', '0', '1'])
-        self.assertEqual(datos[self.par.pk][2:], ['25%', '1', '0', '0', '1', '0'])
-        self.assertEqual(datos[persona_homonima.pk][2:], ['0%', '0', '0', '0', '0', '0'])
         for fila in datos.values():
-            self.assertEqual(int(fila[3]), sum(map(int, fila[4:])))
+            self.assertEqual(len(fila), 9)
+        self.assertEqual(datos[self.funcionario.pk][2], '25%')
+        self.assertEqual(datos[self.funcionario.pk][4:], ['3', '1', '1', '0', '1'])
+        self.assertEqual(datos[self.par.pk][2], '25%')
+        self.assertEqual(datos[self.par.pk][4:], ['1', '0', '0', '1', '0'])
+        self.assertEqual(datos[persona_homonima.pk][2], '0%')
+        self.assertEqual(datos[persona_homonima.pk][4:], ['0', '0', '0', '0', '0'])
+        for fila in datos.values():
+            self.assertEqual(int(fila[4]), sum(map(int, fila[5:])))
         self.par.is_active = False
         self.par.save(update_fields=['is_active'])
         respuesta = self.abrir(self.coordinador, self.detalle())
         self.assertNotContains(respuesta, 'ColegaCentinela')
         self.assertContains(respuesta, '<p><strong>3</strong> actividades</p>', html=True)
+
+    def test_fila_global_agrega_resultado_individual_sin_cambiar_el_cargo(self):
+        """S6 y S8: la fila nominal global suma el ajuste propio sin tocar la base del cargo."""
+        self.evidencia.aprobar(self.delegado)
+        pruebas_base.confirmar_puntaje(self.propia, self.delegado)
+        self.evidencia_colega.aprobar(self.delegado)
+        pruebas_base.confirmar_puntaje(self.colega, self.delegado)
+        crear(self.delegado, {
+            'tipo': 'felicitacion', 'fecha': date(2026, 10, 20), 'asunto': 'Felicitación',
+            'descripcion': 'Detalle', 'procedencia': 'Vecino',
+            'funcionario': str(self.funcionario.pk),
+        }, imagen_png('respaldo.png'))
+        respuesta = self.abrir(self.coordinador, self.detalle())
+        self.assertContains(respuesta, 'Resultado individual')
+        filas = re.findall(r'<tr data-persona="(\d+)">(.*?)</tr>', respuesta.content.decode(), re.S)
+        datos = {int(pk): re.findall(r'<td>(.*?)</td>', fila, re.S) for pk, fila in filas}
+        # La base y el ponderador del cargo siguen compartidos: 50 % para ambos.
+        self.assertEqual(datos[self.funcionario.pk][2].strip(), '50%')
+        self.assertEqual(datos[self.par.pk][2].strip(), '50%')
+        # El resultado individual solo cambia para quien tiene el registro.
+        self.assertIn('60%', datos[self.funcionario.pk][3])
+        self.assertIn('base 50%', datos[self.funcionario.pk][3])
+        self.assertIn('ajuste 10 puntos', datos[self.funcionario.pk][3])
+        self.assertIn('50%', datos[self.par.pk][3])
+        self.assertIn('ajuste 0 puntos', datos[self.par.pk][3])
+        # Agregado institucional del cargo sin cambios.
+        self.assertContains(respuesta, '<span class="sem r">50%</span>', html=True)
 
     def test_orden_publico_y_validacion(self):
         self.evidencia.aprobar(self.delegado)

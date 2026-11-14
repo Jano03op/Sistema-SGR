@@ -1,0 +1,17 @@
+{% load agenda_extras %}
+<div class="card stack reconocimiento" aria-labelledby="reconocimiento-titulo">
+  <h3 id="reconocimiento-titulo">Felicitaciones y reclamos</h3>
+  <p class="note">Ajuste individual sobre el cumplimiento compartido del cargo: cada felicitación suma 10 puntos y cada reclamo resta 30, con límite de 0 a 120. No cambia el resultado del cargo ni el de los compañeros.</p>
+  <dl class="split reconocimiento-cifras">
+    <div><dt>Base del cargo (compartida)</dt><dd>{{ recon.base|entero }}%</dd></div>
+    <div><dt>Felicitaciones del período</dt><dd>{{ recon.felicitaciones }} × 10 puntos</dd></div>
+    <div><dt>Reclamos del período</dt><dd>{{ recon.reclamos }} × -30 puntos</dd></div>
+    <div><dt>Ajuste individual</dt><dd>{{ recon.delta|entero }} puntos</dd></div>
+    <div><dt>Resultado individual (límite 0–120)</dt><dd><b>{{ recon.puntaje|entero }}%</b></dd></div>
+  </dl>
+  <p class="mini">El resultado individual usa los registros asignados con fecha dentro del período de reporte. La base del cargo no se modifica.</p>
+  {% if recon.recortado %}<p class="mini">El límite de 0 a 120 cambió el resultado: sin tope serían {{ recon.sin_tope|meta }}%.</p>{% endif %}
+  {% if recon.meta_felicitaciones is not None and recon.maximo_reclamos is not None %}
+  <p class="mini">Meta de referencia {{ recon.trimestre.etiqueta }} (trimestre calendario): {{ recon.felicitaciones_trimestre }} de {{ recon.meta_felicitaciones|meta }} felicitaciones ({% if recon.ref_felicitaciones.alcanzada %}mínimo alcanzado{% else %}bajo el mínimo{% endif %}) · {{ recon.reclamos_trimestre }} de {{ recon.maximo_reclamos|meta }} reclamos ({% if recon.ref_reclamos.excedida %}máximo excedido{% else %}dentro del máximo{% endif %}). Las metas comparan cantidades y no cambian el puntaje.</p>
+  {% endif %}
+</div>

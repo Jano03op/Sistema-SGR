@@ -1,10 +1,52 @@
 import hashlib
+import os
+import uuid
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
+from PIL import Image
 
 from cuentas.validadores import normalizar_nombre
+
+EXTENSIONES_RESPALDO = ('.pdf', '.jpg', '.jpeg', '.png')
+FIRMAS_RESPALDO = {
+    '.pdf': b'%PDF-',
+    '.jpg': b'\xff\xd8\xff',
+    '.jpeg': b'\xff\xd8\xff',
+    '.png': b'\x89PNG\r\n\x1a\n',
+}
+MAX_BYTES_RESPALDO = 5 * 1024 * 1024  # 5 MB, misma convención que las evidencias de actividades.
+
+
+def validar_archivo_respaldo(archivo):
+    """Respaldo formal privado: PDF, JPG o PNG hasta 5 MB, verificado por su contenido."""
+    extension = os.path.splitext(getattr(archivo, 'name', '') or '')[1].lower()
+    if extension not in EXTENSIONES_RESPALDO:
+        raise ValidationError('Formato no permitido. Use PDF, JPG o PNG.')
+    tamano = archivo.size or 0
+    if tamano > MAX_BYTES_RESPALDO:
+        raise ValidationError('El archivo supera los 5 MB.')
+    if tamano <= 0:
+        raise ValidationError('El archivo está vacío.')
+    firma = FIRMAS_RESPALDO[extension]
+    archivo.seek(0)
+    cabecera = archivo.read(len(firma))
+    archivo.seek(0)
+    if cabecera != firma:
+        raise ValidationError('El archivo no corresponde al formato declarado.')
+    if extension != '.pdf':
+        try:
+            Image.open(archivo).verify()
+        except Exception:
+            raise ValidationError('La imagen no es válida.') from None
+        finally:
+            archivo.seek(0)
+
+
+def _ruta_respaldo(instance, filename):
+    """Ruta sin datos personales: carpeta, identificador y extensión validada."""
+    return f"felicitaciones/{instance.pk or uuid.uuid4().hex}{os.path.splitext(filename)[1].lower()}"
 
 
 class ReglaAlerta(models.Model):
@@ -198,6 +240,13 @@ class FelicitacionReclamo(models.Model):
     asunto = models.CharField(max_length=150)
     descripcion = models.TextField(max_length=5000)
     procedencia = models.CharField(max_length=255)
+    # Asignación explícita del Delegado; nulo solo en los registros históricos conservados.
+    funcionario = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+                                    related_name='felicitaciones_reclamos_asignadas', verbose_name='funcionario')
+    # Respaldo formal privado de la felicitación; se sirve solo por su vista autorizada.
+    respaldo = models.FileField(upload_to=_ruta_respaldo, blank=True, validators=[validar_archivo_respaldo],
+                                verbose_name='respaldo formal',
+                                help_text='PDF, JPG o PNG hasta 5 MB. Obligatorio en felicitaciones.')
     delegacion = models.ForeignKey(Delegacion, on_delete=models.PROTECT, related_name='felicitaciones_reclamos')
     creado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='felicitaciones_reclamos_creados')
     creado_en = models.DateTimeField(auto_now_add=True)
@@ -213,12 +262,70 @@ class FelicitacionReclamo(models.Model):
                 setattr(self, campo, valor.strip())
         super().clean_fields(exclude=exclude)
 
+    def clean(self):
+        super().clean()
+        # El respaldo formal respalda felicitaciones; un reclamo registra mala atención.
+        if self.tipo == self.Tipo.RECLAMO and self.respaldo:
+            raise ValidationError({'respaldo': 'El respaldo formal solo aplica a felicitaciones.'})
+
     def save(self, *args, **kwargs):
         self.full_clean()
         return super().save(*args, **kwargs)
 
     def __str__(self):
         return self.asunto
+
+
+class MetaFelicitacionReclamo(models.Model):
+    """Meta trimestral de referencia por funcionario: cantidades, no puntaje (S7)."""
+
+    class Trimestre(models.IntegerChoices):
+        PRIMERO = 1, 'Primer trimestre'
+        SEGUNDO = 2, 'Segundo trimestre'
+        TERCERO = 3, 'Tercer trimestre'
+        CUARTO = 4, 'Cuarto trimestre'
+
+    funcionario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+                                    related_name='metas_felicitaciones_reclamos', verbose_name='funcionario')
+    anio = models.PositiveIntegerField('año')
+    trimestre = models.PositiveSmallIntegerField('trimestre', choices=Trimestre.choices)
+    meta_felicitaciones = models.IntegerField('meta de felicitaciones', default=0)
+    maximo_reclamos = models.IntegerField('máximo de reclamos deseados', default=0)
+    actualizado_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+                                        related_name='metas_felicitaciones_reclamos_actualizadas')
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'meta trimestral de felicitaciones y reclamos'
+        verbose_name_plural = 'metas trimestrales de felicitaciones y reclamos'
+        ordering = ('-anio', '-trimestre', 'funcionario__pk')
+        constraints = [
+            models.UniqueConstraint(fields=['funcionario', 'anio', 'trimestre'],
+                                    name='meta_felicitacion_reclamo_unica'),
+            models.CheckConstraint(condition=models.Q(trimestre__gte=1, trimestre__lte=4),
+                                   name='meta_felicitacion_reclamo_trimestre_valido'),
+            models.CheckConstraint(condition=models.Q(meta_felicitaciones__gte=0),
+                                   name='meta_felicitacion_reclamo_felicitaciones_no_negativa'),
+            models.CheckConstraint(condition=models.Q(maximo_reclamos__gte=0),
+                                   name='meta_felicitacion_reclamo_reclamos_no_negativo'),
+        ]
+
+    def clean(self):
+        super().clean()
+        errores = {}
+        if self.meta_felicitaciones is not None and self.meta_felicitaciones < 0:
+            errores['meta_felicitaciones'] = 'La meta de felicitaciones no puede ser negativa.'
+        if self.maximo_reclamos is not None and self.maximo_reclamos < 0:
+            errores['maximo_reclamos'] = 'El máximo de reclamos no puede ser negativo.'
+        if errores:
+            raise ValidationError(errores)
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f'{self.funcionario} {self.anio}-T{self.trimestre}'
 
 
 class Cargo(CatalogoIdentidad):

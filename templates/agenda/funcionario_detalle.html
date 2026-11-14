@@ -5,5 +5,6 @@
 {% include "agenda/partials/cabecera.html" with titulo=persona.get_full_name subtitulo=persona.cargo.nombre %}
 <div class="card acts"><a class="btn" href="{% url 'actividades:asignar' %}">Asignar actividad</a><a class="btn sec" href="{% url 'actividades:cola_validacion' %}">Validación actual</a><a class="btn sec" href="{% url 'actividades:historial_validaciones' %}">Historial</a><a class="btn sec" href="{% url 'indicadores:metas' %}">Metas</a><a href="{% url 'agenda:tubo' %}?funcionario={{ persona.pk }}{% if periodo %}&amp;periodo={{ periodo.pk }}{% endif %}">Actividades en El Tubo</a></div>
 {% include "agenda/partials/conteos.html" %}
+{% include "agenda/partials/reconocimiento.html" with recon=reconocimiento %}
 {% include "agenda/partials/metas.html" %}
 {% endblock %}

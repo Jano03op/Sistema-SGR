@@ -21,6 +21,12 @@ Con meta 10 y ponderador 25 %:
 Los ponderadores siguen sumando 100 %. Sin meta o con meta cero el aporte es cero.
 No cambian los umbrales del semáforo: verde desde 80, ámbar desde 60.
 
+## Resultado individual sobre la base del cargo
+
+La base del cargo no cambia: es el resultado compartido y ponderado descrito arriba, y cada funcionario del cargo ve el mismo número. Además, cada funcionario tiene su **resultado individual**, que parte de esa base y aplica solo sus propios registros: +10 puntos por felicitación asignada con respaldo formal y −30 por reclamo asignado, con límite [0, 120]. Un compañero sin registros conserva el resultado del cargo y nunca recibe el ajuste de otro.
+
+Las pantallas muestran «Base del cargo (compartida)», «Ajuste individual» y «Resultado individual (límite 0–120)» en Mi cumplimiento, en el detalle de funcionario del Delegado y en el tablero del equipo. Las metas trimestrales son cantidades de referencia y no alteran ninguna de las dos fórmulas. El detalle de la regla y sus ejemplos está en [reglas de reconocimientos](reglas-reconocimientos.md); el registro de los datos está en [felicitaciones y reclamos](felicitaciones-reclamos.md).
+
 ## Lectura de las pantallas
 
 Las etiquetas muestran el porcentaje real calculado, hasta 120 %. Las barras y

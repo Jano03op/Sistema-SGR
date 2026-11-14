@@ -1,4 +1,5 @@
 """Tope por ítem y su contrato HTTP compartido, sin modificar evidencias."""
+from datetime import date
 from decimal import Decimal
 
 from django.template.loader import render_to_string
@@ -6,7 +7,7 @@ from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 
 from actividades.models import Actividad, Evidencia, Validacion
-from actividades.tests.base import BaseActividades
+from actividades.tests.base import BaseActividades, imagen_png
 from indicadores.models import MetaItem
 from agenda.cumplimiento import cumplimiento_item
 from agenda.tests.test_portal import confirmar_puntaje
@@ -75,3 +76,30 @@ class TopePublicoTests(BaseActividades):
         respuesta = self.abrir(self.delegado, reverse('indicadores:metas'), {'cargo': self.cargo.pk})
         self.assertContains(respuesta, 'Sin meta en este período')
         self.assertEqual(respuesta.context['total_pct'], 0)
+
+    def test_resultado_individual_convive_con_el_tope_del_cargo(self):
+        """S6 y S8: el cargo conserva su resultado y el ajuste propio se acota a 0–120."""
+        from organizacion.felicitaciones_reclamos import crear
+
+        MetaItem.objects.create(item=self.item, periodo=self.periodo, peso=100, objetivo=10)
+        for _ in range(10):
+            evidencia = self.crear_evidencia()
+            evidencia.aprobar(self.delegado)
+            confirmar_puntaje(evidencia.actividad, self.delegado)
+        perfil = self.abrir(self.funcionario, '/agenda/perfil/')
+        self.assertContains(perfil, '<b>100%</b>')
+        self.assertContains(perfil, '<dt>Base del cargo (compartida)</dt><dd>100%</dd>', html=True)
+        self.assertContains(
+            perfil, '<dt>Resultado individual (límite 0–120)</dt><dd><b>100%</b></dd>', html=True)
+        crear(self.delegado, {
+            'tipo': 'felicitacion', 'fecha': date(2026, 10, 20), 'asunto': 'Felicitación',
+            'descripcion': 'Detalle', 'procedencia': 'Vecino',
+            'funcionario': str(self.funcionario.pk),
+        }, imagen_png('respaldo.png'))
+        perfil = self.abrir(self.funcionario, '/agenda/perfil/')
+        # El resultado del cargo sigue en 100 %; solo cambia el ajuste individual.
+        self.assertContains(perfil, '<b>100%</b>')
+        self.assertContains(
+            perfil, '<dt>Resultado individual (límite 0–120)</dt><dd><b>110%</b></dd>', html=True)
+        metas = self.abrir(self.delegado, reverse('indicadores:metas'), {'cargo': self.cargo.pk})
+        self.assertContains(metas, '<b>100%</b> · 10/10')
