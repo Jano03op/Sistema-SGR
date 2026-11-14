@@ -31,4 +31,4 @@ Se inspeccionaron capturas locales: perfil móvil a 390 px (ancho de documento 3
 
 ## Entrega
 
-Motor puro: `438b9eb`. La integración, migración `organizacion.0010_felicitacion_reclamo_funcionario_metas`, pruebas y documentación forman la siguiente unidad revisable. El seguimiento conserva commit, evaluación nativa y estado de cierre: [tareas de R7](../../../odd/tasks/felicitaciones-reclamos-puntaje.md). La activación en cualquier base existente requiere respaldo y autorización separada.
+Motor puro: `438b9eb`. Integración, migración `organizacion.0010_felicitacion_reclamo_funcionario_metas`, pruebas y documentación: `f3bb701`, sobre el motor puro. La evaluación nativa de ese rango devolvió riesgo medio y `reviewDue=false` (`under_budget`); la elevación por seguridad mantuvo la verificación independiente, ya satisfecha. No se inició revisión nativa ni se afirma aprobación o consumo de autoridad nativa. El seguimiento conserva commit, evaluación nativa y estado de cierre: [tareas de R7](../../../odd/tasks/felicitaciones-reclamos-puntaje.md). La activación en cualquier base existente requiere respaldo y autorización separada.
