@@ -40,6 +40,29 @@
   {% block content %}{% endblock %}
 </main>
 <footer class="foot">Ilustre Municipalidad de La Serena · Sistema de Gestión de Requerimientos</footer>
+<script>
+(function () {
+  document.addEventListener('click', function (e) {
+    var toggle = e.target.closest('[data-nav-toggle]');
+    if (!toggle) return;
+    var nav = toggle.closest('.nav');
+    if (!nav) return;
+    var abierta = nav.classList.toggle('nav-abierta');
+    toggle.setAttribute('aria-expanded', abierta ? 'true' : 'false');
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    var nav = document.querySelector('.nav.nav-abierta');
+    if (!nav) return;
+    nav.classList.remove('nav-abierta');
+    var toggle = nav.querySelector('[data-nav-toggle]');
+    if (toggle) {
+      toggle.setAttribute('aria-expanded', 'false');
+      toggle.focus();
+    }
+  });
+})();
+</script>
 {% block extra_scripts %}{% endblock %}
 </body>
 </html>

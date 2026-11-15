@@ -1,9 +1,26 @@
+"""Directiva comunitaria a través de la interfaz pública (T2).
+
+La escritura directa sobre ``PersonaDirectiva`` se reemplazó por ``Persona`` +
+``AsignacionDirectiva``: los permisos, la ficha, los diálogos de confirmación y
+el comportamiento móvil se conservan; «Quitar» pasa a «Cerrar vigencia» porque
+el historial no se borra (S3, S9).
+"""
+
+from datetime import date
+
 from django.core.exceptions import ValidationError
 from django.test import TestCase, override_settings
 
 from cuentas.models import Usuario
 from cuentas.validadores import Rol
-from organizacion.models import Cargo, CategoriaOrganizacion, Delegacion, OrganizacionComunitaria, PersonaDirectiva
+from organizacion.models import (
+    AsignacionDirectiva,
+    Cargo,
+    CategoriaOrganizacion,
+    Delegacion,
+    OrganizacionComunitaria,
+    Persona,
+)
 
 
 @override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
@@ -26,97 +43,145 @@ class DirectivaComunitariaTests(TestCase):
             nombre='Propia', delegacion=self.norte, categoria=self.categoria)
         self.ajena = OrganizacionComunitaria.objects.create(
             nombre='Ajena', delegacion=self.sur, categoria=self.categoria)
+        self._personas = 0
 
-    def persona(self, organizacion, **extra):
-        datos = {'organizacion': organizacion, 'cargo': 'presidente', 'nombre': 'Ana Pérez',
+    def rut(self, cuerpo):
+        """RUT con dígito verificador correcto para los datos de prueba."""
+        suma = sum(int(digito) * (2 + posicion % 6)
+                   for posicion, digito in enumerate(reversed(str(cuerpo))))
+        resto = 11 - suma % 11
+        return f'{cuerpo}-{"0" if resto == 11 else "K" if resto == 10 else resto}'
+
+    def nueva_persona(self, **extra):
+        self._personas += 1
+        datos = {'nombre': 'Ana Pérez', 'rut': self.rut(12000000 + self._personas),
                  'telefono': '+56911111111'}
         datos.update(extra)
-        return PersonaDirectiva(**datos)
+        persona = Persona(**datos)
+        persona.save()
+        return persona
 
-    def test_cargo_unico_por_organizacion(self):
-        self.persona(self.propia).save()
-        with self.assertRaises(ValidationError):
-            self.persona(self.propia, nombre='Otro Nombre').save()
-        self.persona(self.ajena).save()
-        self.assertEqual(PersonaDirectiva.objects.count(), 2)
+    def alta(self, organizacion, **extra):
+        datos = {'rut': '12.345.678-5', 'nombre': 'Ana Pérez', 'telefono': '+56911111111',
+                 'email': '', 'cargo': 'presidente', 'tipo': 'titular',
+                 'fecha_inicio': '2024-01-01', 'fecha_termino_prevista': '',
+                 'respaldo_fecha': '', 'respaldo_referencia': ''}
+        datos.update(extra)
+        return self.client.post(f'{self.lista}{organizacion.pk}/directiva/nueva/', datos)
 
-    def test_exige_al_menos_un_contacto(self):
+    def asignacion(self, organizacion, persona=None, **extra):
+        datos = {'persona': persona or self.nueva_persona(), 'organizacion': organizacion,
+                 'cargo': 'presidente', 'tipo': AsignacionDirectiva.Tipo.TITULAR,
+                 'fecha_inicio': date(2024, 1, 1)}
+        datos.update(extra)
+        asignacion = AsignacionDirectiva(**datos)
+        asignacion.save()
+        return asignacion
+
+    def test_un_solo_titular_por_cargo_y_periodo(self):
+        self.asignacion(self.propia)
         with self.assertRaises(ValidationError) as error:
-            self.persona(self.propia, telefono='', email='').save()
-        self.assertIn('telefono', error.exception.message_dict)
-        self.persona(self.propia, telefono='', email='ana@ejemplo.cl').save()
-        self.assertEqual(PersonaDirectiva.objects.count(), 1)
+            self.asignacion(self.propia)
+        self.assertIn('cargo', error.exception.message_dict)
+        self.asignacion(self.ajena)
+        self.assertEqual(AsignacionDirectiva.objects.count(), 2)
+
+    def test_exige_al_menos_un_contacto_en_el_alta(self):
+        self.client.force_login(self.admin)
+        respuesta = self.alta(self.propia, telefono='', email='')
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, 'Indique al menos un contacto: teléfono o email.')
+        self.assertEqual(Persona.objects.count(), 0)
 
     def test_ficha_lista_la_directiva(self):
-        self.persona(self.propia, cargo='presidente', nombre='Ana Pérez').save()
-        self.persona(self.propia, cargo='tesorero', nombre='Luis Soto',
-                     telefono='', email='luis@ejemplo.cl').save()
+        self.asignacion(self.propia, persona=self.nueva_persona())
+        self.asignacion(self.propia, cargo='tesorero',
+                        persona=self.nueva_persona(nombre='Luis Soto',
+                                                   email='luis@ejemplo.cl'))
         self.client.force_login(self.admin)
         respuesta = self.client.get(f'{self.lista}{self.propia.pk}/')
         self.assertEqual(respuesta.status_code, 200)
-        for texto in ('Presidente', 'Ana Pérez', '+56911111111', 'Tesorero', 'Luis Soto', 'luis@ejemplo.cl'):
+        for texto in ('Presidente', 'Ana Pérez', '+56911111111', 'Tesorero', 'Luis Soto',
+                      'luis@ejemplo.cl'):
             self.assertContains(respuesta, texto)
 
     def test_administrador_agrega_desde_la_ficha(self):
         self.client.force_login(self.admin)
-        respuesta = self.client.post(f'{self.lista}{self.propia.pk}/directiva/nueva/',
-                                     {'cargo': 'secretario', 'nombre': 'Marta Rojas',
-                                      'telefono': '221234567', 'email': ''})
+        respuesta = self.alta(self.propia, cargo='secretario', nombre='Marta Rojas',
+                              telefono='221234567')
         self.assertEqual(respuesta.status_code, 302)
-        persona = PersonaDirectiva.objects.get(organizacion=self.propia)
-        self.assertEqual((persona.cargo, persona.nombre, persona.telefono), ('secretario', 'Marta Rojas', '221234567'))
+        asignacion = AsignacionDirectiva.objects.get(organizacion=self.propia)
+        self.assertEqual((asignacion.cargo, asignacion.persona.nombre,
+                          asignacion.persona.telefono),
+                         ('secretario', 'Marta Rojas', '221234567'))
         self.assertContains(self.client.get(f'{self.lista}{self.propia.pk}/'), 'Marta Rojas')
 
     def test_cargo_invalido_no_crea(self):
         self.client.force_login(self.admin)
-        respuesta = self.client.post(f'{self.lista}{self.propia.pk}/directiva/nueva/',
-                                     {'cargo': 'inventado', 'nombre': 'X', 'telefono': '1'})
+        respuesta = self.alta(self.propia, cargo='inventado')
         self.assertEqual(respuesta.status_code, 200)
         self.assertTrue(respuesta.context['form_directiva'].errors)
-        self.assertEqual(PersonaDirectiva.objects.count(), 0)
+        self.assertEqual(AsignacionDirectiva.objects.count(), 0)
 
     def test_funcionario_solo_administra_su_delegacion(self):
         self.client.force_login(self.funcionario)
-        self.assertEqual(self.client.post(f'{self.lista}{self.propia.pk}/directiva/nueva/',
-                                          {'cargo': 'secretario', 'nombre': 'Marta', 'telefono': '1'}).status_code, 302)
-        self.assertEqual(self.client.post(f'{self.lista}{self.ajena.pk}/directiva/nueva/',
-                                          {'cargo': 'secretario', 'nombre': 'Intrusa', 'telefono': '1'}).status_code, 403)
-        self.assertEqual(PersonaDirectiva.objects.count(), 1)
+        self.assertEqual(self.alta(self.propia, cargo='secretario', nombre='Marta',
+                                   telefono='1').status_code, 302)
+        self.assertEqual(self.alta(self.ajena, cargo='secretario', nombre='Intrusa',
+                                   telefono='1').status_code, 403)
+        self.assertEqual(AsignacionDirectiva.objects.count(), 1)
 
-    def test_editar_y_quitar_persona(self):
-        persona = self.persona(self.propia)
-        persona.save()
+    def test_editar_asignacion_no_cambia_el_contacto_compartido(self):
+        asignacion = self.asignacion(self.propia)
         self.client.force_login(self.admin)
-        editar = f'{self.lista}{self.propia.pk}/directiva/{persona.pk}/editar/'
-        self.assertEqual(self.client.post(editar, {'cargo': 'presidente', 'nombre': 'Ana Pérez Soto',
-                                                   'telefono': '229999999', 'email': ''}).status_code, 302)
-        persona.refresh_from_db()
-        self.assertEqual((persona.nombre, persona.telefono), ('Ana Pérez Soto', '229999999'))
-        self.assertEqual(self.client.get(f'{self.lista}{self.propia.pk}/directiva/{persona.pk}/quitar/').status_code, 405)
-        self.assertEqual(self.client.post(f'{self.lista}{self.propia.pk}/directiva/{persona.pk}/quitar/').status_code, 302)
-        self.assertEqual(PersonaDirectiva.objects.count(), 0)
+        editar = f'{self.lista}{self.propia.pk}/directiva/{asignacion.pk}/editar/'
+        self.assertEqual(self.client.post(editar, {
+            'cargo': 'secretario', 'tipo': 'titular', 'fecha_inicio': '2024-01-01',
+            'fecha_termino_prevista': '2027-12-31', 'respaldo_fecha': '',
+            'respaldo_referencia': '', 'nombre': 'Nombre Adulterado',
+            'telefono': '229999999'}).status_code, 302)
+        asignacion.refresh_from_db()
+        asignacion.persona.refresh_from_db()
+        self.assertEqual((asignacion.cargo, asignacion.fecha_termino_prevista),
+                         ('secretario', date(2027, 12, 31)))
+        self.assertEqual((asignacion.persona.nombre, asignacion.persona.telefono),
+                         ('Ana Pérez', '+56911111111'))
 
-    def test_cada_boton_de_quitar_apunta_a_su_dialogo(self):
-        self.persona(self.propia, cargo='presidente', nombre='Ana Perez').save()
-        self.persona(self.propia, cargo='tesorero', nombre='Luis Soto').save()
+    def test_cerrar_vigencia_conserva_el_registro(self):
+        asignacion = self.asignacion(self.propia)
+        self.client.force_login(self.admin)
+        cerrar = f'{self.lista}{self.propia.pk}/directiva/{asignacion.pk}/cerrar/'
+        self.assertEqual(self.client.get(cerrar).status_code, 405)
+        self.assertEqual(self.client.post(cerrar).status_code, 302)
+        asignacion.refresh_from_db()
+        self.assertEqual(asignacion.fecha_termino_efectiva, date.today())
+        self.assertEqual(AsignacionDirectiva.objects.count(), 1)
+        self.assertEqual(Persona.objects.count(), 1)
+
+    def test_cada_boton_de_cerrar_apunta_a_su_dialogo(self):
+        self.asignacion(self.propia, cargo='presidente')
+        self.asignacion(self.propia, cargo='tesorero', persona=self.nueva_persona(
+            nombre='Luis Soto', telefono='221234567'))
         self.client.force_login(self.admin)
         html = self.client.get(f'{self.lista}{self.propia.pk}/').content.decode()
-        for persona in PersonaDirectiva.objects.filter(organizacion=self.propia):
-            self.assertIn(f'popovertarget="conf-directiva-{persona.pk}"', html)
-            self.assertIn(f'<dialog id="conf-directiva-{persona.pk}"', html)
+        for asignacion in AsignacionDirectiva.objects.filter(organizacion=self.propia):
+            self.assertIn(f'popovertarget="conf-directiva-{asignacion.pk}"', html)
+            self.assertIn(f'<dialog id="conf-directiva-{asignacion.pk}"', html)
 
-    def test_funcionario_no_edita_ni_quita_directiva_ajena(self):
-        persona = self.persona(self.ajena)
-        persona.save()
+    def test_funcionario_no_edita_ni_cierra_directiva_ajena(self):
+        asignacion = self.asignacion(self.ajena)
         self.client.force_login(self.funcionario)
-        editar = f'{self.lista}{self.ajena.pk}/directiva/{persona.pk}/editar/'
+        editar = f'{self.lista}{self.ajena.pk}/directiva/{asignacion.pk}/editar/'
         self.assertEqual(self.client.get(editar).status_code, 403)
-        self.assertEqual(self.client.post(editar, {'cargo': 'presidente', 'nombre': 'Intruso',
-                                                   'telefono': '1'}).status_code, 403)
+        self.assertEqual(self.client.post(editar, {
+            'cargo': 'presidente', 'tipo': 'titular', 'fecha_inicio': '2024-01-01',
+            'fecha_termino_prevista': '', 'respaldo_fecha': '',
+            'respaldo_referencia': ''}).status_code, 403)
         self.assertEqual(self.client.post(
-            f'{self.lista}{self.ajena.pk}/directiva/{persona.pk}/quitar/').status_code, 403)
-        persona.refresh_from_db()
-        self.assertEqual(persona.nombre, 'Ana Pérez')
+            f'{self.lista}{self.ajena.pk}/directiva/{asignacion.pk}/cerrar/').status_code, 403)
+        asignacion.refresh_from_db()
+        self.assertEqual((asignacion.persona.nombre, asignacion.fecha_termino_efectiva),
+                         ('Ana Pérez', None))
 
     def test_la_directiva_se_renderiza_dentro_del_contenido(self):
         self.client.force_login(self.admin)
@@ -128,10 +193,9 @@ class DirectivaComunitariaTests(TestCase):
         self.assertIn('class="comunitarias-tabla"', html,
                       'la tabla de la directiva debe reusar el apilado móvil del catálogo')
 
-    def test_el_menu_movil_funciona_sin_javascript(self):
+    def test_el_menu_movil_usa_boton_accesible(self):
         self.client.force_login(self.admin)
         html = self.client.get(f'{self.lista}{self.propia.pk}/').content.decode()
-        self.assertIn('class="nav-check"', html,
-                      'el menú móvil debe abrirse con un checkbox, no con JavaScript')
-        self.assertIn('class="nav-toggle" for="nav-menu"', html)
-        self.assertNotIn('nav.js', html)
+        self.assertIn('<button type="button" class="nav-toggle"', html)
+        self.assertIn('aria-expanded="false"', html)
+        self.assertIn('data-nav-toggle', html)

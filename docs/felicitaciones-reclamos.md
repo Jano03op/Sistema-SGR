@@ -56,6 +56,8 @@ Los registros anteriores a esta etapa se conservan tal como estaban: quedan **si
 
 La instalación requiere las migraciones `organizacion.0006_felicitacion_reclamo`, `organizacion.0010_felicitacion_reclamo_funcionario_metas` y `cuentas.0005_permisos_felicitaciones_reclamos`; su aplicación a una base activa requiere autorización separada.
 
+Esta rama incorpora además la línea de personas, vigencias y RUT de la rama principal (`organizacion.0010_persona_asignaciondirectiva_registroauditoria` y `organizacion.0011_persona_rut_unico_mysql`). Las dos líneas salían de `organizacion.0009_personas_directiva`, así que el historial queda con una sola hoja gracias al nodo vacío `organizacion.0012_merge_persona_felicitaciones`, que solo declara ambas dependencias: no cambia el esquema ni los datos. Una base que ya migró cualquiera de las dos hojas aplica la otra y este nodo sin perder personas, asignaciones, RUT, registros R7, respaldos ni metas (comprobado por ambas rutas en `organizacion.tests.test_integracion_r7_main`).
+
 ## Comprobación
 
 Con `PYTHONUTF8=1`, `PYTHONIOENCODING=utf-8`, `PYTHONDONTWRITEBYTECODE=1`, `DJANGO_DB_NAME=:memory:`, `DJANGO_DEBUG=1` y `DJANGO_MAIL_MODE=console`:
@@ -63,5 +65,6 @@ Con `PYTHONUTF8=1`, `PYTHONIOENCODING=utf-8`, `PYTHONDONTWRITEBYTECODE=1`, `DJAN
 - `python manage.py test agenda.tests.test_reconocimientos_integracion`: resultado individual en Perfil, tablero y detalle, límites 0 y 120, compañero intacto, registros históricos y sin respaldo, alcance por período y delegación, traslado de funcionario y metas de referencia; también la alerta de reclamos en el listado R7.
 - `python manage.py test cuentas.tests.test_alertas_reconocimientos`: campana del Delegado con concentración, recurrencia, Q4 → Q1, trimestres no consecutivos, alcance por delegación, otros roles y convivencia con los avisos de plazo.
 - `python manage.py test organizacion.tests.test_felicitaciones_reclamos`: registros, respaldo, metas y su comparación de cantidades.
+- `python manage.py test organizacion.tests.test_integracion_r7_main`: una sola hoja de migraciones, actualización desde la hoja de personas/RUT y desde la hoja R7 sin pérdida de datos, y convivencia de las rutas de directiva con las rutas privadas de R7.
 
 Las reglas puras y sus ejemplos están en [reglas de reconocimientos](reglas-reconocimientos.md).

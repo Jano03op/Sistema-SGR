@@ -106,18 +106,15 @@ button,.btn,.out,.perfil{min-width:44px}
 .page>*{min-width:0}img,svg{max-width:100%}
 @media(max-width:480px){h1{font-size:28px}.nav .me{width:100%}.hero{padding:16px}.page{overflow-wrap:anywhere}}
 
-/* Menú colapsable en pantallas angostas: los enlaces se ocultan y se abren con el botón. */
-.nav-check{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;opacity:0}
-.nav-check:focus-visible+.nav-toggle{outline:2px solid #fff;outline-offset:2px}
-.nav-toggle{display:none;align-items:center;background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:6px;padding:6px 14px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;margin-left:auto}
+/* Menú colapsable en pantallas angostas: control accesible y cierre con Escape. */
+.nav-toggle{display:none;align-items:center;justify-content:center;min-height:44px;min-width:44px;background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:6px;padding:8px 14px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;margin-left:auto}
 .nav-toggle:hover{background:#fff;color:var(--nav-2)}
 @media(max-width:900px){
   .nav{padding:0 12px}
   .nav-toggle{display:inline-flex;margin-left:auto}
   .nav>.l{display:none;width:100%}
-  /* Sin JavaScript: el checkbox marca el menú abierto y el label lo alterna. */
-  .nav-check:checked~.l{display:block;padding:12px 4px;border-bottom:1px solid rgba(255,255,255,.18)}
+  .nav.nav-abierta>.l{display:block;padding:12px 4px;border-bottom:1px solid rgba(255,255,255,.18)}
   .nav>.sp{display:none}
   .nav .me{display:none}
-  .nav-check:checked~.me{display:flex;flex-wrap:wrap;width:100%;margin-top:8px;padding-bottom:12px}
+  .nav.nav-abierta .me{display:flex;flex-wrap:wrap;width:100%;margin-top:8px;padding-bottom:12px}
 }

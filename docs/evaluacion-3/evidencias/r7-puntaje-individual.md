@@ -32,3 +32,19 @@ Se inspeccionaron capturas locales: perfil móvil a 390 px (ancho de documento 3
 ## Entrega
 
 Motor puro: `438b9eb`. Integración, migración `organizacion.0010_felicitacion_reclamo_funcionario_metas`, pruebas y documentación: `f3bb701`, sobre el motor puro. La evaluación nativa de ese rango devolvió riesgo medio y `reviewDue=false` (`under_budget`); la elevación por seguridad mantuvo la verificación independiente, ya satisfecha. No se inició revisión nativa ni se afirma aprobación o consumo de autoridad nativa. El seguimiento conserva commit, evaluación nativa y estado de cierre: [tareas de R7](../../../odd/tasks/felicitaciones-reclamos-puntaje.md). La activación en cualquier base existente requiere respaldo y autorización separada.
+
+## Actualización con main: estado parcial histórico
+
+Se preparó la incorporación de `main` (`d9c7530`) en la rama R7, sin completar todavía el commit del merge. La migración vacía `organizacion.0012_merge_persona_felicitaciones` une ambas líneas sin reescribir migraciones anteriores. El escritor aprobó 138 pruebas focalizadas, incluidas ambas rutas de actualización con conservación de datos; la suite integrada del padre terminó con **1.170 casos, OK (1 omitido)**, check limpio y sin deriva. La identidad del caso omitido no figura en el resumen de verbosidad 1.
+
+La verificación independiente de esta integración sigue **sin ejecutar pruebas**: el preparador falló primero por worktree, luego por historial superficial y, tras una corrección permitida con historial completo, por no resolver el commit base `d9c7530` en su aislamiento. No se estableció un defecto de la aplicación ni un veredicto independiente. Se preservaron los intentos fallidos y se detuvo la reparación automática al consumir esa corrección. La copia Git de pruebas conserva el mismo árbol normalizado `5426a29`; no se modificó el preparador ni se evitaron sus controles.
+
+Ego Lite quedó abierto como Delegado en el espacio 6, con la aplicación aislada en `127.0.0.1:8893`. No se hizo push, merge a main ni migración de la base activa. En ese punto, el cierre de la integración permanecía pendiente de la prueba independiente requerida.
+
+## Verificación de la integración completada
+
+La continuación autorizada «termina lo de git» reprodujo el fallo de transporte: un clon normal no recibía la base guardada únicamente en `refs/frozen/*`. La copia de pruebas recibió ramas normales y una base simbólica, sin cambiar su índice ni archivos (`5426a29` antes y después); el control de transporte pasó de base ausente (128) a base presente (0). No se modificó ni evitó el preparador obligatorio.
+
+Sobre esa misma integración, el preparador terminó `ready` y el verificador independiente ejecutó **138 pruebas aprobadas en 83,232 s**, con salida 0, check limpio y sin deriva de migraciones. Las dos rutas previas de migración preservaron datos y la unión vacía quedó validada. No encontró bloqueos de código; S1–S11 cumplidos para esta integración, sin incluir el cambio posterior a asignaciones trimestrales individuales. La suite completa del padre conserva **1.170 casos, OK (1 omitido)**. No se hizo una nueva ejecución de MySQL de producción ni del diferencial completo por el verificador; el diferencial del escritor y la evidencia anterior del JPEG se conservan con su alcance original.
+
+La incorporación se registra localmente en la rama de desarrollo; el seguimiento conserva el commit y su evaluación nativa. No autoriza push, merge a main ni activación de la base.
