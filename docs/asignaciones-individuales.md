@@ -21,3 +21,17 @@ No se autoriza migrar la base activa, publicar ni desplegar.
 ```bash
 PYTHONUTF8=1 PYTHONIOENCODING=utf-8 PYTHONDONTWRITEBYTECODE=1 DJANGO_DB_NAME=:memory: DJANGO_DEBUG=1 DJANGO_MAIL_MODE=console python manage.py test indicadores.tests.test_modelo_asignaciones_funcionario
 ```
+
+## Copia inicial del período abierto
+
+`0003` es una migración solo de datos y atómica, separada del esquema `0002`.
+Copia cantidad y ponderación exactas de cada plantilla del período abierto a cada funcionario activo del mismo cargo y delegación, sin repartirlas.
+No modifica las plantillas ni registros anteriores y no crea asignaciones retroactivas en períodos cerrados.
+Las filas derivadas no inventan un autor humano; una nueva ejecución no duplica su clave.
+Antes de escribir valida cantidades, ponderaciones y presupuesto máximo de 100 % del grupo de origen.
+Si el origen es inválido, la copia falla sin normalizarlo ni dejar filas a medias: queda el esquema vacío de `0002`, con `0003` pendiente.
+La operación explícita de gestión y el cálculo personal se incorporan en las próximas unidades.
+
+```bash
+PYTHONUTF8=1 PYTHONIOENCODING=utf-8 PYTHONDONTWRITEBYTECODE=1 DJANGO_DB_NAME=:memory: DJANGO_DEBUG=1 DJANGO_MAIL_MODE=console python manage.py test indicadores.tests.test_migracion_asignaciones_funcionario
+```
