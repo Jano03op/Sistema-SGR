@@ -5,16 +5,20 @@ from django.contrib.messages.views import SuccessMessageMixin
 from django.http import HttpResponseRedirect, JsonResponse
 from django.urls import reverse, reverse_lazy
 from django.views.generic import CreateView, DeleteView, ListView, UpdateView
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import DatabaseError
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
+from types import SimpleNamespace
+
+from actividades.selectores import funcionarios_asignables
 from cuentas.validadores import Rol
 from organizacion.models import Cargo
 from .formularios import FilasMetas, ItemFormulario, PeriodoFormulario, PeriodoNombreFormulario, SeleccionPauta
 from .models import Item, Periodo
 from organizacion.models import Delegacion
 from .ponderaciones import FormularioMetas, actor_de_metas, armar_filas, guardar_metas, items_del_grupo, metas_del_periodo
+from .asignaciones import MENSAJE_FUNCIONARIO
 from .permisos import actor_activo
 from .selectores import metas_del_grupo
 from .servicios import gestionar_periodo, guardar_pauta
@@ -221,8 +225,19 @@ def metas(request):
                           delegaciones[0] if delegaciones else None)
     else:
         delegacion = request.user.delegacion       # el Delegado trabaja siempre en la suya
+    persona_id = datos.get('funcionario', '')
+    funcionario = None
+    if persona_id.isdecimal() and delegacion:
+        autorizadas = list(funcionarios_asignables(
+            SimpleNamespace(delegacion_id=delegacion.pk)))
+        funcionario = next((p for p in autorizadas if str(p.pk) == persona_id), None)
+        if funcionario is None:
+            raise PermissionDenied(MENSAJE_FUNCIONARIO)   # persona ajena o inactiva
     cargos = list(Cargo.objects.filter(activo=True).order_by('nombre'))
     cargo = next((c for c in cargos if str(c.pk) == datos.get('cargo', '')), cargos[0] if cargos else None)
+    if funcionario is not None:
+        # El cargo se deriva de la persona validada, no de un parámetro suelto.
+        cargo = next((c for c in cargos if c.pk == funcionario.cargo_id), None)
     seleccion = datos.get('periodo', '')
     abiertos = list(Periodo.objects.filter(abierto=True)[:2])
     periodo = (Periodo.objects.filter(pk=int(seleccion)).first() if seleccion.isdecimal()
@@ -254,7 +269,8 @@ def metas(request):
     from agenda.cumplimiento import nivel, redondear
     plantilla = 'indicadores/_metas_contenido.html' if request.headers.get('X-Metas-Panel') == '1' and request.method == 'GET' else 'indicadores/metas_cargo.html'
     return render(request, plantilla, {
-        'cargos': cargos, 'cargo': cargo, 'periodo': periodo, 'periodos': Periodo.objects.order_by('-fecha_inicio'),
+        'cargos': cargos, 'cargo': cargo, 'funcionario': funcionario, 'periodo': periodo,
+        'periodos': Periodo.objects.order_by('-fecha_inicio'),
         'editable': editable, 'formulario': formulario, 'filas': filas, 'total_peso': total_peso,
         'total': total, 'total_pct': redondear(total), 'total_nivel': nivel(total), 'error': error,
         'delegacion': delegacion, 'delegaciones': delegaciones, 'es_admin': es_admin},

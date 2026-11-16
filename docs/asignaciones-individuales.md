@@ -214,6 +214,37 @@ sigue devolviendo las filas creadas y la vista cuenta funcionarios distintos sob
 misma lista. La copia es aditiva e idempotente: no pisa ajustes propios, salta a quien ya
 tiene filas vigentes y no escribe en períodos cerrados.
 
+## Contexto, resultado y regreso
+
+La pantalla ya no elige a nadie por su cuenta. Sin `funcionario` explícito se muestra el
+selector con un aviso para elegir a una persona; el cargo pedido solo angosta ese selector
+y la persona explícita manda sobre un cargo viejo (el cargo se deriva de ella). Una persona
+ajena al alcance sigue rechazándose igual que antes: no se relajó ningún guard.
+
+- **Delegación (Administrador):** cambiar de delegación limpia la persona y el cargo
+  incompatibles y conserva el período pedido.
+- **Resultado:** la ficha personal enlaza «Ver resultado». El Delegado vuelve a su detalle
+  personal exacto (`agenda:funcionario_detalle`, misma persona y período) y el
+  Administrador al resumen nominal autorizado (`agenda:delegacion_detalle`), nunca a la
+  ruta exclusiva del Delegado.
+- **Detalle personal:** ofrece «Asignaciones» para abrir la asignación exacta de esa
+  persona y período.
+- **Período cerrado:** solo lectura; guardar y copiar siguen rechazándose sin tocar la base.
+- **Persona sin asignaciones:** se avisa y no se copia nada automáticamente.
+- **Copia masiva:** el formulario lleva el período, la delegación y la persona elegida en
+  campos ocultos, así que el POST conserva ese contexto; la copia sigue siendo de toda la
+  delegación y no se limita a la persona visible.
+- **Ida y vuelta con la plantilla:** «Ver plantilla del cargo» lleva la persona elegida y
+  «Ver asignaciones de este cargo» la devuelve. En Ítems y Metas la persona opcional se
+  valida contra la delegación seleccionada y la lista de personas activas ya autorizadas;
+  el cargo se deriva de ella, una persona ajena o inactiva se rechaza sin tocar datos, y
+  cambiar de delegación o de cargo descarta la persona incompatible. No hay redirecciones
+  libres ni parámetros `next`. El detalle personal también abre Metas con persona, cargo y
+  período.
+
+El período de evaluación mantiene sus fechas arbitrarias: no se convierte en trimestre
+calendario ni se comparte semántica con las metas de reconocimientos.
+
 ## Checklist
 
 - [ ] Cada funcionario tiene cantidad y ponderación propias, sin repartir entre compañeros.

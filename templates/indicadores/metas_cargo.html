@@ -19,7 +19,7 @@
   <div class="card mc-barra">
     <div class="mc-fila">
       <span class="mc-et">Asignaciones</span>
-      <a class="btn sec" href="{% url 'indicadores:asignaciones' %}?{% if es_admin and delegacion %}delegacion={{ delegacion.pk }}&amp;{% endif %}cargo={{ cargo.pk }}&amp;periodo={{ periodo.pk }}">Ver asignaciones de este cargo</a>
+      <a class="btn sec" href="{% url 'indicadores:asignaciones' %}?{% if es_admin and delegacion %}delegacion={{ delegacion.pk }}&amp;{% endif %}cargo={{ cargo.pk }}&amp;periodo={{ periodo.pk }}{% if funcionario %}&amp;funcionario={{ funcionario.pk }}{% endif %}">Ver asignaciones de este cargo</a>
       <span class="note">Cantidad y ponderación propias de cada funcionario. Editar esta plantilla no sobrescribe las asignaciones personales.</span>
     </div>
   </div>

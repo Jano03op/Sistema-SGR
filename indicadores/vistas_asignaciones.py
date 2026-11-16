@@ -50,14 +50,16 @@ def asignaciones(request):
     personas = list(funcionarios_asignables(_alcance(delegacion))) if delegacion else []
     cargo_pedido = datos.get('cargo', '')
     cargo_id = int(cargo_pedido) if cargo_pedido.isdecimal() else None
-    if cargo_id:
-        # Filtra la lista ya autorizada: un cargo ajeno o inexistente no amplía el alcance.
-        personas = [persona for persona in personas if persona.cargo_id == cargo_id]
     pedido = datos.get('funcionario', '')
     elegido = next((persona for persona in personas if str(persona.pk) == pedido), None)
     if pedido.isdecimal() and elegido is None:
         raise PermissionDenied(MENSAJE_FUNCIONARIO)     # pidió una persona fuera de su alcance
-    funcionario = elegido or (personas[0] if personas else None)
+    # La persona explícita manda sobre un cargo viejo; sin persona no se elige a nadie.
+    cargo_id = None if elegido else cargo_id
+    if cargo_id:
+        # Filtra la lista ya autorizada: un cargo ajeno o inexistente no amplía el alcance.
+        personas = [persona for persona in personas if persona.cargo_id == cargo_id]
+    funcionario = elegido
     asignaciones, items = {}, []
     if funcionario and periodo:
         asignaciones = {fila.item_id: fila for fila in leer_asignaciones(
@@ -104,6 +106,7 @@ def asignaciones(request):
         'periodos': Periodo.objects.order_by('-fecha_inicio'), 'periodo': periodo,
         'personas': personas, 'funcionario': funcionario, 'editable': editable,
         'cargo': cargo_id, 'puede_copiar': puede_copiar,
+        'tiene_asignaciones': bool(asignaciones),
         'formulario': formulario, 'filas': filas, 'error': error,
         'total_peso': sum(fila.peso for fila in asignaciones.values()),
     }, status=400 if error else 200)

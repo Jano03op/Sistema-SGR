@@ -216,8 +216,10 @@ class IntegracionPlantillasTests(BaseAsignaciones):
         html = regreso.content.decode()
         self.assertIn(self.delegacion.nombre, html)
         self.assertIn(self.periodo.nombre, html)
+        # S4: la vuelta conserva además la persona explícita que se había elegido.
         self.assertEqual(parametros(href_de(html, ETIQUETA_ASIGNACIONES)),
-                         {'cargo': str(self.cargo.pk), 'periodo': str(self.periodo.pk)})
+                         {'cargo': str(self.cargo.pk), 'periodo': str(self.periodo.pk),
+                          'funcionario': str(self.funcionario_2.pk)})
 
     def test_editar_plantilla_no_altera_asignaciones(self):
         """Guardar la plantilla del cargo por la UI no toca las asignaciones personales."""
