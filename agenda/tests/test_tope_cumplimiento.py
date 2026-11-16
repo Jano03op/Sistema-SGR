@@ -7,7 +7,7 @@ from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 
 from actividades.models import Actividad, Evidencia, Validacion
-from actividades.tests.base import BaseActividades, imagen_png
+from actividades.tests.base import BaseActividades, crear_asignacion, imagen_png
 from indicadores.models import MetaItem
 from agenda.cumplimiento import cumplimiento_item
 from agenda.tests.test_portal import confirmar_puntaje
@@ -44,6 +44,7 @@ class TopePublicoTests(BaseActividades):
 
     def test_aprobaciones_comparten_tope_y_preservan_registros_y_privacidad(self):
         MetaItem.objects.create(item=self.item, periodo=self.periodo, peso=100, objetivo=10)
+        crear_asignacion(self.funcionario, self.item, objetivo=10)
         for _ in range(10):
             evidencia = self.crear_evidencia()
             evidencia.aprobar(self.delegado)
@@ -82,6 +83,7 @@ class TopePublicoTests(BaseActividades):
         from organizacion.felicitaciones_reclamos import crear
 
         MetaItem.objects.create(item=self.item, periodo=self.periodo, peso=100, objetivo=10)
+        crear_asignacion(self.funcionario, self.item, objetivo=10)
         for _ in range(10):
             evidencia = self.crear_evidencia()
             evidencia.aprobar(self.delegado)

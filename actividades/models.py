@@ -97,17 +97,29 @@ class Actividad(models.Model):
 
     @classmethod
     def puntuables(cls, queryset):
-        """Filtro común: decisión, exclusiones, evidencia y meta del período de la fecha."""
-        from django.db.models import Exists, OuterRef
+        """Filtro común: decisión, exclusiones, evidencia y meta propia del período de la fecha.
+
+        La meta que habilita el aporte es la asignación de esa persona para el ítem de la
+        actividad, con un período que cubra la fecha. La plantilla del cargo (``MetaItem``)
+        no puntúa por sí sola. La asignación además se compara contra el cargo y la
+        delegación vigentes del funcionario en la base, igual que el resto de la API de
+        asignaciones: una fila de un alcance anterior se conserva como historial y no
+        vuelve a puntuar después de un traslado. Sin asignación propia no hay aporte; los
+        registros, evidencias y contadores guardados no se modifican.
+        """
+        from django.db.models import Exists, F, OuterRef
         from django.db.models.functions import Trim
-        from indicadores.models import MetaItem
+        from indicadores.models import AsignacionMetaFuncionario
 
         activas = CorreccionActividad.objects.filter(actividad_id=OuterRef('pk'), estado__in=CorreccionActividad.ESTADOS_ACTIVOS)
-        metas = MetaItem.objects.filter(item_id=OuterRef('item_id'),
-            periodo__fecha_inicio__lte=OuterRef('fecha'), periodo__fecha_fin__gte=OuterRef('fecha'))
-        return (queryset.annotate(_tiene_meta=Exists(metas), _correccion_activa=Exists(activas), _nombre_limpio=Trim('contacto'),
+        asignaciones = AsignacionMetaFuncionario.objects.filter(
+            funcionario_id=OuterRef('funcionario_id'), item_id=OuterRef('item_id'),
+            periodo__fecha_inicio__lte=OuterRef('fecha'), periodo__fecha_fin__gte=OuterRef('fecha'),
+            item__cargo_id=F('funcionario__cargo_id'),
+            item__delegacion_id=F('funcionario__delegacion_id'))
+        return (queryset.annotate(_tiene_asignacion=Exists(asignaciones), _correccion_activa=Exists(activas), _nombre_limpio=Trim('contacto'),
                                   _telefono_limpio=Trim('telefono'))
-                .filter(_tiene_meta=True, _correccion_activa=False, evidencia__estado=Evidencia.Estado.APROBADA,
+                .filter(_tiene_asignacion=True, _correccion_activa=False, evidencia__estado=Evidencia.Estado.APROBADA,
                         puntuar=True, tipo_confirmado='ejecucion', beneficiario_confirmado='otro')
                 .exclude(_nombre_limpio='').exclude(_telefono_limpio=''))
 

@@ -10,7 +10,7 @@ from unittest.mock import patch
 from django.test import override_settings
 from django.urls import reverse
 
-from actividades.tests.base import BaseActividades, HOY, crear_usuario, imagen_png
+from actividades.tests.base import BaseActividades, HOY, crear_asignacion, crear_usuario, imagen_png
 from agenda.tests.test_portal import confirmar_puntaje
 from cuentas.models import Usuario
 from cuentas.validadores import Rol
@@ -28,6 +28,7 @@ class ResultadoIndividualTests(BaseActividades):
 
     def base_cargo(self, avance, objetivo=10):
         MetaItem.objects.create(item=self.item, periodo=self.periodo, peso=100, objetivo=objetivo)
+        crear_asignacion(self.funcionario, self.item, objetivo=objetivo)
         for _ in range(avance):
             evidencia = self.crear_evidencia()
             evidencia.aprobar(self.delegado)

@@ -4,7 +4,7 @@ import re
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 
-from .base import imagen_png
+from .base import crear_asignacion, imagen_png
 from .test_solicitudes import SolicitudesTests
 
 
@@ -31,6 +31,7 @@ class EvidenciaSolicitudTests(SolicitudesTests):
     def test_conversion_unica_y_fecha_de_aprobacion(self):
         from indicadores.models import MetaItem
         MetaItem.objects.create(item=self.item, periodo=self.periodo, peso=100, objetivo=2)
+        crear_asignacion(self.funcionario, self.item, objetivo=2)
         url = self.nueva()
         self.enviar(url)
         self.assertContains(self.client.get(url), "Por verificar")

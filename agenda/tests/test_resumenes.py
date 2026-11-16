@@ -6,7 +6,7 @@ from django.db import connection
 from django.test import override_settings
 from django.test.utils import CaptureQueriesContext
 
-from actividades.tests.base import BaseActividades, crear_usuario, imagen_png
+from actividades.tests.base import BaseActividades, crear_asignacion, crear_usuario, imagen_png
 from cuentas.validadores import Rol
 from indicadores.models import Periodo
 from organizacion.felicitaciones_reclamos import crear
@@ -26,6 +26,9 @@ class ResumenTests(BaseActividades):
         cls.ajeno = crear_usuario('ajeno@example.com', Rol.FUNCIONARIO, cls.otra_delegacion, cls.cargo)
         from indicadores.models import MetaItem
         MetaItem.objects.create(item=cls.item, periodo=cls.periodo, objetivo=4, peso=100)
+        # La base compartida del cargo solo suma los registros de quien tiene meta propia.
+        crear_asignacion(cls.funcionario, cls.item, objetivo=4)
+        crear_asignacion(cls.par, cls.item, objetivo=4)
     setUp = pruebas_base.PortalTests.setUp
     abrir = pruebas_base.PortalTests.abrir
     estado_dominio = pruebas_base.PortalTests.estado_dominio

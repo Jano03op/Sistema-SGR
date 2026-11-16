@@ -9,8 +9,7 @@ from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import OperationalError
 from django.urls import reverse
-from indicadores.models import MetaItem
-from .base import BaseActividades, crear_usuario, imagen_png
+from .base import BaseActividades, crear_asignacion, crear_usuario, imagen_png
 from cuentas.validadores import Rol
 
 
@@ -29,7 +28,7 @@ class CorreccionesR8Tests(BaseActividades):
         return self.client.post(self.url, dict({'motivo': 'Corregir datos y foto', 'revision': 1}, **cambios))
 
     def test_solicitud_suspende_puntaje_y_exige_nueva_revision(self):
-        MetaItem.objects.create(item=self.item, periodo=self.periodo, objetivo=1, peso=100)
+        crear_asignacion(self.funcionario, self.item)
         self.assertEqual(self.client.post(self.puntaje, self.decision).status_code, 302)
         self.assertEqual(self.actividad.__class__.aprobadas_de(self.funcionario, self.item, self.periodo).count(), 1)
         with patch('django.utils.timezone.localdate', return_value=date(2026, 11, 15)):
@@ -85,7 +84,7 @@ class CorreccionesR8Tests(BaseActividades):
         self.assertEqual(self.ids_historial(), antes)
 
     def test_filtro_defiende_puntaje_aun_con_decision_positiva_residual(self):
-        MetaItem.objects.create(item=self.item, periodo=self.periodo, objetivo=1, peso=100)
+        crear_asignacion(self.funcionario, self.item)
         self.assertEqual(self.solicitar().status_code, 302)
         # Estado legado simulado: el filtro no debe confiar solo en puntuar.
         self.actividad.__class__.objects.filter(pk=self.actividad.pk).update(
@@ -117,7 +116,7 @@ class CorreccionesR8Tests(BaseActividades):
         return reverse('actividades:validar', args=[self.evidencia.pk])
 
     def test_ciclo_completo_y_revision_independiente(self):
-        MetaItem.objects.create(item=self.item, periodo=self.periodo, objetivo=1, peso=100)
+        crear_asignacion(self.funcionario, self.item)
         self.assertEqual(self.client.post(self.puntaje, self.decision).status_code, 302)
         self.assertEqual(self.solicitar(revision=2).status_code, 302)
         self.client.force_login(self.funcionario)
@@ -189,7 +188,7 @@ class CorreccionesR8Tests(BaseActividades):
         self.assertEqual(self.actividad.__class__.aprobadas_de(self.funcionario, self.item, self.periodo).count(), 0)
 
     def test_exclusiones_de_puntaje_persisten_tras_corregir(self):
-        MetaItem.objects.create(item=self.item, periodo=self.periodo, objetivo=1, peso=100)
+        crear_asignacion(self.funcionario, self.item)
         for cambios, decision in [({'contacto': ''}, {}), ({'telefono': ''}, {}),
                                   ({}, {'tipo': 'preparacion'}), ({}, {'beneficiario': 'delegado'})]:
             with self.subTest(cambios=cambios, decision=decision):

@@ -4,8 +4,9 @@ Modelo, copia inicial y API de gestión para que cada funcionario tenga su propi
 asignación trimestral con «Cantidad exigida.» y «Ponderación individual.» (S1-S3), sobre
 las fechas exactas del período abierto y con «Copiar como punto de partida — recomendado»
 (S6-S7). La meta por cargo (`MetaItem`) se conserva como plantilla; los ajustes
-personales no se sincronizan con ella. El avance individual (T2) y la pantalla (T3) no
-forman parte de esta unidad.
+personales no se sincronizan con ella. Desde T2a la asignación propia también define qué
+actividad aporta al avance; el cálculo individual por perfil, equipo y resúmenes, la
+semilla de demostración y la pantalla llegan en unidades posteriores (T2b, T2c, T3).
 
 ## Ruta rápida
 
@@ -27,7 +28,9 @@ forman parte de esta unidad.
 | Cantidad exigida | Entero positivo (mínimo 1). No se reparte entre compañeros. |
 | Ponderación | Entero de 1 a 100. El modelo valida que la suma vigente por funcionario y período no pase de 100; el guardado exige exactamente 100 %. |
 | Alcance vigente | La lectura, el guardado, la copia y el presupuesto del modelo consideran solo las filas cuyo ítem pertenece al cargo y la delegación **actuales** del funcionario. Un traslado conserva las filas anteriores como historial: no se exponen, no se borran, no bloquean el conjunto nuevo y no consumen ponderación. |
-| Plantilla | `MetaItem` queda intacta como plantilla por cargo/delegación/período: no se borran campos, filas ni aprobaciones anteriores. |
+| Plantilla | `MetaItem` queda intacta como plantilla por cargo/delegación/período: no se borran campos, filas ni aprobaciones anteriores. La plantilla no habilita el puntaje por sí sola. |
+| Qué aporta | Una actividad aporta al avance solo si quien la registró tiene su asignación para el ítem de la actividad y un período que cubra la fecha, y la fila sigue en su cargo y delegación vigentes. La asignación de otro funcionario, la de un período que no cubre la fecha y la de un alcance anterior tras un traslado no aportan. |
+| Sin asignación | Si no hay asignación propia, el aporte es cero y no se usa la plantilla como respaldo. Los registros aprobados, las evidencias, las decisiones de puntaje, los contadores y el historial quedan guardados sin cambios: solo dejan de sumar. |
 | Copia inicial | Copia los valores tal cual (10 y 60 % siguen siendo 10 y 60 % para cada persona), incluidos los pesos fijos de ítems inactivos que la plantilla conserva. Solo el período abierto; nunca períodos cerrados. |
 | Idempotencia | Volver a ejecutar la copia no duplica filas ni sobrescribe ajustes: un funcionario con filas propias compatibles vigentes en ese período no se toca. Un funcionario nuevo recibe la copia al ejecutarla de nuevo. |
 | Auditoría | Las filas copiadas no atribuyen autor humano (`actualizado_por` nulo); el autor aparece cuando se guardan valores concretos. |
@@ -36,7 +39,7 @@ forman parte de esta unidad.
 | Permisos | Se revalidan bajo bloqueo: la capacidad `indicadores` y el rol/ delegación se leen de nuevo antes de escribir, no del formulario. |
 | Transacción | Se valida el envío completo, se escribe todo junto y recién entonces se valida el estado final; redistribuir 40/60 a 70/30 no produce un exceso transitorio y un error revierte el conjunto completo. |
 | Migración de datos | `0003` es solo datos y atómica: antes de escribir valida la plantilla de origen (cantidad ≥ 1, ponderación 1-100 y suma ≤ 100 % por cargo/delegación/período) y, si algún grupo legacy no cumple, falla con el detalle sin normalizar, omitir ni borrar filas. El esquema de `0002` ya aplicado con la tabla vacía es un estado recuperable. |
-| Fuera de alcance | El cálculo del avance individual, el tope de 120 % y la pantalla se implementan en unidades posteriores; la fórmula no cambia aquí. |
+| Fuera de alcance | El avance individual por perfil, equipo y resúmenes, la semilla de demostración y la pantalla de gestión se implementan en unidades posteriores (T2b, T2c, T3); la fórmula del tope de 120 % no cambia. |
 
 ## API pública
 
@@ -108,5 +111,6 @@ Las pruebas están organizadas por comportamiento público, no por tipo de archi
 
 ## Siguiente paso
 
-- T2: avance individual con los registros aprobados propios y conservación del tope de 120 %.
+- T2b: perfil y equipo con filas y promedios de las asignaciones propias.
+- T2c: resúmenes globales y semilla de demostración con asignaciones propias.
 - T3: pantalla de gestión por funcionario y su ayuda.

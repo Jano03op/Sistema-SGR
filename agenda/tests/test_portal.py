@@ -9,7 +9,7 @@ from django.db import connection
 from django.urls import reverse
 
 from actividades.models import Actividad, Evidencia, Validacion
-from actividades.tests.base import BaseActividades, crear_usuario
+from actividades.tests.base import BaseActividades, crear_asignacion, crear_usuario
 from cuentas.validadores import Rol
 from indicadores.models import Item, MetaItem, Periodo
 
@@ -52,6 +52,10 @@ class PortalTests(BaseActividades):
         cls.ajeno.save()
         cls.meta = MetaItem.objects.create(item=cls.item, periodo=cls.periodo, objetivo=4, peso=100)
         MetaItem.objects.create(item=cls.item_otra_delegacion, periodo=cls.periodo, objetivo=2, peso=100)
+        # Cada persona necesita su propia asignación para que sus registros aporten.
+        crear_asignacion(cls.funcionario, cls.item, objetivo=4)
+        crear_asignacion(cls.par, cls.item, objetivo=4)
+        crear_asignacion(cls.ajeno, cls.item_otra_delegacion, objetivo=2)
 
     def setUp(self):
         self.propia = self.crear_actividad(ingresa_agenda=True, descripcion='DescripcionPropia')

@@ -14,7 +14,7 @@ from django.urls import reverse
 from PIL import Image
 
 from actividades.models import Actividad, CupoDiario, Solicitud
-from actividades.tests.base import BaseActividades, crear_usuario, imagen_png
+from actividades.tests.base import BaseActividades, crear_asignacion, crear_usuario, imagen_png
 from cuentas.models import Usuario
 from cuentas.validadores import Rol
 from organizacion.felicitaciones_reclamos import (conteos_trimestre, crear, resumen_trimestral,
@@ -297,6 +297,7 @@ class SinPuntajeTests(BaseActividades):
     def test_registros_nuevos_cambian_solo_el_resultado_individual(self):
         from indicadores.models import MetaItem
         MetaItem.objects.create(item=self.item, periodo=self.periodo, objetivo=4, peso=100)
+        crear_asignacion(self.funcionario, self.item, objetivo=4)
         evidencia = self.crear_evidencia()
         evidencia.aprobar(self.delegado)
         actividad = evidencia.actividad
