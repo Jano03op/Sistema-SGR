@@ -7,8 +7,8 @@ las fechas exactas del período abierto y con «Copiar como punto de partida —
 personales no se sincronizan con ella. Desde T2a la asignación propia también define qué
 actividad aporta al avance y, desde T2b, `perfil` y `equipo_delegacion` calculan con las
 filas y los avances propios de cada persona (el total del equipo es el promedio de los
-totales individuales). Los resúmenes globales, la semilla de demostración y la pantalla
-llegan en unidades posteriores (T2c, T3).
+totales individuales). Desde T2c los resúmenes globales y la semilla de demostración
+usan esa misma base personal; la pantalla de gestión llega en T3.
 
 ## Ruta rápida
 
@@ -41,8 +41,9 @@ llegan en unidades posteriores (T2c, T3).
 | Permisos | Se revalidan bajo bloqueo: la capacidad `indicadores` y el rol/ delegación se leen de nuevo antes de escribir, no del formulario. |
 | Transacción | Se valida el envío completo, se escribe todo junto y recién entonces se valida el estado final; redistribuir 40/60 a 70/30 no produce un exceso transitorio y un error revierte el conjunto completo. |
 | Migración de datos | `0003` es solo datos y atómica: antes de escribir valida la plantilla de origen (cantidad ≥ 1, ponderación 1-100 y suma ≤ 100 % por cargo/delegación/período) y, si algún grupo legacy no cumple, falla con el detalle sin normalizar, omitir ni borrar filas. El esquema de `0002` ya aplicado con la tabla vacía es un estado recuperable. |
-| Cálculo personal | Evidencias aprobadas por ítem de esa persona, nunca el avance compartido del cargo. `perfil` las cuenta sobre sus propias actividades y `equipo_delegacion` sobre cada miembro del equipo, con una consulta por lote (`avances_propios`). El total del equipo es el promedio de los totales individuales. |
-| Fuera de alcance | Los resúmenes globales y la semilla de demostración se implementan en T2c y la pantalla de gestión en T3; la fórmula del tope de 120 % no cambia. |
+| Cálculo personal | Evidencias aprobadas por ítem de esa persona, nunca el avance compartido del cargo. `perfil` las cuenta sobre sus propias actividades, `equipo_delegacion` sobre cada miembro del equipo y `resumen_global`/`agenda.resumenes` combinan las filas vigentes de cada persona en una sola consulta (`filas_propias`, junto con `avances_propios`). El cargo y la delegación promedian esos resultados individuales. |
+| Semilla de demostración | `crear_usuarios_demo` crea, después de las cuentas, la asignación propia de cada Funcionario demo con los mismos ítems, cantidades y pesos de la pauta de su cargo, sin repartir la cantidad del cargo y sin autor humano. Su guarda de datos ajenos rechaza la base si ya tiene asignaciones personales fuera de esa semilla; `--limpiar` borra primero las asignaciones demo para respetar las claves `PROTECT`. |
+| Fuera de alcance | La pantalla de gestión de asignaciones y la etiqueta de la base personal llegan en T3; la fórmula del tope de 120 % no cambia. |
 
 ## API pública
 
@@ -90,6 +91,16 @@ Con `PYTHONUTF8=1`, `PYTHONIOENCODING=utf-8`, `PYTHONDONTWRITEBYTECODE=1`,
   pruebas por HTTP de `perfil` y `equipo_delegacion`: metas propias distintas en el mismo
   cargo, persona sin asignación propia, tope de 120 % por persona, traslado sin avance
   resucitado y promedio de resultados individuales en el tablero.
+- `python manage.py test agenda.tests.test_resumenes --verbosity 1`: 7 pruebas por HTTP de
+  las páginas globales: promedio de resultados individuales en cargo y delegación,
+  persona sin asignación que aporta cero, ajuste individual, orden, período vacío y
+  consultas constantes.
+- `python manage.py test agenda.tests.test_complementos --verbosity 1`: 15 pruebas
+  correctas, incluidas la semilla de asignaciones demo, la guarda de datos ajenos frente
+  a asignaciones personales y el reset con `--limpiar`.
+- `python manage.py test agenda.tests.test_portal --verbosity 1`: 24 pruebas correctas;
+  los dos casos adaptados al resultado individual afirman 13 % y 38 %.
+- `python manage.py test agenda cuentas --verbosity 1`: 569 pruebas correctas.
 - `python manage.py check`: sin incidencias.
 - `python manage.py makemigrations --check --dry-run`: sin cambios pendientes.
 
@@ -118,5 +129,4 @@ Las pruebas están organizadas por comportamiento público, no por tipo de archi
 
 ## Siguiente paso
 
-- T2c: resúmenes globales y semilla de demostración con asignaciones propias.
 - T3: pantalla de gestión por funcionario, su ayuda y la etiqueta de la base personal.

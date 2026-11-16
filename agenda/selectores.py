@@ -2,8 +2,9 @@
 
 Las consultas de avance reproducen Actividad.aprobadas_de, en lote para evitar
 una consulta por persona/ítem. Las salidas globales no contienen identidades.
-El perfil y el equipo se calculan con las asignaciones y los avances propios de cada
-funcionario; el resumen global conserva el resultado agregado del cargo.
+El perfil, el equipo y los resúmenes globales se calculan con las asignaciones y los
+avances propios de cada funcionario; el cargo y la delegación promedian esos resultados
+individuales, nunca el avance compartido de un compañero.
 """
 from collections import Counter, defaultdict
 
@@ -146,18 +147,10 @@ def equipo_delegacion(delegacion_id, periodo):
     personal = list(personal_activo(delegacion_id).select_related('cargo').order_by('first_name', 'last_name', 'pk'))
     avances = avances_propios(personal, periodo)
     reconocimientos = conteos_por_grupo([(persona.pk, delegacion_id) for persona in personal], periodo)
-    # Una sola consulta con las lecturas acotadas de cada persona: se combinan las filas
-    # vigentes de cada una en lugar de repetir el filtro de alcance o consultarla aparte.
-    consulta = None
-    for persona in personal:
-        propia = asignaciones_de(persona, periodo)
-        consulta = propia if consulta is None else consulta | propia
-    asignaciones = defaultdict(list)
-    for asignacion in ([] if consulta is None else consulta):
-        asignaciones[asignacion.funcionario_id].append(asignacion)
+    propias = filas_propias(personal, periodo)
     equipo = []
     for persona in personal:
-        filas = calcular_filas(asignaciones.get(persona.pk, []), avances.get(persona.pk, {}))
+        filas = propias[persona.pk]
         total = total_filas(filas)
         equipo.append({'funcionario': persona, 'total': total,
                        'reconocimiento': ajuste_de_funcionario(
@@ -167,20 +160,39 @@ def equipo_delegacion(delegacion_id, periodo):
     return {'equipo': equipo, 'total': promedio(e['total'] for e in equipo)}
 
 
+def filas_propias(funcionarios, periodo):
+    """Filas de cumplimiento de cada persona con su propio avance, en lote.
+
+    Reutiliza ``avances_propios`` (una consulta por lote) y combina las lecturas acotadas
+    de ``asignaciones_de`` en una sola consulta, como ``equipo_delegacion``: nunca una
+    consulta por miembro. La clave del resultado es el pk de cada funcionario.
+    """
+    personas = list(funcionarios)
+    avances = avances_propios(personas, periodo)
+    consulta = None
+    for persona in personas:
+        propia = asignaciones_de(persona, periodo)
+        consulta = propia if consulta is None else consulta | propia
+    asignaciones = defaultdict(list)
+    for asignacion in ([] if consulta is None else consulta):
+        asignaciones[asignacion.funcionario_id].append(asignacion)
+    return {persona.pk: calcular_filas(asignaciones.get(persona.pk, []), avances.get(persona.pk, {}))
+            for persona in personas}
+
+
 def resumen_global(periodo, delegacion_id=None):
     """Carga mínima de claves, no nombres/correos; devuelve solo grupos y cifras.
 
-    Cada cargo tiene un solo resultado por delegación (el de la pantalla Metas); la
-    delegación promedia el de cada funcionario activo.
+    Cada persona aporta su propio resultado: sus asignaciones vigentes y sus avances
+    aprobados. El cargo y la delegación promedian esos resultados individuales; sin
+    asignación propia el aporte es cero y nadie arrastra el avance de un compañero.
     """
-    personal = list(personal_activo(delegacion_id).values('pk', 'delegacion_id', 'cargo_id'))
-    metas = pautas(periodo, delegacion_id)
-    avances = avances_cargo(delegacion_id, periodo)
+    personal = list(personal_activo(delegacion_id).only('pk', 'delegacion_id', 'cargo_id'))
+    resultados = filas_propias(personal, periodo)
     totales = defaultdict(list)
     for persona in personal:
-        grupo = (persona['delegacion_id'], persona['cargo_id'])
-        filas = calcular_filas(metas.get(grupo, []), avances.get(grupo, {}))
-        totales[grupo].append(total_filas(filas))
+        grupo = (persona.delegacion_id, persona.cargo_id)
+        totales[grupo].append(total_filas(resultados[persona.pk]))
     delegaciones = Delegacion.objects.order_by('nombre', 'pk')
     if delegacion_id is not None:
         delegaciones = delegaciones.filter(pk=delegacion_id)

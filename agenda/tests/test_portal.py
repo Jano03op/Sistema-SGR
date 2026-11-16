@@ -128,11 +128,14 @@ class PortalTests(BaseActividades):
             'filas-0-meta': meta_nueva.pk, 'filas-0-nombre': self.item.nombre,
             'filas-0-peso': '100', 'filas-0-objetivo': '40',
         }).status_code, 302)
-        for usuario, url in [(self.funcionario, '/agenda/perfil/'),
-                             (self.coordinador, '/agenda/delegaciones/')]:
+        for usuario, url in [(self.funcionario, '/agenda/perfil/')]:
             respuesta = self.abrir(usuario, url, {'periodo': self.periodo.pk})
             self.assertContains(respuesta, self.periodo.nombre)
             self.assertContains(respuesta, '25%')
+        # La delegación promedia los resultados individuales: (25 + 0) / 2 = 12,5 → 13 %.
+        respuesta = self.abrir(self.coordinador, '/agenda/delegaciones/', {'periodo': self.periodo.pk})
+        self.assertContains(respuesta, self.periodo.nombre)
+        self.assertContains(respuesta, '13%')
         self.assertContains(self.abrir(self.funcionario, '/agenda/perfil/'), '0%')
 
     def test_no_periodo_no_convierte_todo_el_historial_en_avance(self):
@@ -327,8 +330,8 @@ class PortalTests(BaseActividades):
         self.assertContains(tablero, '<b>38%</b>', html=True)  # promedio de 75 % y 0 % = 37,5 %
         respuesta = self.abrir(self.coordinador, f'/agenda/delegaciones/{self.delegacion.pk}/')
         self.assertContains(respuesta, 'Cumplimiento por cargo')
-        # El resumen global conserva la base agregada del cargo: 3 de 4 = 75 %.
-        self.assertContains(respuesta, '<span class="sem a">75%</span>', html=True)
+        # El resumen global promedia los resultados individuales: (75 + 0) / 2 = 37,5 → 38 %.
+        self.assertContains(respuesta, '<span class="sem r">38%</span>', html=True)
         self.par.is_active = False
         self.par.save(update_fields=['is_active'])
         # Desactivar a una persona no cambia el resultado propio de otra: 3 de 4 = 75 %.
