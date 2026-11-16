@@ -1,8 +1,8 @@
 """S1-S10: resultado individual por funcionario y alertas de reclamos en la interfaz.
 
 Todo se comprueba por la interfaz pública (HTTP): perfil, tablero del Delegado, detalle
-de funcionario, listado R7 y página de metas. Se conserva la base compartida del cargo
-y solo se agrega el ajuste propio del funcionario.
+de funcionario, listado R7 y página de metas. El resultado es el propio de cada
+funcionario y el ajuste de reconocimientos se aplica sobre esa base personal.
 """
 from datetime import date
 from unittest.mock import patch

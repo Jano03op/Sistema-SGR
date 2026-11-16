@@ -195,3 +195,47 @@ class MigracionAsignacionesFuncionarioTests(TransactionTestCase):
             if invalida is not None:
                 invalida.delete()
             MigrationExecutor(connection).migrate(hojas)
+
+    def test_usa_las_fechas_reales_del_periodo_abierto(self):
+        """S6: la copia usa las fechas existentes, no un trimestre calendario inventado."""
+        hojas, anteriores = self.estados()
+        try:
+            MigrationExecutor(connection).migrate(anteriores)
+            apps = MigrationExecutor(connection).loader.project_state(anteriores).apps
+            datos = self.sembrar(apps)
+            Periodo = apps.get_model("indicadores", "Periodo")
+            # Período abierto con un rango que no coincide con ningún trimestre.
+            Periodo.objects.filter(pk=datos.abierto.pk).update(
+                fecha_inicio=date(2026, 11, 5), fecha_fin=date(2027, 1, 20))
+
+            MigrationExecutor(connection).migrate(hojas)
+
+            from django.apps import apps as apps_actuales
+            Asignacion = apps_actuales.get_model("indicadores", "AsignacionMetaFuncionario")
+            fechas = set(Asignacion.objects.values_list(
+                "periodo__fecha_inicio", "periodo__fecha_fin"))
+            self.assertEqual(fechas, {(date(2026, 11, 5), date(2027, 1, 20))})
+            self.assertFalse(Asignacion.objects.filter(periodo__abierto=False).exists())
+        finally:
+            MigrationExecutor(connection).migrate(hojas)
+
+    def test_cargo_inactivo_no_recibe_asignaciones_nuevas(self):
+        """Mismo criterio que la copia explícita: el catálogo inactivo conserva su historial."""
+        hojas, anteriores = self.estados()
+        try:
+            MigrationExecutor(connection).migrate(anteriores)
+            apps = MigrationExecutor(connection).loader.project_state(anteriores).apps
+            datos = self.sembrar(apps)
+            Cargo = apps.get_model("organizacion", "Cargo")
+            Cargo.objects.filter(pk=datos.otro_cargo.pk).update(activo=False)
+
+            MigrationExecutor(connection).migrate(hojas)
+
+            from django.apps import apps as apps_actuales
+            Asignacion = apps_actuales.get_model("indicadores", "AsignacionMetaFuncionario")
+            self.assertFalse(Asignacion.objects.filter(
+                funcionario_id=datos.funcionario_otro_cargo.pk).exists())
+            self.assertTrue(Asignacion.objects.filter(
+                funcionario_id=datos.funcionario.pk).exists())
+        finally:
+            MigrationExecutor(connection).migrate(hojas)

@@ -145,7 +145,6 @@ def equipo_delegacion(delegacion_id, periodo):
     contrato ``incluir_meta=False`` de las vistas de equipo.
     """
     personal = list(personal_activo(delegacion_id).select_related('cargo').order_by('first_name', 'last_name', 'pk'))
-    avances = avances_propios(personal, periodo)
     reconocimientos = conteos_por_grupo([(persona.pk, delegacion_id) for persona in personal], periodo)
     propias = filas_propias(personal, periodo)
     equipo = []

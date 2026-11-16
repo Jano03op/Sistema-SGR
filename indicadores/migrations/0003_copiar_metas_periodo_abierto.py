@@ -24,6 +24,7 @@ def copiar(apps, schema_editor):
     MetaItem = apps.get_model('indicadores', 'MetaItem')
     Asignacion = apps.get_model('indicadores', 'AsignacionMetaFuncionario')
     Usuario = apps.get_model('cuentas', 'Usuario')
+    Cargo = apps.get_model('organizacion', 'Cargo')
 
     abiertos = list(Periodo.objects.using(alias).filter(abierto=True)
                     .values_list('pk', flat=True))
@@ -53,9 +54,15 @@ def copiar(apps, schema_editor):
         raise ValidationError('No se puede copiar la plantilla del período abierto: '
                               + '; '.join(errores) + '.')
 
+    # Mismo criterio que la copia explícita: un cargo inactivo conserva su historial,
+    # pero no recibe asignaciones nuevas.
+    cargos_activos = set(Cargo.objects.using(alias).filter(activo=True)
+                        .values_list('pk', flat=True))
     personas = Usuario.objects.using(alias).filter(
         is_active=True, rol='Funcionario').values('pk', 'cargo_id', 'delegacion_id')
     for persona in personas:
+        if persona['cargo_id'] not in cargos_activos:
+            continue
         for meta in plantillas.get((persona['cargo_id'], persona['delegacion_id']), ()):
             Asignacion.objects.using(alias).get_or_create(
                 funcionario_id=persona['pk'], item_id=meta['item_id'],
