@@ -173,6 +173,26 @@ Las pruebas están organizadas por comportamiento público, no por tipo de archi
 `test_migracion_...` (migraciones de datos), con datos compartidos en
 `indicadores/tests/asignaciones_fixtures.py`.
 
+## Navegación
+
+Los perfiles que gestionan metas llegan a esta pantalla desde la navegación real, no desde
+una subnavegación sin uso:
+
+- **Delegado** (`templates/includes/delegado_destinos.html`): «Ítems y Metas» y
+  «Asignaciones individuales» quedan juntos en el grupo *Equipo & Metas*, y
+  «Felicitaciones y reclamos» tiene su propio grupo *Reconocimientos*. El destino de la
+  pantalla abierta se marca con `aria-current="page"`.
+- **Administrador** (`templates/includes/nav_administrador.html`): la misma pantalla se
+  llama «Asignaciones individuales», junto a «Ítems y Metas» y «Felicitaciones y reclamos».
+  Un solo nombre para un solo destino, en los dos perfiles.
+- **Funcionario**: no recibe ninguno de los dos destinos de metas; su registro personal de
+  reconocimientos no cambia, porque la navegación no amplía permisos.
+
+`delegado_subnav.html` sigue sin estar incluido en ninguna página: el menú que el usuario
+usa es el sidebar. Las pruebas `cuentas/tests/test_navegacion_integracion.py` e
+`indicadores/tests/test_navegacion_integracion.py` ingresan con el cliente HTTP autenticado
+y leen los enlaces del `<nav>` renderizado, nunca una plantilla aislada.
+
 ## Checklist
 
 - [ ] Cada funcionario tiene cantidad y ponderación propias, sin repartir entre compañeros.

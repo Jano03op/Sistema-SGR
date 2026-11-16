@@ -207,7 +207,9 @@ class PantallaAsignacionesTests(BaseAsignaciones):
         self.client.force_login(self.administrador)
         enlaces = EnlacesNavbar(
             self.client.get(reverse('cuentas:inicio'), follow=True).content.decode()).enlaces
-        self.assertIn((reverse(URL), 'Asignaciones'), enlaces)
+        # La misma pantalla se llama igual en los dos perfiles. El Administrador ya
+        # tenía el destino; S2 fija su nombre junto al del Delegado.
+        self.assertIn((reverse(URL), 'Asignaciones individuales'), enlaces)
         self.assertIn((reverse('indicadores:metas'), 'Ítems y Metas'), enlaces)
 
         # El subnav del Delegado conserva «Ítems y Metas» y agrega la pantalla al lado.
