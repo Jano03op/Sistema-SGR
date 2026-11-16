@@ -70,6 +70,37 @@ def mapa_asignaciones(funcionario, periodo):
     return {asignacion.item_id: asignacion for asignacion in asignaciones_de(funcionario, periodo)}
 
 
+def leer_asignaciones(actor, funcionario, periodo, delegacion=None):
+    """Lectura acotada: el Funcionario solo lo propio, el Delegado su delegación activa
+    y el Administrador la delegación elegida (o cualquiera si no elige una). Las filas
+    devueltas son las del cargo y delegación vigentes del funcionario.
+
+    El alcance autorizado se exige dentro del QuerySet devuelto, no solo antes de
+    devolverlo: la consulta vuelve a comprobar que el destinatario siga perteneciendo al
+    alcance autorizado. Así una lectura diferida después de un traslado no expone las
+    filas del alcance nuevo a quien fue autorizado para el anterior.
+    """
+    vigente = _actor_lectura(actor)
+    clave = _clave(funcionario)
+    if vigente.rol == Rol.FUNCIONARIO:
+        if clave != vigente.pk:
+            raise PermissionDenied(MENSAJE_CAPACIDAD)
+        alcance = {'funcionario_id': vigente.pk}
+    elif vigente.rol == Rol.DELEGADO:
+        autorizados = funcionarios_asignables(_alcance(actor_de_metas(vigente)))
+        if not autorizados.filter(pk=clave).exists():
+            raise PermissionDenied(MENSAJE_CAPACIDAD)
+        alcance = {'funcionario__in': autorizados}
+    elif vigente.rol == Rol.ADMINISTRADOR:
+        consulta = Usuario.objects.filter(pk=clave, is_active=True, rol=Rol.FUNCIONARIO)
+        if _clave(delegacion) is not None:
+            consulta = consulta.filter(delegacion_id=_clave(delegacion))
+        if consulta.first() is None:
+            raise PermissionDenied(MENSAJE_CAPACIDAD)
+        alcance = {'funcionario__in': consulta}
+    else:
+        raise PermissionDenied(MENSAJE_CAPACIDAD)
+    return asignaciones_de(funcionario, _periodo_existente(periodo)).filter(**alcance)
 
 
 @transaction.atomic
@@ -137,6 +168,13 @@ def _cargos_activos():
     return set(Cargo.objects.filter(activo=True).values_list('pk', flat=True))
 
 
+def _actor_lectura(actor):
+    if not getattr(actor, 'is_authenticated', False) or not getattr(actor, 'pk', None):
+        raise PermissionDenied('La cuenta no está autorizada.')
+    vigente = Usuario.objects.filter(pk=actor.pk, is_active=True).first()
+    if vigente is None:
+        raise PermissionDenied('La cuenta no está autorizada.')
+    return vigente
 
 
 def _delegacion_elegida(delegacion):

@@ -49,3 +49,14 @@ Los selectores básicos `asignaciones_de` y `mapa_asignaciones` sirven a código
 ```bash
 PYTHONUTF8=1 PYTHONIOENCODING=utf-8 PYTHONDONTWRITEBYTECODE=1 DJANGO_DB_NAME=:memory: DJANGO_DEBUG=1 DJANGO_MAIL_MODE=console python manage.py test indicadores.tests.test_asignaciones_funcionario
 ```
+
+## Lectura autenticada
+
+`leer_asignaciones(actor, funcionario, periodo, delegacion=None)` devuelve un QuerySet autorizado.
+El Funcionario lee solo lo propio; el Delegado lee su delegación activa; el Administrador puede elegir delegación o conservar la lectura global permitida.
+La autorización queda en la consulta real, además de los rechazos previos: un traslado antes de evaluarla no expone los ítems del destino a la delegación anterior.
+La lectura propia y la del Administrador global siguen el alcance compatible vigente, sin arrastrar filas históricas de otro cargo/delegación.
+
+```bash
+PYTHONUTF8=1 PYTHONIOENCODING=utf-8 PYTHONDONTWRITEBYTECODE=1 DJANGO_DB_NAME=:memory: DJANGO_DEBUG=1 DJANGO_MAIL_MODE=console python manage.py test indicadores.tests.test_lectura_asignaciones_funcionario
+```
