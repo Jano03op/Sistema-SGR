@@ -8,7 +8,8 @@ anteriores.
 from django.contrib.auth.models import Group
 from django.core.exceptions import PermissionDenied, ValidationError
 
-from indicadores.asignaciones import asignaciones_de, guardar_asignaciones
+from indicadores.asignaciones import (asignaciones_de, copiar_asignaciones_iniciales,
+                                      guardar_asignaciones)
 from indicadores.models import AsignacionMetaFuncionario
 from indicadores.tests.asignaciones_fixtures import BaseAsignaciones
 
@@ -80,6 +81,7 @@ class EscrituraAcotadaTests(BaseAsignaciones):
             self.guardar(self.funcionario, {self.item.pk: (100, 10)})
         self.assertEqual(error.exception.messages,
                          ["El cargo debe estar activo para asignar metas individuales."])
+        self.assertEqual(copiar_asignaciones_iniciales(self.delegado), [])
         self.assertEqual(AsignacionMetaFuncionario.objects.count(), 0)
 
     def test_rechazos_no_dejan_filas_ni_cambian_valores(self):

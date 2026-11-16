@@ -8,7 +8,7 @@ Cada fila propia fija la cantidad exigida y la ponderación de un funcionario pa
 registros aprobados, reutilizando los mismos atributos (``item``, ``item_id``,
 ``objetivo``, ``peso``) que ya usa ``agenda.cumplimiento.calcular_filas``.
 
-Este módulo incorpora por etapas la API pública que usará la pantalla: consulta agrupada por
+Este módulo expone la API pública que usará la pantalla: consulta agrupada por
 funcionario y período, guardado del conjunto completo de un período abierto y copia
 explícita de la plantilla. Todas las consultas se acotan al cargo y la delegación
 vigentes del funcionario: un traslado conserva el historial anterior sin exponerlo, sin
@@ -146,6 +146,52 @@ def guardar_asignaciones(actor, funcionario, periodo, valores, delegacion=None):
         return guardadas
 
 
+@transaction.atomic
+def copiar_asignaciones_iniciales(actor, periodo=None, delegacion=None):
+    """Copia la plantilla del período abierto a cada funcionario compatible sin filas propias.
+
+    Es una acción explícita y aditiva: copia la cantidad y la ponderación tal cual, sin
+    repartirlas entre compañeros, y conserva los pesos fijos de ítems inactivos que la
+    plantilla mantiene. Nunca copia a períodos cerrados ni a otro cargo o delegación.
+    Volver a ejecutarla no duplica filas ni sobrescribe ajustes, y las ediciones
+    posteriores de la plantilla no se sincronizan solas. Las filas creadas no atribuyen
+    autor humano: el autor aparece recién cuando alguien guarda valores concretos.
+    """
+    with _identidad_serializada(actor) as vigente:
+        if not tiene_capacidad(vigente, 'indicadores'):
+            raise PermissionDenied(MENSAJE_CAPACIDAD)
+        alcance = _alcance(actor_de_metas(vigente, _delegacion_elegida(delegacion)))
+        if periodo is None:
+            abiertos = list(Periodo.objects.select_for_update().filter(abierto=True)[:2])
+            if len(abiertos) != 1:
+                raise ValidationError(
+                    'Debe haber un único período abierto para copiar la plantilla.')
+            periodo = abiertos[0]
+        else:
+            periodo = _periodo_abierto(periodo)
+        plantillas = defaultdict(list)
+        for meta in (MetaItem.objects.select_for_update()
+                     .filter(periodo=periodo, item__delegacion_id=alcance.delegacion_id)
+                     .select_related('item').order_by('item_id')):
+            plantillas[meta.item.cargo_id].append(meta)
+        creadas = []
+        cargos_activos = _cargos_activos()  # no se asignan metas de un catálogo inactivo
+        for persona in funcionarios_asignables(alcance).select_for_update().order_by('pk'):
+            metas = plantillas.get(persona.cargo_id)
+            if not metas or persona.cargo_id not in cargos_activos:
+                continue
+            if _filas_vigentes(persona.pk, periodo.pk).exists():
+                continue  # la copia inicial es una sola vez por funcionario y período vigentes
+            filas = []
+            for meta in metas:
+                fila, _ = AsignacionMetaFuncionario.objects.get_or_create(
+                    funcionario=persona, item=meta.item, periodo=periodo,
+                    defaults={'objetivo': meta.objetivo, 'peso': meta.peso})
+                filas.append(fila)
+            for fila in filas:
+                fila.full_clean()  # la plantilla de un cargo no puede superar 100 %
+            creadas.extend(filas)
+        return creadas
 
 
 def _clave(valor):
