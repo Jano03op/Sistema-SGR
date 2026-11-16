@@ -35,3 +35,17 @@ La operación explícita de gestión y el cálculo personal se incorporan en las
 ```bash
 PYTHONUTF8=1 PYTHONIOENCODING=utf-8 PYTHONDONTWRITEBYTECODE=1 DJANGO_DB_NAME=:memory: DJANGO_DEBUG=1 DJANGO_MAIL_MODE=console python manage.py test indicadores.tests.test_migracion_asignaciones_funcionario
 ```
+
+## Guardado individual transaccional
+
+`guardar_asignaciones(actor, funcionario, periodo, valores, delegacion=None)` recibe `{item_id: (peso, cantidad)}`.
+El Delegado escribe dentro de su delegación; el Administrador conserva la selección de delegación activa.
+La identidad y el funcionario se releen bajo bloqueo; se rechazan permisos revocados, ítems ajenos, valores inválidos y períodos cerrados sin escrituras parciales.
+Los pesos editables más los pesos fijos de ítems inactivos suman exactamente 100 %.
+La redistribución valida el conjunto completo y conserva los identificadores existentes.
+Un traslado conserva los datos anteriores, pero solo la asignación compatible vigente consume el presupuesto.
+Los selectores básicos `asignaciones_de` y `mapa_asignaciones` sirven a código de confianza; la lectura autenticada se agrega en la próxima unidad.
+
+```bash
+PYTHONUTF8=1 PYTHONIOENCODING=utf-8 PYTHONDONTWRITEBYTECODE=1 DJANGO_DB_NAME=:memory: DJANGO_DEBUG=1 DJANGO_MAIL_MODE=console python manage.py test indicadores.tests.test_asignaciones_funcionario
+```
