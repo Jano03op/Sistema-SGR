@@ -12,17 +12,26 @@
       <p>Cantidad exigida y ponderación propia de cada funcionario. La meta por cargo es solo la plantilla de partida: el resultado de cada persona sale de sus propios registros aprobados.</p></div>
   </div>
   <div class="card mc-barra">
-    {% if es_admin %}<div class="mc-fila"><span class="mc-et">Delegación</span><nav class="mc-tabs mc-chips" aria-label="Delegaciones">{% for d in delegaciones %}<a href="?delegacion={{ d.pk }}{% if funcionario %}&amp;funcionario={{ funcionario.pk }}{% endif %}{% if periodo %}&amp;periodo={{ periodo.pk }}{% endif %}"{% if d.pk == delegacion.pk %} class="on" aria-current="true"{% endif %}>{{ d.nombre }}</a>{% empty %}<span class="vacio">No hay delegaciones activas.</span>{% endfor %}</nav></div>{% endif %}
-    <div class="mc-fila"><span class="mc-et">Período</span><nav class="mc-tabs mc-chips" aria-label="Períodos">{% for p in periodos %}<a href="?{% if es_admin and delegacion %}delegacion={{ delegacion.pk }}&amp;{% endif %}{% if funcionario %}funcionario={{ funcionario.pk }}&amp;{% endif %}periodo={{ p.pk }}"{% if periodo.pk == p.pk %} class="on" aria-current="true"{% endif %}>{{ p.nombre }}{% if not p.abierto %} · cerrado{% endif %}</a>{% empty %}<span class="vacio">No hay períodos.</span>{% endfor %}</nav>{% if periodo %}<span class="note">{{ periodo.fecha_inicio|date:"d-m-Y" }} al {{ periodo.fecha_fin|date:"d-m-Y" }}{% if not periodo.abierto %} · período cerrado: solo lectura{% endif %}</span>{% endif %}</div>
+    {% if es_admin %}<div class="mc-fila"><span class="mc-et">Delegación</span><nav class="mc-tabs mc-chips" aria-label="Delegaciones">{% for d in delegaciones %}<a href="?delegacion={{ d.pk }}{% if cargo %}&amp;cargo={{ cargo }}{% endif %}{% if funcionario %}&amp;funcionario={{ funcionario.pk }}{% endif %}{% if periodo %}&amp;periodo={{ periodo.pk }}{% endif %}"{% if d.pk == delegacion.pk %} class="on" aria-current="true"{% endif %}>{{ d.nombre }}</a>{% empty %}<span class="vacio">No hay delegaciones activas.</span>{% endfor %}</nav></div>{% endif %}
+    <div class="mc-fila"><span class="mc-et">Período</span><nav class="mc-tabs mc-chips" aria-label="Períodos">{% for p in periodos %}<a href="?{% if es_admin and delegacion %}delegacion={{ delegacion.pk }}&amp;{% endif %}{% if cargo %}cargo={{ cargo }}&amp;{% endif %}{% if funcionario %}funcionario={{ funcionario.pk }}&amp;{% endif %}periodo={{ p.pk }}"{% if periodo.pk == p.pk %} class="on" aria-current="true"{% endif %}>{{ p.nombre }}{% if not p.abierto %} · cerrado{% endif %}</a>{% empty %}<span class="vacio">No hay períodos.</span>{% endfor %}</nav>{% if periodo %}<span class="note">{{ periodo.fecha_inicio|date:"d-m-Y" }} al {{ periodo.fecha_fin|date:"d-m-Y" }}{% if not periodo.abierto %} · período cerrado: solo lectura{% endif %}</span>{% endif %}</div>
   </div>
   {% if not periodo %}<p class="banner">No hay un período abierto. Pide al Administrador que abra uno, o elige uno del historial.</p>{% endif %}
-  <nav class="mc-tabs" aria-label="Funcionarios">{% for p in personas %}<a href="?{% if es_admin and delegacion %}delegacion={{ delegacion.pk }}&amp;{% endif %}funcionario={{ p.pk }}{% if periodo %}&amp;periodo={{ periodo.pk }}{% endif %}"{% if p.pk == funcionario.pk %} class="on" aria-current="page"{% endif %} title="{{ p.email }}">{{ p.get_full_name }}{% if p.cargo %} · {{ p.cargo.nombre }}{% endif %}</a>{% empty %}<span class="vacio">No hay funcionarios activos en esta delegación.</span>{% endfor %}</nav>
+  {% if puede_copiar %}
+  <div class="card mc-barra">
+    <div class="mc-fila">
+      <span class="mc-et">Delegación completa</span>
+      <form method="post">{% csrf_token %}<input type="hidden" name="accion" value="copiar"><input type="hidden" name="periodo" value="{{ periodo.pk }}">{% if es_admin and delegacion %}<input type="hidden" name="delegacion" value="{{ delegacion.pk }}">{% endif %}<button class="btn sec" type="submit">Completar asignaciones faltantes de esta delegación</button></form>
+      <span class="note">Suma la plantilla a quienes todavía no tienen asignaciones en este período, en todos los cargos de esta delegación. No sobrescribe asignaciones existentes y no toca otras delegaciones.</span>
+    </div>
+  </div>
+  {% endif %}
+  <nav class="mc-tabs" aria-label="Funcionarios">{% for p in personas %}<a href="?{% if es_admin and delegacion %}delegacion={{ delegacion.pk }}&amp;{% endif %}{% if cargo %}cargo={{ cargo }}&amp;{% endif %}funcionario={{ p.pk }}{% if periodo %}&amp;periodo={{ periodo.pk }}{% endif %}"{% if p.pk == funcionario.pk %} class="on" aria-current="page"{% endif %} title="{{ p.email }}">{{ p.get_full_name }}{% if p.cargo %} · {{ p.cargo.nombre }}{% endif %}</a>{% empty %}<span class="vacio">No hay funcionarios activos en esta delegación.</span>{% endfor %}</nav>
   {% if error %}<div class="banner bad" role="alert">No se guardó: {{ error }}</div>{% endif %}
   {% if funcionario and periodo %}
   <div class="card">
     <div class="mc-cab">
       <div><h3>{{ funcionario.get_full_name }}</h3><p class="mc-sub">{{ funcionario.cargo.nombre }} · {{ periodo.nombre }} · cada persona cuenta solo sus propios registros aprobados</p></div>
-      {% if editable %}<div class="mc-der"><form method="post">{% csrf_token %}<input type="hidden" name="accion" value="copiar"><input type="hidden" name="funcionario" value="{{ funcionario.pk }}"><input type="hidden" name="periodo" value="{{ periodo.pk }}">{% if es_admin and delegacion %}<input type="hidden" name="delegacion" value="{{ delegacion.pk }}">{% endif %}<button class="btn sec" type="submit">Copiar plantilla del período</button></form></div>{% endif %}
+      {% if funcionario.cargo %}<div class="mc-der"><a class="btn sec" href="{% url 'indicadores:metas' %}?{% if es_admin and delegacion %}delegacion={{ delegacion.pk }}&amp;{% endif %}cargo={{ funcionario.cargo.pk }}{% if periodo %}&amp;periodo={{ periodo.pk }}{% endif %}">Ver plantilla del cargo</a></div>{% endif %}
     </div>
     <form method="post">
       {% csrf_token %}

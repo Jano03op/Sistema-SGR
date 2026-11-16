@@ -193,6 +193,27 @@ usa es el sidebar. Las pruebas `cuentas/tests/test_navegacion_integracion.py` e
 `indicadores/tests/test_navegacion_integracion.py` ingresan con el cliente HTTP autenticado
 y leen los enlaces del `<nav>` renderizado, nunca una plantilla aislada.
 
+## Plantillas y asignaciones
+
+Las dos pantallas se alcanzan entre sí con el contexto válido y sin ampliar permisos:
+
+- En **Ítems y Metas**, junto a los cargos, «Ver asignaciones de este cargo» lleva a la
+  pantalla de asignaciones con ese `cargo` y el `periodo` elegido. La pantalla filtra la
+  lista de personas dentro del alcance ya autorizado: un cargo ajeno o inexistente no
+  agrega a nadie.
+- En la ficha de cada persona, «Ver plantilla del cargo» vuelve a Ítems y Metas con el
+  cargo derivado del funcionario y el mismo período. Los enlaces internos de la pantalla
+  (delegación, período, persona) conservan el cargo, así que cambiar de control no pierde
+  el filtro en silencio.
+
+La copia masiva ya no está dentro de la ficha personal: vive en una tarjeta propia,
+«Delegación completa», con la etiqueta «Completar asignaciones faltantes de esta
+delegación» y una nota de alcance visible. Su confirmación cuenta **funcionarios** que
+recibieron asignaciones faltantes, no filas de metas: `copiar_asignaciones_iniciales`
+sigue devolviendo las filas creadas y la vista cuenta funcionarios distintos sobre esa
+misma lista. La copia es aditiva e idempotente: no pisa ajustes propios, salta a quien ya
+tiene filas vigentes y no escribe en períodos cerrados.
+
 ## Checklist
 
 - [ ] Cada funcionario tiene cantidad y ponderación propias, sin repartir entre compañeros.

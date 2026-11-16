@@ -48,6 +48,11 @@ def asignaciones(request):
     periodo = (Periodo.objects.filter(pk=int(seleccion)).first() if seleccion.isdecimal()
                else (abiertos[0] if len(abiertos) == 1 else None))
     personas = list(funcionarios_asignables(_alcance(delegacion))) if delegacion else []
+    cargo_pedido = datos.get('cargo', '')
+    cargo_id = int(cargo_pedido) if cargo_pedido.isdecimal() else None
+    if cargo_id:
+        # Filtra la lista ya autorizada: un cargo ajeno o inexistente no amplía el alcance.
+        personas = [persona for persona in personas if persona.cargo_id == cargo_id]
     pedido = datos.get('funcionario', '')
     elegido = next((persona for persona in personas if str(persona.pk) == pedido), None)
     if pedido.isdecimal() and elegido is None:
@@ -59,6 +64,8 @@ def asignaciones(request):
             request.user, funcionario, periodo, delegacion=delegacion if es_admin else None)}
         items = list(items_asignables(_alcance(delegacion)).filter(cargo_id=funcionario.cargo_id))
     editable = bool(funcionario and periodo and periodo.abierto)
+    # La copia masiva es de toda la delegación: no depende de la persona elegida.
+    puede_copiar = bool(periodo and periodo.abierto)
     formulario = error = None
     if editable:
         formulario = FormularioAsignaciones(
@@ -66,22 +73,27 @@ def asignaciones(request):
     if request.method == 'POST':
         accion = request.POST.get('accion')
         try:
-            if not editable:
+            if not puede_copiar:
                 raise ValidationError(MENSAJE_CERRADO)
             if accion == 'copiar':
                 creadas = copiar_asignaciones_iniciales(
                     request.user, periodo, delegacion=delegacion if es_admin else None)
+                # La copia es por funcionario: se cuentan personas, no filas de metas.
+                completados = len({fila.funcionario_id for fila in creadas})
                 messages.success(request, (
-                    f'Plantilla copiada a {len(creadas)} funcionario(s) sin asignaciones en este período.'
-                    if creadas else 'No hubo cambios: todos los funcionarios ya tenían asignaciones.'))
-                return redirect(_destino(delegacion, funcionario, periodo, es_admin))
+                    f'Se completaron las asignaciones faltantes de {completados} funcionario(s) '
+                    'de esta delegación.'
+                    if completados else 'No hubo cambios: todos los funcionarios ya tenían asignaciones.'))
+                return redirect(_destino(delegacion, funcionario, periodo, es_admin, cargo_id))
+            if not editable:
+                raise ValidationError(MENSAJE_CERRADO)
             if accion != 'guardar' or not formulario.is_valid():
                 raise ValidationError([mensaje for errores in formulario.errors.values()
                                        for mensaje in errores])
             guardar_asignaciones(request.user, funcionario, periodo, formulario.valores,
                                  delegacion=delegacion if es_admin else None)
             messages.success(request, 'Asignaciones guardadas correctamente.')
-            return redirect(_destino(delegacion, funcionario, periodo, es_admin))
+            return redirect(_destino(delegacion, funcionario, periodo, es_admin, cargo_id))
         except ValidationError as exc:
             error = ' '.join(exc.messages)
         except DatabaseError:
@@ -91,6 +103,7 @@ def asignaciones(request):
         'delegaciones': delegaciones, 'delegacion': delegacion, 'es_admin': es_admin,
         'periodos': Periodo.objects.order_by('-fecha_inicio'), 'periodo': periodo,
         'personas': personas, 'funcionario': funcionario, 'editable': editable,
+        'cargo': cargo_id, 'puede_copiar': puede_copiar,
         'formulario': formulario, 'filas': filas, 'error': error,
         'total_peso': sum(fila.peso for fila in asignaciones.values()),
     }, status=400 if error else 200)
@@ -118,11 +131,13 @@ def _armar_filas(items, asignaciones, formulario, editable):
     return filas
 
 
-def _destino(delegacion, funcionario, periodo, es_admin):
+def _destino(delegacion, funcionario, periodo, es_admin, cargo_id=None):
     """Vuelve a la misma persona y período después de guardar o copiar."""
     partes = []
     if es_admin and delegacion:
         partes.append(f'delegacion={delegacion.pk}')
+    if cargo_id:
+        partes.append(f'cargo={cargo_id}')
     if funcionario:
         partes.append(f'funcionario={funcionario.pk}')
     if periodo:
