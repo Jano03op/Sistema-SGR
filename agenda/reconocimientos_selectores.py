@@ -1,8 +1,11 @@
 """Selectores de reconocimientos: conteos por funcionario, metas y alertas.
 
-Solo lee: no escribe, no reasigna y no envía correo. El resultado compartido del cargo
-lo sigue calculando `agenda.cumplimiento`; aquí se agrega el ajuste propio de cada
-funcionario con las reglas puras de `agenda.reconocimientos`.
+Solo lee: no escribe, no reasigna y no envía correo. La base es el resultado propio del
+funcionario —sus asignaciones vigentes y sus propios avances aprobados, con la aritmética
+pura de `agenda.cumplimiento`—, no un resultado compartido del cargo. El ajuste es
+personal: no cambia el resultado de un compañero ni el del cargo, y la plantilla del
+cargo (`MetaItem`) es solo el punto de partida de cada asignación. Aquí se agrega ese
+ajuste propio de cada funcionario con las reglas puras de `agenda.reconocimientos`.
 """
 from django.db.models import Count, Q
 from django.urls import reverse
@@ -74,7 +77,7 @@ def ajuste_de_conteos(base, conteos):
 
 def ajuste_de_funcionario(funcionario, base, periodo=None, delegacion_id=None, conteos=None,
                           incluir_meta=True):
-    """Ajuste propio sobre una copia de la base compartida del cargo.
+    """Ajuste propio sobre el resultado del propio funcionario.
 
     `incluir_meta=False` evita la lectura de metas por persona en las vistas de equipo:
     la comparación de metas vive en la página de metas trimestrales.

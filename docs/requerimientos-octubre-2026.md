@@ -32,7 +32,7 @@ La fila R7 de la tabla anterior es la **regla histórica** y se conserva como ev
 | Asignación | El Delegado asigna cada felicitación o reclamo a un **funcionario** de su delegación activa. La asignación es explícita, registro por registro. |
 | Reclamo | Registra **mala atención del funcionario**. No lleva respaldo adjunto. |
 | Felicitación | Exige **respaldo formal** (PDF, JPG o PNG) y procedencia; sin respaldo no cuenta. |
-| Puntaje | Cada felicitación suma **10** y cada reclamo resta **30** sobre la base del cargo, con límite **[0, 120]**. Aplica solo al funcionario con los registros: no penaliza ni premia a sus compañeros y no reemplaza el resultado compartido del cargo. |
+| Puntaje | Cada felicitación suma **10** y cada reclamo resta **30** sobre el resultado propio del funcionario, con límite **[0, 120]**. Aplica solo al funcionario con los registros: no penaliza ni premia a sus compañeros y no reemplaza la base sobre la que se aplica. |
 | Metas | Meta trimestral de cantidad de felicitaciones y máximo de reclamos deseados, fijada por el Delegado. Es referencia informativa: no altera la fórmula. |
 | Alerta | El Delegado informa a RRHH cuando un funcionario acumula 2 o más reclamos en el mismo trimestre o reclamos en dos trimestres consecutivos. Sin correo automático. |
 | Histórico | Los registros anteriores quedan sin funcionario y sin puntaje; no se reasignan, no se les inventa respaldo y no se borran. |
@@ -58,7 +58,7 @@ El control debe cubrir las rutas de creación autorizadas, no solo el formulario
 - **Cuota diaria:** un funcionario carga hoy cuatro actividades del jueves y tres del viernes. Agotó sus siete registros de hoy, aunque alguno no puntúe. Un octavo ingreso se rechaza sin crear registros ni guardar archivos. Otro funcionario conserva su propia cuota.
 - **Fin de semana:** un sábado se permiten hasta siete nuevas cargas del mismo funcionario, sujetas a las reglas de fechas aplicables. El domingo tiene su propia cuota.
 - **Cierre semanal:** una actividad realizada el viernes 9 de octubre de 2026 puede cargarse el lunes 12; el martes 13 ya no puede ingresarse como nueva actividad de esa semana. El cierre se mantiene ese lunes aunque sea feriado; sábado 10 y domingo 11 pertenecen a la misma semana de realización.
-- **Sin meta:** una actividad con evidencia aprobada y decisión favorable del delegado no aporta al cumplimiento si su ítem carece de meta aplicable.
+- **Sin meta:** una actividad con evidencia aprobada y decisión favorable del delegado no aporta al cumplimiento si el funcionario que la registró no tiene su propia asignación de ese ítem para la fecha de la actividad.
 - **Contacto incompleto:** si falta el nombre o el teléfono, la actividad no aporta puntaje aunque tenga una foto aprobada. Se conserva como gestión no puntuable.
 - **Tope:** con meta 10, doce actividades elegibles alcanzan 120%; trece no elevan la contribución del ítem. No se eliminan las actividades adicionales.
 - **Corrección:** una actividad observada puede corregirse por solicitud del delegado después del cierre semanal; el historial conserva el cambio y su aporte requiere nueva revisión. Esto no autoriza abrir períodos de evaluación cerrados.

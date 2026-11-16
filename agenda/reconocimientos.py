@@ -5,10 +5,12 @@ conteos ya filtrados por el llamador (un funcionario a la vez) y devuelve valore
 `Decimal` con las reglas de R7 revisadas.
 
 Puntaje individual: cada felicitación suma 10 puntos y cada reclamo resta 30 puntos
-sobre la base del cargo, con límite [0, 120]. Las metas trimestrales son cantidades de
-referencia: nunca multiplican, dividen ni recortan el puntaje. El puntaje del cargo es
-un porcentaje compartido y se calcula en `agenda.cumplimiento`; este módulo solo agrega
-el ajuste propio del funcionario.
+sobre el resultado propio del funcionario (sus asignaciones y sus avances aprobados),
+no sobre una base compartida del cargo, con límite [0, 120]. Las metas trimestrales son
+cantidades de referencia: nunca multiplican, dividen ni recortan el puntaje. Ese
+resultado propio se calcula en `agenda.cumplimiento`; este módulo solo agrega el ajuste
+de esa persona. El ajuste es personal: lo que recibe un funcionario no penaliza ni
+premia a sus compañeros, y no altera las metas asignadas de nadie.
 """
 from dataclasses import dataclass
 from datetime import date

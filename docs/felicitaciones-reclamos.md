@@ -2,7 +2,7 @@
 
 El Delegado registra felicitaciones y reclamos de su delegación activa, indicando tipo, fecha, asunto, descripción, procedencia y el **funcionario** al que se asigna el registro. La delegación, el autor y la fecha de registro se asignan en el servidor. El funcionario debe ser un Funcionario activo de la delegación activa del Delegado; la asignación es explícita registro por registro, sin asignación automática ni masiva.
 
-El registro no modifica actividades, evidencias, solicitudes ni cupos. El puntaje individual por funcionario se calcula al leer las páginas de cumplimiento y nunca reescribe el resultado compartido del cargo.
+El registro no modifica actividades, evidencias, solicitudes ni cupos. El puntaje individual por funcionario se calcula al leer las páginas de cumplimiento sobre su propio resultado y nunca reescribe las asignaciones ni el resultado de otras personas.
 
 ## Felicitación y reclamo
 
@@ -21,13 +21,13 @@ Los conteos de esa página cuentan solo registros asignados que además cumplen 
 
 ## Resultado individual en las pantallas de cumplimiento
 
-El resultado compartido del cargo no cambia: sigue siendo el mismo porcentaje para todos los funcionarios del cargo y lo calcula `agenda/cumplimiento.py`. Sobre una copia de esa base, cada funcionario recibe su propio ajuste:
+La base de cada funcionario es su propio resultado: sus asignaciones del período y sus propias evidencias aprobadas, calculado por `agenda/cumplimiento.py`. No es una base compartida del cargo, así que dos compañeros del mismo cargo pueden partir de porcentajes distintos, y quien no tiene asignación propia aporta 0 % sin perder sus registros guardados. Sobre ese resultado propio, cada funcionario recibe su ajuste personal:
 
 - cada **felicitación** asignada con respaldo formal suma **10 puntos**;
 - cada **reclamo** asignado resta **30 puntos**;
 - el resultado individual se acota a **[0, 120]**.
 
-Las pantallas muestran las tres cifras con etiquetas explícitas para que la diferencia se entienda: «Base del cargo (compartida)», «Ajuste individual» y «Resultado individual (límite 0–120)», más el detalle de felicitaciones y reclamos del período. Aparece en `Mi cumplimiento`, en el detalle de funcionario del Delegado, en cada tarjeta del tablero del equipo y en la fila nominal del resumen de delegación (Coordinador y Administrador). En esa última tabla el agregado institucional y el ponderador del cargo siguen sin cambios: solo se agrega la columna «Resultado individual» junto a la base y el ajuste propios.
+Las pantallas muestran las cifras con etiquetas explícitas para que la diferencia se entienda: «Base propia del funcionario», «Ajuste individual» y «Resultado individual (límite 0–120)», más el detalle de felicitaciones y reclamos del período. Aparece en `Mi cumplimiento`, en el detalle de funcionario del Delegado, en cada tarjeta del tablero del equipo y en la fila nominal del resumen de delegación (Coordinador y Administrador). En esa última tabla la columna «Cumplimiento del cargo» también muestra el resultado propio de cada persona y la columna «Resultado individual» agrega su base y su ajuste personales. Las tarjetas de cargo y de delegación son promedios de los resultados individuales, y los ponderadores de los ítems no cambian.
 
 Los conteos del ajuste usan la fecha de cada registro dentro del período de reporte seleccionado y exigen que la delegación del registro coincida con la delegación informada: un funcionario trasladado no arrastra los registros de su delegación anterior. Los registros históricos sin funcionario y las felicitaciones sin respaldo formal no puntúan. Las metas solo comparan cantidades y nunca cambian la fórmula.
 

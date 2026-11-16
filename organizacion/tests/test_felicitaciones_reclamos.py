@@ -306,6 +306,14 @@ class SinPuntajeTests(BaseActividades):
         par = crear_usuario('par.sinpuntaje@example.com', Rol.FUNCIONARIO, self.delegacion, self.cargo)
         par.first_name = 'Par'
         par.save(update_fields=['first_name'])
+        # La base también es propia: el par necesita su asignación y su propia actividad
+        # aprobada para mostrar 25 %, no la plantilla compartida del cargo.
+        crear_asignacion(par, self.item, objetivo=4)
+        evidencia_par = self.crear_evidencia(self.crear_actividad(funcionario=par))
+        evidencia_par.aprobar(self.delegado)
+        actividad_par = evidencia_par.actividad
+        actividad_par.revisar_puntaje(self.delegado, revision=actividad_par.revision_puntaje,
+                                      tipo='ejecucion', beneficiario='otro', puntuar=True)
 
         def paneles():
             resultados = []
