@@ -5,7 +5,7 @@ from django.test import override_settings
 from django.urls import reverse
 
 from actividades.models import Actividad, Evidencia, CupoDiario
-from actividades.tests.base import BaseActividades
+from actividades.tests.base import BaseActividades, crear_asignacion
 from agenda.tests.test_portal import confirmar_puntaje
 from cuentas.validadores import Rol
 from indicadores.models import Item, MetaItem, Periodo
@@ -312,6 +312,8 @@ class MetasPorCargoTests(BaseActividades):
 
     def test_avance_y_cumplimiento_salen_de_las_evidencias_aprobadas(self):
         MetaItem.objects.create(item=self.item, periodo=self.periodo, peso=100, objetivo=4)
+        # Desde T2a el avance del cargo cuenta solo actividades con asignación propia vigente.
+        crear_asignacion(self.funcionario, self.item, objetivo=4)
         evidencia = self.crear_evidencia(self.crear_actividad())
         evidencia.aprobar(self.delegado)
         confirmar_puntaje(evidencia.actividad, self.delegado)

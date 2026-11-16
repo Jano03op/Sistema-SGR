@@ -90,7 +90,7 @@ class TopePublicoTests(BaseActividades):
             confirmar_puntaje(evidencia.actividad, self.delegado)
         perfil = self.abrir(self.funcionario, '/agenda/perfil/')
         self.assertContains(perfil, '<b>100%</b>')
-        self.assertContains(perfil, '<dt>Base del cargo (compartida)</dt><dd>100%</dd>', html=True)
+        self.assertContains(perfil, '<dt>Base propia del funcionario</dt><dd>100%</dd>', html=True)
         self.assertContains(
             perfil, '<dt>Resultado individual (límite 0–120)</dt><dd><b>100%</b></dd>', html=True)
         crear(self.delegado, {

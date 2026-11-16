@@ -10,6 +10,9 @@ Coordinación administra delegaciones y cuentas de Delegado. Cada Delegado admin
 | Coordinador | Delegaciones | Todas las delegaciones | Crear, listar, buscar, editar nombre, activar y desactivar; nunca borrar |
 | Coordinador | Delegados | Solo cuentas con rol Delegado, de cualquier delegación | Crear, listar, editar, activar y desactivar |
 | Delegado | Funcionarios | Solo rol Funcionario de su delegación persistida y activa | Crear, listar, editar, activar y desactivar |
+| Delegado | Asignaciones (Indicadores) | Funcionarios activos de su delegación activa | Ver y ajustar la cantidad exigida y la ponderación individual del período abierto |
+| Administrador | Asignaciones (Indicadores) | La delegación activa que elija | Lo mismo, en cualquier delegación activa |
+| Funcionario y Coordinador | Sin Asignaciones | Ninguno | Sin acceso: 403 |
 | Funcionario | Sin gestión de cuentas | Ninguno | Sin acceso |
 
 ## Búsqueda de catálogos
@@ -28,6 +31,10 @@ El total de funcionarios de cada delegación cuenta únicamente usuarios asignad
 Los formularios permiten correo, nombres, apellidos, cargo y contraseña. Coordinación puede además elegir la delegación de un Delegado. El rol está fijado por la ruta y no es editable. En Funcionarios la delegación la determina el servidor: no existe transferencia desde este flujo. El estado cambia exclusivamente mediante los botones y solicitudes POST con CSRF, no mediante GET ni controles en el formulario de edición.
 
 La contraseña es obligatoria al crear y se valida con las reglas del sistema. En edición, dejar ambos campos vacíos conserva exactamente la contraseña actual; completarlos cambia la contraseña y revoca las sesiones anteriores. Nunca se muestran contraseñas guardadas.
+
+## Asignaciones individuales
+
+**Asignaciones** (`indicadores:asignaciones`) administra una persona por vez: el Delegado en su delegación activa y el Administrador en la delegación que elija. Muestra la cantidad exigida y la ponderación individual de cada ítem activo del cargo, mantiene fijos los pesos de los ítems inactivos y exige que el conjunto sume 100 %. El período abierto se elige como en **Ítems y Metas**; un período cerrado queda en solo lectura y rechaza guardados y copias. **Copiar plantilla del período** es aditivo e idempotente: crea solo las personas sin asignaciones propias y no sobrescribe ajustes. El detalle de reglas y de la API está en [asignaciones-individuales.md](asignaciones-individuales.md).
 
 ## Apariencia y acciones del listado
 

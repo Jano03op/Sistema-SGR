@@ -466,5 +466,5 @@ class CalculoIndividualTests(BaseActividades):
         self.assertContains(tablero, '<span class="sem v">100%</span>', html=True)
         # El total del equipo es el promedio de los totales individuales: 62,5 → 63 %.
         self.assertContains(tablero, '<b>63%</b>', html=True)
-        self.assertContains(tablero, 'Base del cargo 25% · ajuste 0 puntos')
-        self.assertContains(tablero, 'Base del cargo 100% · ajuste 0 puntos')
+        self.assertContains(tablero, 'Base de su resultado 25% · ajuste personal 0 puntos')
+        self.assertContains(tablero, 'Base de su resultado 100% · ajuste personal 0 puntos')

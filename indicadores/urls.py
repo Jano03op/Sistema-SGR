@@ -1,11 +1,12 @@
 from django.urls import path
-from . import views
+from . import views, vistas_asignaciones
 
 app_name = 'indicadores'
 urlpatterns = [
     path('pautas/', views.pautas, name='pautas'),
     path('periodos/', views.periodos, name='periodos'),
     path('metas/', views.metas, name='metas'),
+    path('asignaciones/', vistas_asignaciones.asignaciones, name='asignaciones'),
     path('items/', views.ItemListView.as_view(), name='items'),
     path('items/nuevo/', views.ItemCreateView.as_view(), name='item_nuevo'),
     path('items/<int:pk>/editar/', views.ItemUpdateView.as_view(), name='item_editar'),

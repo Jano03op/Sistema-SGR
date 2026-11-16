@@ -8,7 +8,9 @@ personales no se sincronizan con ella. Desde T2a la asignación propia también 
 actividad aporta al avance y, desde T2b, `perfil` y `equipo_delegacion` calculan con las
 filas y los avances propios de cada persona (el total del equipo es el promedio de los
 totales individuales). Desde T2c los resúmenes globales y la semilla de demostración
-usan esa misma base personal; la pantalla de gestión llega en T3.
+usan esa misma base personal. Desde T3 la pantalla **Asignaciones**
+(`/indicadores/asignaciones/`, ruta `indicadores:asignaciones`) gestiona esa asignación
+propia de una persona por vez sobre la misma API pública.
 
 ## Ruta rápida
 
@@ -21,6 +23,39 @@ usan esa misma base personal; la pantalla de gestión llega en T3.
    exactos, una sola vez. Son migraciones separadas: la copia es solo datos y atómica.
 3. Las escrituras se hacen con `indicadores.asignaciones.guardar_asignaciones(...)` y la
    lectura con `leer_asignaciones(...)`; ver *API pública*.
+4. La gestión diaria se hace en la pantalla **Asignaciones**, descrita más abajo: una
+   persona por vez, sin campos de otros funcionarios.
+
+## La pantalla de asignaciones
+
+`indicadores:asignaciones` (`/indicadores/asignaciones/`) usa la misma capacidad
+`indicadores` que la pantalla de metas, así que la abren el Administrador y el Delegado y
+la rechazan el Funcionario y el Coordinador con 403; una sesión anónima vuelve al acceso.
+
+- **Un funcionario por vez.** Los botones de funcionario cambian de persona; la tabla
+  muestra solo sus filas. El Delegado queda fijo a su delegación activa y el
+  Administrador elige una delegación activa entre las vigentes.
+- **Período.** Se reutiliza la selección canónica de *Ítems y Metas*: si hay un único
+  período abierto se usa ese; los demás se eligen desde los botones del historial. Un
+  período cerrado se muestra en solo lectura con el aviso «período cerrado: solo lectura»
+  y cualquier guardado o copia responde 400 sin escribir: «Solo se pueden editar las
+  asignaciones de un período abierto.»
+- **Filas editables.** Una fila por ítem activo del cargo y la delegación, con la cantidad
+  exigida y la ponderación individual de esa persona. Las filas de ítems inactivos que ya
+  tienen asignación se muestran con su ponderación fija y sin campos: cuentan para el
+  total, igual que en el guardado.
+- **Guardar.** Un único **Guardar asignaciones** envía el conjunto completo
+  (`{item_id: (peso, cantidad)}`) a `guardar_asignaciones`. El servicio valida y revierte
+  todo junto: una suma distinta de 100 % muestra su mensaje (por ejemplo «Los
+  ponderadores deben sumar exactamente 100 % (ahora suman 110 %).») sin dejar filas
+  parciales ni cambiar los valores anteriores. La pantalla no repite esa regla ni escribe
+  filas por su cuenta.
+- **Copiar plantilla.** **Copiar plantilla del período** ejecuta
+  `copiar_asignaciones_iniciales` para el período abierto y el alcance elegidos: es
+  aditiva (crea solo las personas sin asignaciones propias vigentes), no duplica filas ni
+  sobrescribe ajustes, y nunca escribe en un período cerrado. La copia no atribuye autor.
+- **Navegación.** El subnav del Delegado enlaza **Asignaciones** junto a *Ítems y Metas* y
+  el nav del Administrador agrega la misma entrada, conservando los enlaces existentes.
 
 ## Decisiones
 
@@ -43,7 +78,17 @@ usan esa misma base personal; la pantalla de gestión llega en T3.
 | Migración de datos | `0003` es solo datos y atómica: antes de escribir valida la plantilla de origen (cantidad ≥ 1, ponderación 1-100 y suma ≤ 100 % por cargo/delegación/período) y, si algún grupo legacy no cumple, falla con el detalle sin normalizar, omitir ni borrar filas. El esquema de `0002` ya aplicado con la tabla vacía es un estado recuperable. |
 | Cálculo personal | Evidencias aprobadas por ítem de esa persona, nunca el avance compartido del cargo. `perfil` las cuenta sobre sus propias actividades, `equipo_delegacion` sobre cada miembro del equipo y `resumen_global`/`agenda.resumenes` combinan las filas vigentes de cada persona en una sola consulta (`filas_propias`, junto con `avances_propios`). El cargo y la delegación promedian esos resultados individuales. |
 | Semilla de demostración | `crear_usuarios_demo` crea, después de las cuentas, la asignación propia de cada Funcionario demo con los mismos ítems, cantidades y pesos de la pauta de su cargo, sin repartir la cantidad del cargo y sin autor humano. Su guarda de datos ajenos rechaza la base si ya tiene asignaciones personales fuera de esa semilla; `--limpiar` borra primero las asignaciones demo para respetar las claves `PROTECT`. |
-| Fuera de alcance | La pantalla de gestión de asignaciones y la etiqueta de la base personal llegan en T3; la fórmula del tope de 120 % no cambia. |
+| Fuera de alcance | La fórmula del tope de 120 % y las fechas de los períodos no cambian. |
+
+## Etiquetas de la base personal
+
+Las pantallas que suman el ajuste de felicitaciones y reclamos ya no llaman «base del cargo»
+al número propio: `agenda/dashboard.html` muestra «Base de su resultado …% · ajuste
+personal … puntos», `agenda/partials/reconocimiento.html` usa «Ajuste personal sobre el
+resultado propio del funcionario», el término «Base propia del funcionario» y «La base
+propia del funcionario no se modifica.», y el pie de `agenda/delegacion_detalle.html`
+resume «resultado propio del funcionario y ajuste personal». Los números, las variables
+de plantilla y la columna «Cumplimiento del cargo» del resumen de delegación no cambian.
 
 ## API pública
 
@@ -83,7 +128,18 @@ copiar_asignaciones_iniciales(actor, periodo=None, delegacion=None)
 Con `PYTHONUTF8=1`, `PYTHONIOENCODING=utf-8`, `PYTHONDONTWRITEBYTECODE=1`,
 `DJANGO_DB_NAME=:memory:`, `DJANGO_DEBUG=1` y `DJANGO_MAIL_MODE=console`:
 
+- `python manage.py test indicadores.tests.test_asignaciones_ui --verbosity 1`: 8 pruebas por HTTP
+  de la pantalla (valores propios de una persona, pesos fijos de ítems inactivos, guardado acotado,
+  acceso por rol, período cerrado, copia aditiva e idempotente y suma incorrecta sin cambios).
 - `python manage.py test indicadores.tests.test_modelo_asignaciones_funcionario indicadores.tests.test_lectura_asignaciones_funcionario indicadores.tests.test_asignaciones_funcionario indicadores.tests.test_copia_asignaciones_funcionario indicadores.tests.test_migracion_asignaciones_funcionario --verbosity 1`: 32 pruebas correctas.
+- `python manage.py test indicadores.tests.test_asignaciones_ui indicadores.tests.test_items_metas indicadores.tests.test_items_metas_panel indicadores.tests.test_gestion --verbosity 1`: 52 pruebas correctas. Dos casos de `test_items_metas` y `test_gestion`
+  solo siembran la plantilla del cargo y fallaban desde T2a en la base: ahora siembran
+  también la asignación propia que exige `Actividad.puntuables`, con los mismos números y
+  las mismas aserciones (25 % de 1/4 y un registro aprobado propio).
+- `python manage.py test agenda.tests.test_portal agenda.tests.test_resumenes_ui agenda.tests.test_tope_cumplimiento --verbosity 1`: 31 pruebas correctas.
+- `python manage.py test agenda.tests.test_portal agenda.tests.test_tope_cumplimiento agenda.tests.test_reconocimientos_integracion --verbosity 1`: 41 pruebas correctas con las etiquetas
+  nuevas; sus expectativas de texto se actualizaron sin tocar números, columnas ni el tope
+  de 120 %.
 - `python manage.py test indicadores --verbosity 1`: 86 pruebas correctas antes de agregar
   el último caso de lectura diferida; después se verificaron los seis casos de lectura
   y el conjunto focalizado de 32. No se afirma una nueva ejecución completa de Indicadores.
@@ -126,7 +182,10 @@ Las pruebas están organizadas por comportamiento público, no por tipo de archi
 - [ ] Un envío rechazado no deja filas parciales ni modifica valores anteriores.
 - [ ] Un traslado de cargo o delegación no expone, borra ni bloquea con filas del alcance anterior.
 - [ ] Una plantilla legacy inválida impide la copia sin escribir filas ni normalizar datos.
+- [ ] La pantalla gestiona una sola persona, exige 100 % y no escribe en períodos cerrados.
 
 ## Siguiente paso
 
-- T3: pantalla de gestión por funcionario, su ayuda y la etiqueta de la base personal.
+- T4: verificación independiente de riesgos (migración/copia, alcance, consumidores
+  compartidos y ediciones concurrentes de metas). Las etiquetas de la base personal y la
+  pantalla de asignaciones ya quedan descritas aquí.

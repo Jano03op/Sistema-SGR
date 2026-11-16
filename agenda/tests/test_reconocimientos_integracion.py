@@ -21,7 +21,7 @@ from organizacion.models import FelicitacionReclamo, MetaFelicitacionReclamo
 
 @override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class ResultadoIndividualTests(BaseActividades):
-    """Perfil, tablero y detalle muestran base del cargo, ajuste propio y resultado."""
+    """Perfil, tablero y detalle muestran la base propia, el ajuste personal y el resultado."""
 
     def setUp(self):
         self.enterContext(patch('django.utils.timezone.localdate', return_value=HOY))
@@ -60,7 +60,7 @@ class ResultadoIndividualTests(BaseActividades):
 
     def assert_individual(self, respuesta, base, felicitaciones, reclamos, puntaje):
         self.assertContains(
-            respuesta, f'<dt>Base del cargo (compartida)</dt><dd>{base}%</dd>', html=True)
+            respuesta, f'<dt>Base propia del funcionario</dt><dd>{base}%</dd>', html=True)
         self.assertContains(
             respuesta,
             f'<dt>Felicitaciones del período</dt><dd>{felicitaciones} × 10 puntos</dd>',
@@ -105,9 +105,9 @@ class ResultadoIndividualTests(BaseActividades):
         self.assert_individual(self.abrir('agenda:perfil', par), 110, 0, 0, 110)
         tablero = self.abrir('agenda:dashboard', self.delegado)
         self.assertContains(tablero, '<span class="sem v">120%</span>', html=True)
-        self.assertContains(tablero, 'Base del cargo 110% · ajuste 20 puntos · '
+        self.assertContains(tablero, 'Base de su resultado 110% · ajuste personal 20 puntos · '
                                      '2 felicitaciones y 0 reclamos del período')
-        self.assertContains(tablero, 'Base del cargo 110% · ajuste 0 puntos · '
+        self.assertContains(tablero, 'Base de su resultado 110% · ajuste personal 0 puntos · '
                                      '0 felicitaciones y 0 reclamos del período')
 
     def test_registros_historicos_y_sin_respaldo_no_puntuan(self):
@@ -145,7 +145,7 @@ class ResultadoIndividualTests(BaseActividades):
         tablero = self.abrir('agenda:dashboard', self.delegado)
         self.assertNotContains(tablero, self.funcionario.get_full_name())
         self.assertContains(self.abrir('agenda:dashboard', self.delegado_ajeno),
-                            'Base del cargo 0% · ajuste 0 puntos · 0 felicitaciones y 0 reclamos del período')
+                            'Base de su resultado 0% · ajuste personal 0 puntos · 0 felicitaciones y 0 reclamos del período')
 
     def test_meta_no_cambia_la_formula_y_maximo_cero_compara(self):
         self.base_cargo(8)
