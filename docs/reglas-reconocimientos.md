@@ -4,9 +4,9 @@ Este documento describe el cálculo puro de `agenda/reconocimientos.py`: cómo u
 
 ## Puntos y porcentajes no son lo mismo
 
-El puntaje del cargo es un **porcentaje** compartido: se calcula en `agenda/cumplimiento.py` con evidencias aprobadas contra la meta del ítem, tope de 120 % y ponderador. Ese cálculo no cambia y **no se modifica la base del cargo**: todos los funcionarios del cargo siguen compartiendo el mismo resultado del cargo.
+El puntaje se calcula en `agenda/cumplimiento.py` con evidencias aprobadas contra la meta exigida, tope de 120 % y ponderador, y esa fórmula no cambia. Desde las asignaciones individuales, Mi cumplimiento, el detalle de funcionario y el tablero del equipo usan la **base personal**: la meta y el avance propios de cada persona. La pantalla Metas y el resumen de delegación conservan el agregado del cargo.
 
-El ajuste individual es un **puntaje en puntos porcentuales** sobre una copia de esa base, solo para el funcionario que tiene los registros:
+El ajuste individual es un **puntaje en puntos porcentuales** sobre una copia de esa base personal, solo para el funcionario que tiene los registros:
 
 - cada felicitación suma **10 puntos**;
 - cada reclamo resta **30 puntos**;
@@ -78,7 +78,7 @@ El módulo recibe conteos ya filtrados y no mezcla personas:
 
 Los conteos de la página de metas usan la misma regla de registros y se acotan a la **delegación vigente** del funcionario: tras un traslado, la meta sigue al funcionario pero no se muestran los conteos de la delegación anterior. Volver a fijar la meta no borra ni duplica filas y un máximo de `0` sigue siendo una referencia válida.
 
-La base compartida del cargo sigue calculándose en `agenda/cumplimiento.py`; `agenda/selectores.py` agrega el resultado individual **sin reemplazar** el total del cargo ni el promedio del equipo, y `agenda/resumenes.py` agrega la misma columna a la fila nominal del resumen de delegación con el lote agregado de `conteos_por_grupo` (sin consultas por persona y sin reemplazar la base ni el ponderador del cargo). Las plantillas muestran «Base del cargo (compartida)», «Ajuste individual» y «Resultado individual (límite 0–120)» en Mi cumplimiento, en el detalle de funcionario, en el tablero del equipo y en la tabla de funcionarios del resumen de delegación.
+La base personal se calcula en `agenda/cumplimiento.py` con las filas de `indicadores.asignaciones` y los avances propios de cada persona; `agenda/selectores.py` aplica el ajuste individual sobre ese total y el total del equipo es el promedio de los totales individuales, nunca el avance de un compañero. `agenda/resumenes.py` conserva la base agregada del cargo en la fila nominal del resumen de delegación con el lote agregado de `conteos_por_grupo` (sin consultas por persona). Las plantillas muestran «Base del cargo (compartida)», «Ajuste individual» y «Resultado individual (límite 0–120)» en Mi cumplimiento, en el detalle de funcionario, en el tablero del equipo y en la tabla de funcionarios del resumen de delegación; la etiqueta heredada de la plantilla se alinea con la regla en la unidad de interfaz.
 
 Las alertas se presentan en la campana de avisos (que conserva los avisos de plazo) y en el listado de felicitaciones y reclamos. El texto identifica al funcionario y el motivo e indica informar a RRHH; no se envía correo y no se amplía el alcance a Funcionario, Coordinador ni Administrador.
 
@@ -109,5 +109,6 @@ Con `PYTHONUTF8=1`, `PYTHONIOENCODING=utf-8`, `PYTHONDONTWRITEBYTECODE=1`, `DJAN
 - `python manage.py test agenda.tests.test_resumenes --verbosity 1`: fila nominal global con resultado individual y base del cargo compartida, además de las consultas constantes.
 - `python manage.py test cuentas.tests.test_alertas_reconocimientos --verbosity 1`: alertas de la campana del Delegado.
 - `python manage.py test agenda.tests.test_tope_cumplimiento --verbosity 1`: el resultado individual convive con el tope de 120 % del cargo.
+- `python manage.py test agenda.tests.test_portal.CalculoIndividualTests --verbosity 1`: cinco casos por HTTP del resultado personal: metas propias distintas en el mismo cargo, persona sin asignación propia con la compañera intacta, tope de 120 % por persona, traslado sin avance resucitado y promedio de resultados individuales en el tablero.
 
 El módulo puro no se apoya en la base ni en la interfaz; la integración se prueba siempre por la interfaz pública, nunca por funciones internas del selector.

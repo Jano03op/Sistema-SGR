@@ -10,8 +10,9 @@ from django.urls import reverse
 
 from actividades.models import Actividad, Evidencia, Validacion
 from actividades.tests.base import BaseActividades, crear_asignacion, crear_usuario
+from cuentas.models import Usuario
 from cuentas.validadores import Rol
-from indicadores.models import Item, MetaItem, Periodo
+from indicadores.models import AsignacionMetaFuncionario, Item, MetaItem, Periodo
 
 
 def confirmar_puntaje(actividad, delegado):
@@ -314,19 +315,23 @@ class PortalTests(BaseActividades):
             self.assertContains(respuesta, reverse(nombre))
         self.assertNotContains(respuesta, 'acciones de negocio no implementados')
 
-    def test_el_cargo_comparte_resultado_y_inactivos_no_lo_cambian(self):
-        # El resultado es del cargo: no depende de quién hizo las actividades.
+    def test_cada_funcionario_conserva_su_propio_resultado_y_los_inactivos_no_lo_cambian(self):
+        # El resultado es personal: no depende de quién hizo las actividades del cargo.
         for _ in range(3):
             evidencia = self.crear_evidencia()
             evidencia.aprobar(self.delegado)
             confirmar_puntaje(evidencia.actividad, self.delegado)
-        self.assertContains(self.abrir(self.delegado, '/agenda/delegado/'), '<b>75%</b>', html=True)
+        tablero = self.abrir(self.delegado, '/agenda/delegado/')
+        self.assertContains(tablero, '<span class="sem a">75%</span>', html=True)  # propia: 3 de 4
+        self.assertContains(tablero, '<span class="sem r">0%</span>', html=True)  # el par no tiene avance propio
+        self.assertContains(tablero, '<b>38%</b>', html=True)  # promedio de 75 % y 0 % = 37,5 %
         respuesta = self.abrir(self.coordinador, f'/agenda/delegaciones/{self.delegacion.pk}/')
         self.assertContains(respuesta, 'Cumplimiento por cargo')
+        # El resumen global conserva la base agregada del cargo: 3 de 4 = 75 %.
         self.assertContains(respuesta, '<span class="sem a">75%</span>', html=True)
         self.par.is_active = False
         self.par.save(update_fields=['is_active'])
-        # Desactivar a una persona no cambia el resultado del cargo: 3 de 4 = 75%.
+        # Desactivar a una persona no cambia el resultado propio de otra: 3 de 4 = 75 %.
         self.assertContains(self.abrir(self.funcionario, '/agenda/perfil/'), '<b>75%</b>', html=True)
         self.assertContains(self.abrir(self.delegado, '/agenda/delegado/'), '<b>75%</b>', html=True)
 
@@ -353,3 +358,110 @@ class PortalTests(BaseActividades):
             self.assertEqual(self.client.get('/agenda/delegado/').status_code, 200)
         self.assertLessEqual(len(ampliado), len(inicial) + 1)
         self.assertLessEqual(len(ampliado), 20)
+
+
+@override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
+class CalculoIndividualTests(BaseActividades):
+    """S1, S4 y S5: perfil y equipo usan la meta y el avance propios de cada persona."""
+
+    def setUp(self):
+        self.par = crear_usuario('par.individual@example.com', Rol.FUNCIONARIO,
+                                 self.delegacion, self.cargo)
+
+    def plantilla(self, objetivo, item=None, peso=100):
+        """Plantilla del cargo: ya no es la base personal, pero se conserva igual."""
+        return MetaItem.objects.create(item=item or self.item, periodo=self.periodo,
+                                       objetivo=objetivo, peso=peso)
+
+    def aprobar(self, cantidad=1, persona=None, item=None):
+        """Deja ``cantidad`` evidencias aprobadas y puntuables de esa persona."""
+        for _ in range(cantidad):
+            evidencia = self.crear_evidencia(self.crear_actividad(
+                funcionario=persona or self.funcionario, item=item or self.item))
+            evidencia.aprobar(self.delegado)
+            confirmar_puntaje(evidencia.actividad, self.delegado)
+
+    def abrir(self, usuario, ruta='/agenda/perfil/'):
+        self.client.force_login(usuario)
+        respuesta = self.client.get(ruta)
+        self.assertEqual(respuesta.status_code, 200)
+        return respuesta
+
+    def test_dos_funcionarios_del_mismo_cargo_cuentan_su_propia_asignacion(self):
+        self.plantilla(objetivo=4)
+        crear_asignacion(self.funcionario, self.item, objetivo=4)
+        crear_asignacion(self.par, self.item, objetivo=2)
+        self.aprobar(1, persona=self.funcionario)
+        self.aprobar(2, persona=self.par)
+        # Mismo cargo y mismo ítem: cada uno responde por su propia cantidad exigida.
+        self.assertContains(self.abrir(self.funcionario), '<b>25%</b>', html=True)
+        self.assertContains(self.abrir(self.funcionario), '1/4')
+        self.assertContains(self.abrir(self.par), '<b>100%</b>', html=True)
+        self.assertContains(self.abrir(self.par), '2/2')
+
+    def test_sin_asignacion_propia_el_total_es_cero_y_la_companera_conserva_el_suyo(self):
+        self.plantilla(objetivo=4)
+        crear_asignacion(self.funcionario, self.item, objetivo=4)
+        self.aprobar(4, persona=self.funcionario)
+        self.aprobar(4, persona=self.par)
+        self.assertContains(self.abrir(self.funcionario), '<b>100%</b>', html=True)
+        # Sin fila propia no hay base personal: la plantilla del cargo no la reemplaza.
+        self.assertContains(self.abrir(self.par), '<b>0%</b>', html=True)
+        self.assertContains(self.abrir(self.par), 'No hay una pauta para este cargo y período.')
+        tablero = self.abrir(self.delegado, '/agenda/delegado/')
+        self.assertContains(tablero, '<span class="sem v">100%</span>', html=True)
+        self.assertContains(tablero, '<span class="sem r">0%</span>', html=True)
+        # El promedio del equipo usa los resultados individuales: (100 + 0) / 2.
+        self.assertContains(tablero, '<b>50%</b>', html=True)
+        # Los registros aprobados de quien no tiene asignación siguen guardados.
+        self.assertEqual(Actividad.objects.filter(funcionario=self.par, evidencia__estado='aprobada').count(), 4)
+
+    def test_tope_ciento_veinte_por_persona(self):
+        self.plantilla(objetivo=10)
+        crear_asignacion(self.funcionario, self.item, objetivo=2)
+        crear_asignacion(self.par, self.item, objetivo=10)
+        self.aprobar(3, persona=self.funcionario)
+        self.aprobar(5, persona=self.par)
+        # 3 de 2 = 150 % se recorta a 120 % solo para quien tiene esa meta exigida.
+        perfil = self.abrir(self.funcionario)
+        self.assertContains(perfil, '<b>120%</b>', html=True)
+        self.assertContains(perfil, '3/2')
+        self.assertContains(self.abrir(self.par), '<b>50%</b>', html=True)
+
+    def test_traslado_no_resucita_el_avance_de_los_items_anteriores(self):
+        self.plantilla(objetivo=1)
+        self.plantilla(objetivo=4, item=self.item_otro_cargo)
+        crear_asignacion(self.funcionario, self.item, objetivo=1)
+        self.aprobar(1, persona=self.funcionario)
+        self.assertContains(self.abrir(self.funcionario), '<b>100%</b>', html=True)
+        # Una compañera del cargo nuevo ya tiene avance propio: no se le hereda al trasladado.
+        par = crear_usuario('par.nuevo@example.com', Rol.FUNCIONARIO, self.delegacion,
+                            self.otro_cargo)
+        crear_asignacion(par, self.item_otro_cargo, objetivo=4)
+        self.aprobar(2, persona=par, item=self.item_otro_cargo)
+        Usuario.objects.filter(pk=self.funcionario.pk).update(cargo=self.otro_cargo)
+        self.funcionario.refresh_from_db()
+        crear_asignacion(self.funcionario, self.item_otro_cargo, objetivo=4)
+        respuesta = self.abrir(self.funcionario)
+        self.assertContains(respuesta, '<b>0%</b>', html=True)
+        self.assertContains(respuesta, self.item_otro_cargo.nombre)
+        self.assertContains(respuesta, '0/4')
+        # La fila y la actividad del alcance anterior se conservan, pero no vuelven a sumar.
+        self.assertNotContains(respuesta, self.item.nombre)
+        self.assertEqual(AsignacionMetaFuncionario.objects.filter(
+            funcionario=self.funcionario, item=self.item).count(), 1)
+        self.assertEqual(Actividad.objects.filter(funcionario=self.funcionario).count(), 1)
+
+    def test_equipo_usa_el_avance_propio_y_promedia_los_resultados_individuales(self):
+        self.plantilla(objetivo=4)
+        crear_asignacion(self.funcionario, self.item, objetivo=4)
+        crear_asignacion(self.par, self.item, objetivo=2)
+        self.aprobar(1, persona=self.funcionario)
+        self.aprobar(2, persona=self.par)
+        tablero = self.abrir(self.delegado, '/agenda/delegado/')
+        self.assertContains(tablero, '<span class="sem r">25%</span>', html=True)
+        self.assertContains(tablero, '<span class="sem v">100%</span>', html=True)
+        # El total del equipo es el promedio de los totales individuales: 62,5 → 63 %.
+        self.assertContains(tablero, '<b>63%</b>', html=True)
+        self.assertContains(tablero, 'Base del cargo 25% · ajuste 0 puntos')
+        self.assertContains(tablero, 'Base del cargo 100% · ajuste 0 puntos')

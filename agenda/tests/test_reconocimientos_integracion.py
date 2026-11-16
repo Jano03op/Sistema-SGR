@@ -26,13 +26,18 @@ class ResultadoIndividualTests(BaseActividades):
     def setUp(self):
         self.enterContext(patch('django.utils.timezone.localdate', return_value=HOY))
 
-    def base_cargo(self, avance, objetivo=10):
-        MetaItem.objects.create(item=self.item, periodo=self.periodo, peso=100, objetivo=objetivo)
-        crear_asignacion(self.funcionario, self.item, objetivo=objetivo)
+    def avance_propio(self, persona, avance, objetivo=10):
+        """Meta y avance propios de una persona: la base individual de su resultado."""
+        crear_asignacion(persona, self.item, objetivo=objetivo)
         for _ in range(avance):
-            evidencia = self.crear_evidencia()
+            evidencia = self.crear_evidencia(self.crear_actividad(funcionario=persona))
             evidencia.aprobar(self.delegado)
             confirmar_puntaje(evidencia.actividad, self.delegado)
+
+    def base_cargo(self, avance, objetivo=10):
+        """Plantilla del cargo y, además, la meta y el avance propios de la persona."""
+        MetaItem.objects.create(item=self.item, periodo=self.periodo, peso=100, objetivo=objetivo)
+        self.avance_propio(self.funcionario, avance, objetivo)
 
     def felicitacion(self, fecha=date(2026, 10, 20), funcionario=None):
         return crear(self.delegado, {
@@ -92,6 +97,8 @@ class ResultadoIndividualTests(BaseActividades):
     def test_techo_ciento_veinte_y_companero_intacto(self):
         self.base_cargo(11)
         par = crear_usuario('par.resultado@example.com', Rol.FUNCIONARIO, self.delegacion, self.cargo)
+        # La compañera tiene su propia meta y su propio avance: no hereda los del cargo.
+        self.avance_propio(par, 11)
         for _ in range(2):
             self.felicitacion()
         self.assert_individual(self.abrir('agenda:perfil'), 110, 2, 0, 120)

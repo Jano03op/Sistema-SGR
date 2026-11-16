@@ -2,6 +2,8 @@
 
 Las consultas de avance reproducen Actividad.aprobadas_de, en lote para evitar
 una consulta por persona/ítem. Las salidas globales no contienen identidades.
+El perfil y el equipo se calculan con las asignaciones y los avances propios de cada
+funcionario; el resumen global conserva el resultado agregado del cargo.
 """
 from collections import Counter, defaultdict
 
@@ -13,6 +15,7 @@ from actividades.models import Actividad, Evidencia
 from actividades.selectores_revision import bandeja_revision
 from cuentas.models import Usuario
 from cuentas.validadores import Rol
+from indicadores.asignaciones import asignaciones_de
 from indicadores.models import MetaItem, Periodo
 from organizacion.models import Cargo, Delegacion
 
@@ -83,6 +86,21 @@ def avances_aprobados(queryset, periodo):
     return resultado
 
 
+def avances_propios(funcionarios, periodo):
+    """Avance propio por persona e ítem: ``{funcionario_id: {item_id: aprobadas}}``.
+
+    Solo cuenta lo aprobado y puntuable de cada una de esas personas, en una consulta
+    por lote; nunca el avance compartido del cargo. ``Actividad.puntuables`` ya exige la
+    asignación propia compatible, así que este conteo describe la misma base personal
+    que las filas de ``indicadores.asignaciones``.
+    """
+    personas = list(funcionarios)
+    if not personas:
+        return {}
+    filas = avances_aprobados(Actividad.objects.filter(funcionario__in=personas), periodo)
+    return {persona.pk: filas.get(persona.pk, {}) for persona in personas}
+
+
 def avances_cargo(delegacion_id, periodo):
     """Evidencias aprobadas por (delegación, cargo) e ítem: el avance que comparte todo el cargo."""
     filas = Actividad.puntuables(en_periodo(Actividad.objects.filter(item__delegacion_id=delegacion_id) if delegacion_id is not None
@@ -102,26 +120,44 @@ def conteos(queryset):
 
 
 def perfil(funcionario, periodo):
-    grupo = (funcionario.delegacion_id, funcionario.cargo_id)
+    """Cumplimiento propio: sus asignaciones vigentes y sus propias evidencias aprobadas.
+
+    La plantilla del cargo (``MetaItem``) no es la base personal. ``total`` ya es el
+    resultado individual, de modo que el ajuste de felicitaciones y reclamos (+10/−30,
+    límite 0–120) se aplica sobre él. Un traslado no resucita el avance de ítems
+    anteriores: ``asignaciones_de`` solo devuelve las filas del alcance vigente.
+    """
     actividades = Actividad.objects.filter(funcionario=funcionario)
-    avances = avances_cargo(funcionario.delegacion_id, periodo)
-    filas = calcular_filas(pautas(periodo, funcionario.delegacion_id).get(grupo, []), avances.get(grupo, {}))
+    avances = avances_propios([funcionario], periodo).get(funcionario.pk, {})
+    filas = calcular_filas(asignaciones_de(funcionario, periodo), avances)
     total = total_filas(filas)
-    # El total sigue siendo el del cargo; el ajuste individual se agrega aparte.
     return {'persona': funcionario, 'filas': filas, 'total': total,
             'reconocimiento': ajuste_de_funcionario(funcionario, total, periodo),
             'conteos': conteos(en_periodo(actividades, periodo))}
 
 
 def equipo_delegacion(delegacion_id, periodo):
+    """Resultado de cada persona con sus propias metas y avances, y su promedio.
+
+    El total del equipo es el promedio de los totales individuales: nadie arrastra el
+    avance de un compañero del cargo. El reconocimiento conserva sus argumentos y el
+    contrato ``incluir_meta=False`` de las vistas de equipo.
+    """
     personal = list(personal_activo(delegacion_id).select_related('cargo').order_by('first_name', 'last_name', 'pk'))
-    metas = pautas(periodo, delegacion_id)
-    avances = avances_cargo(delegacion_id, periodo)
+    avances = avances_propios(personal, periodo)
     reconocimientos = conteos_por_grupo([(persona.pk, delegacion_id) for persona in personal], periodo)
+    # Una sola consulta con las lecturas acotadas de cada persona: se combinan las filas
+    # vigentes de cada una en lugar de repetir el filtro de alcance o consultarla aparte.
+    consulta = None
+    for persona in personal:
+        propia = asignaciones_de(persona, periodo)
+        consulta = propia if consulta is None else consulta | propia
+    asignaciones = defaultdict(list)
+    for asignacion in ([] if consulta is None else consulta):
+        asignaciones[asignacion.funcionario_id].append(asignacion)
     equipo = []
     for persona in personal:
-        grupo = (delegacion_id, persona.cargo_id)
-        filas = calcular_filas(metas.get(grupo, []), avances.get(grupo, {}))
+        filas = calcular_filas(asignaciones.get(persona.pk, []), avances.get(persona.pk, {}))
         total = total_filas(filas)
         equipo.append({'funcionario': persona, 'total': total,
                        'reconocimiento': ajuste_de_funcionario(
