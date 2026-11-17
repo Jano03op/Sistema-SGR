@@ -35,7 +35,7 @@ T2 | S1-S3, S5, S10 | worker | done | Inscripción sobre `Persona` con unicidad 
 T2b | S8 | worker | done | Cupo en ambos niveles al inscribir, con bloqueo de festividad y conteo en la misma transacción; 20 pruebas nuevas (86 en total); mensaje del nivel agotado y conflicto de contienda sin reintentos.
 T3a | S6 | pendiente | Asignación de la inscripción a un funcionario de la delegación, con quién y cuándo, y detalle con la acción | pendiente
 T3b | S7, S9 | worker | done | Entrega con marca, fecha y responsable; validar y entregar para Delegado y Funcionario asignado; estados `inscrita/validada/entregada/anulada` con secuencia obligatoria; auditoría en `organizacion.RegistroAuditoria`; ventana y festividad activa solo en el alta; 41 pruebas nuevas (147 en total).
-T3c | S9, RN-12 | pendiente | Relajar en la edición la revalidación de delegación activa y de catálogos, que hoy bloquea validar y entregar si se desactivan después del evento | pendiente
+T3c | S9, RN-12 | worker | done | `clean()` compara con lo guardado y revalida solo el campo que cambia; el alta mantiene todas las exigencias; 17 pruebas nuevas (164 en total).
 T4 | S4, S7 | pendiente | Puntaje confirmado por el delegado: ítem, acreditación al asignado, tope del 120 %, exclusiones y bloqueo de doble conteo | pendiente
 T5 | S3, S8 | pendiente | Listado, detalle, filtros, búsqueda por RUT y visibilidad escalonada con enmascarado | pendiente
 T6 | S11 | pendiente | Reportes agregados, retención de doce meses configurable y excepción por reclamo abierto | pendiente
@@ -101,3 +101,9 @@ L28. Auditoría reutiliza `organizacion.RegistroAuditoria` con `accion='modifica
 L29. Respuestas distintas y deliberadas: transición inválida vuelve al detalle con mensaje de error; falta de rol o de alcance responde 403, incluso por URL directa.
 
 L30. Defecto abierto detectado en T3b, mismo patrón que L24: `Inscripcion.clean()` sigue exigiendo delegación activa y catálogos vigentes en cada guardado. Si la delegación se desactiva o un tramo RSH se retira después del evento, validar y entregar quedan bloqueados. Se corrige en T3c.
+
+L31. T3c: `Inscripcion.clean()` lee una vez los valores guardados y valida únicamente los campos modificados; al crear se exige todo. La unicidad de RUT y la coherencia entrega-estado se siguen comprobando siempre.
+
+L32. Límite conocido y fuera del alcance de beneficios: `organizacion.actor_vigente` exige delegación activa, así que con la delegación desactivada el Delegado y el Funcionario reciben 403 antes de llegar al modelo. El servicio y el modelo sí funcionan en ese escenario y quedan cubiertos por pruebas. Llevarlo a la pantalla obliga a decidir sobre `organizacion/comunitarias.py`.
+
+L33. Decisión pendiente antes de T4: cómo entra el punto confirmado en la meta del funcionario. Ver la conversación: registro propio sumado por agenda, o actividad derivada. Afecta el cálculo y el reporte, no solo beneficios.

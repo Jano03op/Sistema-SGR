@@ -6,7 +6,8 @@ y los catálogos que reemplazan el texto libre del formulario original
 menor sobre el maestro compartido de personas (S1-S3, S5, S10) y T3a la
 asignación al Funcionario de la delegación (S6, RN-18). T3b agrega los estados
 de la inscripción y la entrega con marca, fecha y responsable (S7, S9, RN-08,
-RN-12, RN-23). El puntaje confirmado por el delegado es T4.
+RN-12, RN-23) y T3c deja la delegación activa y los catálogos vigentes como
+exigencia solo del alta. El puntaje confirmado por el delegado es T4.
 """
 
 from django.conf import settings
@@ -184,6 +185,11 @@ class Inscripcion(models.Model):
     ``entregada``) y ``anulada`` se alcanza desde ``inscrita`` o ``validada``.
     Nunca se sale de ``entregada`` y no hay retrocesos; las transiciones las
     aplica :mod:`beneficios.entregas`, que también las audita.
+
+    La delegación activa, el rango de edad, el tramo RSH y la agrupación se
+    exigen al crear; al editar o cambiar de estado solo se valida lo que la
+    edición cambia (T3c), porque el catálogo puede retirarse o la delegación
+    desactivarse después del evento sin invalidar el registro histórico.
     """
 
     class Genero(models.TextChoices):
@@ -290,7 +296,13 @@ class Inscripcion(models.Model):
     def clean(self):
         super().clean()
         errores = {}
-        if self.delegacion_id and not self.delegacion.activa:
+        # T3c: al editar o cambiar de estado solo se valida lo que la edición
+        # cambia. Un catálogo retirado o una delegación desactivada después del
+        # alta no pueden bloquear el registro histórico; al crear se exige todo.
+        guardado = self._valores_guardados()
+        delegacion_cambiada = self._cambia(guardado, 'delegacion')
+        if (self.delegacion_id and delegacion_cambiada
+                and not self.delegacion.activa):
             errores['delegacion'] = 'No se puede inscribir en una delegación inactiva.'
         if self.festividad_id and self._state.adding:
             # RN-08: la ventana y la vigencia de la festividad condicionan solo la
@@ -305,11 +317,14 @@ class Inscripcion(models.Model):
                         <= self.festividad.cierre_inscripcion):
                     errores['festividad'] = (
                         'La inscripción está fuera de la ventana de la festividad.')
-        if self.rango_edad_id and not self.rango_edad.activo:
+        if (self.rango_edad_id and self._cambia(guardado, 'rango_edad')
+                and not self.rango_edad.activo):
             errores['rango_edad'] = 'El rango de edad no está activo.'
-        if self.tramo_rsh_id and not self.tramo_rsh.activo:
+        if (self.tramo_rsh_id and self._cambia(guardado, 'tramo_rsh')
+                and not self.tramo_rsh.activo):
             errores['tramo_rsh'] = 'El tramo RSH no está activo.'
         if (self.agrupacion_id and self.delegacion_id
+                and (delegacion_cambiada or self._cambia(guardado, 'agrupacion'))
                 and self.agrupacion.delegacion_id != self.delegacion_id):
             errores['agrupacion'] = 'La agrupación pertenece a otra delegación.'
         if (self.festividad_id and self.persona_id
@@ -317,7 +332,8 @@ class Inscripcion(models.Model):
                     festividad_id=self.festividad_id, persona_id=self.persona_id)
                 .exclude(pk=self.pk).exists()):
             errores[NON_FIELD_ERRORS] = 'RUT ya ingresado.'
-        if self.funcionario_asignado_id and self._asignacion_cambiada():
+        if (self.funcionario_asignado_id
+                and self._cambia(guardado, 'funcionario_asignado')):
             # Solo se valida una asignación nueva: si el Funcionario se desactiva
             # después, la inscripción histórica se conserva y se puede editar.
             funcionario = self.funcionario_asignado
@@ -329,6 +345,25 @@ class Inscripcion(models.Model):
         if errores:
             raise ValidationError(errores)
 
+    def _valores_guardados(self):
+        """Valores guardados de los campos que solo se revalidan si cambian (T3c).
+
+        En un alta no hay nada guardado y se valida todo. Al editar, cambiar de
+        estado o asignar se compara cada campo con su valor en la base: lo que
+        la edición no cambia no se vuelve a validar, porque el catálogo o la
+        delegación pueden haberse retirado después del alta.
+        """
+        if self._state.adding or self.pk is None:
+            return None
+        return (type(self)._base_manager.filter(pk=self.pk)
+                .values('delegacion_id', 'rango_edad_id', 'tramo_rsh_id',
+                        'agrupacion_id', 'funcionario_asignado_id').first())
+
+    def _cambia(self, guardado, campo):
+        """True si el campo difiere del guardado; en un alta, siempre."""
+        return (guardado is None
+                or guardado[f'{campo}_id'] != getattr(self, f'{campo}_id'))
+
     def _errores_de_entrega(self):
         """La marca de entregado, su fecha y su responsable van juntos (RN-23)."""
         if self.estado == self.Estado.ENTREGADA:
@@ -338,14 +373,6 @@ class Inscripcion(models.Model):
         if self.entregado_en or self.entregado_por_id:
             return {'estado': 'Solo una inscripción entregada registra fecha y responsable.'}
         return {}
-
-    def _asignacion_cambiada(self):
-        """True si la asignación difiere de la guardada; en un alta, siempre."""
-        if self._state.adding or self.pk is None:
-            return True
-        anterior = (type(self)._base_manager.filter(pk=self.pk)
-                    .values_list('funcionario_asignado_id', flat=True).first())
-        return anterior != self.funcionario_asignado_id
 
     def tiene_entrega(self):
         """Entrega registrada: marca de entregado con fecha y responsable (S9)."""
