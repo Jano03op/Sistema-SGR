@@ -1,0 +1,114 @@
+"""Alta de una inscripción de beneficio (S1-S3, S5, S10).
+
+El formulario no escribe un RUT en la inscripción: lo usa para resolver el
+menor en el maestro compartido ``Persona`` y, si no existe, lo crea con su
+nombre (S10, RN-24). La delegación del Delegado se fija desde su cuenta y no
+puede cambiarse desde el POST (RN-17).
+"""
+
+from django import forms
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
+
+from cuentas.validadores import Rol, normalizar_nombre
+from organizacion.models import Delegacion, OrganizacionComunitaria, Persona
+from organizacion.validadores import normalizar_rut
+
+from .models import Festividad, Inscripcion, RangoEdad, TramoRSH
+
+
+class FormularioInscripcion(forms.ModelForm):
+    """Datos del formulario original, con catálogos cerrados y RUT validado."""
+
+    rut = forms.CharField(
+        label='RUT del menor', max_length=12,
+        error_messages={'required': 'El RUT es obligatorio.'},
+        help_text='Se normaliza sin puntos y con guion. Si ya está en el maestro '
+                  'de personas se reutiliza el registro, sin duplicarlo.')
+    nombre = forms.CharField(
+        label='Nombre del menor', max_length=150,
+        error_messages={'required': 'El nombre es obligatorio.'},
+        help_text='Solo se usa si el RUT todavía no existe en el maestro de personas.')
+
+    class Meta:
+        model = Inscripcion
+        fields = ('festividad', 'delegacion', 'rango_edad', 'genero', 'folio_rsh',
+                  'tramo_rsh', 'agrupacion', 'telefono', 'correo')
+        labels = {
+            'folio_rsh': 'Folio de la cartola RSH',
+            'agrupacion': 'JJ.VV. o agrupación que solicita',
+            'correo': 'Correo de quien registra',
+        }
+        help_texts = {
+            'festividad': 'Solo se inscribe dentro de su ventana y con la festividad activa.',
+            'agrupacion': 'Debe pertenecer a la misma delegación de la inscripción.',
+            'telefono': 'Nueve dígitos, comenzando con 9.',
+        }
+
+    def __init__(self, *args, actor, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.actor = actor
+        self.persona_existente = None
+        self.fields['festividad'].queryset = (
+            Festividad.objects.filter(activa=True).order_by('-anio', 'nombre'))
+        self.fields['rango_edad'].queryset = RangoEdad.objects.filter(activo=True)
+        self.fields['tramo_rsh'].queryset = TramoRSH.objects.filter(activo=True)
+        self.fields['agrupacion'].queryset = OrganizacionComunitaria.objects.order_by('nombre')
+        self.fields['delegacion'].queryset = Delegacion.objects.filter(
+            activa=True).order_by('nombre')
+        self.fields['telefono'].error_messages['max_length'] = (
+            'Ingrese un teléfono de nueve dígitos que comience con 9.')
+        if actor.rol == Rol.DELEGADO:
+            # La delegación responsable no se elige: es la del delegado que inscribe.
+            self.fields.pop('delegacion')
+            self.instance.delegacion = actor.delegacion
+        self.order_fields(['festividad', 'delegacion', 'rut', 'nombre', 'rango_edad',
+                           'genero', 'folio_rsh', 'tramo_rsh', 'agrupacion',
+                           'telefono', 'correo'])
+
+    def clean_rut(self):
+        try:
+            return normalizar_rut(self.cleaned_data['rut'])
+        except ValidationError as error:
+            raise forms.ValidationError(error.messages) from None
+
+    def clean_nombre(self):
+        try:
+            return normalizar_nombre(self.cleaned_data['nombre'])
+        except ValidationError as error:
+            raise forms.ValidationError(error.messages) from None
+
+    def clean(self):
+        datos = super().clean()
+        rut = datos.get('rut')
+        festividad = datos.get('festividad')
+        if rut and festividad:
+            self.persona_existente = Persona.buscar_por_rut(rut)
+            if (self.persona_existente is not None
+                    and Inscripcion.objects.filter(
+                        festividad=festividad, persona=self.persona_existente).exists()):
+                self.add_error('rut', 'RUT ya ingresado.')
+        return datos
+
+    def guardar(self, *, actor):
+        """Crea o reutiliza la persona y registra la inscripción en una transacción."""
+        datos = self.cleaned_data
+        with transaction.atomic():
+            persona = Persona.buscar_por_rut(datos['rut'])
+            if persona is None:
+                try:
+                    with transaction.atomic():
+                        persona = Persona(rut=datos['rut'], nombre=datos['nombre'])
+                        persona.save(actor=actor)
+                except (IntegrityError, ValidationError):
+                    # Otra alta simultánea del mismo RUT: se reutiliza la que ganó.
+                    persona = Persona.buscar_por_rut(datos['rut'])
+                    if persona is None:
+                        raise
+            inscripcion = self.instance
+            inscripcion.persona = persona
+            if actor.rol == Rol.DELEGADO:
+                inscripcion.delegacion = actor.delegacion
+            inscripcion.creado_por = actor
+            inscripcion.save()
+            return inscripcion

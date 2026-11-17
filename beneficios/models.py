@@ -1,16 +1,21 @@
-"""Cupos y catálogos de beneficios para infancias por festividad.
+"""Cupos, catálogos e inscripciones de beneficios para infancias por festividad.
 
-Solo la capa de datos de T1: la festividad con su ventana y su cupo opcional,
-el cupo por delegación y los catálogos que reemplazan el texto libre del
-formulario original (REQ-01, REQ-02, REQ-03, RN-04, RN-11 y RN-13).
-Las inscripciones, entregas y puntajes no viven en esta app todavía.
+T1 dejó la festividad con su ventana y su cupo opcional, el cupo por delegación
+y los catálogos que reemplazan el texto libre del formulario original
+(REQ-01, REQ-02, REQ-03, RN-04, RN-11 y RN-13). T2 agrega la inscripción del
+menor sobre el maestro compartido de personas (S1-S3, S5, S10).
+Las entregas, asignaciones y puntajes se incorporan en tareas posteriores.
 """
 
-from django.core.exceptions import ValidationError
-from django.db import models
+from django.conf import settings
+from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
+from django.db import models, transaction
+from django.utils import timezone
 
 from cuentas.validadores import normalizar_nombre
-from organizacion.models import Delegacion
+from organizacion.models import Delegacion, OrganizacionComunitaria, Persona
+
+from .validadores import validar_telefono
 
 
 class Festividad(models.Model):
@@ -158,3 +163,128 @@ class TramoRSH(CatalogoBeneficio):
         verbose_name = 'tramo RSH'
         verbose_name_plural = 'tramos RSH'
         ordering = ('valor', 'nombre')
+
+
+class Inscripcion(models.Model):
+    """Inscripción de un menor a una festividad (S1-S3, S5, S10).
+
+    El menor se vincula a ``organizacion.Persona`` por su RUT normalizado: la
+    inscripción no guarda un RUT propio ni un maestro paralelo (S10, RN-24).
+    La unicidad por festividad se resuelve en base de datos, de modo que dos
+    delegaciones no pueden inscribir dos veces al mismo menor (S3, RN-01).
+    ``funcionario_asignado`` queda nulo: su uso es la asignación de T3 (RN-18).
+    """
+
+    class Genero(models.TextChoices):
+        MASCULINO = 'masculino', 'Masculino'
+        FEMENINO = 'femenino', 'Femenino'
+
+    festividad = models.ForeignKey(
+        Festividad, on_delete=models.PROTECT, related_name='inscripciones',
+        verbose_name='festividad')
+    delegacion = models.ForeignKey(
+        Delegacion, on_delete=models.PROTECT, related_name='inscripciones_beneficios',
+        verbose_name='delegación')
+    persona = models.ForeignKey(
+        Persona, on_delete=models.PROTECT, related_name='inscripciones_beneficios',
+        verbose_name='persona')
+    rango_edad = models.ForeignKey(
+        RangoEdad, on_delete=models.PROTECT, related_name='inscripciones',
+        verbose_name='rango de edad')
+    genero = models.CharField('género', max_length=9, choices=Genero.choices)
+    folio_rsh = models.CharField('folio RSH', max_length=30)
+    tramo_rsh = models.ForeignKey(
+        TramoRSH, on_delete=models.PROTECT, related_name='inscripciones',
+        verbose_name='tramo RSH')
+    agrupacion = models.ForeignKey(
+        OrganizacionComunitaria, on_delete=models.PROTECT,
+        related_name='inscripciones_beneficios', verbose_name='agrupación')
+    telefono = models.CharField(
+        'teléfono', max_length=9, validators=[validar_telefono],
+        error_messages={
+            'max_length': 'Ingrese un teléfono de nueve dígitos que comience con 9.',
+        })
+    correo = models.EmailField('correo de quien registra')
+    codigo = models.CharField('código', max_length=20, unique=True, editable=False,
+                              blank=True)
+    creado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name='inscripciones_beneficios_creadas', verbose_name='registrada por')
+    creado_en = models.DateTimeField('fecha y hora', auto_now_add=True)
+    # La asignación al funcionario es parte de T3 (RN-18); aquí solo se reserva
+    # la columna para no migrar dos veces la misma tabla.
+    funcionario_asignado = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+        related_name='inscripciones_beneficios_asignadas',
+        verbose_name='funcionario asignado')
+
+    class Meta:
+        verbose_name = 'inscripción'
+        verbose_name_plural = 'inscripciones'
+        ordering = ('-creado_en', '-pk')
+        constraints = [
+            models.UniqueConstraint(
+                fields=['festividad', 'persona'],
+                name='inscripcion_unica_por_festividad',
+                violation_error_message='RUT ya ingresado.',
+            ),
+            models.CheckConstraint(
+                condition=models.Q(genero__in=['masculino', 'femenino']),
+                name='inscripcion_genero_valido',
+            ),
+        ]
+
+    def clean_fields(self, exclude=None):
+        # Normalizar antes de que los campos y sus validadores se ejecuten.
+        self.folio_rsh = (self.folio_rsh or '').strip()
+        self.correo = (self.correo or '').strip().lower()
+        self.telefono = (self.telefono or '').strip()
+        super().clean_fields(exclude=exclude)
+
+    def clean(self):
+        super().clean()
+        errores = {}
+        if self.delegacion_id and not self.delegacion.activa:
+            errores['delegacion'] = 'No se puede inscribir en una delegación inactiva.'
+        if self.festividad_id:
+            if not self.festividad.activa:
+                errores['festividad'] = 'La festividad no está activa.'
+            else:
+                hoy = timezone.localdate()
+                if not (self.festividad.apertura_inscripcion <= hoy
+                        <= self.festividad.cierre_inscripcion):
+                    errores['festividad'] = (
+                        'La inscripción está fuera de la ventana de la festividad.')
+        if self.rango_edad_id and not self.rango_edad.activo:
+            errores['rango_edad'] = 'El rango de edad no está activo.'
+        if self.tramo_rsh_id and not self.tramo_rsh.activo:
+            errores['tramo_rsh'] = 'El tramo RSH no está activo.'
+        if (self.agrupacion_id and self.delegacion_id
+                and self.agrupacion.delegacion_id != self.delegacion_id):
+            errores['agrupacion'] = 'La agrupación pertenece a otra delegación.'
+        if (self.festividad_id and self.persona_id
+                and type(self)._base_manager.filter(
+                    festividad_id=self.festividad_id, persona_id=self.persona_id)
+                .exclude(pk=self.pk).exists()):
+            errores[NON_FIELD_ERRORS] = 'RUT ya ingresado.'
+        if errores:
+            raise ValidationError(errores)
+
+    def save(self, *args, **kwargs):
+        with transaction.atomic():
+            if self.pk:
+                anterior = (type(self)._base_manager.filter(pk=self.pk)
+                            .values_list('codigo', flat=True).first())
+                if anterior and self.codigo and self.codigo != anterior:
+                    raise ValidationError({'codigo': 'El código no se puede modificar.'})
+                self.full_clean()
+                return super().save(*args, **kwargs)
+            self.full_clean()
+            super().save(*args, **kwargs)
+            # El código usa el id, que solo existe después de la primera escritura.
+            self.codigo = f'INS-{self.festividad.anio}-{self.pk:06d}'
+            super().save(update_fields=['codigo'])
+            return None
+
+    def __str__(self):
+        return f'{self.codigo} · {self.persona}'

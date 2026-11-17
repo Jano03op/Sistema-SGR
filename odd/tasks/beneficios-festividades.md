@@ -31,10 +31,10 @@ S11. «opcion a»: RUT, folio RSH y teléfono se conservan doce meses después d
 ## Tasks
 
 T1 | S1-S2 | worker | done | App `beneficios`: Festividad con ventana y cupo, cupo por delegación, catálogos de rango de edad y tramo RSH, migración inicial; 31 pruebas GREEN, sin deriva y check limpio; commit 2ddfb77.
-T2 | S1-S3, S5, S10 | pendiente | Inscripción con RUT de `Persona`, unicidad por festividad, ventana, creación restringida | pendiente
+T2 | S1-S3, S5, S10 | worker | done | Inscripción sobre `Persona` con unicidad `(festividad, persona)` en base, ventana, teléfono y catálogos validados, permisos por rol con 403 por URL directa y pantalla de alta; 35 pruebas nuevas (66 en total) GREEN; commit pendiente de registrar.
 T3 | S6-S7, S9 | pendiente | Asignación al funcionario, entrega con marca, estados y auditoría | pendiente
 T4 | S4, S7 | pendiente | Puntaje confirmado por el delegado: ítem, acreditación al asignado, tope del 120 %, exclusiones y bloqueo de doble conteo | pendiente
-T5 | S3, S8 | pendiente | Consulta, filtros, búsqueda por RUT y visibilidad escalonada con enmascarado | pendiente
+T5 | S3, S8 | pendiente | Listado, detalle, filtros, búsqueda por RUT y visibilidad escalonada con enmascarado | pendiente
 T6 | S11 | pendiente | Reportes agregados, retención de doce meses configurable y excepción por reclamo abierto | pendiente
 
 ## Log
@@ -62,3 +62,9 @@ L10. Decisión técnica de este corte: app nueva `beneficios` con FKs a `organiz
 L11. T1 commiteado en `2ddfb77`. Interpretaciones aceptadas por el controlador: la fecha del evento puede quedar después del cierre de inscripción; `RangoEdad.valor` es la edad mínima y `TramoRSH.valor` el porcentaje; la unicidad de festividad es por nombre normalizado y año, sensible a mayúsculas; la delegación activa se valida al crear o cambiar el cupo y los cupos históricos se conservan.
 
 L12. Riesgo asumido en T1: `bulk_create` o `QuerySet.update` sobre `CupoDelegacion` no pasan por `clean()`. Las demás reglas tienen constraint en base. Revisar cuando existan cargas masivas.
+
+L13. T2: RN-03 corregida en el documento de requerimientos. El RUT chileno no codifica la edad, así que la coherencia rango/RUT no era implementable; queda exigir un rango del catálogo y, si el municipio quiere verificar edad, registrar fecha de nacimiento.
+
+L14. Observación de T2 para revisar: `organizacion.validadores.normalizar_rut` normaliza el cuerpo con `int()` y descarta ceros iniciales. No afecta la identidad de la persona, pero si la cartola o el municipio exigen el formato de ocho dígitos, el cero debe reponerse al mostrar, no al guardar.
+
+L15. Pendiente de T2 detectado por el controlador: el control de cupo al inscribir (RN-11, ambos niveles) no quedó asignado a ninguna tarea. Se implementa como T2b antes de T3.

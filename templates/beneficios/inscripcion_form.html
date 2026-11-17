@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% block title %}Inscribir beneficio · SGR{% endblock %}
+{% block content %}
+<div class="hero">
+  <div>
+    <span class="tag">Beneficios</span>
+    <h2>Inscribir un menor por festividad</h2>
+    <p>El RUT identifica al menor en el maestro de personas: si ya existe se reutiliza su registro y no se puede inscribir dos veces en la misma festividad, aunque lo intente otra delegación.</p>
+  </div>
+</div>
+<form method="post" class="card" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="banner bad" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+  <p class="note">Los campos obligatorios están indicados. El código de la inscripción se genera automáticamente.</p>
+  <div class="form">
+    {% for campo in form %}
+    <div>
+      <label for="{{ campo.id_for_label }}">{{ campo.label }}{% if campo.field.required %} *{% endif %}</label>
+      {{ campo }}
+      {% if campo.help_text %}<p class="note">{{ campo.help_text }}</p>{% endif %}
+      {% if campo.errors %}<div class="emsg" role="alert">{{ campo.errors }}</div>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  <div class="acts" style="margin-top:16px">
+    <button class="btn" type="submit">Registrar inscripción</button>
+    <a class="btn sec" href="{% url 'cuentas:inicio' %}">Cancelar</a>
+  </div>
+</form>
+{% endblock %}
