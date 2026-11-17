@@ -51,6 +51,10 @@ INSTALLED_APPS = [
     'agenda',
     'indicadores',
     'organizacion',
+    'rest_framework',
+    'rest_framework_simplejwt',
+    'drf_spectacular',
+    'api',
 ]
 
 MIDDLEWARE = [
@@ -185,3 +189,45 @@ PASSWORD_RESET_TIMEOUT = 3600
 
 # Quien llega sin sesión a una pantalla protegida va al acceso real (antes iba a /accounts/login/, que no existe).
 LOGIN_URL = 'cuentas:login'
+
+
+# API REST: todo protegido con JWT por defecto y respuestas solo en JSON.
+# https://www.django-rest-framework.org/api-guide/settings/
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        'rest_framework_simplejwt.authentication.JWTAuthentication',
+    ],
+    'DEFAULT_PERMISSION_CLASSES': [
+        'rest_framework.permissions.IsAuthenticated',
+    ],
+    'DEFAULT_RENDERER_CLASSES': [
+        'rest_framework.renderers.JSONRenderer',
+    ],
+    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+    'EXCEPTION_HANDLER': 'api.excepciones.manejar_errores',
+    'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
+    'PAGE_SIZE': 20,
+}
+
+# Token de acceso corto y de refresco más largo; el refresco se rota y el viejo queda inválido.
+# https://django-rest-framework-simplejwt.readthedocs.io/en/latest/settings.html
+from datetime import timedelta  # noqa: E402
+
+SIMPLE_JWT = {
+    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=15),
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=1),
+    'ROTATE_REFRESH_TOKENS': True,
+    'BLACKLIST_AFTER_ROTATION': False,
+    'AUTH_HEADER_TYPES': ('Bearer',),
+    'UPDATE_LAST_LOGIN': True,
+}
+
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'API SGR',
+    'DESCRIPTION': 'API REST del Sistema de Gestión de Requerimientos. '
+                   'Pida un token en /api/token/ y péguelo en Authorize.',
+    'VERSION': '1.0.0',
+    'SERVE_INCLUDE_SCHEMA': False,
+    'SERVE_PERMISSIONS': ['rest_framework.permissions.AllowAny'],
+    'COMPONENT_SPLIT_REQUEST': True,
+}
