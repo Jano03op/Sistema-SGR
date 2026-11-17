@@ -23,16 +23,19 @@ from django.views.decorators.http import require_http_methods, require_POST
 from actividades.permisos import exigir_roles
 from cuentas.validadores import Rol
 from organizacion.comunitarias import actor_vigente
+from organizacion.models import Delegacion
 
-from . import consultas, entregas, puntajes
+from . import consultas, duplicados, entregas, puntajes, reportes
 from .asignaciones import MENSAJE_SIN_ASIGNACION, asignar_funcionario
 from .formularios import (FormularioAsignacion, FormularioConfirmacionPuntaje,
                           FormularioInscripcion)
-from .models import Inscripcion
+from .models import Festividad, Inscripcion
 from .privacidad import puede_ver_rut_completo, rut_visible
 
 #: Único lugar donde se define qué roles crean inscripciones (S5, RN-17).
 ROLES_QUE_CREAN = (Rol.ADMINISTRADOR, Rol.COORDINADOR, Rol.DELEGADO)
+#: Roles con acceso al reporte agregado (REQ-12, REQ-13): el Funcionario no.
+ROLES_QUE_VEN_REPORTE = (Rol.ADMINISTRADOR, Rol.COORDINADOR, Rol.DELEGADO)
 
 
 @exigir_roles(*ROLES_QUE_CREAN)
@@ -52,15 +55,23 @@ def inscribir(request):
                 inscripcion = form.guardar(actor=actor)
             except ValidationError as error:
                 if 'RUT ya ingresado' in ' '.join(error.messages):
+                    duplicados.registrar_desde_formulario(form, actor=actor)
                     form.add_error('rut', 'RUT ya ingresado.')
                 else:
                     form.add_error(None, ' '.join(error.messages))
             except IntegrityError:
+                # Otra alta simultánea del mismo RUT ganó la carrera: el intento
+                # rechazado queda registrado igual, fuera de la transacción.
+                duplicados.registrar_desde_formulario(form, actor=actor)
                 form.add_error('rut', 'RUT ya ingresado.')
             else:
                 messages.success(
                     request, f'Inscripción {inscripcion.codigo} registrada correctamente.')
                 return redirect('beneficios:inscripcion_crear')
+        elif form.duplicado_detectado:
+            # El duplicado se detecta al validar y el alta no llega a escribir: el
+            # intento se guarda aquí para que el rechazo deje constancia (RN-01).
+            duplicados.registrar_desde_formulario(form, actor=actor)
     else:
         form = FormularioInscripcion(actor=actor)
     return render(request, 'beneficios/inscripcion_form.html', {'form': form})
@@ -86,6 +97,7 @@ def listado(request):
         'hay_filtros': consultas.hay_filtros(filtros),
         'filtros': filtros,
         'puede_crear': actor.rol in ROLES_QUE_CREAN,
+        'puede_ver_reporte': actor.rol in ROLES_QUE_VEN_REPORTE,
     }
     contexto.update(consultas.opciones(actor))
     return render(request, 'beneficios/inscripcion_listado.html', contexto)
@@ -256,3 +268,44 @@ def anular(request, pk):
     """Anular una inscripción sin entrega; exclusivo del Delegado (L22)."""
     return _aplicar_transicion(
         request, pk, entregas.anular, 'Inscripción {codigo} anulada.')
+
+
+@exigir_roles(*ROLES_QUE_VEN_REPORTE)
+@require_http_methods(['GET'])
+def reporte(request):
+    """Reporte agregado de una festividad, acotado al alcance del actor (REQ-12).
+
+    El Funcionario no entra: el reporte es una lectura de proceso, no del trabajo
+    asignado, y su rol recibe 403 también por URL directa. Administración y
+    Coordinación ven todas las delegaciones y pueden acotar el reporte a una; el
+    Delegado ve solo la suya y pedir otra responde 403. La salida son agregados,
+    sin RUT, folio RSH, teléfono ni nombre del menor (sección 3).
+    """
+    actor = actor_vigente(request.user)
+    delegacion_id = _delegacion_del_reporte(request, actor)
+    festividad = reportes.festividad_seleccionada(request.GET.get('festividad'))
+    contexto = {
+        'actor': actor,
+        'festividades': Festividad.objects.order_by('-anio', 'nombre'),
+        'delegaciones': Delegacion.objects.order_by('nombre'),
+        'delegacion_seleccionada': (Delegacion.objects.filter(pk=delegacion_id).first()
+                                    if delegacion_id is not None else None),
+        'puede_filtrar_delegacion': actor.rol in (Rol.ADMINISTRADOR, Rol.COORDINADOR),
+        'reporte': reportes.construir(festividad, delegacion_id=delegacion_id),
+    }
+    return render(request, 'beneficios/reporte.html', contexto)
+
+
+def _delegacion_del_reporte(request, actor):
+    """Delegación pedida, ya acotada al alcance del rol (REQ-13).
+
+    El Delegado no elige: su reporte es el de su delegación, y pedir otra es 403
+    aunque llegue por URL directa. Para Administración y Coordinación el parámetro
+    es un filtro opcional del proceso completo.
+    """
+    pedida = (request.GET.get('delegacion') or '').strip()
+    if actor.rol == Rol.DELEGADO:
+        if pedida.isdigit() and int(pedida) != actor.delegacion_id:
+            raise PermissionDenied('El reporte está acotado a su delegación.')
+        return actor.delegacion_id
+    return int(pedida) if pedida.isdigit() else None

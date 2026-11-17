@@ -8,7 +8,9 @@ asignación al Funcionario de la delegación (S6, RN-18). T3b agrega los estados
 de la inscripción y la entrega con marca, fecha y responsable (S7, S9, RN-08,
 RN-12, RN-23) y T3c deja la delegación activa y los catálogos vigentes como
 exigencia solo del alta. T4a agrega la confirmación del punto por el Delegado y
-la actividad derivada (S4, S7, RN-14, RN-20, RN-22).
+la actividad derivada (S4, S7, RN-14, RN-20, RN-22). T6a agrega la constancia
+del intento de alta rechazado por RUT ya inscrito en la festividad (RN-01); los
+reportes agregados viven en :mod:`beneficios.reportes`.
 """
 
 from django.conf import settings
@@ -446,3 +448,47 @@ class Inscripcion(models.Model):
 
     def __str__(self):
         return f'{self.codigo} · {self.persona}'
+
+
+class IntentoDuplicado(models.Model):
+    """Alta rechazada porque el RUT ya está inscrito en la festividad (RN-01).
+
+    El alta rechazada no crea inscripción ni persona: deja esta constancia con la
+    festividad, la delegación del intento, la fecha, el actor y el RUT
+    **enmascarado**, para detectar doble postulación sin repartir datos del menor
+    entre delegaciones (REQ-15, sección 3). Solo lo escribe
+    :mod:`beneficios.duplicados`; el registro se lee en el reporte como conteo por
+    delegación y no se edita ni se borra desde la aplicación.
+    """
+
+    festividad = models.ForeignKey(
+        Festividad, on_delete=models.PROTECT, related_name='intentos_duplicados',
+        verbose_name='festividad')
+    delegacion = models.ForeignKey(
+        Delegacion, on_delete=models.PROTECT,
+        related_name='intentos_duplicados_beneficios', verbose_name='delegación')
+    rut_enmascarado = models.CharField('RUT enmascarado', max_length=20)
+    registrado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name='intentos_duplicados_beneficios',
+        verbose_name='registrado por')
+    registrado_en = models.DateTimeField('fecha y hora', auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'intento de duplicado'
+        verbose_name_plural = 'intentos de duplicado'
+        ordering = ('-registrado_en', '-pk')
+
+    def clean(self):
+        super().clean()
+        if not (self.rut_enmascarado or '').strip():
+            raise ValidationError(
+                {'rut_enmascarado': 'El RUT enmascarado es obligatorio.'})
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+    def __str__(self):
+        # Sin RUT: el registro se muestra en pantallas y bitácoras.
+        return f'{self.festividad} · {self.delegacion}'

@@ -33,12 +33,14 @@ S11. «opcion a»: RUT, folio RSH y teléfono se conservan doce meses después d
 T1 | S1-S2 | worker | done | App `beneficios`: Festividad con ventana y cupo, cupo por delegación, catálogos de rango de edad y tramo RSH, migración inicial; 31 pruebas GREEN, sin deriva y check limpio; commit 2ddfb77.
 T2 | S1-S3, S5, S10 | worker | done | Inscripción sobre `Persona` con unicidad `(festividad, persona)` en base, ventana, teléfono y catálogos validados, permisos por rol con 403 por URL directa y pantalla de alta; 35 pruebas nuevas (66 en total) GREEN; commit pendiente de registrar.
 T2b | S8 | worker | done | Cupo en ambos niveles al inscribir, con bloqueo de festividad y conteo en la misma transacción; 20 pruebas nuevas (86 en total); mensaje del nivel agotado y conflicto de contienda sin reintentos.
-T3a | S6 | pendiente | Asignación de la inscripción a un funcionario de la delegación, con quién y cuándo, y detalle con la acción | pendiente
+T3a | S6 | worker | done | Campos de asignación, servicio del Delegado con 403 por rol y delegación, y detalle con alcance por rol; 20 pruebas nuevas (106 en total).
 T3b | S7, S9 | worker | done | Entrega con marca, fecha y responsable; validar y entregar para Delegado y Funcionario asignado; estados `inscrita/validada/entregada/anulada` con secuencia obligatoria; auditoría en `organizacion.RegistroAuditoria`; ventana y festividad activa solo en el alta; 41 pruebas nuevas (147 en total).
 T3c | S9, RN-12 | worker | done | `clean()` compara con lo guardado y revalida solo el campo que cambia; el alta mantiene todas las exigencias; 17 pruebas nuevas (164 en total).
-T4 | S4, S7 | pendiente | Puntaje confirmado por el delegado: ítem, acreditación al asignado, tope del 120 %, exclusiones y bloqueo de doble conteo | pendiente
+T4a | S4, S7 | worker | done | `Actividad.origen` inmutable, derivación a nombre del asignado, evidencia aprobada por el Delegado, auditoría y bloqueo de doble conteo; fuga de cupo diario corregida; 25 pruebas nuevas (189 en total).
+T4b | S4, S7 | worker | done | Tarjeta de puntaje en el detalle con selector de ítems válidos, confirmación POST y 403 al resto de los roles; 21 pruebas nuevas (211 en total).
 T5 | S3, S8 | worker | done | Listado con filtros combinables, búsqueda por RUT normalizado y nombre sin tildes, alcance por rol y enmascarado del RUT en el listado; entrada «Beneficios» en los cuatro menús; 35 pruebas nuevas (246 en total).
-T6 | S11 | pendiente | Reportes agregados, retención de doce meses configurable y excepción por reclamo abierto | pendiente
+T6a | S11 | worker | done | Reportes agregados por festividad (inscritos, validados, entregados, pendientes, anuladas) con desglose por delegación y agrupación, distribución por edad y género, y registro de intentos de duplicado rechazados con RUT enmascarado; alcance Admin/Coordinador global y Delegado su delegación; 24 pruebas nuevas (271 en total).
+T6b | S11 | pendiente | Limpieza por plazo configurable, sin excepción de reclamo, y documentación del módulo | pendiente
 
 ## Log
 
@@ -131,3 +133,13 @@ L43. Cambio de comportamiento esperado: el Coordinador ya no ve el RUT completo 
 L44. Navegación autorizada por el controlador: entrada «Beneficios» en los cuatro menús por rol. Sin ella el listado solo existía por URL, así que forma parte del alcance y no de una tarea aparte.
 
 L45. Riesgos de T5: la búsqueda por nombre recorre los nombres del alcance en Python para ignorar tildes, y el RUT incompleto no busca por prefijo. Los menús compartidos exigen `beneficios` en `INSTALLED_APPS` y en `config/urls.py`; un despliegue sin la app rompería la navegación de esos roles.
+
+L46. Decisión del equipo sobre la retención: «sin excepción de reclamo». A los doce meses se eliminan RUT, folio RSH y teléfono de todos los registros vencidos, sin bloqueo por reclamo abierto. Se quitaron de RN-16, REQ-17 y CP-23 la excepción que yo había propuesto. Consecuencia asumida: un reclamo posterior al plazo queda sin respaldo.
+
+L47. T6 se parte: T6a reportes agregados e intentos de duplicado rechazados; T6b limpieza por plazo y documentación del módulo.
+
+L48. T6a: la constancia del intento de duplicado la escribe solo `beneficios.duplicados`, fuera de la transacción que se deshace, para que el rechazo no pierda su registro. El RUT se guarda enmascarado y el reporte publica solo conteos.
+
+L49. Interpretación de T6a: «anuladas» no cuenta como inscrita ni pendiente y se informa aparte; «validados» incluye las entregadas, porque el estado es unidireccional.
+
+L50. Decisión de diseño para T6b: el RUT vive en `organizacion.Persona`, compartido con organizaciones. La limpieza **no** borra datos del maestro: vacía folio RSH, teléfono y correo de la inscripción, y la vincula a una persona anonimizada marcada como preservada, sin RUT. Así no quedan datos del menor y los agregados siguen calculándose.

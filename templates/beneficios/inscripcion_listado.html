@@ -8,7 +8,10 @@
     <h2>Inscripciones por festividad</h2>
     <p>El listado muestra el RUT enmascarado y no expone el folio RSH: son datos de menores. El RUT completo queda en el detalle y solo lo ven Administración, el Delegado de esa delegación y quien registró la inscripción.</p>
   </div>
-  {% if puede_crear %}<div class="acts"><a class="btn lt" href="{% url 'beneficios:inscripcion_crear' %}">+ Nueva inscripción</a></div>{% endif %}
+  {% if puede_crear or puede_ver_reporte %}<div class="acts">
+    {% if puede_crear %}<a class="btn lt" href="{% url 'beneficios:inscripcion_crear' %}">+ Nueva inscripción</a>{% endif %}
+    {% if puede_ver_reporte %}<a class="btn sec" href="{% url 'beneficios:reporte' %}">Ver reporte</a>{% endif %}
+  </div>{% endif %}
 </div>
 <form method="get" class="card" aria-label="Búsqueda y filtros de las inscripciones">
   <div class="form">

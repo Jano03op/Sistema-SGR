@@ -17,6 +17,7 @@ from indicadores.models import Item
 from organizacion.models import Delegacion, OrganizacionComunitaria, Persona
 from organizacion.validadores import normalizar_rut
 
+from . import duplicados
 from .asignaciones import funcionarios_asignables
 from .models import Festividad, Inscripcion, RangoEdad, TramoRSH
 from .puntajes import items_confirmables
@@ -54,6 +55,10 @@ class FormularioInscripcion(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.actor = actor
         self.persona_existente = None
+        # El alta rechazada deja constancia del intento (RN-01): el RUT ya
+        # normalizado y la marca del duplicado quedan disponibles para la vista.
+        self.rut_normalizado = ''
+        self.duplicado_detectado = False
         self.fields['festividad'].queryset = (
             Festividad.objects.filter(activa=True).order_by('-anio', 'nombre'))
         self.fields['rango_edad'].queryset = RangoEdad.objects.filter(activo=True)
@@ -73,9 +78,10 @@ class FormularioInscripcion(forms.ModelForm):
 
     def clean_rut(self):
         try:
-            return normalizar_rut(self.cleaned_data['rut'])
+            self.rut_normalizado = normalizar_rut(self.cleaned_data['rut'])
         except ValidationError as error:
             raise forms.ValidationError(error.messages) from None
+        return self.rut_normalizado
 
     def clean_nombre(self):
         try:
@@ -89,9 +95,8 @@ class FormularioInscripcion(forms.ModelForm):
         festividad = datos.get('festividad')
         if rut and festividad:
             self.persona_existente = Persona.buscar_por_rut(rut)
-            if (self.persona_existente is not None
-                    and Inscripcion.objects.filter(
-                        festividad=festividad, persona=self.persona_existente).exists()):
+            if duplicados.inscripcion_de(festividad, self.persona_existente) is not None:
+                self.duplicado_detectado = True
                 self.add_error('rut', 'RUT ya ingresado.')
         return datos
 
