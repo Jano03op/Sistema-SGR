@@ -71,7 +71,7 @@ Campos del formulario, **todos obligatorios**:
 | RN-13 | La delegación se elige entre las **delegaciones activas** del sistema. No se aceptan unidades internas ni texto libre. |
 | RN-14 | El beneficio **no puntúa automáticamente**. Al cerrar la festividad, el delegado puede asignar un ítem y confirmar el punto del beneficio entregado; sin esa confirmación no hay aporte. |
 | RN-15 | Cuando el delegado confirma el punto, se respetan las exclusiones vigentes: no puntúa sin entrega registrada, ni si el beneficiario es el delegado, y el aporte queda sujeto al tope del 120 %. |
-| RN-16 | El RUT, el folio RSH y el teléfono se conservan mientras la festividad está activa y **doce meses** después de su cierre, con el plazo configurable. Al vencer se eliminan y quedan los agregados. Un registro con reclamo abierto no se elimina hasta que se resuelva. |
+| RN-16 | El RUT, el folio RSH y el teléfono se conservan mientras la festividad está activa y **doce meses** después de su cierre, con el plazo configurable. Al vencer se eliminan y quedan los agregados. **No hay excepciones**: ningún registro se conserva más allá del plazo, ni siquiera por un reclamo. |
 | RN-17 | **Crear** una inscripción requiere rol Administrador, Coordinador o Delegado. El funcionario no crea inscripciones. |
 | RN-18 | El delegado **asigna** cada inscripción a un funcionario de su delegación. Queda registrado quién asignó y cuándo, y la asignación puede cambiarse mientras no haya entrega. |
 | RN-19 | La inscripción es un **proceso aparte**: no consume el cupo diario de siete registros ni queda sujeta a la ventana de cierre semanal. Su única ventana es la de la festividad. |
@@ -120,7 +120,7 @@ Opciones, con su consecuencia:
 | C. Sin plazo | Nada se elimina nunca | Máximo riesgo, sin beneficio operativo |
 | D. Al mes del cierre | Se borra apenas termina el evento | Mínimo riesgo, pero un reclamo posterior queda sin respaldo |
 
-Decidido: **A**, doce meses con plazo configurable. Si hay un reclamo abierto, ese registro no se elimina hasta que se resuelva. El plazo se ajusta desde configuración, no en código.
+Decidido: **A**, doce meses con plazo configurable y **sin excepción por reclamo**. El plazo se ajusta desde configuración, no en código. Consecuencia asumida: un reclamo posterior al plazo no tendrá respaldo en el sistema.
 
 ### Reportes
 
@@ -149,7 +149,7 @@ Decidido: **A**, doce meses con plazo configurable. Si hay un reclamo abierto, e
 | REQ-14 | Auditoría | Cada cambio de estado deja usuario y fecha |
 | REQ-15 | Duplicado entre delegaciones | El segundo intento desde otra delegación se rechaza igual, sin revelar datos del menor |
 | REQ-16 | Puntaje confirmado por el delegado | Al cerrar la festividad el delegado asigna ítem y confirma el punto; sin confirmación el beneficio no aporta a la meta |
-| REQ-17 | Retención de datos | Cumplido el plazo, se eliminan RUT, folio RSH y teléfono y se conservan los agregados; un reclamo abierto bloquea la eliminación |
+| REQ-17 | Retención de datos | Cumplido el plazo, se eliminan RUT, folio RSH y teléfono de todos los registros vencidos, sin excepciones, y se conservan los agregados |
 | REQ-18 | Creación restringida | Solo Administrador, Coordinador y Delegado crean inscripciones; el funcionario recibe rechazo también por URL directa |
 | REQ-19 | Asignación a funcionario | El delegado asigna la inscripción a un funcionario de su delegación y el cambio queda auditado |
 | REQ-20 | Proceso independiente | La inscripción no consume cupo diario ni ventana semanal; solo respeta la ventana de la festividad |
@@ -185,7 +185,7 @@ Decidido: **A**, doce meses con plazo configurable. Si hay un reclamo abierto, e
 | CP-20 | Cupo por delegación | Con cupo global disponible y el de la delegación agotado, la inscripción se rechaza indicando el nivel agotado |
 | CP-21 | Entrega simple | Marcar entregado solo pide fecha y responsable; no hay carga de archivos |
 | CP-22 | Persona existente | Un RUT ya presente en el maestro de personas se reutiliza, sin duplicar el registro del menor |
-| CP-23 | Reclamo abierto | Un registro con reclamo abierto conserva sus datos aunque venza el plazo; al cerrarse, la limpieza lo alcanza |
+| CP-23 | Sin excepción | La limpieza borra RUT, folio y teléfono de todos los registros vencidos, sin excepción, y los agregados siguen disponibles |
 
 Cada caso debe registrar precondiciones, perfil, datos, pasos, resultado esperado y obtenido, evidencia y defecto asociado, como exige la pauta.
 

@@ -40,7 +40,7 @@ T4a | S4, S7 | worker | done | `Actividad.origen` inmutable, derivación a nombr
 T4b | S4, S7 | worker | done | Tarjeta de puntaje en el detalle con selector de ítems válidos, confirmación POST y 403 al resto de los roles; 21 pruebas nuevas (211 en total).
 T5 | S3, S8 | worker | done | Listado con filtros combinables, búsqueda por RUT normalizado y nombre sin tildes, alcance por rol y enmascarado del RUT en el listado; entrada «Beneficios» en los cuatro menús; 35 pruebas nuevas (246 en total).
 T6a | S11 | worker | done | Reportes agregados por festividad (inscritos, validados, entregados, pendientes, anuladas) con desglose por delegación y agrupación, distribución por edad y género, y registro de intentos de duplicado rechazados con RUT enmascarado; alcance Admin/Coordinador global y Delegado su delegación; 24 pruebas nuevas (271 en total).
-T6b | S11 | pendiente | Limpieza por plazo configurable, sin excepción de reclamo, y documentación del módulo | pendiente
+T6b | S11 | worker | done | Plazo configurable en `BENEFICIOS_RETENCION_MESES`, comando `purgar_beneficios` con `--dry-run`, limpieza sin excepción por reclamo con persona anonimizada por registro, y documentación en `docs/beneficios-festividades.md`; 15 pruebas nuevas (286 en total).
 
 ## Log
 
@@ -143,3 +143,10 @@ L48. T6a: la constancia del intento de duplicado la escribe solo `beneficios.dup
 L49. Interpretación de T6a: «anuladas» no cuenta como inscrita ni pendiente y se informa aparte; «validados» incluye las entregadas, porque el estado es unidireccional.
 
 L50. Decisión de diseño para T6b: el RUT vive en `organizacion.Persona`, compartido con organizaciones. La limpieza **no** borra datos del maestro: vacía folio RSH, teléfono y correo de la inscripción, y la vincula a una persona anonimizada marcada como preservada, sin RUT. Así no quedan datos del menor y los agregados siguen calculándose.
+
+L51. T6b: criterio de vencimiento `cierre_inscripcion + plazo` en meses calendario, contado con la fecha local; se limpia el día que se cumple. Idempotencia por la marca de persona preservada sin RUT. La limpieza usa `QuerySet.update`, no `save()`, porque el alta exige folio, teléfono y correo.
+
+L52. Interpretación de T6b: la persona anonimizada es una por registro, no compartida. La unicidad `(festividad, persona)` impediría que dos inscripciones de la misma festividad apunten a la misma persona. Efecto conocido: el maestro acumula personas anonimizadas.
+
+L53. Límites de T6b: no hay campo `anonimizada_en`, así que la constancia es la persona preservada sin RUT; un registro anonimizado ya no se puede editar por el formulario; dos ejecuciones simultáneas del comando podrían crear dos personas anonimizadas para el mismo registro, por lo que conviene una sola tarea programada; y el RUT sigue en el maestro de personas porque es compartido con organizaciones.
+
