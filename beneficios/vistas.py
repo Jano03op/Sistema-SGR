@@ -1,4 +1,12 @@
-"""Alta, detalle y asignación de inscripciones de beneficios (S1-S3, S5, S6, S10)."""
+"""Alta, detalle, asignación y transiciones de estado de las inscripciones
+(S1-S3, S5-S7, S9, S10).
+
+El detalle es la única pantalla del proceso: ofrece la asignación al Delegado y
+las acciones de estado a quien puede ejecutarlas. Cada acción es un POST con
+redirección al detalle, que informa el resultado con un mensaje; las
+validaciones reales viven en ``beneficios.entregas`` y en
+``beneficios.asignaciones``, no en la vista.
+"""
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -11,7 +19,8 @@ from actividades.permisos import exigir_roles
 from cuentas.validadores import Rol
 from organizacion.comunitarias import actor_vigente
 
-from .asignaciones import asignar_funcionario
+from . import entregas
+from .asignaciones import MENSAJE_SIN_ASIGNACION, asignar_funcionario
 from .formularios import FormularioAsignacion, FormularioInscripcion
 from .models import Inscripcion
 
@@ -71,14 +80,20 @@ def obtener_inscripcion(actor, pk):
 
 def contexto_detalle(actor, inscripcion, form=None):
     # La acción de asignar se ofrece solo al Delegado de esa delegación y
-    # mientras no haya entrega registrada (RN-18).
+    # mientras la inscripción siga vigente (RN-18).
     puede_asignar = (actor.rol == Rol.DELEGADO
                      and actor.delegacion_id == inscripcion.delegacion_id
                      and inscripcion.permite_asignar())
     if puede_asignar and form is None:
         form = FormularioAsignacion(inscripcion=inscripcion)
+    # Las acciones de estado se muestran solo a quien puede ejecutarlas ahora.
+    destinos = entregas.destinos_disponibles(inscripcion, actor)
     return {'inscripcion': inscripcion,
-            'form_asignacion': form if puede_asignar else None}
+            'form_asignacion': form if puede_asignar else None,
+            'puede_validar': Inscripcion.Estado.VALIDADA in destinos,
+            'puede_entregar': Inscripcion.Estado.ENTREGADA in destinos,
+            'puede_anular': Inscripcion.Estado.ANULADA in destinos,
+            'auditorias': entregas.auditorias_de(inscripcion)}
 
 
 @exigir_roles(Rol.ADMINISTRADOR, Rol.COORDINADOR, Rol.DELEGADO, Rol.FUNCIONARIO)
@@ -97,6 +112,9 @@ def asignar(request, pk):
     """Asignación desde el detalle; los demás roles reciben 403 por URL directa."""
     actor = actor_vigente(request.user)
     inscripcion = obtener_inscripcion(actor, pk)
+    if not inscripcion.permite_asignar():
+        messages.error(request, MENSAJE_SIN_ASIGNACION)
+        return redirect('beneficios:inscripcion_detalle', pk=inscripcion.pk)
     form = FormularioAsignacion(request.POST, inscripcion=inscripcion)
     if form.is_valid():
         try:
@@ -111,3 +129,46 @@ def asignar(request, pk):
             return redirect('beneficios:inscripcion_detalle', pk=inscripcion.pk)
     return render(request, 'beneficios/inscripcion_detalle.html',
                   contexto_detalle(actor, inscripcion, form))
+
+
+def _aplicar_transicion(request, pk, accion, mensaje):
+    """POST/redirect/GET común a validar, entregar y anular.
+
+    El actor y su alcance se comprueban en el servicio: fuera de la delegación
+    o fuera de la asignación el rechazo es 403, también por URL directa. Un
+    cambio de estado que la secuencia no admite se informa en el detalle, sin
+    alterar el registro.
+    """
+    actor = actor_vigente(request.user)
+    inscripcion = obtener_inscripcion(actor, pk)
+    try:
+        accion(inscripcion, actor=actor)
+    except ValidationError as error:
+        messages.error(request, ' '.join(error.messages))
+    else:
+        messages.success(request, mensaje.format(codigo=inscripcion.codigo))
+    return redirect('beneficios:inscripcion_detalle', pk=inscripcion.pk)
+
+
+@exigir_roles(Rol.DELEGADO, Rol.FUNCIONARIO)
+@require_POST
+def validar(request, pk):
+    """Validar: Delegado de la delegación o Funcionario asignado (S7, L23)."""
+    return _aplicar_transicion(
+        request, pk, entregas.validar, 'Inscripción {codigo} validada.')
+
+
+@exigir_roles(Rol.DELEGADO, Rol.FUNCIONARIO)
+@require_POST
+def entregar(request, pk):
+    """Registrar la entrega con marca, fecha y responsable (S9, RN-23)."""
+    return _aplicar_transicion(
+        request, pk, entregas.entregar, 'Inscripción {codigo}: entrega registrada.')
+
+
+@exigir_roles(Rol.DELEGADO)
+@require_POST
+def anular(request, pk):
+    """Anular una inscripción sin entrega; exclusivo del Delegado (L22)."""
+    return _aplicar_transicion(
+        request, pk, entregas.anular, 'Inscripción {codigo} anulada.')

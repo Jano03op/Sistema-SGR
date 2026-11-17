@@ -14,6 +14,11 @@ from cuentas.validadores import Rol
 
 from .models import Inscripcion
 
+#: La asignación se cierra con la entrega y con la anulación (RN-18).
+MENSAJE_SIN_ASIGNACION = (
+    'La inscripción ya no admite cambios: no se asigna si tiene una entrega '
+    'registrada o está anulada.')
+
 
 def funcionarios_asignables(delegacion):
     """Único universo de destinatarios: Funcionarios activos de la delegación."""
@@ -39,8 +44,7 @@ def asignar_funcionario(inscripcion, *, funcionario, actor):
         if actor.delegacion_id != guardada.delegacion_id:
             raise PermissionDenied('La inscripción pertenece a otra delegación.')
         if not guardada.permite_asignar():
-            raise ValidationError(
-                'La inscripción ya tiene una entrega registrada y no admite cambios.')
+            raise ValidationError(MENSAJE_SIN_ASIGNACION)
         elegido = funcionarios_asignables(guardada.delegacion).filter(
             pk=getattr(funcionario, 'pk', None)).first()
         if elegido is None:

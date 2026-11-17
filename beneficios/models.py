@@ -4,8 +4,9 @@ T1 dejó la festividad con su ventana y su cupo opcional, el cupo por delegació
 y los catálogos que reemplazan el texto libre del formulario original
 (REQ-01, REQ-02, REQ-03, RN-04, RN-11 y RN-13). T2 agrega la inscripción del
 menor sobre el maestro compartido de personas (S1-S3, S5, S10) y T3a la
-asignación al Funcionario de la delegación (S6, RN-18).
-Las entregas, estados y puntajes se incorporan en tareas posteriores.
+asignación al Funcionario de la delegación (S6, RN-18). T3b agrega los estados
+de la inscripción y la entrega con marca, fecha y responsable (S7, S9, RN-08,
+RN-12, RN-23). El puntaje confirmado por el delegado es T4.
 """
 
 from django.conf import settings
@@ -175,14 +176,25 @@ class Inscripcion(models.Model):
     La unicidad por festividad se resuelve en base de datos, de modo que dos
     delegaciones no pueden inscribir dos veces al mismo menor (S3, RN-01).
     La asignación al Funcionario de la delegación la hace el Delegado (T3a,
-    RN-18) y queda con quién asignó y cuándo. La entrega, sus estados y el
-    puntaje se incorporan en T3b y T4; por eso ``tiene_entrega`` y
-    ``estado_visible`` son los únicos puntos que hoy conocen ese límite.
+    RN-18) y queda con quién asignó y cuándo. La entrega se registra con la
+    marca de entregado, la fecha y el responsable, sin archivos adjuntos
+    (T3b, S9, RN-23); el puntaje confirmado por el delegado es T4.
+
+    El estado avanza en un solo sentido (``inscrita`` → ``validada`` →
+    ``entregada``) y ``anulada`` se alcanza desde ``inscrita`` o ``validada``.
+    Nunca se sale de ``entregada`` y no hay retrocesos; las transiciones las
+    aplica :mod:`beneficios.entregas`, que también las audita.
     """
 
     class Genero(models.TextChoices):
         MASCULINO = 'masculino', 'Masculino'
         FEMENINO = 'femenino', 'Femenino'
+
+    class Estado(models.TextChoices):
+        INSCRITA = 'inscrita', 'Inscrita'
+        VALIDADA = 'validada', 'Validada'
+        ENTREGADA = 'entregada', 'Entregada'
+        ANULADA = 'anulada', 'Anulada'
 
     festividad = models.ForeignKey(
         Festividad, on_delete=models.PROTECT, related_name='inscripciones',
@@ -226,6 +238,14 @@ class Inscripcion(models.Model):
         verbose_name='asignada por')
     asignado_en = models.DateTimeField(
         'fecha y hora de la asignación', null=True, blank=True)
+    estado = models.CharField('estado', max_length=9, choices=Estado.choices,
+                              default=Estado.INSCRITA)
+    entregado_en = models.DateTimeField(
+        'fecha y hora de la entrega', null=True, blank=True)
+    entregado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+        related_name='inscripciones_beneficios_entregadas',
+        verbose_name='entregada por')
 
     class Meta:
         verbose_name = 'inscripción'
@@ -241,6 +261,23 @@ class Inscripcion(models.Model):
                 condition=models.Q(genero__in=['masculino', 'femenino']),
                 name='inscripcion_genero_valido',
             ),
+            models.CheckConstraint(
+                condition=models.Q(estado__in=['inscrita', 'validada', 'entregada',
+                                                'anulada']),
+                name='inscripcion_estado_valido',
+            ),
+            # La entrega y sus datos son un solo hecho: o están los tres, o no
+            # hay ninguno. La base lo exige aunque la escritura no pase por aquí.
+            models.CheckConstraint(
+                condition=(
+                    models.Q(estado='entregada',
+                             entregado_en__isnull=False,
+                             entregado_por__isnull=False)
+                    | models.Q(estado__in=['inscrita', 'validada', 'anulada'],
+                               entregado_en__isnull=True,
+                               entregado_por__isnull=True)),
+                name='inscripcion_entrega_coherente',
+            ),
         ]
 
     def clean_fields(self, exclude=None):
@@ -255,7 +292,11 @@ class Inscripcion(models.Model):
         errores = {}
         if self.delegacion_id and not self.delegacion.activa:
             errores['delegacion'] = 'No se puede inscribir en una delegación inactiva.'
-        if self.festividad_id:
+        if self.festividad_id and self._state.adding:
+            # RN-08: la ventana y la vigencia de la festividad condicionan solo la
+            # creación. Asignar, validar y entregar ocurren cerca o después del
+            # evento, así que una inscripción existente se edita y avanza de
+            # estado aunque la ventana ya esté cerrada.
             if not self.festividad.activa:
                 errores['festividad'] = 'La festividad no está activa.'
             else:
@@ -284,8 +325,19 @@ class Inscripcion(models.Model):
                     or funcionario.delegacion_id != self.delegacion_id):
                 errores['funcionario_asignado'] = (
                     'Debe asignarse a un Funcionario activo de la misma delegación.')
+        errores.update(self._errores_de_entrega())
         if errores:
             raise ValidationError(errores)
+
+    def _errores_de_entrega(self):
+        """La marca de entregado, su fecha y su responsable van juntos (RN-23)."""
+        if self.estado == self.Estado.ENTREGADA:
+            if self.entregado_en and self.entregado_por_id:
+                return {}
+            return {'estado': 'La entrega requiere fecha y responsable.'}
+        if self.entregado_en or self.entregado_por_id:
+            return {'estado': 'Solo una inscripción entregada registra fecha y responsable.'}
+        return {}
 
     def _asignacion_cambiada(self):
         """True si la asignación difiere de la guardada; en un alta, siempre."""
@@ -296,16 +348,20 @@ class Inscripcion(models.Model):
         return anterior != self.funcionario_asignado_id
 
     def tiene_entrega(self):
-        """La entrega se implementa en T3b; hoy ninguna inscripción la registra."""
-        return False
+        """Entrega registrada: marca de entregado con fecha y responsable (S9)."""
+        return self.estado == self.Estado.ENTREGADA
 
     def permite_asignar(self):
-        """La asignación se cambia mientras no haya entrega registrada (RN-18)."""
-        return not self.tiene_entrega()
+        """La asignación se cambia mientras la inscripción siga vigente (RN-18).
+
+        Una entrega registrada la cierra, y una inscripción anulada ya no
+        admite cambios.
+        """
+        return self.estado in (self.Estado.INSCRITA, self.Estado.VALIDADA)
 
     def estado_visible(self):
-        """Estado del detalle; T3b agrega los estados de la entrega."""
-        return 'Inscrita'
+        """Etiqueta del estado para el detalle."""
+        return self.get_estado_display()
 
     def save(self, *args, **kwargs):
         with transaction.atomic():

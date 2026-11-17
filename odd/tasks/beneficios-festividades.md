@@ -34,7 +34,8 @@ T1 | S1-S2 | worker | done | App `beneficios`: Festividad con ventana y cupo, cu
 T2 | S1-S3, S5, S10 | worker | done | Inscripción sobre `Persona` con unicidad `(festividad, persona)` en base, ventana, teléfono y catálogos validados, permisos por rol con 403 por URL directa y pantalla de alta; 35 pruebas nuevas (66 en total) GREEN; commit pendiente de registrar.
 T2b | S8 | worker | done | Cupo en ambos niveles al inscribir, con bloqueo de festividad y conteo en la misma transacción; 20 pruebas nuevas (86 en total); mensaje del nivel agotado y conflicto de contienda sin reintentos.
 T3a | S6 | pendiente | Asignación de la inscripción a un funcionario de la delegación, con quién y cuándo, y detalle con la acción | pendiente
-T3b | S7, S9 | pendiente | Entrega con marca, fecha y responsable; validar y entregar disponibles para el Delegado y el Funcionario asignado; estados y auditoría; ventana aplicada solo a la creación | pendiente
+T3b | S7, S9 | worker | done | Entrega con marca, fecha y responsable; validar y entregar para Delegado y Funcionario asignado; estados `inscrita/validada/entregada/anulada` con secuencia obligatoria; auditoría en `organizacion.RegistroAuditoria`; ventana y festividad activa solo en el alta; 41 pruebas nuevas (147 en total).
+T3c | S9, RN-12 | pendiente | Relajar en la edición la revalidación de delegación activa y de catálogos, que hoy bloquea validar y entregar si se desactivan después del evento | pendiente
 T4 | S4, S7 | pendiente | Puntaje confirmado por el delegado: ítem, acreditación al asignado, tope del 120 %, exclusiones y bloqueo de doble conteo | pendiente
 T5 | S3, S8 | pendiente | Listado, detalle, filtros, búsqueda por RUT y visibilidad escalonada con enmascarado | pendiente
 T6 | S11 | pendiente | Reportes agregados, retención de doce meses configurable y excepción por reclamo abierto | pendiente
@@ -88,3 +89,15 @@ L22. Transiciones de estado decididas por el controlador para T3b, a confirmar p
 L23. Decisión del equipo sobre los estados: «ambos pueden validar y entregar». Validar y entregar quedan disponibles para el Delegado y para el Funcionario asignado. Confirmar el punto sigue siendo del Delegado. Riesgo asumido: sin separación de funciones, el funcionario puede validar y entregar su propio registro; la auditoría debe mostrar quién hizo cada paso.
 
 L24. Defecto detectado en T3a: `Inscripcion.save()` revalida la ventana de inscripción en cada edición, así que asignar después del cierre quedaba bloqueado. RN-08 se ajusta: la ventana condiciona solo la creación. T3b lo implementa.
+
+L25. T3b: transiciones en `beneficios/entregas.py` con bloqueo y auditoría en la misma transacción. `inscrita → validada|anulada`, `validada → entregada|anulada`; `entregada` y `anulada` son finales.
+
+L26. Anular queda exclusivo del Delegado de la delegación: la decisión del equipo habló de validar y entregar. Ampliarlo a Administrador o Coordinador es una línea, si el equipo lo pide.
+
+L27. La comprobación de festividad activa también quedó limitada a la creación, por el mismo argumento que la ventana: una festividad desactivada después del evento no debe congelar la entrega.
+
+L28. Auditoría reutiliza `organizacion.RegistroAuditoria` con `accion='modificacion'` y detalle de estados; no se agregó una acción nueva para no tocar organizacion. El detalle nunca guarda datos del menor.
+
+L29. Respuestas distintas y deliberadas: transición inválida vuelve al detalle con mensaje de error; falta de rol o de alcance responde 403, incluso por URL directa.
+
+L30. Defecto abierto detectado en T3b, mismo patrón que L24: `Inscripcion.clean()` sigue exigiendo delegación activa y catálogos vigentes en cada guardado. Si la delegación se desactiva o un tramo RSH se retira después del evento, validar y entregar quedan bloqueados. Se corrige en T3c.

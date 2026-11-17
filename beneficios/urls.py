@@ -7,4 +7,7 @@ urlpatterns = [
     path('inscripciones/nueva/', vistas.inscribir, name='inscripcion_crear'),
     path('inscripciones/<int:pk>/', vistas.detalle, name='inscripcion_detalle'),
     path('inscripciones/<int:pk>/asignar/', vistas.asignar, name='inscripcion_asignar'),
+    path('inscripciones/<int:pk>/validar/', vistas.validar, name='inscripcion_validar'),
+    path('inscripciones/<int:pk>/entregar/', vistas.entregar, name='inscripcion_entregar'),
+    path('inscripciones/<int:pk>/anular/', vistas.anular, name='inscripcion_anular'),
 ]
