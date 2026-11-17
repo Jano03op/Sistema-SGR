@@ -51,6 +51,7 @@ INSTALLED_APPS = [
     'agenda',
     'indicadores',
     'organizacion',
+    'beneficios',
 ]
 
 MIDDLEWARE = [

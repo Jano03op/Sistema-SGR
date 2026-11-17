@@ -1,0 +1,60 @@
+# Registro de beneficios para infancias por festividad
+
+Objetivo: registrar inscripciones de menores para regalos por festividad, con control de duplicado entre delegaciones, asignación al funcionario, entrega y puntaje confirmado por el delegado. Espécimen completo de reglas y casos en `docs/requerimientos-beneficios-festividades.md` (25 REQ, 24 RN, 23 CP): ese documento manda ante cualquier duda y no debe contradecirse.
+
+Rama `feat/beneficios-festividades`, worktree `.worktrees/beneficios-festividades`, base `main` en `d9c7530`. Reutiliza `organizacion.Persona` (RUT normalizado, único, `buscar_por_rut`) y `organizacion.validadores.normalizar_rut`.
+
+## Specs
+
+S1. Requerimiento tomado del Excel: «la primera pestaña que dice regalos niños revisa las imagenes del excel y planifica los requerimientos de este». El origen es el formulario de infancias: nombre del menor, RUT, rango de edad, género, folio y tramo RSH, JJ.VV. o agrupación, teléfono.
+
+S2. «acotemos a solo las delegaciones»: la inscripción pertenece a una delegación activa del sistema. No se modelan Gabinete, DIDECO, Departamento de la Familia ni texto libre.
+
+S3. «la idea es evitar la duplicidad y la inscripcion del mismo beneficiado en varios delegaciones»: un RUT no se inscribe dos veces en la misma festividad, aunque lo intente otra delegación.
+
+S4. «puede que sume puntos una vez finalizado la actividad deberia tener un item asignado pero esto depende del delegado si asigna el punto»: el puntaje no es automático y lo confirma el delegado con un ítem.
+
+S5. «la creacion de la inscripcion es del administrador, coordinador y delegado»: el funcionario no crea inscripciones.
+
+S6. «es un proceso aparte, podria ser que el delegado asigna a que funcionario asignar las inscripciones»: no consume cupo diario ni cierre semanal; el delegado asigna a un funcionario.
+
+S7. «1. correcto. 2.al funcionario.»: el funcionario ejecuta lo asignado y el punto acredita siempre al funcionario asignado, aunque otro registre la entrega.
+
+S8. «1. el sistemda debe permitir ambos.»: el cupo puede definirse por festividad, por delegación o en ambos niveles.
+
+S9. «2. solo marca entegado.»: la entrega se registra con marca, fecha y responsable, sin archivos.
+
+S10. «4.si.»: el menor se registra sobre `organizacion.Persona`; no se crea un maestro paralelo.
+
+S11. «opcion a»: RUT, folio RSH y teléfono se conservan doce meses después del cierre, configurables, con excepción cuando hay reclamo abierto.
+
+## Tasks
+
+T1 | S1-S2 | inline | Cupo y catálogos: app `beneficios`, Festividad con ventana y cupo, cupo por delegación, catálogos de rango de edad y tramo RSH, migración inicial | pendiente
+T2 | S1-S3, S5, S10 | pendiente | Inscripción con RUT de `Persona`, unicidad por festividad, ventana, creación restringida | pendiente
+T3 | S6-S7, S9 | pendiente | Asignación al funcionario, entrega con marca, estados y auditoría | pendiente
+T4 | S4, S7 | pendiente | Puntaje confirmado por el delegado: ítem, acreditación al asignado, tope del 120 %, exclusiones y bloqueo de doble conteo | pendiente
+T5 | S3, S8 | pendiente | Consulta, filtros, búsqueda por RUT y visibilidad escalonada con enmascarado | pendiente
+T6 | S11 | pendiente | Reportes agregados, retención de doce meses configurable y excepción por reclamo abierto | pendiente
+
+## Log
+
+L1. Pedido textual: «dalto un requerimiento que sale en el excel "C:\Users\aleja\Downloads\Nuevos Requerimientos Octubre 2026-20261029\Copia INACAP 3ER COMPAÑIAS MATRIZ SGR TRIMESTRE 2026 REV (1).xlsx" la primera pestaña que dice regalos niños revisa las imagenes del excel y planifica los requerimientos de este».
+
+L2. Pedido textual: «1. acotemos a solo las delegaciones,2. que recomiendas la idea es evitar la duplicidad y la inscripcion del mismo beneficiado en varios delegaciones. 3. puede que sume puntos una vez finalizado la actividad deberia tener un item asignado pero esto depende del delegado si asigna el punto.»
+
+L3. Pedido textual: «desde el funcionario hace la inscripcion. Eso lo maneja el funcionario, nuestro sistema solo registra, y la creacion de la inscripcion es del administrador, coordinador y delegado. es un proceso aparte, podria ser que el delegado asigna a que funcionario asignar las inscripciones».
+
+L4. Respuesta del equipo: «1. correcto. 2.al funcionario.»
+
+L5. Respuesta del equipo: «1. el sistemda debe permitir ambos. 2. solo marca entegado. 3.no entinedo explica mejor. 4.si.»
+
+L6. Respuesta del equipo: «opcion a».
+
+L7. Autorización de implementación: «vamos con el desarrollo de esta actividad».
+
+L8. Análisis: la pestaña del Excel tiene solo cinco celdas (NAVIDAD, DÍA DEL NIÑO, ANIVERSARIO, nota «RUT ya ingresado» y rótulo «RUT DEL MENOR») y cuatro capturas del formulario. Diagnóstico y plan en `docs/requerimientos-beneficios-festividades.md`.
+
+L9. Base: `main` avanzó de `34f9756` a `d9c7530` e incorporó `organizacion.Persona` con RUT normalizado y único, lo que desbloquea S10. Rama y worktree propios para no mezclar la documentación de Evaluación 3.
+
+L10. Decisión técnica de este corte: app nueva `beneficios` con FKs a `organizacion.Delegacion` y `organizacion.Persona`, sin tocar modelos existentes. Se descarta extender `indicadores` o `actividades` para no cargar procesos distintos con reglas propias.
