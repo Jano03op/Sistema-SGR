@@ -15,6 +15,7 @@ from django.utils import timezone
 from cuentas.validadores import normalizar_nombre
 from organizacion.models import Delegacion, OrganizacionComunitaria, Persona
 
+from .cupos import verificar_cupo
 from .validadores import validar_telefono
 
 
@@ -280,6 +281,9 @@ class Inscripcion(models.Model):
                 self.full_clean()
                 return super().save(*args, **kwargs)
             self.full_clean()
+            # El cupo se cuenta bajo el bloqueo de la festividad y dentro de esta
+            # misma transacción: rechazar deshace también el alta de la persona.
+            verificar_cupo(self)
             super().save(*args, **kwargs)
             # El código usa el id, que solo existe después de la primera escritura.
             self.codigo = f'INS-{self.festividad.anio}-{self.pk:06d}'

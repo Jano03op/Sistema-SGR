@@ -32,6 +32,7 @@ S11. «opcion a»: RUT, folio RSH y teléfono se conservan doce meses después d
 
 T1 | S1-S2 | worker | done | App `beneficios`: Festividad con ventana y cupo, cupo por delegación, catálogos de rango de edad y tramo RSH, migración inicial; 31 pruebas GREEN, sin deriva y check limpio; commit 2ddfb77.
 T2 | S1-S3, S5, S10 | worker | done | Inscripción sobre `Persona` con unicidad `(festividad, persona)` en base, ventana, teléfono y catálogos validados, permisos por rol con 403 por URL directa y pantalla de alta; 35 pruebas nuevas (66 en total) GREEN; commit pendiente de registrar.
+T2b | S8 | worker | done | Cupo en ambos niveles al inscribir, con bloqueo de festividad y conteo en la misma transacción; 20 pruebas nuevas (86 en total); mensaje del nivel agotado y conflicto de contienda sin reintentos.
 T3 | S6-S7, S9 | pendiente | Asignación al funcionario, entrega con marca, estados y auditoría | pendiente
 T4 | S4, S7 | pendiente | Puntaje confirmado por el delegado: ítem, acreditación al asignado, tope del 120 %, exclusiones y bloqueo de doble conteo | pendiente
 T5 | S3, S8 | pendiente | Listado, detalle, filtros, búsqueda por RUT y visibilidad escalonada con enmascarado | pendiente
@@ -68,3 +69,14 @@ L13. T2: RN-03 corregida en el documento de requerimientos. El RUT chileno no co
 L14. Observación de T2 para revisar: `organizacion.validadores.normalizar_rut` normaliza el cuerpo con `int()` y descarta ceros iniciales. No afecta la identidad de la persona, pero si la cartola o el municipio exigen el formato de ocho dígitos, el cero debe reponerse al mostrar, no al guardar.
 
 L15. Pendiente de T2 detectado por el controlador: el control de cupo al inscribir (RN-11, ambos niveles) no quedó asignado a ninguna tarea. Se implementa como T2b antes de T3.
+
+L16. Decisión del equipo sobre el cero inicial del RUT: «no hace falta agregar el 0». RN-02 se ajusta: se normaliza sin puntos y con guion, y el cero no se repone; no cambia la identidad. Se descarta tocar `organizacion.validadores`.
+
+L17. Limpieza: la carpeta temporal que dejó T2 fuera del worktree ya no existía al verificarla; no hubo nada que borrar.
+
+L18. T2b: control de cupo en `beneficios/cupos.py`, invocado dentro de la transacción de `Inscripcion.save()` en la rama de creación. Bloquea la festividad antes de contar, comprueba primero el cupo global y después el de la delegación, y no consume cupo al editar.
+
+L19. Riesgo de T2b documentado: en SQLite el bloqueo se obtiene con una escritura neutra (`update(nombre=F('nombre'))`), que no debe chocar con campos auto-actualizados si algún día se agregan a `Festividad`. La rama MySQL (select_for_update y conteo por lectura actual) no corre en la suite local y requiere verificación contra MySQL. `bulk_create`, `update` y `loaddata` no controlan cupo.
+
+L20. Orden de comprobación del cupo decidido por el worker: festividad primero, delegación después; con ambos agotados se informa el de la festividad.
+

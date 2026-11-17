@@ -57,7 +57,7 @@ Campos del formulario, **todos obligatorios**:
 | ID | Regla |
 |---|---|
 | RN-01 | Un mismo RUT no puede inscribirse dos veces en la misma festividad, **en ninguna delegación**. El intento se rechaza con el mensaje «RUT ya ingresado» y no crea registro. Al funcionario se le informa solo que existe en otra delegación; el detalle de dónde y cuándo lo ve su delegado y Administración. |
-| RN-02 | El RUT se valida con dígito verificador y se normaliza sin puntos, con guion y cero a la izquierda cuando corresponde. Se guarda normalizado. |
+| RN-02 | El RUT se valida con dígito verificador y se normaliza sin puntos y con guion. Se guarda normalizado y **no se repone el cero inicial** que pedía el formulario: no cambia la identidad de la persona. |
 | RN-03 | El rango de edad se elige del catálogo activo. El RUT chileno no codifica la edad, así que no se valida coherencia con él: si el municipio necesita esa verificación, debe registrarse la fecha de nacimiento del menor. |
 | RN-04 | El tramo RSH es un valor del catálogo, expresado en porcentaje; no texto libre. |
 | RN-05 | El teléfono debe tener nueve dígitos y comenzar con 9. |
