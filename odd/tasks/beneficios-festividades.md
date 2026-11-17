@@ -30,7 +30,7 @@ S11. «opcion a»: RUT, folio RSH y teléfono se conservan doce meses después d
 
 ## Tasks
 
-T1 | S1-S2 | inline | Cupo y catálogos: app `beneficios`, Festividad con ventana y cupo, cupo por delegación, catálogos de rango de edad y tramo RSH, migración inicial | pendiente
+T1 | S1-S2 | worker | done | App `beneficios`: Festividad con ventana y cupo, cupo por delegación, catálogos de rango de edad y tramo RSH, migración inicial; 31 pruebas GREEN, sin deriva y check limpio; commit 2ddfb77.
 T2 | S1-S3, S5, S10 | pendiente | Inscripción con RUT de `Persona`, unicidad por festividad, ventana, creación restringida | pendiente
 T3 | S6-S7, S9 | pendiente | Asignación al funcionario, entrega con marca, estados y auditoría | pendiente
 T4 | S4, S7 | pendiente | Puntaje confirmado por el delegado: ítem, acreditación al asignado, tope del 120 %, exclusiones y bloqueo de doble conteo | pendiente
@@ -58,3 +58,7 @@ L8. Análisis: la pestaña del Excel tiene solo cinco celdas (NAVIDAD, DÍA DEL 
 L9. Base: `main` avanzó de `34f9756` a `d9c7530` e incorporó `organizacion.Persona` con RUT normalizado y único, lo que desbloquea S10. Rama y worktree propios para no mezclar la documentación de Evaluación 3.
 
 L10. Decisión técnica de este corte: app nueva `beneficios` con FKs a `organizacion.Delegacion` y `organizacion.Persona`, sin tocar modelos existentes. Se descarta extender `indicadores` o `actividades` para no cargar procesos distintos con reglas propias.
+
+L11. T1 commiteado en `2ddfb77`. Interpretaciones aceptadas por el controlador: la fecha del evento puede quedar después del cierre de inscripción; `RangoEdad.valor` es la edad mínima y `TramoRSH.valor` el porcentaje; la unicidad de festividad es por nombre normalizado y año, sensible a mayúsculas; la delegación activa se valida al crear o cambiar el cupo y los cupos históricos se conservan.
+
+L12. Riesgo asumido en T1: `bulk_create` o `QuerySet.update` sobre `CupoDelegacion` no pasan por `clean()`. Las demás reglas tienen constraint en base. Revisar cuando existan cargas masivas.
