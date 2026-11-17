@@ -245,6 +245,26 @@ ajena al alcance sigue rechazándose igual que antes: no se relajó ningún guar
 El período de evaluación mantiene sus fechas arbitrarias: no se convierte en trimestre
 calendario ni se comparte semántica con las metas de reconocimientos.
 
+## Reconocimientos de la persona (S5)
+
+La pantalla de felicitaciones y reclamos suma un filtro **opcional por funcionario**:
+
+- El selector se arma con las personas que ya aparecen en los registros que el actor
+  puede ver (`registros_visibles`). No amplía permisos ni esconde historia: si una persona
+  ya no está activa pero conserva registros autorizados, su nombre sigue en el selector.
+- Un `funcionario` ajeno o desconocido responde 404 sin revelar nombre ni datos, y no se
+  buscan perfiles arbitrarios. Sin filtro se mantiene la lista autorizada completa,
+  incluidos los registros históricos sin funcionario.
+- El filtro se conserva al buscar (`q`) y en **todos** los enlaces de paginación.
+
+El período de evaluación viaja solo como **contexto de navegación** (`periodo`) y se
+etiqueta con sus fechas reales: no filtra reconocimientos ni se convierte en trimestre
+calendario. Las metas y alertas de reconocimientos siguen usando su trimestre calendario,
+con su propio selector; la pantalla muestra ambas cosas diferenciadas. El GET del filtro
+no modifica puntajes, contadores ni registros, y se conservan +10/−30, el tope 0–120, los
+respaldos privados y los permisos vigentes. La asignación y el detalle personal enlazan a
+los registros de esa persona llevando persona y período.
+
 ## Checklist
 
 - [ ] Cada funcionario tiene cantidad y ponderación propias, sin repartir entre compañeros.

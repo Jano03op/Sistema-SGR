@@ -44,6 +44,24 @@ def registros_visibles(actor):
     return consulta
 
 
+def personas_filtrables(actor):
+    """Personas con registros que el actor ya puede ver: selector de solo lectura.
+
+    No amplía permisos ni esconde historia: mientras un registro siga visible, su
+    persona aparece aunque ya no esté activa. No crea, no guarda y no puntúa.
+    """
+    from cuentas.models import Rol, Usuario
+
+    # Personas con registros visibles (incluye historia de quien ya no está activo o se
+    # trasladó) más la plantilla de personas que el actor ya puede consultar: un
+    # compañero autorizado sin registros también es un resultado válido, nunca un 404.
+    con_registros = registros_visibles(actor).exclude(funcionario=None).values('funcionario_id')
+    plantilla = Usuario.objects.filter(rol=Rol.FUNCIONARIO)
+    if actor.rol in (Rol.DELEGADO, Rol.FUNCIONARIO):
+        plantilla = plantilla.filter(delegacion_id=actor.delegacion_id)
+    return Usuario.objects.filter(Q(pk__in=con_registros) | Q(pk__in=plantilla)).distinct().order_by('first_name', 'last_name')
+
+
 def funcionario_asignable(actor, valor):
     """Releer el destinatario: Funcionario activo de la delegación del Delegado."""
     from actividades.selectores import funcionarios_asignables
