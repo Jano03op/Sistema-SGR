@@ -9,7 +9,7 @@ registro = logging.getLogger(__name__)
 
 MENSAJES = {
     400: 'Los datos enviados no son válidos.',
-    401: 'Debe enviar un token válido en el encabezado Authorization: Bearer <token>.',
+    401: 'No autenticado: credenciales incorrectas o token ausente, vencido o inválido.',
     403: 'Su perfil no tiene permiso para esta operación.',
     404: 'El recurso solicitado no existe.',
     405: 'Método no permitido en este recurso.',
@@ -27,7 +27,7 @@ def manejar_errores(exc, context):
         )
     codigo = respuesta.status_code
     cuerpo = {'error': MENSAJES.get(codigo, 'No se pudo completar la solicitud.'), 'codigo': codigo}
-    if codigo == 400:
+    if codigo in (400, 401):
         cuerpo['detalle'] = respuesta.data
     respuesta.data = cuerpo
     return respuesta
