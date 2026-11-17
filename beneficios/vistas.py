@@ -1,16 +1,20 @@
-"""Alta, detalle, asignación, transiciones de estado y confirmación del punto
-de una inscripción (S1-S7, S9, S10, RN-14).
+"""Listado, alta, detalle, asignación, transiciones de estado y confirmación del
+punto de una inscripción (S1-S7, S9, S10, RN-14).
 
-El detalle es la única pantalla del proceso: ofrece la asignación al Delegado,
-las acciones de estado a quien puede ejecutarlas y la confirmación del puntaje
-del beneficio entregado. Cada acción es un POST con redirección al detalle, que
-informa el resultado con un mensaje; las validaciones reales viven en
+El listado es la entrada al proceso y tiene el mismo alcance que el detalle:
+Administrador y Coordinador ven todo, el Delegado su delegación y el Funcionario
+solo las inscripciones que tiene asignadas (REQ-10, REQ-11, REQ-13). El detalle
+es la pantalla de trabajo: ofrece la asignación al Delegado, las acciones de
+estado a quien puede ejecutarlas y la confirmación del puntaje del beneficio
+entregado. Cada acción es un POST con redirección al detalle, que informa el
+resultado con un mensaje; las validaciones reales viven en
 ``beneficios.entregas``, ``beneficios.asignaciones`` y ``beneficios.puntajes``,
 no en la vista.
 """
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.paginator import Paginator
 from django.db import IntegrityError
 from django.http import Http404
 from django.shortcuts import redirect, render
@@ -20,14 +24,18 @@ from actividades.permisos import exigir_roles
 from cuentas.validadores import Rol
 from organizacion.comunitarias import actor_vigente
 
-from . import entregas, puntajes
+from . import consultas, entregas, puntajes
 from .asignaciones import MENSAJE_SIN_ASIGNACION, asignar_funcionario
 from .formularios import (FormularioAsignacion, FormularioConfirmacionPuntaje,
                           FormularioInscripcion)
 from .models import Inscripcion
+from .privacidad import puede_ver_rut_completo, rut_visible
+
+#: Único lugar donde se define qué roles crean inscripciones (S5, RN-17).
+ROLES_QUE_CREAN = (Rol.ADMINISTRADOR, Rol.COORDINADOR, Rol.DELEGADO)
 
 
-@exigir_roles(Rol.ADMINISTRADOR, Rol.COORDINADOR, Rol.DELEGADO)
+@exigir_roles(*ROLES_QUE_CREAN)
 @require_http_methods(['GET', 'POST'])
 def inscribir(request):
     """Pantalla de alta; el Funcionario no crea, ni siquiera por URL directa (RN-17)."""
@@ -56,6 +64,31 @@ def inscribir(request):
     else:
         form = FormularioInscripcion(actor=actor)
     return render(request, 'beneficios/inscripcion_form.html', {'form': form})
+
+
+@exigir_roles(Rol.ADMINISTRADOR, Rol.COORDINADOR, Rol.DELEGADO, Rol.FUNCIONARIO)
+@require_http_methods(['GET'])
+def listado(request):
+    """Inscripciones al alcance del actor, con filtros y búsqueda (REQ-10, REQ-11).
+
+    El listado muestra el RUT enmascarado y no expone el folio RSH: el RUT
+    completo queda en el detalle y solo para Administración, el Delegado de esa
+    delegación y quien registró la inscripción (REQ-13, sección 3).
+    """
+    actor = actor_vigente(request.user)
+    filtros = consultas.leer_filtros(request.GET)
+    inscripciones = consultas.filtrar(inscripciones_visibles(actor), filtros)
+    pagina = Paginator(inscripciones, 25).get_page(request.GET.get('page'))
+    contexto = {
+        'actor': actor,
+        'pagina': pagina,
+        'total_resultados': pagina.paginator.count,
+        'hay_filtros': consultas.hay_filtros(filtros),
+        'filtros': filtros,
+        'puede_crear': actor.rol in ROLES_QUE_CREAN,
+    }
+    contexto.update(consultas.opciones(actor))
+    return render(request, 'beneficios/inscripcion_listado.html', contexto)
 
 
 def inscripciones_visibles(actor):
@@ -108,6 +141,8 @@ def contexto_detalle(actor, inscripcion, form=None, form_confirmacion=None):
             'form_confirmacion': (form_confirmacion
                                   if confirma and motivo is None else None),
             'motivo_sin_items': motivo,
+            'rut_visible': rut_visible(actor, inscripcion),
+            've_rut_completo': puede_ver_rut_completo(actor, inscripcion),
             'auditorias': entregas.auditorias_de(inscripcion)}
 
 

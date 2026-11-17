@@ -1,0 +1,80 @@
+{% extends 'base.html' %}
+{% load paginacion beneficios_privacidad %}
+{% block title %}Inscripciones de beneficios · SGR{% endblock %}
+{% block content %}
+<div class="hero">
+  <div>
+    <span class="tag">Beneficios</span>
+    <h2>Inscripciones por festividad</h2>
+    <p>El listado muestra el RUT enmascarado y no expone el folio RSH: son datos de menores. El RUT completo queda en el detalle y solo lo ven Administración, el Delegado de esa delegación y quien registró la inscripción.</p>
+  </div>
+  {% if puede_crear %}<div class="acts"><a class="btn lt" href="{% url 'beneficios:inscripcion_crear' %}">+ Nueva inscripción</a></div>{% endif %}
+</div>
+<form method="get" class="card" aria-label="Búsqueda y filtros de las inscripciones">
+  <div class="form">
+    <div>
+      <label for="id_q">Buscar por RUT del menor o por nombre</label>
+      <input type="text" name="q" id="id_q" value="{{ filtros.q }}" placeholder="RUT del menor o parte del nombre">
+      <p class="note">El RUT se compara normalizado: con puntos, sin puntos y con guion encuentran la misma inscripción.</p>
+    </div>
+    <div>
+      <label for="id_festividad">Festividad</label>
+      <select name="festividad" id="id_festividad">
+        <option value="">Todas</option>
+        {% for festividad in festividades %}<option value="{{ festividad.pk }}"{% if filtros.festividad == festividad.pk|stringformat:'s' %} selected{% endif %}>{{ festividad }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="id_delegacion">Delegación</label>
+      <select name="delegacion" id="id_delegacion">
+        <option value="">Todas</option>
+        {% for delegacion in delegaciones %}<option value="{{ delegacion.pk }}"{% if filtros.delegacion == delegacion.pk|stringformat:'s' %} selected{% endif %}>{{ delegacion.nombre }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="id_estado">Estado</label>
+      <select name="estado" id="id_estado">
+        <option value="">Todos</option>
+        {% for valor, etiqueta in estados %}<option value="{{ valor }}"{% if filtros.estado == valor %} selected{% endif %}>{{ etiqueta }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="id_rango_edad">Rango de edad</label>
+      <select name="rango_edad" id="id_rango_edad">
+        <option value="">Todos</option>
+        {% for rango in rangos %}<option value="{{ rango.pk }}"{% if filtros.rango_edad == rango.pk|stringformat:'s' %} selected{% endif %}>{{ rango.nombre }}</option>{% endfor %}
+      </select>
+    </div>
+  </div>
+  <div class="acts" style="margin-top:16px">
+    <button class="btn" type="submit">Filtrar</button>
+    {% if hay_filtros %}<a class="btn sec" href="{% url 'beneficios:inscripcion_listado' %}">Limpiar</a>{% endif %}
+    <p class="note" role="status">{{ total_resultados }} resultado{{ total_resultados|pluralize:"s" }}{% if hay_filtros %} de los filtros aplicados{% endif %}</p>
+  </div>
+</form>
+<div class="card">
+  <div class="tw">
+    <table>
+      <thead><tr><th>Código</th><th>Menor</th><th>RUT</th><th>Festividad</th><th>Delegación</th><th>Rango de edad</th><th>Estado</th><th>Asignada a</th><th>Acciones</th></tr></thead>
+      <tbody>
+      {% for inscripcion in pagina %}
+        <tr>
+          <td data-label="Código">{{ inscripcion.codigo }}</td>
+          <td data-label="Menor">{{ inscripcion.persona.nombre }}</td>
+          <td data-label="RUT">{{ inscripcion.persona.rut|rut_enmascarado|default:'—' }}</td>
+          <td data-label="Festividad">{{ inscripcion.festividad }}</td>
+          <td data-label="Delegación">{{ inscripcion.delegacion.nombre }}</td>
+          <td data-label="Rango de edad">{{ inscripcion.rango_edad.nombre }}</td>
+          <td data-label="Estado">{{ inscripcion.estado_visible }}</td>
+          <td data-label="Asignada a">{{ inscripcion.funcionario_asignado.get_full_name|default:'Sin asignar' }}</td>
+          <td data-label="Acciones"><a class="btn sm" href="{% url 'beneficios:inscripcion_detalle' inscripcion.pk %}">Ver detalle</a></td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="9" class="vacio">{% if hay_filtros %}Ningún registro coincide con los filtros aplicados. Los filtros siguen en el formulario para ajustarlos.{% else %}Todavía no hay inscripciones registradas.{% endif %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% paginador pagina param="page" etiqueta="inscripciones" %}
+</div>
+{% endblock %}

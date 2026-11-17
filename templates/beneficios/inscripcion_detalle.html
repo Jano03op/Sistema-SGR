@@ -7,11 +7,13 @@
     <h2>{{ inscripcion.codigo }}</h2>
     <p>{{ inscripcion.festividad }} · {{ inscripcion.delegacion }}</p>
   </div>
+  <div class="acts"><a class="btn sec" href="{% url 'beneficios:inscripcion_listado' %}">Volver al listado</a></div>
 </div>
 <div class="card">
   <h3>Persona beneficiaria</h3>
   <p>Nombre: {{ inscripcion.persona.nombre }}</p>
-  <p>RUT: {{ inscripcion.persona.rut_formateado|default:'—' }}</p>
+  <p>RUT: {{ rut_visible|default:'—' }}</p>
+  {% if not ve_rut_completo %}<p class="note">El RUT completo del menor solo lo ven Administración, el Delegado de esta delegación y quien registró la inscripción.</p>{% endif %}
   <p>Rango de edad: {{ inscripcion.rango_edad.nombre }} · Género: {{ inscripcion.get_genero_display }}</p>
   <p>Folio de la cartola RSH: {{ inscripcion.folio_rsh }} · Tramo RSH: {{ inscripcion.tramo_rsh.nombre }}</p>
   <p>JJ.VV. o agrupación: {{ inscripcion.agrupacion.nombre }}</p>

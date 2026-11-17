@@ -37,7 +37,7 @@ T3a | S6 | pendiente | Asignación de la inscripción a un funcionario de la del
 T3b | S7, S9 | worker | done | Entrega con marca, fecha y responsable; validar y entregar para Delegado y Funcionario asignado; estados `inscrita/validada/entregada/anulada` con secuencia obligatoria; auditoría en `organizacion.RegistroAuditoria`; ventana y festividad activa solo en el alta; 41 pruebas nuevas (147 en total).
 T3c | S9, RN-12 | worker | done | `clean()` compara con lo guardado y revalida solo el campo que cambia; el alta mantiene todas las exigencias; 17 pruebas nuevas (164 en total).
 T4 | S4, S7 | pendiente | Puntaje confirmado por el delegado: ítem, acreditación al asignado, tope del 120 %, exclusiones y bloqueo de doble conteo | pendiente
-T5 | S3, S8 | pendiente | Listado, detalle, filtros, búsqueda por RUT y visibilidad escalonada con enmascarado | pendiente
+T5 | S3, S8 | worker | done | Listado con filtros combinables, búsqueda por RUT normalizado y nombre sin tildes, alcance por rol y enmascarado del RUT en el listado; entrada «Beneficios» en los cuatro menús; 35 pruebas nuevas (246 en total).
 T6 | S11 | pendiente | Reportes agregados, retención de doce meses configurable y excepción por reclamo abierto | pendiente
 
 ## Log
@@ -123,3 +123,11 @@ L39. T4b: el universo de ítems confirmables se define una sola vez en `puntajes
 L40. Interpretación de T4b: la guarda de «sin ítems disponibles» se evalúa antes del formulario también en el POST, así que una inscripción entregada sin asignación informa el motivo real en vez de un error de opción inválida.
 
 L41. Detalle menor conocido: si el ítem confirmado se desactiva después, un POST repetido informa «no hay ítems activos» en lugar de «ya confirmado». La acción sigue rechazada y sin efectos.
+
+L42. T5: el filtrado y la búsqueda viven en `beneficios/consultas.py` y el enmascarado en `beneficios/privacidad.py`, para que el listado y el detalle no puedan divergir. En el listado el RUT va siempre enmascarado y el folio RSH no aparece.
+
+L43. Cambio de comportamiento esperado: el Coordinador ya no ve el RUT completo en el detalle salvo que haya registrado la inscripción. Se alinea con la recomendación de datos de menores del documento.
+
+L44. Navegación autorizada por el controlador: entrada «Beneficios» en los cuatro menús por rol. Sin ella el listado solo existía por URL, así que forma parte del alcance y no de una tarea aparte.
+
+L45. Riesgos de T5: la búsqueda por nombre recorre los nombres del alcance en Python para ignorar tildes, y el RUT incompleto no busca por prefijo. Los menús compartidos exigen `beneficios` en `INSTALLED_APPS` y en `config/urls.py`; un despliegue sin la app rompería la navegación de esos roles.

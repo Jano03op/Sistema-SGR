@@ -7,6 +7,7 @@
     <h2>Inscribir un menor por festividad</h2>
     <p>El RUT identifica al menor en el maestro de personas: si ya existe se reutiliza su registro y no se puede inscribir dos veces en la misma festividad, aunque lo intente otra delegación.</p>
   </div>
+  <div class="acts"><a class="btn sec" href="{% url 'beneficios:inscripcion_listado' %}">Ver inscripciones</a></div>
 </div>
 <form method="post" class="card" novalidate>
   {% csrf_token %}
@@ -24,7 +25,7 @@
   </div>
   <div class="acts" style="margin-top:16px">
     <button class="btn" type="submit">Registrar inscripción</button>
-    <a class="btn sec" href="{% url 'cuentas:inicio' %}">Cancelar</a>
+    <a class="btn sec" href="{% url 'beneficios:inscripcion_listado' %}">Cancelar</a>
   </div>
 </form>
 {% endblock %}

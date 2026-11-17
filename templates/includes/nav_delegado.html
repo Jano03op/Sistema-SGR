@@ -18,6 +18,7 @@
   </div>
   <nav class="delegado-destinos" aria-label="Destinos principales, lateral">
     {% include 'includes/delegado_destinos.html' %}
+    {% with route=request.resolver_match.view_name|default:'' %}<div class="sidebar-group"><a class="sidebar-item" href="{% url 'beneficios:inscripcion_listado' %}" title="Beneficios"{% if 'beneficios:inscripcion_' in route %} aria-current="page"{% endif %}><span class="delegado-label">Beneficios</span></a></div>{% endwith %}
     <div class="sidebar-group"><a class="sidebar-item" href="{% url 'organizacion:felicitacion_reclamo_list' %}" title="Felicitaciones y reclamos"><span class="delegado-label">Felicitaciones y reclamos</span></a></div>
   </nav>
   <div class="sidebar-footer">
