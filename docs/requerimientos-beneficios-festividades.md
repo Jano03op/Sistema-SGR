@@ -63,7 +63,7 @@ Campos del formulario, **todos obligatorios**:
 | RN-05 | El teléfono debe tener nueve dígitos y comenzar con 9. |
 | RN-06 | La unidad municipal se elige del catálogo; no se escribe a mano. |
 | RN-07 | La agrupación debe existir en el catálogo o registrarse antes, con su unidad. |
-| RN-08 | No se inscribe fuera de la ventana de la festividad ni con la festividad cerrada. |
+| RN-08 | No se inscribe fuera de la ventana de la festividad ni con la festividad cerrada. La ventana **solo condiciona la creación**: asignar, validar y entregar pueden ocurrir después del cierre, porque la entrega ocurre cerca o después del evento. |
 | RN-09 | Un beneficiario no puede recibir dos regalos en la misma festividad, aunque cambie la unidad que lo inscribe. |
 | RN-10 | Una inscripción con entrega registrada no se edita; se corrige con un registro de ajuste y queda auditado. |
 | RN-11 | El cupo puede definirse por festividad, por delegación o en ambos niveles. Al agotarse cualquiera de los aplicables se bloquean nuevas inscripciones y se informa cuál se agotó. |
@@ -85,8 +85,8 @@ Campos del formulario, **todos obligatorios**:
 
 | Rol | Alcance |
 |---|---|
-| Funcionario | No crea inscripciones. Ejecuta las que le asigna su delegado: completa los datos, registra la entrega y consulta las suyas |
-| Delegado | Crea inscripciones de su delegación, las **asigna a un funcionario**, valida, registra entregas y confirma el ítem y el punto. El punto acredita al asignado |
+| Funcionario | No crea inscripciones. Ejecuta las que le asigna su delegado: **valida y registra la entrega** de las suyas, y consulta solo las propias |
+| Delegado | Crea inscripciones de su delegación, las **asigna a un funcionario**, **valida y registra la entrega**, y confirma el ítem y el punto. El punto acredita al asignado |
 | Coordinador | Crea y consulta en su alcance; vista global del proceso |
 | Administrador | Creación, vista global, detalle de duplicados entre delegaciones y exportaciones auditadas |
 

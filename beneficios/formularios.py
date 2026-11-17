@@ -10,10 +10,12 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 
+from cuentas.models import Usuario
 from cuentas.validadores import Rol, normalizar_nombre
 from organizacion.models import Delegacion, OrganizacionComunitaria, Persona
 from organizacion.validadores import normalizar_rut
 
+from .asignaciones import funcionarios_asignables
 from .models import Festividad, Inscripcion, RangoEdad, TramoRSH
 
 
@@ -112,3 +114,25 @@ class FormularioInscripcion(forms.ModelForm):
             inscripcion.creado_por = actor
             inscripcion.save()
             return inscripcion
+
+
+class FormularioAsignacion(forms.Form):
+    """Asignación de la inscripción a un Funcionario de la misma delegación (RN-18)."""
+
+    funcionario = forms.ModelChoiceField(
+        queryset=Usuario.objects.none(), label='Funcionario asignado',
+        empty_label='Seleccione un funcionario',
+        error_messages={
+            'required': 'Seleccione un funcionario de su delegación.',
+            'invalid_choice': 'Seleccione un Funcionario activo de su delegación.',
+        })
+
+    def __init__(self, *args, inscripcion, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.inscripcion = inscripcion
+        # Solo se ofrecen los destinatarios válidos: el POST por URL directa con
+        # otro usuario no encuentra elección y se rechaza en el servidor.
+        self.fields['funcionario'].queryset = funcionarios_asignables(
+            inscripcion.delegacion)
+        if inscripcion.funcionario_asignado_id:
+            self.fields['funcionario'].initial = inscripcion.funcionario_asignado_id

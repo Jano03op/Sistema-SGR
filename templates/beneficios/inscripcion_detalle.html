@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+{% block title %}{{ inscripcion.codigo }} · Beneficios · SGR{% endblock %}
+{% block content %}
+<div class="hero">
+  <div>
+    <span class="tag">Beneficios</span>
+    <h2>{{ inscripcion.codigo }}</h2>
+    <p>{{ inscripcion.festividad }} · {{ inscripcion.delegacion }}</p>
+  </div>
+</div>
+<div class="card">
+  <h3>Persona beneficiaria</h3>
+  <p>Nombre: {{ inscripcion.persona.nombre }}</p>
+  <p>RUT: {{ inscripcion.persona.rut_formateado|default:'—' }}</p>
+  <p>Rango de edad: {{ inscripcion.rango_edad.nombre }} · Género: {{ inscripcion.get_genero_display }}</p>
+  <p>Folio de la cartola RSH: {{ inscripcion.folio_rsh }} · Tramo RSH: {{ inscripcion.tramo_rsh.nombre }}</p>
+  <p>JJ.VV. o agrupación: {{ inscripcion.agrupacion.nombre }}</p>
+  <p>Teléfono: {{ inscripcion.telefono }} · Correo de quien registró: {{ inscripcion.correo }}</p>
+</div>
+<div class="card">
+  <h3>Festividad y estado</h3>
+  <p>Festividad: {{ inscripcion.festividad }}</p>
+  <p>Inscripciones: {{ inscripcion.festividad.apertura_inscripcion|date:'d/m/Y' }} al {{ inscripcion.festividad.cierre_inscripcion|date:'d/m/Y' }} · Evento: {{ inscripcion.festividad.fecha_evento|date:'d/m/Y' }}</p>
+  <p>Delegación: {{ inscripcion.delegacion }}</p>
+  <p>Estado: {{ inscripcion.estado_visible }}</p>
+  <p>Registrada por {{ inscripcion.creado_por.get_full_name }} el {{ inscripcion.creado_en|date:'d/m/Y H:i' }}</p>
+</div>
+<div class="card">
+  <h3>Asignación</h3>
+  {% if inscripcion.funcionario_asignado %}
+  <p>Funcionario asignado: {{ inscripcion.funcionario_asignado.get_full_name }}</p>
+  {% if inscripcion.asignado_por %}<p>Asignó: {{ inscripcion.asignado_por.get_full_name }}{% if inscripcion.asignado_en %} el {{ inscripcion.asignado_en|date:'d/m/Y H:i' }}{% endif %}</p>{% endif %}
+  {% else %}
+  <p>Sin asignar</p>
+  {% endif %}
+  {% if form_asignacion %}
+  <form method="post" action="{% url 'beneficios:inscripcion_asignar' inscripcion.pk %}" novalidate>
+    {% csrf_token %}
+    <p class="note">El funcionario debe estar activo y pertenecer a la delegación {{ inscripcion.delegacion.nombre }}. La asignación puede cambiarse mientras no haya entrega registrada.</p>
+    <div class="form">
+      {% for campo in form_asignacion %}
+      <div>
+        <label for="{{ campo.id_for_label }}">{{ campo.label }}{% if campo.field.required %} *{% endif %}</label>
+        {{ campo }}
+        {% if campo.errors %}<div class="emsg" role="alert">{{ campo.errors }}</div>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    <div class="acts" style="margin-top:16px">
+      <button class="btn" type="submit">{% if inscripcion.funcionario_asignado_id %}Cambiar asignación{% else %}Asignar{% endif %}</button>
+    </div>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

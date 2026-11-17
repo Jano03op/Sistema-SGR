@@ -33,7 +33,8 @@ S11. «opcion a»: RUT, folio RSH y teléfono se conservan doce meses después d
 T1 | S1-S2 | worker | done | App `beneficios`: Festividad con ventana y cupo, cupo por delegación, catálogos de rango de edad y tramo RSH, migración inicial; 31 pruebas GREEN, sin deriva y check limpio; commit 2ddfb77.
 T2 | S1-S3, S5, S10 | worker | done | Inscripción sobre `Persona` con unicidad `(festividad, persona)` en base, ventana, teléfono y catálogos validados, permisos por rol con 403 por URL directa y pantalla de alta; 35 pruebas nuevas (66 en total) GREEN; commit pendiente de registrar.
 T2b | S8 | worker | done | Cupo en ambos niveles al inscribir, con bloqueo de festividad y conteo en la misma transacción; 20 pruebas nuevas (86 en total); mensaje del nivel agotado y conflicto de contienda sin reintentos.
-T3 | S6-S7, S9 | pendiente | Asignación al funcionario, entrega con marca, estados y auditoría | pendiente
+T3a | S6 | pendiente | Asignación de la inscripción a un funcionario de la delegación, con quién y cuándo, y detalle con la acción | pendiente
+T3b | S7, S9 | pendiente | Entrega con marca, fecha y responsable; validar y entregar disponibles para el Delegado y el Funcionario asignado; estados y auditoría; ventana aplicada solo a la creación | pendiente
 T4 | S4, S7 | pendiente | Puntaje confirmado por el delegado: ítem, acreditación al asignado, tope del 120 %, exclusiones y bloqueo de doble conteo | pendiente
 T5 | S3, S8 | pendiente | Listado, detalle, filtros, búsqueda por RUT y visibilidad escalonada con enmascarado | pendiente
 T6 | S11 | pendiente | Reportes agregados, retención de doce meses configurable y excepción por reclamo abierto | pendiente
@@ -80,3 +81,10 @@ L19. Riesgo de T2b documentado: en SQLite el bloqueo se obtiene con una escritur
 
 L20. Orden de comprobación del cupo decidido por el worker: festividad primero, delegación después; con ambos agotados se informa el de la festividad.
 
+L21. T2b commiteado en `fcee8b0`. T3 se parte en dos para que cada corte quepa en una revisión: T3a asignación y detalle, T3b entrega, estados y auditoría.
+
+L22. Transiciones de estado decididas por el controlador para T3b, a confirmar por el equipo: `inscrita` → `validada` → `entregada`, y `anulada` desde `inscrita` o `validada`, nunca desde `entregada`; sin retrocesos. Se derivan de la matriz de permisos, que separa validar de registrar entrega.
+
+L23. Decisión del equipo sobre los estados: «ambos pueden validar y entregar». Validar y entregar quedan disponibles para el Delegado y para el Funcionario asignado. Confirmar el punto sigue siendo del Delegado. Riesgo asumido: sin separación de funciones, el funcionario puede validar y entregar su propio registro; la auditoría debe mostrar quién hizo cada paso.
+
+L24. Defecto detectado en T3a: `Inscripcion.save()` revalida la ventana de inscripción en cada edición, así que asignar después del cierre quedaba bloqueado. RN-08 se ajusta: la ventana condiciona solo la creación. T3b lo implementa.

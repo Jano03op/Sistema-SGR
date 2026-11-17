@@ -3,8 +3,9 @@
 T1 dejó la festividad con su ventana y su cupo opcional, el cupo por delegación
 y los catálogos que reemplazan el texto libre del formulario original
 (REQ-01, REQ-02, REQ-03, RN-04, RN-11 y RN-13). T2 agrega la inscripción del
-menor sobre el maestro compartido de personas (S1-S3, S5, S10).
-Las entregas, asignaciones y puntajes se incorporan en tareas posteriores.
+menor sobre el maestro compartido de personas (S1-S3, S5, S10) y T3a la
+asignación al Funcionario de la delegación (S6, RN-18).
+Las entregas, estados y puntajes se incorporan en tareas posteriores.
 """
 
 from django.conf import settings
@@ -12,7 +13,7 @@ from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import models, transaction
 from django.utils import timezone
 
-from cuentas.validadores import normalizar_nombre
+from cuentas.validadores import Rol, normalizar_nombre
 from organizacion.models import Delegacion, OrganizacionComunitaria, Persona
 
 from .cupos import verificar_cupo
@@ -173,7 +174,10 @@ class Inscripcion(models.Model):
     inscripción no guarda un RUT propio ni un maestro paralelo (S10, RN-24).
     La unicidad por festividad se resuelve en base de datos, de modo que dos
     delegaciones no pueden inscribir dos veces al mismo menor (S3, RN-01).
-    ``funcionario_asignado`` queda nulo: su uso es la asignación de T3 (RN-18).
+    La asignación al Funcionario de la delegación la hace el Delegado (T3a,
+    RN-18) y queda con quién asignó y cuándo. La entrega, sus estados y el
+    puntaje se incorporan en T3b y T4; por eso ``tiene_entrega`` y
+    ``estado_visible`` son los únicos puntos que hoy conocen ese límite.
     """
 
     class Genero(models.TextChoices):
@@ -212,12 +216,16 @@ class Inscripcion(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
         related_name='inscripciones_beneficios_creadas', verbose_name='registrada por')
     creado_en = models.DateTimeField('fecha y hora', auto_now_add=True)
-    # La asignación al funcionario es parte de T3 (RN-18); aquí solo se reserva
-    # la columna para no migrar dos veces la misma tabla.
     funcionario_asignado = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
         related_name='inscripciones_beneficios_asignadas',
         verbose_name='funcionario asignado')
+    asignado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+        related_name='inscripciones_beneficios_asignadas_por',
+        verbose_name='asignada por')
+    asignado_en = models.DateTimeField(
+        'fecha y hora de la asignación', null=True, blank=True)
 
     class Meta:
         verbose_name = 'inscripción'
@@ -268,8 +276,36 @@ class Inscripcion(models.Model):
                     festividad_id=self.festividad_id, persona_id=self.persona_id)
                 .exclude(pk=self.pk).exists()):
             errores[NON_FIELD_ERRORS] = 'RUT ya ingresado.'
+        if self.funcionario_asignado_id and self._asignacion_cambiada():
+            # Solo se valida una asignación nueva: si el Funcionario se desactiva
+            # después, la inscripción histórica se conserva y se puede editar.
+            funcionario = self.funcionario_asignado
+            if (not funcionario.is_active or funcionario.rol != Rol.FUNCIONARIO
+                    or funcionario.delegacion_id != self.delegacion_id):
+                errores['funcionario_asignado'] = (
+                    'Debe asignarse a un Funcionario activo de la misma delegación.')
         if errores:
             raise ValidationError(errores)
+
+    def _asignacion_cambiada(self):
+        """True si la asignación difiere de la guardada; en un alta, siempre."""
+        if self._state.adding or self.pk is None:
+            return True
+        anterior = (type(self)._base_manager.filter(pk=self.pk)
+                    .values_list('funcionario_asignado_id', flat=True).first())
+        return anterior != self.funcionario_asignado_id
+
+    def tiene_entrega(self):
+        """La entrega se implementa en T3b; hoy ninguna inscripción la registra."""
+        return False
+
+    def permite_asignar(self):
+        """La asignación se cambia mientras no haya entrega registrada (RN-18)."""
+        return not self.tiene_entrega()
+
+    def estado_visible(self):
+        """Estado del detalle; T3b agrega los estados de la entrega."""
+        return 'Inscrita'
 
     def save(self, *args, **kwargs):
         with transaction.atomic():
