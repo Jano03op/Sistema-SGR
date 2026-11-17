@@ -117,3 +117,9 @@ L36. La constancia de la actividad derivada es un PNG mínimo generado, porque `
 L37. Fuga de cupo detectada por el worker y corregida por el controlador: `actividades/cupos.py::admitir` contaba las actividades derivadas al recalcular el día, así que la primera entrega restaba un cupo. Ahora excluye `origen='beneficio'`. Prueba RED observada antes del arreglo.
 
 L38. Límites conocidos de T4a: un Delegado todavía puede usar `revisar_puntaje` sobre la actividad derivada; la actividad queda fuera del Tubo (`ingresa_agenda=False`); y un registro manual paralelo por la misma entrega no es detectable.
+
+L39. T4b: el universo de ítems confirmables se define una sola vez en `puntajes.items_confirmables` y lo consumen el formulario, el contexto y el servicio, para que el selector y el rechazo no puedan divergir.
+
+L40. Interpretación de T4b: la guarda de «sin ítems disponibles» se evalúa antes del formulario también en el POST, así que una inscripción entregada sin asignación informa el motivo real en vez de un error de opción inválida.
+
+L41. Detalle menor conocido: si el ítem confirmado se desactiva después, un POST repetido informa «no hay ítems activos» en lugar de «ya confirmado». La acción sigue rechazada y sin efectos.

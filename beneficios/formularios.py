@@ -1,4 +1,5 @@
-"""Alta de una inscripción de beneficio (S1-S3, S5, S10).
+"""Alta de una inscripción de beneficio (S1-S3, S5, S10) y los formularios del
+detalle: asignación al Funcionario (T3a) y confirmación del punto (T4b).
 
 El formulario no escribe un RUT en la inscripción: lo usa para resolver el
 menor en el maestro compartido ``Persona`` y, si no existe, lo crea con su
@@ -12,11 +13,13 @@ from django.db import IntegrityError, transaction
 
 from cuentas.models import Usuario
 from cuentas.validadores import Rol, normalizar_nombre
+from indicadores.models import Item
 from organizacion.models import Delegacion, OrganizacionComunitaria, Persona
 from organizacion.validadores import normalizar_rut
 
 from .asignaciones import funcionarios_asignables
 from .models import Festividad, Inscripcion, RangoEdad, TramoRSH
+from .puntajes import items_confirmables
 
 
 class FormularioInscripcion(forms.ModelForm):
@@ -136,3 +139,26 @@ class FormularioAsignacion(forms.Form):
             inscripcion.delegacion)
         if inscripcion.funcionario_asignado_id:
             self.fields['funcionario'].initial = inscripcion.funcionario_asignado_id
+
+
+class FormularioConfirmacionPuntaje(forms.Form):
+    """Ítem con el que el Delegado confirma el punto del beneficio (S4, RN-14).
+
+    El selector ofrece solo los ítems activos de la delegación y del cargo del
+    Funcionario asignado: confirmar con otro ítem no es una elección que exista,
+    así que el POST por URL directa no lo encuentra y el servicio lo rechaza.
+    """
+
+    item = forms.ModelChoiceField(
+        queryset=Item.objects.none(), label='Ítem del puntaje',
+        empty_label='Seleccione un ítem',
+        error_messages={
+            'required': 'Seleccione el ítem con el que se confirma el punto.',
+            'invalid_choice': 'Seleccione un ítem activo del cargo y la delegación '
+                              'del Funcionario asignado.',
+        })
+
+    def __init__(self, *args, inscripcion, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.inscripcion = inscripcion
+        self.fields['item'].queryset = items_confirmables(inscripcion)

@@ -1,11 +1,12 @@
-"""Alta, detalle, asignación y transiciones de estado de las inscripciones
-(S1-S3, S5-S7, S9, S10).
+"""Alta, detalle, asignación, transiciones de estado y confirmación del punto
+de una inscripción (S1-S7, S9, S10, RN-14).
 
-El detalle es la única pantalla del proceso: ofrece la asignación al Delegado y
-las acciones de estado a quien puede ejecutarlas. Cada acción es un POST con
-redirección al detalle, que informa el resultado con un mensaje; las
-validaciones reales viven en ``beneficios.entregas`` y en
-``beneficios.asignaciones``, no en la vista.
+El detalle es la única pantalla del proceso: ofrece la asignación al Delegado,
+las acciones de estado a quien puede ejecutarlas y la confirmación del puntaje
+del beneficio entregado. Cada acción es un POST con redirección al detalle, que
+informa el resultado con un mensaje; las validaciones reales viven en
+``beneficios.entregas``, ``beneficios.asignaciones`` y ``beneficios.puntajes``,
+no en la vista.
 """
 
 from django.contrib import messages
@@ -19,9 +20,10 @@ from actividades.permisos import exigir_roles
 from cuentas.validadores import Rol
 from organizacion.comunitarias import actor_vigente
 
-from . import entregas
+from . import entregas, puntajes
 from .asignaciones import MENSAJE_SIN_ASIGNACION, asignar_funcionario
-from .formularios import FormularioAsignacion, FormularioInscripcion
+from .formularios import (FormularioAsignacion, FormularioConfirmacionPuntaje,
+                          FormularioInscripcion)
 from .models import Inscripcion
 
 
@@ -78,7 +80,7 @@ def obtener_inscripcion(actor, pk):
     return inscripcion
 
 
-def contexto_detalle(actor, inscripcion, form=None):
+def contexto_detalle(actor, inscripcion, form=None, form_confirmacion=None):
     # La acción de asignar se ofrece solo al Delegado de esa delegación y
     # mientras la inscripción siga vigente (RN-18).
     puede_asignar = (actor.rol == Rol.DELEGADO
@@ -88,11 +90,24 @@ def contexto_detalle(actor, inscripcion, form=None):
         form = FormularioAsignacion(inscripcion=inscripcion)
     # Las acciones de estado se muestran solo a quien puede ejecutarlas ahora.
     destinos = entregas.destinos_disponibles(inscripcion, actor)
+    # La confirmación del punto es del Delegado de la delegación y solo existe
+    # con la entrega registrada y mientras no haya una confirmación (S4, S7).
+    confirma = (actor.rol == Rol.DELEGADO
+                and actor.delegacion_id == inscripcion.delegacion_id
+                and inscripcion.tiene_entrega()
+                and not inscripcion.tiene_punto_confirmado())
+    # Sin ítems válidos no se muestra un selector vacío: se explica el motivo.
+    motivo = puntajes.motivo_sin_items(inscripcion) if confirma else None
+    if confirma and motivo is None and form_confirmacion is None:
+        form_confirmacion = FormularioConfirmacionPuntaje(inscripcion=inscripcion)
     return {'inscripcion': inscripcion,
             'form_asignacion': form if puede_asignar else None,
             'puede_validar': Inscripcion.Estado.VALIDADA in destinos,
             'puede_entregar': Inscripcion.Estado.ENTREGADA in destinos,
             'puede_anular': Inscripcion.Estado.ANULADA in destinos,
+            'form_confirmacion': (form_confirmacion
+                                  if confirma and motivo is None else None),
+            'motivo_sin_items': motivo,
             'auditorias': entregas.auditorias_de(inscripcion)}
 
 
@@ -104,6 +119,40 @@ def detalle(request, pk):
     inscripcion = obtener_inscripcion(actor, pk)
     return render(request, 'beneficios/inscripcion_detalle.html',
                   contexto_detalle(actor, inscripcion))
+
+
+@exigir_roles(Rol.DELEGADO)
+@require_POST
+def confirmar_puntaje(request, pk):
+    """Confirmación del punto desde el detalle (S4, S7, RN-14).
+
+    El rol y el alcance se rechazan con 403, también por URL directa: el
+    Funcionario asignado no confirma su propia entrega y el Delegado de otra
+    delegación no alcanza la inscripción. La regla del punto vive en el
+    servicio; aquí solo se informa el resultado con el patrón del proyecto: el
+    éxito redirige al detalle y el rechazo del servicio vuelve con su mensaje.
+    """
+    actor = actor_vigente(request.user)
+    inscripcion = obtener_inscripcion(actor, pk)
+    # Sin ítems válidos el rechazo explica el motivo real, no un selector vacío.
+    motivo = puntajes.motivo_sin_items(inscripcion)
+    if motivo is not None:
+        messages.error(request, motivo)
+        return redirect('beneficios:inscripcion_detalle', pk=inscripcion.pk)
+    form = FormularioConfirmacionPuntaje(request.POST, inscripcion=inscripcion)
+    if form.is_valid():
+        try:
+            actividad = puntajes.confirmar_puntaje(
+                inscripcion, form.cleaned_data['item'], actor)
+        except ValidationError as error:
+            messages.error(request, ' '.join(error.messages))
+            return redirect('beneficios:inscripcion_detalle', pk=inscripcion.pk)
+        messages.success(request, (
+            f'Inscripción {inscripcion.codigo}: punto confirmado con el ítem '
+            f'{form.cleaned_data["item"].nombre} (actividad {actividad.codigo}).'))
+        return redirect('beneficios:inscripcion_detalle', pk=inscripcion.pk)
+    return render(request, 'beneficios/inscripcion_detalle.html',
+                  contexto_detalle(actor, inscripcion, form_confirmacion=form))
 
 
 @exigir_roles(Rol.DELEGADO)

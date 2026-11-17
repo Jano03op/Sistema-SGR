@@ -1,4 +1,10 @@
-"""Confirmación del punto por el Delegado (T4a: S4, S7, RN-14, RN-15, RN-20, RN-22).
+"""Confirmación del punto por el Delegado (T4a y T4b: S4, S7, RN-14, RN-15,
+RN-20, RN-22).
+
+:func:`confirmar_puntaje` aplica la regla; :func:`items_confirmables` y
+:func:`motivo_sin_items` exponen a la pantalla del detalle exactamente el mismo
+universo de ítems válidos y el motivo cuando no hay ninguno, para que el
+selector de la pantalla y el rechazo del servicio no puedan divergir.
 
 El equipo decidió que la confirmación **deriva una actividad**, no un registro de
 puntaje paralelo (L33): así el aporte entra por el único camino que ya suman la
@@ -70,6 +76,50 @@ CONTACTO_CONSTANCIA = 'Inscripción {codigo}'
 OBSERVACION_CONSTANCIA = (
     'Constancia de la confirmación del Delegado: no es una foto de la entrega.')
 
+#: Motivos que el detalle muestra en lugar de un selector vacío (T4b).
+MENSAJE_SIN_ASIGNACION_PUNTAJE = (
+    'La inscripción no tiene un Funcionario asignado: sin asignación no hay cargo '
+    'al que asignar el ítem del punto.')
+MENSAJE_SIN_CARGO_PUNTAJE = (
+    'El Funcionario asignado no tiene un cargo: no hay ítem que se le pueda '
+    'confirmar.')
+MENSAJE_SIN_ITEMS_PUNTAJE = (
+    'No hay ítems activos del cargo «{cargo}» en la delegación «{delegacion}». '
+    'El punto no se puede confirmar hasta que exista un ítem para ese cargo.')
+
+
+def items_confirmables(inscripcion):
+    """Único universo de ítems que el Delegado puede confirmar (S4, S7, RN-22).
+
+    Debe estar activo y ser de la delegación y del cargo del Funcionario
+    **asignado**, porque el punto lo acredita a él aunque otro registre la
+    entrega. La pantalla ofrece exactamente este conjunto y el servicio valida
+    contra él, así que un ítem que no se ofrece tampoco se acepta por URL directa.
+    """
+    funcionario = inscripcion.funcionario_asignado
+    if funcionario is None or funcionario.cargo_id is None:
+        return Item.objects.none()
+    return Item.objects.filter(
+        activo=True, delegacion_id=inscripcion.delegacion_id,
+        cargo_id=funcionario.cargo_id).order_by('nombre', 'pk')
+
+
+def motivo_sin_items(inscripcion):
+    """Por qué el detalle no puede ofrecer el selector; ``None`` si hay ítems.
+
+    Sin ítems válidos no se muestra un selector vacío: se explica el motivo, que
+    es lo único que el Delegado puede corregir antes de confirmar el punto.
+    """
+    funcionario = inscripcion.funcionario_asignado
+    if funcionario is None:
+        return MENSAJE_SIN_ASIGNACION_PUNTAJE
+    if funcionario.cargo_id is None:
+        return MENSAJE_SIN_CARGO_PUNTAJE
+    if items_confirmables(inscripcion).exists():
+        return None
+    return MENSAJE_SIN_ITEMS_PUNTAJE.format(
+        cargo=funcionario.cargo, delegacion=inscripcion.delegacion)
+
 
 def confirmar_puntaje(inscripcion, item, actor):
     """Confirma el punto de un beneficio entregado y deriva la actividad.
@@ -99,7 +149,7 @@ def confirmar_puntaje(inscripcion, item, actor):
         funcionario = guardada.funcionario_asignado
         if funcionario is None:
             raise ValidationError('La inscripción no tiene un Funcionario asignado.')
-        item = _item_del_asignado(item, guardada, funcionario)
+        item = _item_del_asignado(item, guardada)
         # La fecha del hecho es la de la entrega, no la de la confirmación (RN-22).
         fecha = timezone.localtime(guardada.entregado_en).date()
         actividad = _derivar_actividad(guardada, item, funcionario, fecha)
@@ -119,15 +169,19 @@ def _vigente(actor):
             .filter(pk=getattr(actor, 'pk', None)).first())
 
 
-def _item_del_asignado(item, inscripcion, funcionario):
-    """El ítem confirmado debe estar activo y ser del cargo y delegación del asignado."""
+def _item_del_asignado(item, inscripcion):
+    """El ítem confirmado debe estar entre los que la pantalla ofrece (S4, S7).
+
+    Los rechazos conservan su mensaje propio —no existe, inactivo o ajeno al
+    cargo y la delegación del asignado— aunque el conjunto válido se defina una
+    sola vez en :func:`items_confirmables`.
+    """
     elegido = Item.objects.filter(pk=getattr(item, 'pk', None)).first()
     if elegido is None:
         raise ValidationError('El ítem no existe.')
     if not elegido.activo:
         raise ValidationError('El ítem está inactivo.')
-    if (elegido.delegacion_id != inscripcion.delegacion_id
-            or elegido.cargo_id != funcionario.cargo_id):
+    if not items_confirmables(inscripcion).filter(pk=elegido.pk).exists():
         raise ValidationError(
             'El ítem no corresponde al cargo y delegación del funcionario asignado.')
     return elegido
