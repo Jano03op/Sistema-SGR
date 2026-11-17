@@ -46,7 +46,8 @@ def admitir(funcionario_id):
             if nuevo:
                 originales = Actividad.objects.filter(
                     funcionario_id=funcionario_id, creada_en__gte=inicio, creada_en__lt=fin,
-                    solicitud_origen__isnull=True).count()
+                    solicitud_origen__isnull=True).exclude(
+                    origen=Actividad.Origen.BENEFICIO).count()
                 originales += Solicitud.objects.filter(
                     funcionario_id=funcionario_id, creada_en__gte=inicio, creada_en__lt=fin).count()
                 if originales >= 7:

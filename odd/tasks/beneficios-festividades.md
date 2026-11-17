@@ -107,3 +107,13 @@ L31. T3c: `Inscripcion.clean()` lee una vez los valores guardados y valida únic
 L32. Límite conocido y fuera del alcance de beneficios: `organizacion.actor_vigente` exige delegación activa, así que con la delegación desactivada el Delegado y el Funcionario reciben 403 antes de llegar al modelo. El servicio y el modelo sí funcionan en ese escenario y quedan cubiertos por pruebas. Llevarlo a la pantalla obliga a decidir sobre `organizacion/comunitarias.py`.
 
 L33. Decisión pendiente antes de T4: cómo entra el punto confirmado en la meta del funcionario. Ver la conversación: registro propio sumado por agenda, o actividad derivada. Afecta el cálculo y el reporte, no solo beneficios.
+
+L34. Decisión del equipo para T4: la confirmación deriva una `Actividad` marcada con `origen='beneficio'`, no un registro de puntaje paralelo. Reutiliza tope del 120 %, exclusiones y cálculo existentes.
+
+L35. Desvío aceptado: `Actividad.clean()` omite la exigencia de período abierto solo cuando `origen='beneficio'`, para que la confirmación no dependa de un período vigente. Las actividades normales conservan la regla y hay prueba que lo fija.
+
+L36. La constancia de la actividad derivada es un PNG mínimo generado, porque `Evidencia.archivo` es obligatorio. La aprobación la firma el Delegado que confirma el punto, con `validada_en` y fila de `Validacion`. Revisar si el municipio prefiere una constancia sin imagen.
+
+L37. Fuga de cupo detectada por el worker y corregida por el controlador: `actividades/cupos.py::admitir` contaba las actividades derivadas al recalcular el día, así que la primera entrega restaba un cupo. Ahora excluye `origen='beneficio'`. Prueba RED observada antes del arreglo.
+
+L38. Límites conocidos de T4a: un Delegado todavía puede usar `revisar_puntaje` sobre la actividad derivada; la actividad queda fuera del Tubo (`ingresa_agenda=False`); y un registro manual paralelo por la misma entrega no es detectable.

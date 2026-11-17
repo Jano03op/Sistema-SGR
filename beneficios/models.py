@@ -7,7 +7,8 @@ menor sobre el maestro compartido de personas (S1-S3, S5, S10) y T3a la
 asignación al Funcionario de la delegación (S6, RN-18). T3b agrega los estados
 de la inscripción y la entrega con marca, fecha y responsable (S7, S9, RN-08,
 RN-12, RN-23) y T3c deja la delegación activa y los catálogos vigentes como
-exigencia solo del alta. El puntaje confirmado por el delegado es T4.
+exigencia solo del alta. T4a agrega la confirmación del punto por el Delegado y
+la actividad derivada (S4, S7, RN-14, RN-20, RN-22).
 """
 
 from django.conf import settings
@@ -179,7 +180,10 @@ class Inscripcion(models.Model):
     La asignación al Funcionario de la delegación la hace el Delegado (T3a,
     RN-18) y queda con quién asignó y cuándo. La entrega se registra con la
     marca de entregado, la fecha y el responsable, sin archivos adjuntos
-    (T3b, S9, RN-23); el puntaje confirmado por el delegado es T4.
+    (T3b, S9, RN-23). La confirmación del punto por el Delegado deriva una
+    ``actividades.Actividad`` marcada y deja quién la confirmó y cuándo (T4a,
+    S4, S7, RN-14, RN-22): el vínculo ``actividad_derivada`` es la constancia
+    de que esa inscripción ya aportó y no puede volver a aportar (RN-20).
 
     El estado avanza en un solo sentido (``inscrita`` → ``validada`` →
     ``entregada``) y ``anulada`` se alcanza desde ``inscrita`` o ``validada``.
@@ -252,6 +256,16 @@ class Inscripcion(models.Model):
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
         related_name='inscripciones_beneficios_entregadas',
         verbose_name='entregada por')
+    actividad_derivada = models.OneToOneField(
+        'actividades.Actividad', null=True, blank=True, on_delete=models.PROTECT,
+        related_name='inscripcion_beneficio', editable=False,
+        verbose_name='actividad derivada')
+    punto_confirmado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+        related_name='inscripciones_beneficios_confirmadas',
+        verbose_name='punto confirmado por')
+    punto_confirmado_en = models.DateTimeField(
+        'fecha y hora de la confirmación del punto', null=True, blank=True)
 
     class Meta:
         verbose_name = 'inscripción'
@@ -283,6 +297,19 @@ class Inscripcion(models.Model):
                                entregado_en__isnull=True,
                                entregado_por__isnull=True)),
                 name='inscripcion_entrega_coherente',
+            ),
+            # La confirmación del punto y su actividad derivada son un solo hecho:
+            # si hay actividad hay confirmación, y sin actividad no queda rastro de
+            # una confirmación que después pudiera repetirse (T4a, RN-20).
+            models.CheckConstraint(
+                condition=(
+                    models.Q(actividad_derivada__isnull=False,
+                             punto_confirmado_por__isnull=False,
+                             punto_confirmado_en__isnull=False)
+                    | models.Q(actividad_derivada__isnull=True,
+                               punto_confirmado_por__isnull=True,
+                               punto_confirmado_en__isnull=True)),
+                name='inscripcion_confirmacion_coherente',
             ),
         ]
 
@@ -377,6 +404,14 @@ class Inscripcion(models.Model):
     def tiene_entrega(self):
         """Entrega registrada: marca de entregado con fecha y responsable (S9)."""
         return self.estado == self.Estado.ENTREGADA
+
+    def tiene_punto_confirmado(self):
+        """El Delegado ya asignó el ítem y confirmó el punto (T4a, RN-14).
+
+        La actividad derivada es la única constancia de la confirmación: si
+        existe, el punto ya se contabilizó y no se confirma otra vez (RN-20).
+        """
+        return self.actividad_derivada_id is not None
 
     def permite_asignar(self):
         """La asignación se cambia mientras la inscripción siga vigente (RN-18).

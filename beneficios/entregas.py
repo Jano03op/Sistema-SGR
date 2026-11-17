@@ -154,7 +154,14 @@ def _registrar_transicion(inscripcion, *, actor, anterior):
 
 
 def auditorias_de(inscripcion, limite=50):
-    """Cambios de estado de la inscripción, en orden cronológico (RN-12)."""
+    """Cambios de estado de la inscripción, en orden cronológico (RN-12).
+
+    La confirmación del punto (T4a) se auditó con el mismo mecanismo pero no es
+    un cambio de estado: se rotula «Puntaje confirmado» para que la fila del
+    detalle se lea sin inventar una transición.
+    """
+    from .puntajes import ORIGEN_AUDITORIA
+
     registros = list(RegistroAuditoria.objects
                      .filter(modelo=MODELO_AUDITADO, objeto_id=inscripcion.pk)
                      .select_related('actor')
@@ -163,4 +170,6 @@ def auditorias_de(inscripcion, limite=50):
         detalle = registro.detalle or {}
         registro.estado_anterior = ETIQUETAS.get(detalle.get('estado_anterior'), '')
         registro.estado_nuevo = ETIQUETAS.get(detalle.get('estado_nuevo'), '')
+        if detalle.get('origen') == ORIGEN_AUDITORIA:
+            registro.estado_nuevo = 'Puntaje confirmado'
     return registros

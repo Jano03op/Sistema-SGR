@@ -14,6 +14,12 @@ from .validadores import validar_archivo_evidencia, validar_telefono
 
 
 class Actividad(models.Model):
+    class Origen(models.TextChoices):
+        """Procedencia del registro; se fija al crear y no cambia después (T4a)."""
+
+        ACTIVIDAD = "actividad", "Actividad"
+        BENEFICIO = "beneficio", "Beneficio"
+
     funcionario = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="actividades")
     item = models.ForeignKey(
@@ -24,6 +30,14 @@ class Actividad(models.Model):
     contacto = models.CharField(max_length=150, blank=True)
     telefono = models.CharField(max_length=20, blank=True, validators=[validar_telefono])
     ingresa_agenda = models.BooleanField(default=False)
+    # Marca de origen: una actividad normal la registra el Funcionario; la de
+    # origen ``beneficio`` la deriva la confirmación del Delegado sobre una
+    # inscripción entregada (T4a, RN-14, RN-20, RN-22). Es inmutable y, cuando
+    # vale ``beneficio``, la actividad no se edita ni se elimina por el flujo
+    # normal: es la constancia del punto ya contabilizado.
+    origen = models.CharField(
+        "origen", max_length=9, choices=Origen.choices, default=Origen.ACTIVIDAD,
+        editable=False)
     TIPO_CHOICES = [("", "Sin declarar"), ("ejecucion", "Ejecución"), ("preparacion", "Preparación")]
     BENEFICIARIO_CHOICES = [("", "Sin declarar"), ("otro", "Otra persona"), ("delegado", "Delegado")]
     tipo_declarado = models.CharField("Tipo de gestión", max_length=12, choices=TIPO_CHOICES, blank=True, default="")
@@ -41,6 +55,12 @@ class Actividad(models.Model):
     class Meta:
         verbose_name = "actividad"
         verbose_name_plural = "actividades"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(origen__in=["actividad", "beneficio"]),
+                name="actividad_origen_valido",
+            ),
+        ]
 
     def __str__(self):
         return self.codigo or "Actividad sin código"
@@ -61,8 +81,15 @@ class Actividad(models.Model):
                       or self.item.delegacion_id != funcionario.delegacion_id):
                     errores["item"] = "El ítem no corresponde al cargo y delegación del funcionario."
 
-        if self.fecha and not Periodo.objects.filter(
-                abierto=True, fecha_inicio__lte=self.fecha, fecha_fin__gte=self.fecha).exists():
+        if (self.origen != self.Origen.BENEFICIO and self.fecha
+                and not Periodo.objects.filter(
+                    abierto=True, fecha_inicio__lte=self.fecha,
+                    fecha_fin__gte=self.fecha).exists()):
+            # Una actividad normal existe para aportar a la meta de su período.
+            # La derivada de un beneficio se crea con la fecha de la entrega y el
+            # punto ya lo confirmó el Delegado: si esa fecha cae fuera de todo
+            # período queda como constancia y no aporta, porque
+            # ``Actividad.puntuables`` exige una meta para la fecha (T4a).
             errores["fecha"] = "La fecha debe caer dentro de un período abierto."
 
         if errores:
@@ -72,21 +99,45 @@ class Actividad(models.Model):
         self.full_clean()
         with transaction.atomic():
             if self.pk:
-                # El código se fijó al crear: cualquier cambio posterior se rechaza.
-                if Actividad.objects.filter(pk=self.pk).exclude(codigo=self.codigo).exists():
-                    raise ValidationError({"codigo": "El código no se puede modificar."})
+                # El código y el origen se fijaron al crear: cualquier cambio
+                # posterior se rechaza.
+                guardada = (Actividad.objects.filter(pk=self.pk)
+                            .values("codigo", "origen").first())
+                if guardada:
+                    if guardada["codigo"] != self.codigo:
+                        raise ValidationError({"codigo": "El código no se puede modificar."})
+                    if guardada["origen"] != self.origen:
+                        raise ValidationError({"origen": "El origen no se puede modificar."})
                 return super().save(*args, **kwargs)
             super().save(*args, **kwargs)
             # El código usa el id, que solo existe después de la primera escritura.
             self.codigo = f"ACT-{self.fecha.year}-{self.pk:06d}"
             super().save(update_fields=["codigo"])
 
+    def delete(self, *args, **kwargs):
+        """La constancia de un beneficio confirmado no se elimina (T4a, RN-20).
+
+        Evita que el punto ya contabilizado desaparezca y deje la inscripción con
+        una confirmación sin respaldo. Las bajas masivas por queryset no pasan
+        por aquí; quedan fuera del flujo normal de la aplicación.
+        """
+        if self.origen == self.Origen.BENEFICIO:
+            raise ValidationError({
+                "origen": "La actividad derivada de un beneficio no se puede eliminar."})
+        return super().delete(*args, **kwargs)
+
     @property
     def correccion_activa(self):
         return next((c for c in self.correcciones.all() if c.estado in CorreccionActividad.ESTADOS_ACTIVOS), None)
 
     def puede_editar(self, usuario):
-        """True si el usuario es el dueño y no hay evidencia bloqueante (pendiente o aprobada)."""
+        """True si el usuario es el dueño y no hay evidencia bloqueante (pendiente o aprobada).
+
+        La actividad derivada de un beneficio nunca se edita: su constancia ya
+        está aprobada y el punto ya se contabilizó (T4a, RN-20).
+        """
+        if self.origen == self.Origen.BENEFICIO:
+            return False
         if usuario.pk != self.funcionario_id:
             return False
         try:
@@ -316,6 +367,12 @@ class CorreccionActividad(models.Model):
         constraints = [models.UniqueConstraint(fields=['actividad'], condition=models.Q(estado__in=['solicitada', 'enviada', 'aprobada']), name='una_correccion_activa')]
 
     def save(self, *args, **kwargs):
+        # La constancia de un beneficio confirmado no admite correcciones: el punto
+        # ya se contabilizó y el Delegado no puede reabrir su edición (T4a, RN-20).
+        if self.actividad_id and Actividad.objects.filter(
+                pk=self.actividad_id, origen=Actividad.Origen.BENEFICIO).exists():
+            raise ValidationError(
+                'La actividad derivada de un beneficio no admite correcciones.')
         if self.pk:
             campos = ('actividad_id', 'actor_id', 'motivo', 'datos_originales', 'foto_original')
             previo = type(self).objects.filter(pk=self.pk).values(*campos).first()
