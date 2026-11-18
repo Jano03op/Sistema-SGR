@@ -99,8 +99,10 @@ def crear_usuario(actor, datos):
         clave = datos.get("contrasena1")
         if not clave:
             raise ValidationError("La contraseña es obligatoria.")
+        es_temporal = (datos.get("rol") != Rol.ADMINISTRADOR)
         return Usuario.objects.create_user(
-            password=clave, **{campo: datos[campo] for campo in CAMPOS_USUARIO},
+            password=clave, contrasena_temporal=es_temporal,
+            **{campo: datos[campo] for campo in CAMPOS_USUARIO},
         )
 
 
@@ -114,11 +116,15 @@ def editar_usuario(actor, usuario_id, datos, estado_original):
         for campo in CAMPOS_USUARIO:
             setattr(usuario, campo, datos[campo])
         usuario.normalizar_identidad()
+        campos = list(CAMPOS_USUARIO)
         clave = datos.get("contrasena1")
         if clave:
             validate_password(clave, usuario)
             usuario.set_password(clave)
-        campos = CAMPOS_USUARIO + (("password",) if clave else ())
+            campos.append("password")
+            if datos.get("rol") != Rol.ADMINISTRADOR:
+                usuario.contrasena_temporal = True
+                campos.append("contrasena_temporal")
         usuario.save(update_fields=campos)
         return usuario
 
