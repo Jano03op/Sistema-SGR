@@ -19,3 +19,16 @@
 .barra.ambar i{background:var(--warn)}.barra.rojo i{background:var(--bad)}
 .mc-tabla tfoot td{font-weight:700;border-top:2px solid var(--line)}
 .mc-errores{margin:0;padding-left:18px}
+
+/* --- Presentación: banner, acciones y objetivos táctiles (odd/tasks/ui-banner-sgr.md, T1) --- */
+.hero .tag{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.32);color:#fff}
+.mc-chips a{min-height:44px;display:inline-flex;align-items:center;padding-top:0;padding-bottom:0}
+.mc-cab .btn.sec{min-height:44px}
+.mc-cab .mc-der{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.tw{overflow-x:auto}
+.score-row,.mc-tabla th,.mc-tabla td{overflow-wrap:anywhere}
+@media (max-width:640px){
+  .mc-cab{margin-bottom:10px}
+  .mc-cab .mc-der{justify-content:flex-start;width:100%}
+  .mc-chips{overflow-wrap:anywhere}
+}
