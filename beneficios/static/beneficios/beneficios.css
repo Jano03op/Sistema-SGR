@@ -1,0 +1,7 @@
+/* Tablas de Beneficios en pantallas angostas.
+   La tabla base del proyecto usa width:100%; con muchas columnas eso aplasta el
+   texto letra por letra en móvil. Se fija un ancho mínimo y el contenedor .tw
+   ya provisto por base.css aporta el desplazamiento horizontal. */
+@media (max-width: 720px) {
+  .tw > table { min-width: 680px; }
+}

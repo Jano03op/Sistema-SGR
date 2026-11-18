@@ -1,5 +1,9 @@
 {% extends 'base.html' %}
+{% load static %}
 {% load paginacion beneficios_privacidad %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'beneficios/beneficios.css' %}">
+{% endblock %}
 {% block title %}Inscripciones de beneficios · SGR{% endblock %}
 {% block content %}
 <div class="hero">
