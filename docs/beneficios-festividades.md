@@ -20,6 +20,60 @@ Las pantallas viven en `beneficios/urls.py` y la entrada **Beneficios** aparece 
 | Confirmar puntaje | `beneficios:inscripcion_confirmar_puntaje` | Delegado elige el ítem y deriva la actividad |
 | Reporte | `beneficios:reporte` | Agregados de una festividad, sin datos personales |
 
+## Pantalla de inscripciones
+
+El listado sigue la referencia visual actualizada conservando el fondo, el sidebar y el logo del sistema: usa `--bg`, `--surface`, `--line`, `--accent`, `--nav`, `--nav-2`, `--soft` y `--accent-fg` de `agenda/tema.css` y respeta ambos temas. Los degradados y los bordes translúcidos de la cabecera y del panel de detalle se componen con esos tokens (`linear-gradient` y `color-mix`), sin declarar una paleta propia ni redefinir `--bg`. La maqueta vive en `templates/beneficios/inscripcion_listado.html`, `beneficios/static/beneficios/beneficios.css` y, para el panel, `beneficios/static/beneficios/panel.js`. El estilo de la pantalla está bajo `.beneficios-pantalla` y el del contenido del detalle —compartido con la página— bajo `.beneficios-detalle`: el alta y el reporte conservan su maqueta y sus tablas.
+
+- **Cabecera compacta.** Una pastilla de contexto (Beneficios / delegación / festividad), el título «Inscripciones y Entrega por Festividad» y las acciones de alta y reporte sobre el degradado del sistema, en menos de una franja de 130 px. La explicación de privacidad ya no ocupa un párrafo en la cabecera: queda como nota breve del listado, junto al título de la tabla.
+- **Cuatro tarjetas de cifras.** Festividad activa con su ventana de inscripción, inscripciones totales con las altas de hoy, entregadas y validadas con el porcentaje de avance, y anuladas. Todo sale de una consulta agregada sobre el mismo queryset ya acotado al rol y a los filtros del listado. Si no hay filtro de festividad y hay varias en ventana, la tarjeta declara ese estado y aclara que las cifras suman todas las festividades del alcance; si no hay ninguna, lo dice. Sin inscripciones no se muestra porcentaje.
+- **Pestañas y alcance.** Dos pestañas compactas —listado y formulario de alta cuando el rol puede crear— y el alcance de los datos a la derecha. El reporte se ofrece solo en la cabecera, según `puede_ver_reporte`, para no repetir la navegación.
+- **Búsqueda y filtros.** Una tarjeta con la búsqueda por RUT normalizado o nombre y los cuatro selectores (festividad, delegación, estado y rango de edad) en una sola fila de escritorio, con la ayuda del RUT bajo el campo, el contador de resultados, `Filtrar` y `Limpiar filtros` solo cuando hay filtros reconocidos.
+- **Listado de siete columnas.** Código, menor con su organización, RUT enmascarado, festividad con su delegación, rango, estado como píldora con color y texto, y el enlace `Ver detalle`. El código y el RUT no se parten; si la tabla no cabe, el desplazamiento queda confinado a `.tw`.
+- **Sin selección automática.** Ninguna fila se resalta al cargar y ninguna ficha se precarga: el listado abre a todo el ancho y la persona elige la fila que quiere ver. El HTML inicial no incluye el RUT completo, el folio RSH ni el contenido del detalle, tampoco en atributos `data-`.
+- **Estados vacíos.** Sin registros se explica que todavía no hay inscripciones; con filtros sin coincidencias se explica que ningún registro coincide y los filtros siguen en el formulario. El panel sigue cerrado en ambos casos.
+
+En pantalla media las tarjetas y el panel se apilan: el detalle pasa bajo el listado y ocupa todo el ancho. En pantalla angosta los controles conservan su tamaño de toque y el desplazamiento horizontal de la tabla queda confinado a `.tw`, sin desbordar el documento.
+
+## Panel de detalle en el listado
+
+El detalle de una inscripción se abre en un panel lateral **dentro del listado**, sin cambiar de página. El panel está cerrado al cargar y ocupa aproximadamente el 45% del ancho cuando se abre; en pantalla angosta se apila bajo la tabla con el ancho completo.
+
+- **Abrir.** El clic normal en `Ver detalle` de una fila pide la ficha autorizada y la muestra al lado del listado. El panel lleva el foco y se desplaza a la vista; la fila elegida queda marcada. La URL, los filtros, la página y el scroll del listado no cambian.
+- **Cerrar.** `Volver al listado` dentro del panel y la tecla `Escape` cierran el panel, devuelven el foco al enlace de la fila y restauran el scroll del listado. Al cerrar, el contenido del detalle se elimina del documento de inmediato.
+- **Cambiar de fila.** Elegir otra fila descarta el contenido anterior antes de la nueva respuesta, cancela la petición anterior y descarta cualquier respuesta que llegue tarde. Nunca se muestran dos fichas ni datos de la fila anterior.
+- **Contenido.** Cabecera degradada con el código, la festividad y la delegación («Volver al listado» incluido); tarjeta de la persona beneficiaria con nombre, RUT según visibilidad escalonada, rango de edad, género, folio y tramo RSH, agrupación, teléfono y correo; tarjeta de festividad y entrega con los cuatro hitos reales del proceso —Inscrita, Validada, Entregada y Puntaje OK— con su fecha y su responsable, o el aviso explícito cuando la inscripción está anulada; y la tabla de auditoría con fecha, responsable y cambio. No se inventa un estado verificado de RSH: el sistema no registra ese dato. El botón «Volver al listado» vive sobre el degradado de la cabecera: su texto, borde, hover y foco se resuelven con los tokens del tema (`--accent-fg` y `color-mix`) para conservar el contraste en los temas claro y oscuro, sin tocar el fondo del documento ni la navegación.
+- **Acciones.** El panel reutiliza los mismos formularios del detalle: asignar o cambiar la asignación, validar, registrar la entrega, anular y confirmar el puntaje, con sus campos, sus errores, su CSRF y sus permisos. Los POST del panel se envían a las rutas de siempre y el resultado —éxito o error de validación— se muestra dentro del panel. Mientras un POST está en vuelo no se puede cerrar el panel, cambiar de fila ni reenviar el formulario. Si el resultado no se puede confirmar, el panel no repite la escritura: ofrece releer el estado guardado con un GET seguro. Un estado inesperado tampoco se interpreta como prueba de nada: con la redirección seguida el 403 puede venir del GET posterior a una escritura ya guardada y un formulario con errores también llega con 200, así que el aviso del panel declara el resultado incierto y nunca afirma «no se guardó nada». La única confirmación de un guardado es el contenido o el aviso que devuelve el servidor.
+- **Lista al día.** Después de una acción confirmada, el panel relee el listado y las cifras con la URL actual —filtros y página incluidos— sin recargar la pantalla; la fila elegida sigue marcada si permanece en el listado. Si esa relectura falla, el panel lo dice de forma neutra: la lista puede mostrar datos anteriores y hay que recargarla; no se afirma un éxito ni una reversión que no consten, y los errores de validación que el servidor devolvió siguen visibles en el panel.
+- **Respuestas que llegan tarde.** Cerrar o elegir otra fila invalida toda respuesta pendiente: la relectura del listado comprueba la ficha vigente antes de pedirla, después de cada espera y antes de reemplazar el listado, las cifras o el aviso. Ni un éxito ni un fallo de una relectura obsoleta tocan la ficha nueva, el listado ni el aviso de la selección vigente.
+
+La página de detalle y el panel comparten el mismo contenido (`templates/beneficios/_detalle_contenido.html`) y la misma vista autorizada: `beneficios:inscripcion_detalle`. Con la cabecera `X-Beneficios-Panel: 1` la vista responde solo ese contenido, con los avisos flash incluidos una vez y `Cache-Control: private, no-store`; sin la cabecera responde la página completa de siempre, también sin caché. La cabecera no concede permisos: el rol, la delegación, la visibilidad del RUT y la protección CSRF se resuelven en la misma vista y las mismas rutas POST que ya existían, y por eso el panel no tiene endpoint propio.
+
+**Sin JavaScript** nada de esto se interpone: cada fila conserva su enlace `Ver detalle` con la URL del detalle y los formularios siguen enviándose y redirigiendo como antes. El panel no se muestra, no reserva espacio y no queda un hueco vacío.
+
+### Regresión funcional en navegador
+
+`scripts/test_beneficios_panel.mjs` comprueba el comportamiento real del panel sobre el DOM público y las respuestas de red: abrir, cerrar y `Escape`, URL intacta, foco devuelto y contenido sensible borrado; formulario inválido con relectura del listado fallida; POST real una sola vez con una redirección que termina en 403 y relectura confirmada por un GET público independiente; relecturas obsoletas (éxito y fallo) al cambiar de fila y al cerrar; y POST en vuelo que bloquea cerrar, cambiar de fila y reenviar. No llama funciones internas del panel ni usa un framework de DOM: instrumenta `fetch` con los globales del runtime de navegador del revisor (`taskSpace`) y `node:assert`, restaura `fetch` al terminar y no reprocha el POST automáticamente.
+
+Se ejecuta solo contra un servidor de demo aislado con base desechable recién sembrada, nunca contra la base real:
+
+```js
+// En el runtime de navegador, con una tarea ya autenticada como Delegado
+// en el listado, antes de importar el módulo:
+globalThis.BENEFICIOS_PANEL_TEST = {
+  spaceId: 35, pageLabel: 'p1', disposable: true,
+  baseUrl: 'http://127.0.0.1:8011/beneficios/inscripciones/',
+  recordUrl: 'http://127.0.0.1:8011/beneficios/inscripciones/1/',
+  otherRecordUrl: 'http://127.0.0.1:8011/beneficios/inscripciones/4/',
+};
+await import('./scripts/test_beneficios_panel.mjs');
+```
+
+Las tres URL deben compartir el origen y apuntar a `localhost`, `127.0.0.1` o `[::1]`, y `disposable` debe ser `true`; el guion se niega a correr sin esas guardas. El fixture debe traer los dos registros «Inscrita», sin asignación y con formulario de asignación, y el principal sin entrega: el guion lo verifica con un GET público antes de escribir y falla con un mensaje claro si la base ya se usó. Solo muta ese fixture desechable (validar, entregar y asignar desde el panel), así que cada ejecución exige volver a sembrarlo; si algo falla no se crea otro espacio para «recuperar». No se define un runner nuevo ni se ejecuta en la suite de Django: la sintaxis del módulo se comprueba con `node --check`, que no reemplaza esta prueba funcional.
+
+Lo que la regresión no cubre se revisa a mano: con JavaScript desactivado, el panel no aparece y cada enlace abre la ficha completa; en 390 px el panel se apila bajo el listado sin desbordar el documento; los dos temas se revisan con la captura de la ficha abierta.
+
+El sidebar, el logo y la barra superior conservan su implementación anterior al rediseño de Beneficios. No se carga una hoja de estilos adicional para la navegación ni se cambia la identidad de la cuenta. Se mantienen el período, el tema, las alertas, el perfil, la salida por POST con CSRF y el menú móvil originales. La búsqueda funcional de beneficios permanece en los filtros del listado; el buscador visual de la barra superior no incorpora una funcionalidad nueva.
+
 ## Entidades
 
 | Entidad | Contenido | Notas |

@@ -16,8 +16,11 @@ from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import IntegrityError
-from django.http import Http404
+from django.db.models import Count, Q
+from django.http import Http404, HttpResponse
 from django.shortcuts import redirect, render
+from django.template.loader import render_to_string
+from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST
 
 from actividades.permisos import exigir_roles
@@ -36,6 +39,9 @@ from .privacidad import puede_ver_rut_completo, rut_visible
 ROLES_QUE_CREAN = (Rol.ADMINISTRADOR, Rol.COORDINADOR, Rol.DELEGADO)
 #: Roles con acceso al reporte agregado (REQ-12, REQ-13): el Funcionario no.
 ROLES_QUE_VEN_REPORTE = (Rol.ADMINISTRADOR, Rol.COORDINADOR, Rol.DELEGADO)
+#: Cabecera con la que el listado pide el contenido para su panel lateral.
+#: No es un permiso ni una ruta: solo elige la respuesta sin la navegación.
+CABECERA_PANEL = 'X-Beneficios-Panel'
 
 
 @exigir_roles(*ROLES_QUE_CREAN)
@@ -90,17 +96,79 @@ def listado(request):
     filtros = consultas.leer_filtros(request.GET)
     inscripciones = consultas.filtrar(inscripciones_visibles(actor), filtros)
     pagina = Paginator(inscripciones, 25).get_page(request.GET.get('page'))
+    activas = _festividades_activas()
     contexto = {
         'actor': actor,
         'pagina': pagina,
         'total_resultados': pagina.paginator.count,
         'hay_filtros': consultas.hay_filtros(filtros),
         'filtros': filtros,
+        # Cifras y festividad destacada de la cabecera: salen de la misma consulta
+        # ya acotada al rol y a los filtros, sin datos nuevos.
+        'resumen': _resumen(inscripciones),
+        'alcance_resumen': _alcance_del_resumen(actor),
+        'festividad_resumen': _festividad_destacada(filtros, activas),
+        'festividades_activas': len(activas),
+        'hay_filtro_festividad': filtros['festividad'].isdigit(),
+        # La ficha de una fila no se precarga: llega al panel lateral solo
+        # después de que la persona elige «Ver detalle» (S1).
         'puede_crear': actor.rol in ROLES_QUE_CREAN,
         'puede_ver_reporte': actor.rol in ROLES_QUE_VEN_REPORTE,
     }
     contexto.update(consultas.opciones(actor))
     return render(request, 'beneficios/inscripcion_listado.html', contexto)
+
+
+def _resumen(inscripciones):
+    """Cifras de la cabecera sobre la consulta ya acotada y filtrada (REQ-10, REQ-13).
+
+    Son estados reales del modelo más las altas del día y el avance del proceso:
+    una consulta agregada sobre el mismo alcance del listado, para que las cifras
+    de la cabecera y la tabla no puedan discrepar. El avance es un porcentaje
+    calculado, no un valor de ejemplo, y desaparece cuando no hay inscripciones.
+    """
+    conteos = inscripciones.aggregate(
+        total=Count('pk'),
+        hoy=Count('pk', filter=Q(creado_en__date=timezone.localdate())),
+        validadas=Count('pk', filter=Q(estado=Inscripcion.Estado.VALIDADA)),
+        entregadas=Count('pk', filter=Q(estado=Inscripcion.Estado.ENTREGADA)),
+        anuladas=Count('pk', filter=Q(estado=Inscripcion.Estado.ANULADA)))
+    entregadas_o_validadas = conteos['validadas'] + conteos['entregadas']
+    conteos['avance'] = (round(entregadas_o_validadas * 100 / conteos['total'], 1)
+                         if conteos['total'] else None)
+    return conteos
+
+
+def _festividades_activas():
+    """Festividades vigentes hoy: activas y dentro de su ventana de inscripción."""
+    hoy = timezone.localdate()
+    return list(Festividad.objects.filter(
+        activa=True,
+        apertura_inscripcion__lte=hoy,
+        cierre_inscripcion__gte=hoy,
+    ).order_by('-anio', 'nombre'))
+
+
+def _festividad_destacada(filtros, activas):
+    """Festividad que la cabecera puede destacar sin inventar una activa.
+
+    Con filtro de festividad se muestra la filtrada, aunque no esté en ventana:
+    es la que acota las cifras. Sin filtro solo se destaca una festividad activa
+    cuando es la única; con varias o con ninguna se informa ese estado en vez de
+    elegir una y confundir sus cifras con las de todo el listado.
+    """
+    if filtros['festividad'].isdigit():
+        return Festividad.objects.filter(pk=int(filtros['festividad'])).first()
+    return activas[0] if len(activas) == 1 else None
+
+
+def _alcance_del_resumen(actor):
+    """Texto que declara sobre qué se cuentan las cifras del encabezado (REQ-13)."""
+    if actor.rol in (Rol.ADMINISTRADOR, Rol.COORDINADOR):
+        return 'todas las delegaciones'
+    if actor.rol == Rol.DELEGADO:
+        return f'la delegación {actor.delegacion.nombre}'
+    return 'solo las inscripciones asignadas a tu cuenta'
 
 
 def inscripciones_visibles(actor):
@@ -125,6 +193,45 @@ def obtener_inscripcion(actor, pk):
     return inscripcion
 
 
+def _pasos_del_proceso(inscripcion, auditorias):
+    """Los cuatro hitos reales del proceso, con su fecha y su responsable.
+
+    Un hito que no ocurrió queda pendiente: el detalle no adelanta estados ni
+    muestra marcas de verificación que el sistema no registre. La validación se
+    lee de la auditoría, que es la constancia real del cambio de estado.
+    """
+    validada = next((registro for registro in auditorias
+                     if registro.estado_nuevo == Inscripcion.Estado.VALIDADA.label),
+                    None)
+    entrega = inscripcion if inscripcion.tiene_entrega() else None
+    punto = inscripcion if inscripcion.tiene_punto_confirmado() else None
+    pasos = [
+        {'nombre': 'Inscrita', 'hecho': True,
+         'fecha': inscripcion.creado_en,
+         'responsable': inscripcion.creado_por.get_full_name()},
+        {'nombre': 'Validada',
+         'hecho': inscripcion.estado in (Inscripcion.Estado.VALIDADA,
+                                         Inscripcion.Estado.ENTREGADA),
+         'fecha': validada.fecha if validada else None,
+         # La auditoría sobrevive a la baja de la cuenta: sin actor no se
+         # inventa un responsable.
+         'responsable': (validada.actor.get_full_name()
+                         if validada and validada.actor else '')},
+        {'nombre': 'Entregada', 'hecho': bool(entrega),
+         'fecha': entrega.entregado_en if entrega else None,
+         'responsable': (entrega.entregado_por.get_full_name()
+                         if entrega and entrega.entregado_por else '')},
+        {'nombre': 'Puntaje OK', 'hecho': bool(punto),
+         'fecha': punto.punto_confirmado_en if punto else None,
+         'responsable': (punto.punto_confirmado_por.get_full_name()
+                         if punto and punto.punto_confirmado_por else '')},
+    ]
+    actual = next((paso['nombre'] for paso in pasos if not paso['hecho']), None)
+    for paso in pasos:
+        paso['actual'] = paso['nombre'] == actual
+    return pasos
+
+
 def contexto_detalle(actor, inscripcion, form=None, form_confirmacion=None):
     # La acción de asignar se ofrece solo al Delegado de esa delegación y
     # mientras la inscripción siga vigente (RN-18).
@@ -145,6 +252,7 @@ def contexto_detalle(actor, inscripcion, form=None, form_confirmacion=None):
     motivo = puntajes.motivo_sin_items(inscripcion) if confirma else None
     if confirma and motivo is None and form_confirmacion is None:
         form_confirmacion = FormularioConfirmacionPuntaje(inscripcion=inscripcion)
+    auditorias = entregas.auditorias_de(inscripcion)
     return {'inscripcion': inscripcion,
             'form_asignacion': form if puede_asignar else None,
             'puede_validar': Inscripcion.Estado.VALIDADA in destinos,
@@ -155,7 +263,34 @@ def contexto_detalle(actor, inscripcion, form=None, form_confirmacion=None):
             'motivo_sin_items': motivo,
             'rut_visible': rut_visible(actor, inscripcion),
             've_rut_completo': puede_ver_rut_completo(actor, inscripcion),
-            'auditorias': entregas.auditorias_de(inscripcion)}
+            'auditorias': auditorias,
+            'pasos': _pasos_del_proceso(inscripcion, auditorias)}
+
+
+def _pide_panel(request):
+    """True si el listado pide el contenido para abrirlo en su panel lateral."""
+    return request.headers.get(CABECERA_PANEL) == '1'
+
+
+def _respuesta_detalle(request, actor, inscripcion, form=None, form_confirmacion=None):
+    """Respuesta del detalle, compartida por la página y por el panel (S1).
+
+    La página completa la arma ``inscripcion_detalle.html``; con la cabecera del
+    panel la respuesta es solo ``_detalle_contenido.html`` más los avisos flash,
+    que en la página completa pinta ``base.html``. El contenido es el mismo y el
+    template también, así que un cambio de datos no puede quedar solo en una de
+    las dos superficies. Incluye datos del menor: nunca se guarda en caché.
+    """
+    contexto = contexto_detalle(actor, inscripcion, form, form_confirmacion)
+    if _pide_panel(request):
+        respuesta = HttpResponse(
+            render_to_string('includes/_mensajes.html', request=request)
+            + render_to_string('beneficios/_detalle_contenido.html', contexto,
+                               request=request))
+    else:
+        respuesta = render(request, 'beneficios/inscripcion_detalle.html', contexto)
+    respuesta['Cache-Control'] = 'private, no-store'
+    return respuesta
 
 
 @exigir_roles(Rol.ADMINISTRADOR, Rol.COORDINADOR, Rol.DELEGADO, Rol.FUNCIONARIO)
@@ -164,8 +299,7 @@ def detalle(request, pk):
     """Datos de la inscripción, su estado y la asignación actual."""
     actor = actor_vigente(request.user)
     inscripcion = obtener_inscripcion(actor, pk)
-    return render(request, 'beneficios/inscripcion_detalle.html',
-                  contexto_detalle(actor, inscripcion))
+    return _respuesta_detalle(request, actor, inscripcion)
 
 
 @exigir_roles(Rol.DELEGADO)
@@ -198,8 +332,7 @@ def confirmar_puntaje(request, pk):
             f'Inscripción {inscripcion.codigo}: punto confirmado con el ítem '
             f'{form.cleaned_data["item"].nombre} (actividad {actividad.codigo}).'))
         return redirect('beneficios:inscripcion_detalle', pk=inscripcion.pk)
-    return render(request, 'beneficios/inscripcion_detalle.html',
-                  contexto_detalle(actor, inscripcion, form_confirmacion=form))
+    return _respuesta_detalle(request, actor, inscripcion, form_confirmacion=form)
 
 
 @exigir_roles(Rol.DELEGADO)
@@ -223,8 +356,7 @@ def asignar(request, pk):
                 f'Inscripción {inscripcion.codigo} asignada a '
                 f'{form.cleaned_data["funcionario"].get_full_name()}.'))
             return redirect('beneficios:inscripcion_detalle', pk=inscripcion.pk)
-    return render(request, 'beneficios/inscripcion_detalle.html',
-                  contexto_detalle(actor, inscripcion, form))
+    return _respuesta_detalle(request, actor, inscripcion, form)
 
 
 def _aplicar_transicion(request, pk, accion, mensaje):

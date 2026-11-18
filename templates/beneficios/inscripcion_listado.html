@@ -2,86 +2,182 @@
 {% load static %}
 {% load paginacion beneficios_privacidad %}
 {% block extra_head %}
-<link rel="stylesheet" href="{% static 'beneficios/beneficios.css' %}">
+<link rel="stylesheet" href="{% static 'beneficios/beneficios.css' %}?v=beneficios-panel-2">
 {% endblock %}
 {% block title %}Inscripciones de beneficios · SGR{% endblock %}
 {% block content %}
-<div class="hero">
-  <div>
-    <span class="tag">Beneficios</span>
-    <h2>Inscripciones por festividad</h2>
-    <p>El listado muestra el RUT enmascarado y no expone el folio RSH: son datos de menores. El RUT completo queda en el detalle y solo lo ven Administración, el Delegado de esa delegación y quien registró la inscripción.</p>
+<div class="beneficios-pantalla">
+  <section class="beneficios-hero" aria-labelledby="beneficios-titulo">
+    <p class="beneficios-contexto">
+      <span class="beneficios-contexto-modulo">Beneficios</span>
+      <span class="beneficios-contexto-sep" aria-hidden="true">/</span>
+      <span>{{ actor.delegacion.nombre|default:'Todas las delegaciones' }}</span>
+      {% if festividad_resumen %}
+        <span class="beneficios-contexto-sep" aria-hidden="true">/</span>
+        <span>{{ festividad_resumen }}</span>
+      {% endif %}
+    </p>
+    <div class="beneficios-hero-fila">
+      <h2 id="beneficios-titulo">Inscripciones y Entrega por Festividad</h2>
+      {% if puede_crear or puede_ver_reporte %}
+      <div class="beneficios-hero-acciones">
+        {% if puede_crear %}<a class="btn lt" href="{% url 'beneficios:inscripcion_crear' %}">+ Nueva inscripción</a>{% endif %}
+        {% if puede_ver_reporte %}<a class="btn beneficios-boton-hero" href="{% url 'beneficios:reporte' %}">Ver reporte</a>{% endif %}
+      </div>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="beneficios-kpis" aria-label="Cifras de las inscripciones" data-beneficios-kpis>
+    <ul class="beneficios-kpi-lista">
+      <li class="beneficios-kpi">
+        <span class="beneficios-kpi-etiqueta">
+          {% if hay_filtro_festividad %}Festividad filtrada{% elif festividad_resumen %}Festividad activa{% elif festividades_activas > 1 %}Varias festividades activas{% else %}Festividad activa{% endif %}
+        </span>
+        {% if festividad_resumen %}
+          <span class="beneficios-kpi-valor">{{ festividad_resumen }}</span>
+          <span class="beneficios-kpi-nota">{{ festividad_resumen.apertura_inscripcion|date:"j M" }} – {{ festividad_resumen.cierre_inscripcion|date:"j M Y" }}</span>
+        {% elif hay_filtro_festividad %}
+          <span class="beneficios-kpi-valor">Sin coincidencias</span>
+          <span class="beneficios-kpi-nota">El filtro no corresponde a una festividad registrada.</span>
+        {% elif festividades_activas > 1 %}
+          <span class="beneficios-kpi-valor">{{ festividades_activas }} en ventana</span>
+          <span class="beneficios-kpi-nota">Las cifras suman todas las festividades del alcance.</span>
+        {% else %}
+          <span class="beneficios-kpi-valor">Sin festividad activa</span>
+          <span class="beneficios-kpi-nota">Ninguna festividad está en ventana hoy.</span>
+        {% endif %}
+      </li>
+      <li class="beneficios-kpi" data-contador="total">
+        <span class="beneficios-kpi-etiqueta">Inscripciones totales</span>
+        <span class="beneficios-kpi-valor"><span class="beneficios-contador-numero">{{ resumen.total }}</span> <span class="beneficios-kpi-unidad">menores</span></span>
+        <span class="beneficios-kpi-nota">+{{ resumen.hoy }} hoy</span>
+      </li>
+      <li class="beneficios-kpi" data-contador="entregadas">
+        <span class="beneficios-kpi-etiqueta">Entregadas y validadas</span>
+        <span class="beneficios-kpi-valor"><span class="beneficios-contador-numero">{{ resumen.entregadas }}</span> <span class="beneficios-kpi-unidad">entregadas</span></span>
+        <span class="beneficios-kpi-nota" data-contador="validadas"><span class="beneficios-contador-numero">{{ resumen.validadas }}</span> validadas{% if resumen.total %} · {{ resumen.avance|floatformat:1 }}% del total{% endif %}</span>
+      </li>
+      <li class="beneficios-kpi" data-contador="anuladas">
+        <span class="beneficios-kpi-etiqueta">Anuladas</span>
+        <span class="beneficios-kpi-valor"><span class="beneficios-contador-numero">{{ resumen.anuladas }}</span></span>
+        <span class="beneficios-kpi-nota">Fuera de la entrega</span>
+      </li>
+    </ul>
+    <p class="beneficios-kpi-alcance">Conteos sobre {{ alcance_resumen }}{% if hay_filtros %}, con los filtros aplicados{% endif %}.{% if not hay_filtro_festividad %} Sin filtro de festividad: se suman las inscripciones de todas las festividades del alcance.{% endif %}</p>
+  </section>
+
+  <div class="beneficios-barra">
+    <nav class="beneficios-tabs" aria-label="Secciones de beneficios">
+      <a class="beneficios-tab" href="{% url 'beneficios:inscripcion_listado' %}" aria-current="page">Listado de inscripciones y gestión</a>
+      {% if puede_crear %}<a class="beneficios-tab" href="{% url 'beneficios:inscripcion_crear' %}">Formulario: inscribir menor</a>{% endif %}
+    </nav>
+    <p class="beneficios-barra-alcance">Mostrando datos: <strong>{{ alcance_resumen }}</strong></p>
   </div>
-  {% if puede_crear or puede_ver_reporte %}<div class="acts">
-    {% if puede_crear %}<a class="btn lt" href="{% url 'beneficios:inscripcion_crear' %}">+ Nueva inscripción</a>{% endif %}
-    {% if puede_ver_reporte %}<a class="btn sec" href="{% url 'beneficios:reporte' %}">Ver reporte</a>{% endif %}
-  </div>{% endif %}
+
+  <form method="get" class="beneficios-filtros" aria-label="Búsqueda y filtros de las inscripciones">
+    <div class="beneficios-campos">
+      <div class="beneficios-campo beneficios-campo-busqueda">
+        <label for="id_q">Buscar por RUT del menor o por nombre</label>
+        <input type="text" name="q" id="id_q" value="{{ filtros.q }}" placeholder="RUT del menor o parte del nombre">
+        <p class="beneficios-ayuda">El RUT se compara normalizado: con puntos, sin puntos y con guion encuentran la misma inscripción.</p>
+      </div>
+      <div class="beneficios-campo">
+        <label for="id_festividad">Festividad</label>
+        <select name="festividad" id="id_festividad">
+          <option value="">Todas</option>
+          {% for festividad in festividades %}<option value="{{ festividad.pk }}"{% if filtros.festividad == festividad.pk|stringformat:'s' %} selected{% endif %}>{{ festividad }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="beneficios-campo">
+        <label for="id_delegacion">Delegación</label>
+        <select name="delegacion" id="id_delegacion">
+          <option value="">Todas</option>
+          {% for delegacion in delegaciones %}<option value="{{ delegacion.pk }}"{% if filtros.delegacion == delegacion.pk|stringformat:'s' %} selected{% endif %}>{{ delegacion.nombre }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="beneficios-campo">
+        <label for="id_estado">Estado</label>
+        <select name="estado" id="id_estado">
+          <option value="">Todos</option>
+          {% for valor, etiqueta in estados %}<option value="{{ valor }}"{% if filtros.estado == valor %} selected{% endif %}>{{ etiqueta }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="beneficios-campo">
+        <label for="id_rango_edad">Rango de edad</label>
+        <select name="rango_edad" id="id_rango_edad">
+          <option value="">Todos</option>
+          {% for rango in rangos %}<option value="{{ rango.pk }}"{% if filtros.rango_edad == rango.pk|stringformat:'s' %} selected{% endif %}>{{ rango.nombre }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="beneficios-acciones-filtros">
+      <div class="acts">
+        <button class="btn" type="submit">Filtrar</button>
+        {% if hay_filtros %}<a class="btn sec" href="{% url 'beneficios:inscripcion_listado' %}">Limpiar filtros</a>{% endif %}
+      </div>
+      <p class="beneficios-resultados" role="status" data-beneficios-resultados>Mostrando <strong>{{ total_resultados }}</strong> resultado{{ total_resultados|pluralize:"s" }}{% if hay_filtros %} de los filtros aplicados{% endif %}</p>
+    </div>
+  </form>
+
+  <div class="beneficios-panel" data-beneficios-layout>
+    <section class="beneficios-listado" aria-labelledby="beneficios-listado-titulo" data-beneficios-listado>
+      <div class="beneficios-listado-cabecera">
+        <h3 id="beneficios-listado-titulo">Nómina de menores inscritos</h3>
+        <p class="beneficios-nota-privacidad">RUT enmascarado en el listado: el RUT completo y el folio RSH quedan solo en la ficha y en el detalle autorizado.</p>
+      </div>
+      <div class="tw" tabindex="0" role="region" aria-label="Tabla de inscripciones de beneficios">
+        <table class="beneficios-tabla">
+          <caption class="beneficios-solo-lectores">Cada fila abre su ficha en el panel lateral; el enlace «Ver detalle» sigue funcionando sin JavaScript.</caption>
+          <thead><tr>
+            <th scope="col">Código</th>
+            <th scope="col">Menor</th>
+            <th scope="col">RUT</th>
+            <th scope="col" class="oculta-movil">Festividad</th>
+            <th scope="col" class="oculta-movil">Rango</th>
+            <th scope="col">Estado</th>
+            <th scope="col">Acciones</th>
+          </tr></thead>
+          <tbody>
+          {% for inscripcion in pagina %}
+            <tr data-beneficios-fila="{{ inscripcion.pk }}">
+              <td data-label="Código"><span class="mono beneficios-codigo">{{ inscripcion.codigo }}</span></td>
+              <td data-label="Menor">
+                <span class="beneficios-menor">{{ inscripcion.persona.nombre }}</span>
+                <span class="beneficios-celda-secundaria">{{ inscripcion.agrupacion.nombre }}</span>
+              </td>
+              <td data-label="RUT"><span class="mono beneficios-rut">{{ inscripcion.persona.rut|rut_enmascarado|default:'—' }}</span></td>
+              <td class="oculta-movil" data-label="Festividad">
+                <span>{{ inscripcion.festividad }}</span>
+                <span class="beneficios-celda-secundaria">{{ inscripcion.delegacion.nombre }}</span>
+              </td>
+              <td class="oculta-movil" data-label="Rango de edad">{{ inscripcion.rango_edad.nombre }}</td>
+              <td data-label="Estado">
+                {% if inscripcion.estado == 'entregada' %}<span class="st ok">{{ inscripcion.estado_visible }}</span>
+                {% elif inscripcion.estado == 'anulada' %}<span class="st no">{{ inscripcion.estado_visible }}</span>
+                {% elif inscripcion.estado == 'validada' %}<span class="st wa">{{ inscripcion.estado_visible }}</span>
+                {% else %}<span class="st">{{ inscripcion.estado_visible }}</span>{% endif %}
+              </td>
+              <td data-label="Acciones"><a class="btn sm" href="{% url 'beneficios:inscripcion_detalle' inscripcion.pk %}" data-beneficios-enlace>Ver detalle</a></td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="7" class="vacio">{% if hay_filtros %}Ningún registro coincide con los filtros aplicados. Los filtros siguen en el formulario para ajustarlos.{% else %}Todavía no hay inscripciones registradas.{% endif %}</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% paginador pagina param="page" etiqueta="inscripciones" %}
+    </section>
+
+    <aside class="beneficios-detalle-panel" id="beneficios-detalle-panel"
+           data-beneficios-panel tabindex="-1" aria-label="Detalle de la inscripción"
+           aria-labelledby="beneficios-detalle-titulo" hidden>
+      <p class="beneficios-detalle-aviso" data-beneficios-aviso role="status" hidden></p>
+      <div class="beneficios-detalle-cuerpo" data-beneficios-cuerpo></div>
+    </aside>
+  </div>
 </div>
-<form method="get" class="card" aria-label="Búsqueda y filtros de las inscripciones">
-  <div class="form">
-    <div>
-      <label for="id_q">Buscar por RUT del menor o por nombre</label>
-      <input type="text" name="q" id="id_q" value="{{ filtros.q }}" placeholder="RUT del menor o parte del nombre">
-      <p class="note">El RUT se compara normalizado: con puntos, sin puntos y con guion encuentran la misma inscripción.</p>
-    </div>
-    <div>
-      <label for="id_festividad">Festividad</label>
-      <select name="festividad" id="id_festividad">
-        <option value="">Todas</option>
-        {% for festividad in festividades %}<option value="{{ festividad.pk }}"{% if filtros.festividad == festividad.pk|stringformat:'s' %} selected{% endif %}>{{ festividad }}</option>{% endfor %}
-      </select>
-    </div>
-    <div>
-      <label for="id_delegacion">Delegación</label>
-      <select name="delegacion" id="id_delegacion">
-        <option value="">Todas</option>
-        {% for delegacion in delegaciones %}<option value="{{ delegacion.pk }}"{% if filtros.delegacion == delegacion.pk|stringformat:'s' %} selected{% endif %}>{{ delegacion.nombre }}</option>{% endfor %}
-      </select>
-    </div>
-    <div>
-      <label for="id_estado">Estado</label>
-      <select name="estado" id="id_estado">
-        <option value="">Todos</option>
-        {% for valor, etiqueta in estados %}<option value="{{ valor }}"{% if filtros.estado == valor %} selected{% endif %}>{{ etiqueta }}</option>{% endfor %}
-      </select>
-    </div>
-    <div>
-      <label for="id_rango_edad">Rango de edad</label>
-      <select name="rango_edad" id="id_rango_edad">
-        <option value="">Todos</option>
-        {% for rango in rangos %}<option value="{{ rango.pk }}"{% if filtros.rango_edad == rango.pk|stringformat:'s' %} selected{% endif %}>{{ rango.nombre }}</option>{% endfor %}
-      </select>
-    </div>
-  </div>
-  <div class="acts" style="margin-top:16px">
-    <button class="btn" type="submit">Filtrar</button>
-    {% if hay_filtros %}<a class="btn sec" href="{% url 'beneficios:inscripcion_listado' %}">Limpiar</a>{% endif %}
-    <p class="note" role="status">{{ total_resultados }} resultado{{ total_resultados|pluralize:"s" }}{% if hay_filtros %} de los filtros aplicados{% endif %}</p>
-  </div>
-</form>
-<div class="card">
-  <div class="tw">
-    <table>
-      <thead><tr><th>Código</th><th>Menor</th><th>RUT</th><th class="oculta-movil">Festividad</th><th>Delegación</th><th class="oculta-movil">Rango de edad</th><th>Estado</th><th class="oculta-movil">Asignada a</th><th>Acciones</th></tr></thead>
-      <tbody>
-      {% for inscripcion in pagina %}
-        <tr>
-          <td data-label="Código">{{ inscripcion.codigo }}</td>
-          <td data-label="Menor">{{ inscripcion.persona.nombre }}</td>
-          <td data-label="RUT">{{ inscripcion.persona.rut|rut_enmascarado|default:'—' }}</td>
-          <td class="oculta-movil" data-label="Festividad">{{ inscripcion.festividad }}</td>
-          <td data-label="Delegación">{{ inscripcion.delegacion.nombre }}</td>
-          <td class="oculta-movil" data-label="Rango de edad">{{ inscripcion.rango_edad.nombre }}</td>
-          <td data-label="Estado">{{ inscripcion.estado_visible }}</td>
-          <td class="oculta-movil" data-label="Asignada a">{{ inscripcion.funcionario_asignado.get_full_name|default:'Sin asignar' }}</td>
-          <td data-label="Acciones"><a class="btn sm" href="{% url 'beneficios:inscripcion_detalle' inscripcion.pk %}">Ver detalle</a></td>
-        </tr>
-      {% empty %}
-        <tr><td colspan="9" class="vacio">{% if hay_filtros %}Ningún registro coincide con los filtros aplicados. Los filtros siguen en el formulario para ajustarlos.{% else %}Todavía no hay inscripciones registradas.{% endif %}</td></tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </div>
-  {% paginador pagina param="page" etiqueta="inscripciones" %}
-</div>
+{% endblock %}
+{% block extra_scripts %}
+<script src="{% static 'beneficios/panel.js' %}?v=beneficios-panel-2" defer></script>
 {% endblock %}
