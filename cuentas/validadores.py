@@ -52,6 +52,6 @@ def validar_asignaciones(rol, delegacion_id, cargo_id):
 
 
 def validar_booleanos(datos):
-    for campo in ("is_staff", "is_superuser", "is_active"):
+    for campo in ("is_staff", "is_superuser", "is_active", "contrasena_temporal"):
         if campo in datos and type(datos[campo]) is not bool:
             raise ValidationError({campo: "Utilice un valor booleano explícito: True o False."})
