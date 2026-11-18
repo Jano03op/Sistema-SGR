@@ -65,10 +65,11 @@ globalThis.BENEFICIOS_PANEL_TEST = {
   recordUrl: 'http://127.0.0.1:8011/beneficios/inscripciones/1/',
   otherRecordUrl: 'http://127.0.0.1:8011/beneficios/inscripciones/4/',
 };
-await import('./scripts/test_beneficios_panel.mjs');
+// Reemplazar C:/ruta/SGR por la ruta absoluta del repositorio.
+await import('file:///C:/ruta/SGR/scripts/test_beneficios_panel.mjs');
 ```
 
-Las tres URL deben compartir el origen y apuntar a `localhost`, `127.0.0.1` o `[::1]`, y `disposable` debe ser `true`; el guion se niega a correr sin esas guardas. El fixture debe traer los dos registros «Inscrita», sin asignación y con formulario de asignación, y el principal sin entrega: el guion lo verifica con un GET público antes de escribir y falla con un mensaje claro si la base ya se usó. Solo muta ese fixture desechable (validar, entregar y asignar desde el panel), así que cada ejecución exige volver a sembrarlo; si algo falla no se crea otro espacio para «recuperar». No se define un runner nuevo ni se ejecuta en la suite de Django: la sintaxis del módulo se comprueba con `node --check`, que no reemplaza esta prueba funcional.
+Las tres URL deben compartir el origen y apuntar a `localhost`, `127.0.0.1` o `[::1]`, y `disposable` debe ser `true`; el guion se niega a correr sin esas guardas. El fixture debe traer los dos registros «Inscrita», sin asignación y con formulario de asignación, y el principal sin entrega: el guion lo verifica con un GET público antes de escribir y falla con un mensaje claro si la base ya se usó. Solo muta ese fixture desechable (validar y asignar desde el panel), así que cada ejecución exige volver a sembrarlo; si algo falla no se crea otro espacio para «recuperar». No se define un runner nuevo ni se ejecuta en la suite de Django: la sintaxis del módulo se comprueba con `node --check`, que no reemplaza esta prueba funcional.
 
 Lo que la regresión no cubre se revisa a mano: con JavaScript desactivado, el panel no aparece y cada enlace abre la ficha completa; en 390 px el panel se apila bajo el listado sin desbordar el documento; los dos temas se revisan con la captura de la ficha abierta.
 

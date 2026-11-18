@@ -24,7 +24,8 @@
  *
  *   3. Importar el módulo:
  *
- *        await import('./scripts/test_beneficios_panel.mjs');
+ *        // Sustituir C:/ruta/SGR por la ruta absoluta del repositorio.
+ *        await import('file:///C:/ruta/SGR/scripts/test_beneficios_panel.mjs');
  *
  * El fixture debe traer los dos registros «Inscrita», sin asignación y con
  * formulario de asignación; el registro principal todavía sin entrega. El
