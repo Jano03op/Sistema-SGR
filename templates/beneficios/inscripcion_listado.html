@@ -62,18 +62,18 @@
 <div class="card">
   <div class="tw">
     <table>
-      <thead><tr><th>Código</th><th>Menor</th><th>RUT</th><th>Festividad</th><th>Delegación</th><th>Rango de edad</th><th>Estado</th><th>Asignada a</th><th>Acciones</th></tr></thead>
+      <thead><tr><th>Código</th><th>Menor</th><th>RUT</th><th class="oculta-movil">Festividad</th><th>Delegación</th><th class="oculta-movil">Rango de edad</th><th>Estado</th><th class="oculta-movil">Asignada a</th><th>Acciones</th></tr></thead>
       <tbody>
       {% for inscripcion in pagina %}
         <tr>
           <td data-label="Código">{{ inscripcion.codigo }}</td>
           <td data-label="Menor">{{ inscripcion.persona.nombre }}</td>
           <td data-label="RUT">{{ inscripcion.persona.rut|rut_enmascarado|default:'—' }}</td>
-          <td data-label="Festividad">{{ inscripcion.festividad }}</td>
+          <td class="oculta-movil" data-label="Festividad">{{ inscripcion.festividad }}</td>
           <td data-label="Delegación">{{ inscripcion.delegacion.nombre }}</td>
-          <td data-label="Rango de edad">{{ inscripcion.rango_edad.nombre }}</td>
+          <td class="oculta-movil" data-label="Rango de edad">{{ inscripcion.rango_edad.nombre }}</td>
           <td data-label="Estado">{{ inscripcion.estado_visible }}</td>
-          <td data-label="Asignada a">{{ inscripcion.funcionario_asignado.get_full_name|default:'Sin asignar' }}</td>
+          <td class="oculta-movil" data-label="Asignada a">{{ inscripcion.funcionario_asignado.get_full_name|default:'Sin asignar' }}</td>
           <td data-label="Acciones"><a class="btn sm" href="{% url 'beneficios:inscripcion_detalle' inscripcion.pk %}">Ver detalle</a></td>
         </tr>
       {% empty %}

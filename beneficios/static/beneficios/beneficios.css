@@ -1,7 +1,10 @@
-/* Tablas de Beneficios en pantallas angostas.
+/* Tablas de Beneficios en pantalla angosta.
    La tabla base del proyecto usa width:100%; con muchas columnas eso aplasta el
-   texto letra por letra en móvil. Se fija un ancho mínimo y el contenedor .tw
-   ya provisto por base.css aporta el desplazamiento horizontal. */
+   texto. Bajo 720 px se ocultan las columnas secundarias del listado, el RUT no
+   se parte y la tabla conserva un ancho mínimo; el contenedor .tw de base.css
+   aporta el desplazamiento horizontal. */
 @media (max-width: 720px) {
-  .tw > table { min-width: 680px; }
+  .tw > table { min-width: 520px; }
+  .tw > table .oculta-movil { display: none; }
+  .tw > table td[data-label="RUT"] { white-space: nowrap; }
 }
