@@ -1,0 +1,515 @@
+"""Listado, alta, detalle, asignación, transiciones de estado y cierre de
+inscripciones (S1-S7, S9, S10, RN-14).
+
+El listado es la entrada al proceso y tiene el mismo alcance que el detalle:
+Administrador y Coordinador ven todo, el Delegado su delegación y el Funcionario
+solo las inscripciones que tiene asignadas o que registró bajo su asignación de
+cierre (REQ-10, REQ-11, REQ-13). El detalle es la pantalla de trabajo: ofrece la
+asignación al Delegado, las acciones de estado a quien puede ejecutarlas y la
+constancia histórica del punto ya confirmado. Cada acción es un POST con
+redirección al detalle, que informa el resultado con un mensaje; las
+validaciones reales viven en ``beneficios.entregas``, ``beneficios.asignaciones``
+y ``beneficios.cierres``, no en la vista.
+
+Desde T1 del cierre por asignación, el punto del beneficio se decide al cerrar la
+asignación de inscripciones (:mod:`beneficios.cierres`) y no por cada menor
+entregado: la ruta de confirmación por inscripción se retiró y lo ya confirmado
+se conserva solo como historial.
+"""
+
+from django.contrib import messages
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.paginator import Paginator
+from django.db import IntegrityError
+from django.db.models import Count, Q
+from django.http import Http404, HttpResponse
+from django.shortcuts import redirect, render
+from django.template.loader import render_to_string
+from django.utils import timezone
+from django.views.decorators.http import require_http_methods, require_POST
+
+from actividades.permisos import exigir_roles
+from cuentas.validadores import Rol
+from organizacion.comunitarias import actor_vigente
+from organizacion.models import Delegacion
+
+from . import cierres, consultas, duplicados, entregas, reportes
+from .asignaciones import MENSAJE_SIN_ASIGNACION, asignar_funcionario
+from .formularios import (FormularioAsignacion, FormularioAsignacionCierre,
+                          FormularioInscripcion)
+from .models import AsignacionCierre, Festividad, Inscripcion
+from .privacidad import puede_ver_rut_completo, rut_visible
+
+#: Roles del alta directa, sin asignación de cierre (S5, RN-17). El Funcionario
+#: inscribe solo bajo su asignación de cierre abierta (S1, S2) y esa excepción se
+#: resuelve en la vista, no en esta tupla.
+ROLES_QUE_CREAN = (Rol.ADMINISTRADOR, Rol.COORDINADOR, Rol.DELEGADO)
+#: Roles con acceso al reporte agregado (REQ-12, REQ-13): el Funcionario no.
+ROLES_QUE_VEN_REPORTE = (Rol.ADMINISTRADOR, Rol.COORDINADOR, Rol.DELEGADO)
+#: Cabecera con la que el listado pide el contenido para su panel lateral.
+#: No es un permiso ni una ruta: solo elige la respuesta sin la navegación.
+CABECERA_PANEL = 'X-Beneficios-Panel'
+
+
+@exigir_roles(Rol.ADMINISTRADOR, Rol.COORDINADOR, Rol.DELEGADO, Rol.FUNCIONARIO)
+@require_http_methods(['GET', 'POST'])
+def inscribir(request):
+    """Pantalla de alta directa y alta del Funcionario bajo su cierre (S1, RN-17).
+
+    Administración, Coordinación y Delegación inscriben como siempre. El
+    Funcionario solo entra si tiene una asignación de cierre abierta: sin ella el
+    rechazo es el mismo 403 de antes, también por URL directa.
+    """
+    actor = actor_vigente(request.user)
+    if actor.rol == Rol.FUNCIONARIO and not cierres.asignaciones_abiertas(
+            actor).exists():
+        raise PermissionDenied(cierres.MENSAJE_SIN_ASIGNACION)
+    if request.method == 'POST':
+        if (actor.rol in (Rol.DELEGADO, Rol.FUNCIONARIO)
+                and 'delegacion' in request.POST
+                and request.POST['delegacion'] != str(actor.delegacion_id)):
+            # Igual que en organizaciones comunitarias: la delegación del POST no
+            # puede cambiar el alcance de la cuenta que inscribe.
+            raise PermissionDenied('No puede inscribir en otra delegación.')
+        form = FormularioInscripcion(request.POST, actor=actor)
+        if form.is_valid():
+            try:
+                inscripcion = form.guardar(actor=actor)
+            except ValidationError as error:
+                if 'RUT ya ingresado' in ' '.join(error.messages):
+                    duplicados.registrar_desde_formulario(form, actor=actor)
+                    form.add_error('rut', 'RUT ya ingresado.')
+                else:
+                    form.add_error(None, ' '.join(error.messages))
+            except IntegrityError:
+                # Otra alta simultánea del mismo RUT ganó la carrera: el intento
+                # rechazado queda registrado igual, fuera de la transacción.
+                duplicados.registrar_desde_formulario(form, actor=actor)
+                form.add_error('rut', 'RUT ya ingresado.')
+            else:
+                messages.success(
+                    request, f'Inscripción {inscripcion.codigo} registrada correctamente.')
+                return redirect('beneficios:inscripcion_crear')
+        elif form.duplicado_detectado:
+            # El duplicado se detecta al validar y el alta no llega a escribir: el
+            # intento se guarda aquí para que el rechazo deje constancia (RN-01).
+            duplicados.registrar_desde_formulario(form, actor=actor)
+    else:
+        form = FormularioInscripcion(actor=actor)
+    return render(request, 'beneficios/inscripcion_form.html',
+                  {'form': form, 'actor': actor})
+
+
+@exigir_roles(Rol.ADMINISTRADOR, Rol.COORDINADOR, Rol.DELEGADO, Rol.FUNCIONARIO)
+@require_http_methods(['GET'])
+def listado(request):
+    """Inscripciones al alcance del actor, con filtros y búsqueda (REQ-10, REQ-11).
+
+    El listado muestra el RUT enmascarado y no expone el folio RSH: el RUT
+    completo queda en el detalle y solo para Administración, el Delegado de esa
+    delegación y quien registró la inscripción (REQ-13, sección 3).
+    """
+    actor = actor_vigente(request.user)
+    filtros = consultas.leer_filtros(request.GET)
+    inscripciones = consultas.filtrar(inscripciones_visibles(actor), filtros)
+    pagina = Paginator(inscripciones, 25).get_page(request.GET.get('page'))
+    activas = _festividades_activas()
+    contexto = {
+        'actor': actor,
+        'pagina': pagina,
+        'total_resultados': pagina.paginator.count,
+        'hay_filtros': consultas.hay_filtros(filtros),
+        'filtros': filtros,
+        # Cifras y festividad destacada de la cabecera: salen de la misma consulta
+        # ya acotada al rol y a los filtros, sin datos nuevos.
+        'resumen': _resumen(inscripciones),
+        'alcance_resumen': _alcance_del_resumen(actor),
+        'festividad_resumen': _festividad_destacada(filtros, activas),
+        'festividades_activas': len(activas),
+        'hay_filtro_festividad': filtros['festividad'].isdigit(),
+        # La ficha de una fila no se precarga: llega al panel lateral solo
+        # después de que la persona elige «Ver detalle» (S1).
+        'puede_crear': _puede_crear(actor),
+        'puede_ver_reporte': actor.rol in ROLES_QUE_VEN_REPORTE,
+        'puede_ver_cierres': actor.rol in (Rol.DELEGADO, Rol.FUNCIONARIO),
+    }
+    contexto.update(consultas.opciones(actor))
+    return render(request, 'beneficios/inscripcion_listado.html', contexto)
+
+
+def _puede_crear(actor):
+    """Alta disponible: dirección y coordinación siempre; el Funcionario con cierre."""
+    if actor.rol in ROLES_QUE_CREAN:
+        return True
+    if actor.rol == Rol.FUNCIONARIO:
+        return cierres.asignaciones_abiertas(actor).exists()
+    return False
+
+
+def _resumen(inscripciones):
+    """Cifras de la cabecera sobre la consulta ya acotada y filtrada (REQ-10, REQ-13).
+
+    Son estados reales del modelo más las altas del día y el avance del proceso:
+    una consulta agregada sobre el mismo alcance del listado, para que las cifras
+    de la cabecera y la tabla no puedan discrepar. El avance es un porcentaje
+    calculado, no un valor de ejemplo, y desaparece cuando no hay inscripciones.
+    """
+    conteos = inscripciones.aggregate(
+        total=Count('pk'),
+        hoy=Count('pk', filter=Q(creado_en__date=timezone.localdate())),
+        validadas=Count('pk', filter=Q(estado=Inscripcion.Estado.VALIDADA)),
+        entregadas=Count('pk', filter=Q(estado=Inscripcion.Estado.ENTREGADA)),
+        anuladas=Count('pk', filter=Q(estado=Inscripcion.Estado.ANULADA)))
+    entregadas_o_validadas = conteos['validadas'] + conteos['entregadas']
+    conteos['avance'] = (round(entregadas_o_validadas * 100 / conteos['total'], 1)
+                         if conteos['total'] else None)
+    return conteos
+
+
+def _festividades_activas():
+    """Festividades vigentes hoy: activas y dentro de su ventana de inscripción."""
+    hoy = timezone.localdate()
+    return list(Festividad.objects.filter(
+        activa=True,
+        apertura_inscripcion__lte=hoy,
+        cierre_inscripcion__gte=hoy,
+    ).order_by('-anio', 'nombre'))
+
+
+def _festividad_destacada(filtros, activas):
+    """Festividad que la cabecera puede destacar sin inventar una activa.
+
+    Con filtro de festividad se muestra la filtrada, aunque no esté en ventana:
+    es la que acota las cifras. Sin filtro solo se destaca una festividad activa
+    cuando es la única; con varias o con ninguna se informa ese estado en vez de
+    elegir una y confundir sus cifras con las de todo el listado.
+    """
+    if filtros['festividad'].isdigit():
+        return Festividad.objects.filter(pk=int(filtros['festividad'])).first()
+    return activas[0] if len(activas) == 1 else None
+
+
+def _alcance_del_resumen(actor):
+    """Texto que declara sobre qué se cuentan las cifras del encabezado (REQ-13)."""
+    if actor.rol in (Rol.ADMINISTRADOR, Rol.COORDINADOR):
+        return 'todas las delegaciones'
+    if actor.rol == Rol.DELEGADO:
+        return f'la delegación {actor.delegacion.nombre}'
+    return 'solo las inscripciones asignadas a tu cuenta'
+
+
+def inscripciones_visibles(actor):
+    """Alcance de lectura del detalle: el de la delegación o el propio (REQ-13).
+
+    El Funcionario ve lo que tiene asignado y también lo que registró bajo su
+    asignación de cierre: son los menores que él cargó, no datos de otra cuenta.
+    """
+    consulta = Inscripcion.objects.select_related(
+        'persona', 'festividad', 'delegacion', 'rango_edad', 'tramo_rsh',
+        'agrupacion', 'creado_por', 'funcionario_asignado', 'asignado_por',
+        'asignacion_cierre')
+    if actor.rol in (Rol.ADMINISTRADOR, Rol.COORDINADOR):
+        return consulta
+    if actor.rol == Rol.DELEGADO:
+        return consulta.filter(delegacion_id=actor.delegacion_id)
+    return consulta.filter(Q(funcionario_asignado_id=actor.pk)
+                           | Q(asignacion_cierre__funcionario_id=actor.pk))
+
+
+def obtener_inscripcion(actor, pk):
+    """404 si no existe; 403 si existe pero queda fuera del alcance del actor."""
+    inscripcion = inscripciones_visibles(actor).filter(pk=pk).first()
+    if inscripcion is None:
+        if Inscripcion.objects.filter(pk=pk).exists():
+            raise PermissionDenied('La inscripción no está a su alcance.')
+        raise Http404('La inscripción no existe.')
+    return inscripcion
+
+
+def _pasos_del_proceso(inscripcion, auditorias):
+    """Los cuatro hitos reales del proceso, con su fecha y su responsable.
+
+    Un hito que no ocurrió queda pendiente: el detalle no adelanta estados ni
+    muestra marcas de verificación que el sistema no registre. La validación se
+    lee de la auditoría, que es la constancia real del cambio de estado.
+    """
+    validada = next((registro for registro in auditorias
+                     if registro.estado_nuevo == Inscripcion.Estado.VALIDADA.label),
+                    None)
+    entrega = inscripcion if inscripcion.tiene_entrega() else None
+    punto = inscripcion if inscripcion.tiene_punto_confirmado() else None
+    pasos = [
+        {'nombre': 'Inscrita', 'hecho': True,
+         'fecha': inscripcion.creado_en,
+         'responsable': inscripcion.creado_por.get_full_name()},
+        {'nombre': 'Validada',
+         'hecho': inscripcion.estado in (Inscripcion.Estado.VALIDADA,
+                                         Inscripcion.Estado.ENTREGADA),
+         'fecha': validada.fecha if validada else None,
+         # La auditoría sobrevive a la baja de la cuenta: sin actor no se
+         # inventa un responsable.
+         'responsable': (validada.actor.get_full_name()
+                         if validada and validada.actor else '')},
+        {'nombre': 'Entregada', 'hecho': bool(entrega),
+         'fecha': entrega.entregado_en if entrega else None,
+         'responsable': (entrega.entregado_por.get_full_name()
+                         if entrega and entrega.entregado_por else '')},
+        {'nombre': 'Puntaje OK', 'hecho': bool(punto),
+         'fecha': punto.punto_confirmado_en if punto else None,
+         'responsable': (punto.punto_confirmado_por.get_full_name()
+                         if punto and punto.punto_confirmado_por else '')},
+    ]
+    actual = next((paso['nombre'] for paso in pasos if not paso['hecho']), None)
+    for paso in pasos:
+        paso['actual'] = paso['nombre'] == actual
+    return pasos
+
+
+def contexto_detalle(actor, inscripcion, form=None):
+    # La acción de asignar se ofrece solo al Delegado de esa delegación y
+    # mientras la inscripción siga vigente (RN-18).
+    puede_asignar = (actor.rol == Rol.DELEGADO
+                     and actor.delegacion_id == inscripcion.delegacion_id
+                     and inscripcion.permite_asignar())
+    if puede_asignar and form is None:
+        form = FormularioAsignacion(inscripcion=inscripcion)
+    # Las acciones de estado se muestran solo a quien puede ejecutarlas ahora.
+    destinos = entregas.destinos_disponibles(inscripcion, actor)
+    auditorias = entregas.auditorias_de(inscripcion)
+    return {'inscripcion': inscripcion,
+            'form_asignacion': form if puede_asignar else None,
+            'puede_validar': Inscripcion.Estado.VALIDADA in destinos,
+            'puede_entregar': Inscripcion.Estado.ENTREGADA in destinos,
+            'puede_anular': Inscripcion.Estado.ANULADA in destinos,
+            'rut_visible': rut_visible(actor, inscripcion),
+            've_rut_completo': puede_ver_rut_completo(actor, inscripcion),
+            'auditorias': auditorias,
+            'pasos': _pasos_del_proceso(inscripcion, auditorias)}
+
+
+def _pide_panel(request):
+    """True si el listado pide el contenido para abrirlo en su panel lateral."""
+    return request.headers.get(CABECERA_PANEL) == '1'
+
+
+def _respuesta_detalle(request, actor, inscripcion, form=None):
+    """Respuesta del detalle, compartida por la página y por el panel (S1).
+
+    La página completa la arma ``inscripcion_detalle.html``; con la cabecera del
+    panel la respuesta es solo ``_detalle_contenido.html`` más los avisos flash,
+    que en la página completa pinta ``base.html``. El contenido es el mismo y el
+    template también, así que un cambio de datos no puede quedar solo en una de
+    las dos superficies. Incluye datos del menor: nunca se guarda en caché.
+    """
+    contexto = contexto_detalle(actor, inscripcion, form)
+    if _pide_panel(request):
+        respuesta = HttpResponse(
+            render_to_string('includes/_mensajes.html', request=request)
+            + render_to_string('beneficios/_detalle_contenido.html', contexto,
+                               request=request))
+    else:
+        respuesta = render(request, 'beneficios/inscripcion_detalle.html', contexto)
+    respuesta['Cache-Control'] = 'private, no-store'
+    return respuesta
+
+
+@exigir_roles(Rol.ADMINISTRADOR, Rol.COORDINADOR, Rol.DELEGADO, Rol.FUNCIONARIO)
+@require_http_methods(['GET'])
+def detalle(request, pk):
+    """Datos de la inscripción, su estado y la asignación actual."""
+    actor = actor_vigente(request.user)
+    inscripcion = obtener_inscripcion(actor, pk)
+    return _respuesta_detalle(request, actor, inscripcion)
+
+
+@exigir_roles(Rol.DELEGADO)
+@require_POST
+def asignar(request, pk):
+    """Asignación desde el detalle; los demás roles reciben 403 por URL directa."""
+    actor = actor_vigente(request.user)
+    inscripcion = obtener_inscripcion(actor, pk)
+    if not inscripcion.permite_asignar():
+        messages.error(request, MENSAJE_SIN_ASIGNACION)
+        return redirect('beneficios:inscripcion_detalle', pk=inscripcion.pk)
+    form = FormularioAsignacion(request.POST, inscripcion=inscripcion)
+    if form.is_valid():
+        try:
+            asignar_funcionario(
+                inscripcion, funcionario=form.cleaned_data['funcionario'], actor=actor)
+        except ValidationError as error:
+            form.add_error('funcionario', ' '.join(error.messages))
+        else:
+            messages.success(request, (
+                f'Inscripción {inscripcion.codigo} asignada a '
+                f'{form.cleaned_data["funcionario"].get_full_name()}.'))
+            return redirect('beneficios:inscripcion_detalle', pk=inscripcion.pk)
+    return _respuesta_detalle(request, actor, inscripcion, form)
+
+
+def _aplicar_transicion(request, pk, accion, mensaje):
+    """POST/redirect/GET común a validar, entregar y anular.
+
+    El actor y su alcance se comprueban en el servicio: fuera de la delegación
+    o fuera de la asignación el rechazo es 403, también por URL directa. Un
+    cambio de estado que la secuencia no admite se informa en el detalle, sin
+    alterar el registro.
+    """
+    actor = actor_vigente(request.user)
+    inscripcion = obtener_inscripcion(actor, pk)
+    try:
+        accion(inscripcion, actor=actor)
+    except ValidationError as error:
+        messages.error(request, ' '.join(error.messages))
+    else:
+        messages.success(request, mensaje.format(codigo=inscripcion.codigo))
+    return redirect('beneficios:inscripcion_detalle', pk=inscripcion.pk)
+
+
+@exigir_roles(Rol.DELEGADO, Rol.FUNCIONARIO)
+@require_POST
+def validar(request, pk):
+    """Validar: Delegado de la delegación o Funcionario asignado (S7, L23)."""
+    return _aplicar_transicion(
+        request, pk, entregas.validar, 'Inscripción {codigo} validada.')
+
+
+@exigir_roles(Rol.DELEGADO, Rol.FUNCIONARIO)
+@require_POST
+def entregar(request, pk):
+    """Registrar la entrega con marca, fecha y responsable (S9, RN-23)."""
+    return _aplicar_transicion(
+        request, pk, entregas.entregar, 'Inscripción {codigo}: entrega registrada.')
+
+
+@exigir_roles(Rol.DELEGADO)
+@require_POST
+def anular(request, pk):
+    """Anular una inscripción sin entrega; exclusivo del Delegado (L22)."""
+    return _aplicar_transicion(
+        request, pk, entregas.anular, 'Inscripción {codigo} anulada.')
+
+
+@exigir_roles(*ROLES_QUE_VEN_REPORTE)
+@require_http_methods(['GET'])
+def reporte(request):
+    """Reporte agregado de una festividad, acotado al alcance del actor (REQ-12).
+
+    El Funcionario no entra: el reporte es una lectura de proceso, no del trabajo
+    asignado, y su rol recibe 403 también por URL directa. Administración y
+    Coordinación ven todas las delegaciones y pueden acotar el reporte a una; el
+    Delegado ve solo la suya y pedir otra responde 403. La salida son agregados,
+    sin RUT, folio RSH, teléfono ni nombre del menor (sección 3).
+    """
+    actor = actor_vigente(request.user)
+    delegacion_id = _delegacion_del_reporte(request, actor)
+    festividad = reportes.festividad_seleccionada(request.GET.get('festividad'))
+    contexto = {
+        'actor': actor,
+        'festividades': Festividad.objects.order_by('-anio', 'nombre'),
+        'delegaciones': Delegacion.objects.order_by('nombre'),
+        'delegacion_seleccionada': (Delegacion.objects.filter(pk=delegacion_id).first()
+                                    if delegacion_id is not None else None),
+        'puede_filtrar_delegacion': actor.rol in (Rol.ADMINISTRADOR, Rol.COORDINADOR),
+        'reporte': reportes.construir(festividad, delegacion_id=delegacion_id),
+    }
+    return render(request, 'beneficios/reporte.html', contexto)
+
+
+def _delegacion_del_reporte(request, actor):
+    """Delegación pedida, ya acotada al alcance del rol (REQ-13).
+
+    El Delegado no elige: su reporte es el de su delegación, y pedir otra es 403
+    aunque llegue por URL directa. Para Administración y Coordinación el parámetro
+    es un filtro opcional del proceso completo.
+    """
+    pedida = (request.GET.get('delegacion') or '').strip()
+    if actor.rol == Rol.DELEGADO:
+        if pedida.isdigit() and int(pedida) != actor.delegacion_id:
+            raise PermissionDenied('El reporte está acotado a su delegación.')
+        return actor.delegacion_id
+    return int(pedida) if pedida.isdigit() else None
+
+
+# ------------------------------------------------------------ cierre por asignación
+
+def asignaciones_cierre_visibles(actor):
+    """Alcance de las asignaciones de cierre: la delegación o la propia (S1, S2)."""
+    consulta = (AsignacionCierre.objects
+                .select_related('festividad', 'delegacion', 'cargo',
+                                'funcionario', 'item', 'actividad', 'cerrada_por')
+                .annotate(total_inscripciones=Count('inscripciones')))
+    if actor.rol == Rol.DELEGADO:
+        return consulta.filter(delegacion_id=actor.delegacion_id)
+    return consulta.filter(funcionario_id=actor.pk)
+
+
+def obtener_asignacion(actor, pk):
+    """404 si no existe; 403 si queda fuera del alcance del actor."""
+    asignacion = asignaciones_cierre_visibles(actor).filter(pk=pk).first()
+    if asignacion is None:
+        if AsignacionCierre.objects.filter(pk=pk).exists():
+            raise PermissionDenied(
+                'La asignación de cierre no está a su alcance.')
+        raise Http404('La asignación de cierre no existe.')
+    return asignacion
+
+
+@exigir_roles(Rol.DELEGADO, Rol.FUNCIONARIO)
+@require_http_methods(['GET', 'POST'])
+def asignaciones_cierre(request):
+    """Asignaciones de cierre y su cierre desde la pantalla (S1-S3).
+
+    El Delegado ve las de su delegación y crea la asignación con el cargo como
+    plantilla y un Funcionario individual; el Funcionario ve solo la suya y la
+    usa para inscribir a los menores. Crear y cerrar siguen siendo del Delegado,
+    también por URL directa: el servicio lo vuelve a comprobar.
+    """
+    actor = actor_vigente(request.user)
+    form = None
+    if request.method == 'POST' and actor.rol != Rol.DELEGADO:
+        # El Funcionario consulta su asignación, no la crea: tampoco por POST.
+        raise PermissionDenied(
+            'Solo un Delegado activo crea asignaciones de cierre.')
+    if actor.rol == Rol.DELEGADO:
+        if request.method == 'POST':
+            form = FormularioAsignacionCierre(request.POST, actor=actor)
+            if form.is_valid():
+                try:
+                    asignacion = cierres.crear_asignacion(
+                        actor=actor, **form.cleaned_data)
+                except ValidationError as error:
+                    form.add_error(None, ' '.join(error.messages))
+                else:
+                    messages.success(request, (
+                        'Asignación de cierre creada para '
+                        f'{asignacion.funcionario.get_full_name()}.'))
+                    return redirect('beneficios:cierre_listado')
+        else:
+            form = FormularioAsignacionCierre(actor=actor)
+    contexto = {
+        'actor': actor,
+        'form': form,
+        'asignaciones': (asignaciones_cierre_visibles(actor)
+                         .order_by('cerrada_en', '-festividad__anio',
+                                   'festividad__nombre', 'pk')),
+        'puede_crear': actor.rol == Rol.DELEGADO,
+        'puede_cerrar': actor.rol == Rol.DELEGADO,
+    }
+    return render(request, 'beneficios/cierres.html', contexto)
+
+
+@exigir_roles(Rol.DELEGADO)
+@require_POST
+def cerrar_cierre(request, pk):
+    """El Delegado cierra la asignación y el sistema sube la actividad (S3)."""
+    actor = actor_vigente(request.user)
+    asignacion = obtener_asignacion(actor, pk)
+    try:
+        actividad = cierres.cerrar(asignacion, actor=actor)
+    except ValidationError as error:
+        messages.error(request, ' '.join(error.messages))
+    else:
+        messages.success(request, (
+            'Cierre registrado: la actividad '
+            f'{actividad.codigo} quedó pendiente de revisión.'))
+    return redirect('beneficios:cierre_listado')

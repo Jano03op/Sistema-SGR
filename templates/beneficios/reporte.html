@@ -1,0 +1,146 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'beneficios/beneficios.css' %}">
+{% endblock %}
+{% block title %}Reporte de beneficios · SGR{% endblock %}
+{% block content %}
+<div class="hero">
+  <div>
+    <span class="tag">Beneficios · Reporte</span>
+    <h2>Cifras del proceso por festividad</h2>
+    <p>Solo agregados: inscritos, validados, entregados y pendientes de entrega, por delegación y por agrupación, más la distribución por rango de edad y por género. Aquí no se muestran datos del menor: ni RUT, ni folio RSH, ni teléfono.</p>
+  </div>
+  <div class="acts"><a class="btn sec" href="{% url 'beneficios:inscripcion_listado' %}">Ver inscripciones</a></div>
+</div>
+<form method="get" class="card" aria-label="Filtros del reporte">
+  <div class="form">
+    <div>
+      <label for="id_festividad">Festividad</label>
+      <select name="festividad" id="id_festividad">
+        {% for festividad in festividades %}<option value="{{ festividad.pk }}"{% if reporte.festividad.pk == festividad.pk %} selected{% endif %}>{{ festividad }}</option>{% endfor %}
+      </select>
+      <p class="note">Sin selección se muestra la festividad más reciente.</p>
+    </div>
+    {% if puede_filtrar_delegacion %}
+    <div>
+      <label for="id_delegacion">Delegación</label>
+      <select name="delegacion" id="id_delegacion">
+        <option value="">Todas</option>
+        {% for delegacion in delegaciones %}<option value="{{ delegacion.pk }}"{% if delegacion_seleccionada.pk == delegacion.pk %} selected{% endif %}>{{ delegacion.nombre }}</option>{% endfor %}
+      </select>
+    </div>
+    {% endif %}
+  </div>
+  <div class="acts" style="margin-top:16px">
+    <button class="btn" type="submit">Actualizar reporte</button>
+    <p class="note" role="status">{% if reporte.festividad %}{{ reporte.festividad }}{% if delegacion_seleccionada %} · {{ delegacion_seleccionada.nombre }}{% endif %}{% else %}Sin festividad que informar{% endif %}</p>
+  </div>
+</form>
+{% if reporte.festividad %}
+<div class="card">
+  <div class="tw">
+    <table>
+      <thead><tr><th>Totales</th><th>Inscritos</th><th>Validados</th><th>Entregados</th><th>Pendientes de entrega</th><th>Anuladas</th><th>Intentos de duplicado rechazados</th></tr></thead>
+      <tbody>
+        <tr>
+          <td data-label="Totales">{{ reporte.festividad }}</td>
+          <td data-label="Inscritos">{{ reporte.totales.inscritos }}</td>
+          <td data-label="Validados">{{ reporte.totales.validados }}</td>
+          <td data-label="Entregados">{{ reporte.totales.entregados }}</td>
+          <td data-label="Pendientes de entrega">{{ reporte.totales.pendientes }}</td>
+          <td data-label="Anuladas">{{ reporte.totales.anuladas }}</td>
+          <td data-label="Intentos de duplicado rechazados">{{ reporte.intentos_totales }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="note">Los pendientes de entrega son los inscritos que todavía no tienen entrega registrada. Las anuladas no cuentan como inscritas: se informan aparte para que el total cuadre con el listado.</p>
+</div>
+<div class="card">
+  <h3>Por delegación</h3>
+  <div class="tw">
+    <table>
+      <thead><tr><th>Delegación</th><th>Inscritos</th><th>Validados</th><th>Entregados</th><th>Pendientes de entrega</th><th>Anuladas</th><th>Intentos de duplicado rechazados</th></tr></thead>
+      <tbody>
+      {% for fila in reporte.por_delegacion %}
+        <tr>
+          <td data-label="Delegación">{{ fila.delegacion.nombre }}</td>
+          <td data-label="Inscritos">{{ fila.inscritos }}</td>
+          <td data-label="Validados">{{ fila.validados }}</td>
+          <td data-label="Entregados">{{ fila.entregados }}</td>
+          <td data-label="Pendientes de entrega">{{ fila.pendientes }}</td>
+          <td data-label="Anuladas">{{ fila.anuladas }}</td>
+          <td data-label="Intentos de duplicado rechazados">{{ fila.intentos }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="7" class="vacio">Todavía no hay inscripciones ni intentos rechazados en esta festividad.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="note">Un intento de duplicado rechazado es un alta que no se registró porque ese RUT ya estaba inscrito en la festividad. Se cuenta por la delegación desde la que se intentó, para detectar doble postulación.</p>
+</div>
+<div class="card">
+  <h3>Por agrupación</h3>
+  <div class="tw">
+    <table>
+      <thead><tr><th>Agrupación</th><th>Delegación</th><th>Inscritos</th><th>Validados</th><th>Entregados</th><th>Pendientes de entrega</th><th>Anuladas</th></tr></thead>
+      <tbody>
+      {% for fila in reporte.por_agrupacion %}
+        <tr>
+          <td data-label="Agrupación">{{ fila.agrupacion.nombre }}</td>
+          <td data-label="Delegación">{{ fila.agrupacion.delegacion.nombre }}</td>
+          <td data-label="Inscritos">{{ fila.inscritos }}</td>
+          <td data-label="Validados">{{ fila.validados }}</td>
+          <td data-label="Entregados">{{ fila.entregados }}</td>
+          <td data-label="Pendientes de entrega">{{ fila.pendientes }}</td>
+          <td data-label="Anuladas">{{ fila.anuladas }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="7" class="vacio">Todavía no hay inscripciones registradas para esta festividad.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+<div class="card">
+  <div class="form">
+    <div>
+      <h3>Por rango de edad</h3>
+      <div class="tw">
+        <table>
+          <thead><tr><th>Rango de edad</th><th>Inscritos</th></tr></thead>
+          <tbody>
+          {% for fila in reporte.por_rango_edad %}
+            <tr><td data-label="Rango de edad">{{ fila.rango_edad.nombre }}</td><td data-label="Inscritos">{{ fila.total }}</td></tr>
+          {% empty %}
+            <tr><td colspan="2" class="vacio">Sin inscripciones vigentes.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div>
+      <h3>Por género</h3>
+      <div class="tw">
+        <table>
+          <thead><tr><th>Género</th><th>Inscritos</th></tr></thead>
+          <tbody>
+          {% for fila in reporte.por_genero %}
+            <tr><td data-label="Género">{{ fila.genero }}</td><td data-label="Inscritos">{{ fila.total }}</td></tr>
+          {% empty %}
+            <tr><td colspan="2" class="vacio">Sin inscripciones vigentes.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% else %}
+<div class="card">
+  <p class="vacio">No hay festividades registradas: el reporte se muestra cuando exista al menos una.</p>
+</div>
+{% endif %}
+{% endblock %}

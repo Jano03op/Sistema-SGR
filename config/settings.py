@@ -51,6 +51,7 @@ INSTALLED_APPS = [
     'agenda',
     'indicadores',
     'organizacion',
+    'beneficios',
 ]
 
 MIDDLEWARE = [
@@ -154,6 +155,17 @@ USE_TZ = True
 STATIC_URL = 'static/'
 
 MEDIA_ROOT = BASE_DIR / 'media'
+
+
+# Retención de los datos identificatorios de Beneficios (RN-16, REQ-17).
+# Meses que se conservan el folio RSH, el teléfono y el correo después del cierre
+# de inscripción de la festividad. El valor lo consume `beneficios.retencion`.
+try:
+    BENEFICIOS_RETENCION_MESES = int(os.environ.get('BENEFICIOS_RETENCION_MESES', '12'))
+except ValueError as exc:
+    raise ImproperlyConfigured(
+        'BENEFICIOS_RETENCION_MESES debe ser un número entero de meses.'
+    ) from exc
 
 
 # Consola por defecto; activar SMTP explícitamente con credenciales externas.
