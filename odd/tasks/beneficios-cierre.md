@@ -9,10 +9,10 @@ S3. «el delegado hace el cierre. y el sistema sube la actividad.»
 S4. «a cada actividad de los funcionarios, revisa la otra rama que hizo lo de metas individuales».
 
 ## Tasks
-T1 [S1–S4] done | bounded writer | Replace new per-registration credit with scoped closure assignments, registration and one pending normal-review activity | commit: pending
-T4 [S1–S4] done | bounded correction | Reject closure without open period before writing and compensate storage if DB closure rolls back | commit: pending
-T2 [S1–S4] done | independent verifier | Risk: items 1, 2, 3 and 4 (schema, authorized scope, shared activity contracts, at-most-once closure) | commit: pending
-T3 [S1–S4] in_progress | parent | Verify integration, document the phase-two dependency, deliver locally | commit: pending
+T1 [S1–S4] done | bounded writer | Scoped closure assignments, registration and one pending normal-review activity instead of new per-registration credit | commit: 9679249
+T4 [S1–S4] done | bounded correction | Reject closure without open period and compensate storage if closure rolls back | commit: 9679249
+T2 [S1–S4] done | independent verifier | Phase-one scope; original blockers resolved and populated SQLite history check supplemented by parent | commit: 9679249
+T3 [S1–S4] done | parent | 670 tests passed; phase-two dependency recorded; local delivery only | commit: 9679249 (behavior)
 
 ## Log
 L1. «hay un mal entendido con el punto el punto es solo cuando se termina las inscripciones y es un solo punto, es decir el delegado crea la inscripcion y la meta "Beneficio Navidad" y este es asignado a un cargo o empleado individual, este completa las inscripciones y sube la la actividad finalizada de inscripciones, despues el delegado revisa y decide si asigna el punto igual que el flujo de actividad»
@@ -24,3 +24,4 @@ L6. Independent verifier: 64 scoped tests passed; 2 separate probes failed. A: c
 L7. Worker correction added two durable RED→GREEN tests. 359 Benefits and 291 Activities passed after the correction. The closure is rejected before writes without an open period, and the exact newly created evidence is removed after rollback. One fixture needed an open period. Targeted independent recheck pending.
 L8. The independent targeted recheck passed both blocker tests. Its historical fixture could not be prepared; parent migrated a disposable SQLite demo copy from 0006 to 0007 and verified byte-equivalent historical award rows, related activities and evidence for both points, null closure links and no FK violations. Original demo was opened read-only and unchanged. Job 21 exited 1 during Windows cleanup of the copy (sqlite3 context managers commit but do not close connections); migration and comparisons had already passed. The broader integration command did not start in that job. Real multi-connection/MySQL concurrency remains untested.
 L9. Final parent job 22 exited 0: 670 tests across Benefits, Activities, theme and mobile navigation. `makemigrations --check --dry-run` found no drift; `manage.py check` and `git diff --check` passed. Local coherent work unit includes the schema, permissions, review and their tests; keep review-slice planning separate from publishing, which is not authorized.
+L10. Local implementation boundary `a1657b5..9679249`; 21 files, 2503 additions and 1014 deletions. Kept authorization, migration, behavioral changes, and tests together as one work unit; review slices can be planned separately if publication is requested. No integration of the individual-goals branch. No real database migration, merge, push or PR.
