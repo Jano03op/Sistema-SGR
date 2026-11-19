@@ -7,6 +7,18 @@
     </div>
   </div>
 
+  {% if periodo and periodo.abierto %}
+  <form class="ind-copiar" method="post" aria-label="Completar asignaciones faltantes">
+    {% csrf_token %}
+    <input type="hidden" name="accion" value="copiar_faltantes">
+    <input type="hidden" name="cargo" value="{{ cargo.pk }}">
+    <input type="hidden" name="periodo" value="{{ periodo.pk }}">
+    {% if es_admin and delegacion %}<input type="hidden" name="delegacion" value="{{ delegacion.pk }}">{% endif %}
+    <button class="btn sec" type="submit">Completar asignaciones faltantes de esta delegación</button>
+    <span class="note">Suma la plantilla a quienes todavía no tienen asignaciones en este período, en todos los cargos de esta delegación. No sobrescribe asignaciones existentes y no toca otras delegaciones.</span>
+  </form>
+  {% endif %}
+
   <form class="ind-filtros" method="get" role="search" aria-label="Filtrar por cargo y funcionario">
     {% if es_admin and delegacion %}<input type="hidden" name="delegacion" value="{{ delegacion.pk }}">{% endif %}
     {% if periodo %}<input type="hidden" name="periodo" value="{{ periodo.pk }}">{% endif %}
@@ -82,8 +94,8 @@
         <td class="item">{{ f.item.nombre }}
           <p class="mc-sub ind-herencia">Meta heredada base: {{ f.base_objetivo }} ({{ f.base_peso }}%){% if f.ajustada %} · ajustada a {{ f.objetivo }} ({{ f.peso }}%) para este funcionario{% endif %}</p>
         </td>
-        <td class="r">{% if editable_ind %}<input type="number" name="objetivo_{{ f.item.pk }}" value="{{ f.objetivo|default_if_none:'' }}" min="1" max="2147483647" aria-label="Cantidad exigida de {{ f.item.nombre }}">{% elif f.objetivo %}{{ f.objetivo }}{% else %}<span class="note">sin asignar</span>{% endif %}</td>
-        <td class="r">{% if editable_ind %}<input type="number" name="peso_{{ f.item.pk }}" value="{{ f.peso|default_if_none:'' }}" min="1" max="100" aria-label="Ponderación individual de {{ f.item.nombre }}">{% elif f.peso %}{{ f.peso }}%{% else %}<span class="note">—</span>{% endif %}</td>
+        <td class="r">{% if editable_ind and f.item.activo is False %}{{ f.objetivo }} <span class="note">(fija)</span>{% elif editable_ind %}<input type="number" name="objetivo_{{ f.item.pk }}" value="{{ f.objetivo|default_if_none:'' }}" min="1" max="2147483647" aria-label="Cantidad exigida de {{ f.item.nombre }}">{% elif f.objetivo %}{{ f.objetivo }}{% else %}<span class="note">sin asignar</span>{% endif %}</td>
+        <td class="r">{% if editable_ind and f.item.activo is False %}{{ f.peso }}% <span class="note">(fija)</span>{% elif editable_ind %}<input type="number" name="peso_{{ f.item.pk }}" value="{{ f.peso|default_if_none:'' }}" min="1" max="100" aria-label="Ponderación individual de {{ f.item.nombre }}">{% elif f.peso %}{{ f.peso }}%{% else %}<span class="note">—</span>{% endif %}</td>
         <td class="r">{% if f.objetivo %}{{ f.avance }} / {{ f.objetivo_ejecutado|default:f.objetivo }}{% else %}<span class="note">—</span>{% endif %}</td>
         <td>{% if f.objetivo %}<b>{{ f.pct }}%</b> <span class="note">aporta {{ f.ponderado|floatformat:"-1" }} pts</span>
           <span class="barra {{ f.nivel }}" role="progressbar" aria-valuemin="0" aria-valuemax="120" aria-valuenow="{{ f.pct }}" aria-label="Cumplimiento de {{ f.item.nombre }}"><i style="width:{% if f.pct > 100 %}100{% else %}{{ f.pct }}{% endif %}%"></i></span>

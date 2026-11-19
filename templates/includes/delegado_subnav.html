@@ -13,7 +13,6 @@
   {% elif route == 'cuentas:funcionarios_list' or namespace == 'indicadores' %}
     <a href="{% url 'cuentas:funcionarios_list' %}" class="delegado-tab"{% if route == 'cuentas:funcionarios_list' %} aria-current="page"{% endif %}>Funcionarios</a>
     <a href="{% url 'indicadores:metas' %}" class="delegado-tab"{% if route == 'indicadores:metas' %} aria-current="page"{% endif %}>Ítems y Metas</a>
-    <a href="{% url 'indicadores:asignaciones' %}" class="delegado-tab"{% if route == 'indicadores:asignaciones' %} aria-current="page"{% endif %}>Asignaciones</a>
   {% endif %}
 </nav>
 {% endwith %}

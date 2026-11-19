@@ -109,3 +109,5 @@
 .ind-form{display:contents}
 #ind-tabla:focus-visible{outline:2px solid var(--focus);outline-offset:3px;border-radius:6px}
 @media (max-width:1000px){ .items-metas .tw{overflow-x:auto} }
+.ind-copiar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+.ind-copiar .note{max-width:70ch}
