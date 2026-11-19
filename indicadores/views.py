@@ -18,7 +18,8 @@ from .formularios import FilasMetas, ItemFormulario, PeriodoFormulario, PeriodoN
 from .models import Item, Periodo
 from organizacion.models import Delegacion
 from .ponderaciones import FormularioMetas, actor_de_metas, armar_filas, guardar_metas, items_del_grupo, metas_del_periodo
-from .asignaciones import MENSAJE_FUNCIONARIO
+from .asignaciones import MENSAJE_FUNCIONARIO, leer_asignaciones
+from .vistas_asignaciones import _alcance
 from .permisos import actor_activo
 from .selectores import metas_del_grupo
 from .servicios import gestionar_periodo, guardar_pauta
@@ -266,6 +267,40 @@ def metas(request):
                 error = 'Conflicto al guardar; recargue y vuelva a intentar.'
     hay = bool(delegacion and cargo)
     filas, total_peso, total = armar_filas(delegacion, cargo, periodo, formulario) if hay else ([], 0, 0)
+    # Sección individual: personas del cargo con sus asignaciones del período (solo lectura aquí).
+    personas_ind, filas_ind, funcionario_ind, total_ind, actualizado = [], [], None, 0, None
+    if hay and periodo:
+        from django.db.models import Count, Max, Sum
+        from .models import AsignacionMetaFuncionario
+        personas_ind = [p for p in funcionarios_asignables(_alcance(delegacion)) if p.cargo_id == cargo.pk]
+        pedido = request.GET.get('funcionario', '')
+        elegido = next((p for p in personas_ind if str(p.pk) == pedido), None)
+        funcionario_ind = elegido
+        resumen = {fila['funcionario_id']: fila for fila in AsignacionMetaFuncionario.objects
+                   .filter(periodo=periodo, funcionario__in=personas_ind)
+                   .values('funcionario_id').annotate(n=Count('id'), peso=Sum('peso'))}
+        personas_ind = [SimpleNamespace(persona=p, metas=resumen.get(p.pk, {}).get('n', 0),
+                                        peso=resumen.get(p.pk, {}).get('peso', 0) or 0) for p in personas_ind]
+        def _campo(fila, nombre, defecto=None):
+            return fila.get(nombre, defecto) if isinstance(fila, dict) else getattr(fila, nombre, defecto)
+        if elegido:
+            base = {_campo(fila, 'item').pk: fila for fila in filas if _campo(fila, 'meta')}
+            asignadas = {a.item_id: a for a in leer_asignaciones(
+                request.user, elegido, periodo, delegacion=delegacion if es_admin else None)}
+            for item_id, fila_base in base.items():
+                a = asignadas.get(item_id)
+                meta_base = _campo(fila_base, 'meta')
+                filas_ind.append(SimpleNamespace(
+                    item=_campo(fila_base, 'item'), objetivo=(a.objetivo if a else None), peso=(a.peso if a else None),
+                    base_objetivo=meta_base.objetivo, base_peso=meta_base.peso,
+                    ajustada=bool(a and (a.objetivo != meta_base.objetivo or a.peso != meta_base.peso))))
+            total_ind = sum(f.peso or 0 for f in filas_ind)
+            ultima = AsignacionMetaFuncionario.objects.filter(periodo=periodo, funcionario=elegido).aggregate(
+                cuando=Max('actualizado_en'))
+            if ultima['cuando']:
+                quien = AsignacionMetaFuncionario.objects.filter(periodo=periodo, funcionario=elegido)                     .select_related('actualizado_por').order_by('-actualizado_en').first()
+                actualizado = SimpleNamespace(cuando=ultima['cuando'],
+                                              quien=(quien.actualizado_por.get_full_name() if quien and quien.actualizado_por else None))
     from agenda.cumplimiento import nivel, redondear
     plantilla = 'indicadores/_metas_contenido.html' if request.headers.get('X-Metas-Panel') == '1' and request.method == 'GET' else 'indicadores/metas_cargo.html'
     return render(request, plantilla, {
@@ -273,5 +308,7 @@ def metas(request):
         'periodos': Periodo.objects.order_by('-fecha_inicio'),
         'editable': editable, 'formulario': formulario, 'filas': filas, 'total_peso': total_peso,
         'total': total, 'total_pct': redondear(total), 'total_nivel': nivel(total), 'error': error,
-        'delegacion': delegacion, 'delegaciones': delegaciones, 'es_admin': es_admin},
+        'delegacion': delegacion, 'delegaciones': delegaciones, 'es_admin': es_admin,
+        'personas_ind': personas_ind, 'filas_ind': filas_ind, 'funcionario_ind': funcionario_ind,
+        'total_ind': total_ind, 'actualizado': actualizado},
         status=400 if error else 200)
