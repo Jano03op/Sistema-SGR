@@ -77,6 +77,29 @@ class ContextoAsignacionesTests(BaseAsignaciones):
         self.assertIn('de logro', html)
         self.assertIn('Desempeño acumulado', html)
 
+    def test_restablecer_devuelve_los_valores_de_la_pauta_del_cargo(self):
+        """La acción explícita deja la asignación igual a la plantilla del cargo."""
+        # La pauta debe sumar 100 % para que el servicio acepte el restablecimiento.
+        MetaItem.objects.update_or_create(item=self.item, periodo=self.periodo,
+                                         defaults={'peso': 60, 'objetivo': 12})
+        MetaItem.objects.update_or_create(item=self.segundo_item, periodo=self.periodo,
+                                         defaults={'peso': 40, 'objetivo': 5})
+        self.guardar(self.funcionario, {self.item.pk: (30, 2), self.segundo_item.pk: (70, 3)})
+        plantilla = {m.item_id: (m.peso, m.objetivo) for m in MetaItem.objects.filter(
+            item__cargo=self.cargo, periodo=self.periodo)}
+        self.assertTrue(plantilla, 'el cargo necesita pauta para probar el restablecimiento')
+        antes = self.filas(self.funcionario)
+        self.assertNotEqual(antes.get(self.item.pk), plantilla.get(self.item.pk))
+        self.client.force_login(self.delegado)
+        respuesta = self.client.post(reverse(URL), {
+            'accion': 'restablecer', 'funcionario': self.funcionario.pk,
+            'cargo': self.cargo.pk, 'periodo': self.periodo.pk})
+        self.assertEqual(respuesta.status_code, 302)
+        despues = self.filas(self.funcionario)
+        for item_id, valores in plantilla.items():
+            if item_id in despues:
+                self.assertEqual(despues[item_id], valores, f'ítem {item_id} no volvió a la pauta')
+
     def test_persona_de_otra_delegacion_sigue_rechazada(self):
         self.client.force_login(self.delegado)
         respuesta = self.client.get(reverse(URL), {'funcionario': self.funcionario_ajeno.pk,
@@ -121,7 +144,8 @@ class ContextoAsignacionesTests(BaseAsignaciones):
         inicio = html.index('class="ind-form"')
         inicio = html.rindex('<form', 0, inicio)
         bloque = html[inicio:html.index('</form>', inicio)]
-        return dict(re.findall(r'name="([^"]+)" value="([^"]*)"', bloque))
+        # Sólo campos ocultos: los botones de acción también llevan name y value.
+        return dict(re.findall(r'<input type="hidden" name="([^"]+)" value="([^"]*)"', bloque))
 
     def formulario_copia(self, html):
         """Los campos reales del formulario de copia masiva, tal como se renderizó."""

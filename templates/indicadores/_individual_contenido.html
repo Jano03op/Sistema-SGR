@@ -113,7 +113,7 @@
     <div class="ind-pie">
       <span class="note">Las ponderaciones individuales deben sumar exactamente 100%. Los ítems inactivos conservan su peso fijo y no se divide la meta entre compañeros.</span>
       <div class="ind-pie-acciones">
-        <button class="btn sec" type="button" disabled aria-disabled="true" title="Próxima unidad">Restablecer a valores de pauta base</button>
+        <button class="btn sec" type="submit" name="accion" value="restablecer" formnovalidate title="Copia la pauta del cargo sobre las asignaciones de esta persona">Restablecer a valores de pauta base</button>
         {% if editable_ind %}<button class="btn" type="submit">Guardar asignaciones de {{ funcionario_ind.get_full_name }}</button>
         {% else %}<span class="etiqueta warn">Período cerrado: solo lectura</span>{% endif %}
       </div>

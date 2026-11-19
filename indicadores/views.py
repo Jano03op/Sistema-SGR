@@ -337,17 +337,28 @@ def metas(request):
                     estado=('Completada' if pct >= 100 else ('En progreso' if pct else 'Sin avance')),
                     fija=not _campo(fila_base, 'item').activo))
             total_ind = sum(f.peso or 0 for f in filas_ind)
-            if request.method == 'POST' and request.POST.get('accion') == 'guardar_individual':
+            if request.method == 'POST' and request.POST.get('accion') in ('guardar_individual', 'restablecer'):
                 try:
                     if not periodo.abierto:
                         raise ValidationError('El período está cerrado: solo lectura.')
-                    # El formulario real arma el conjunto y el servicio suma los pesos fijos.
-                    formulario_ind = FormularioAsignaciones(items_ind, asignadas, request.POST)
-                    if not formulario_ind.is_valid():
-                        raise ValidationError([m for errores in formulario_ind.errors.values() for m in errores])
-                    guardar_asignaciones(request.user, elegido, periodo, formulario_ind.valores,
-                                         delegacion=delegacion if es_admin else None)
-                    messages.success(request, f'Asignaciones de {elegido.get_full_name} guardadas correctamente.')
+                    if request.POST.get('accion') == 'restablecer':
+                        # Vuelve a la pauta del cargo: sólo ítems activos con valores en la plantilla.
+                        valores = {f.item.pk: (f.base_peso, f.base_objetivo) for f in filas_ind
+                                   if f.item.activo and f.base_objetivo and f.base_peso}
+                        if not valores:
+                            raise ValidationError('La pauta del cargo no tiene valores para restablecer.')
+                        guardar_asignaciones(request.user, elegido, periodo, valores,
+                                             delegacion=delegacion if es_admin else None)
+                        messages.success(request, f'Asignaciones de {elegido.get_full_name} '
+                                                  'restablecidas desde la pauta del cargo.')
+                    else:
+                        # El formulario real arma el conjunto y el servicio suma los pesos fijos.
+                        formulario_ind = FormularioAsignaciones(items_ind, asignadas, request.POST)
+                        if not formulario_ind.is_valid():
+                            raise ValidationError([m for errores in formulario_ind.errors.values() for m in errores])
+                        guardar_asignaciones(request.user, elegido, periodo, formulario_ind.valores,
+                                             delegacion=delegacion if es_admin else None)
+                        messages.success(request, f'Asignaciones de {elegido.get_full_name} guardadas correctamente.')
                     return redirect(f'{reverse("indicadores:metas")}?cargo={cargo.pk}&periodo={periodo.pk}'
                                     f'&funcionario={elegido.pk}' + (f'&delegacion={delegacion.pk}' if es_admin else '')
                                     + '#ind-tabla')
