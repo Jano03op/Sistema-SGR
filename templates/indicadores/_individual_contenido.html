@@ -7,6 +7,22 @@
     </div>
   </div>
 
+  <form class="ind-filtros" method="get" role="search" aria-label="Filtrar por cargo y funcionario">
+    {% if es_admin and delegacion %}<input type="hidden" name="delegacion" value="{{ delegacion.pk }}">{% endif %}
+    {% if periodo %}<input type="hidden" name="periodo" value="{{ periodo.pk }}">{% endif %}
+    <label class="campo-filtro">Cargo
+      <select name="cargo">{% for c in cargos %}<option value="{{ c.pk }}"{% if cargo and c.pk == cargo.pk %} selected{% endif %}>{{ c.nombre }}</option>{% endfor %}</select>
+    </label>
+    <label class="campo-filtro">Funcionario
+      <select name="funcionario">
+        <option value="">Todos los funcionarios ({{ personas_ind|length }})</option>
+        {% for f in personas_ind %}<option value="{{ f.persona.pk }}"{% if funcionario_ind and funcionario_ind.pk == f.persona.pk %} selected{% endif %}>{{ f.persona.get_full_name }}</option>{% endfor %}
+      </select>
+    </label>
+    <button class="btn sec" type="submit">Filtrar</button>
+    {% if funcionario_ind %}<a class="btn sec" href="?cargo={{ cargo.pk }}{% if periodo %}&amp;periodo={{ periodo.pk }}{% endif %}{% if es_admin and delegacion %}&amp;delegacion={{ delegacion.pk }}{% endif %}">Ver todos</a>{% endif %}
+  </form>
+
   <nav class="ind-fichas" aria-label="Funcionarios del cargo">
     {% for fila in personas_ind %}
     <a href="?cargo={{ cargo.pk }}{% if periodo %}&amp;periodo={{ periodo.pk }}{% endif %}{% if es_admin and delegacion %}&amp;delegacion={{ delegacion.pk }}{% endif %}&amp;funcionario={{ fila.persona.pk }}"
@@ -16,6 +32,8 @@
         <span class="ind-nombre">{{ fila.persona.get_full_name }}</span>
         {% if fila.persona.cargo %}<span class="ind-cargo">{{ fila.persona.cargo.nombre }}</span>{% endif %}
         <span class="ind-datos">{% if fila.metas %}{{ fila.metas }} meta(s) · {{ fila.peso }}% ponderado{% else %}Sin asignaciones en el período{% endif %}</span>
+        <span class="ind-logro">{% if fila.metas %}<b>{{ fila.logro }}%</b> de logro{% else %}heredará la plantilla base{% endif %}</span>
+        {% if fila.metas %}<span class="ind-barra" role="progressbar" aria-valuemin="0" aria-valuemax="120" aria-valuenow="{{ fila.logro }}" aria-label="Logro de {{ fila.persona.get_full_name }}"><i class="ind-barra-i {{ fila.nivel }}" style="width:{% if fila.logro > 100 %}100{% else %}{{ fila.logro }}{% endif %}%"></i></span>{% endif %}
       </span>
       {% if fila.metas %}<span class="etiqueta ok">Configurada</span>{% else %}<span class="etiqueta warn">Sin asignar</span>{% endif %}
     </a>
@@ -58,15 +76,17 @@
         </td>
         <td class="r">{% if f.objetivo %}{{ f.objetivo }}{% else %}<span class="note">sin asignar</span>{% endif %}</td>
         <td class="r">{% if f.peso %}{{ f.peso }}%{% else %}<span class="note">—</span>{% endif %}</td>
-        <td class="r"><span class="note" title="El avance por persona se conecta en la siguiente unidad">pendiente</span></td>
-        <td><span class="note">se calcula al conectar el avance</span></td>
-        <td>{% if f.objetivo %}<span class="etiqueta neutra">Configurada</span>{% else %}<span class="etiqueta warn">Sin asignar</span>{% endif %}</td>
+        <td class="r">{% if f.objetivo %}{{ f.avance }} / {{ f.objetivo_ejecutado|default:f.objetivo }}{% else %}<span class="note">—</span>{% endif %}</td>
+        <td>{% if f.objetivo %}<b>{{ f.pct }}%</b> <span class="note">aporta {{ f.ponderado|floatformat:"-1" }} pts</span>
+          <span class="barra {{ f.nivel }}" role="progressbar" aria-valuemin="0" aria-valuemax="120" aria-valuenow="{{ f.pct }}" aria-label="Cumplimiento de {{ f.item.nombre }}"><i style="width:{% if f.pct > 100 %}100{% else %}{{ f.pct }}{% endif %}%"></i></span>
+        {% else %}<span class="note">—</span>{% endif %}</td>
+        <td>{% if not f.objetivo %}<span class="etiqueta warn">Sin asignar</span>{% elif f.estado == 'Completada' %}<span class="etiqueta ok">{{ f.estado }}</span>{% elif f.estado == 'En progreso' %}<span class="etiqueta warn">{{ f.estado }}</span>{% else %}<span class="etiqueta neutra">{{ f.estado }}</span>{% endif %}</td>
       </tr>{% empty %}<tr><td colspan="6" class="vacio">La plantilla del cargo no tiene ítems para comparar.</td></tr>{% endfor %}
       </tbody>
       <tfoot><tr>
         <td class="total">Total ponderado individual</td><td></td>
         <td class="r total">{{ total_ind }}%{% if total_ind == 100 %} <span class="etiqueta ok">Exacto y válido</span>{% endif %}</td>
-        <td colspan="3"></td>
+        <td colspan="3">{% if filas_ind %}<span class="ind-acumulado">Desempeño acumulado: <b>{{ logro_ind }}%</b></span>{% endif %}</td>
       </tr></tfoot>
     </table></div>
 

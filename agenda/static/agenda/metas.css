@@ -76,3 +76,17 @@
 .ind-pie-acciones{display:flex;gap:8px;flex-wrap:wrap}
 .ind-actualizado{margin:0}
 @media (max-width:640px){ .ind-fichas{grid-template-columns:1fr} .ind-pie-acciones{width:100%} }
+
+/* Barra de filtrado y métricas individuales (T6b). */
+.ind-filtros{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;background:var(--surface);border:1px solid var(--line);
+  border-radius:8px;padding:12px 14px}
+.campo-filtro{display:flex;flex-direction:column;gap:4px;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.campo-filtro select{min-height:44px;min-width:190px}
+.ind-logro{font-size:11.5px;color:var(--muted)}
+.ind-logro b{color:var(--ink);font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.ind-barra{display:block;height:5px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:4px}
+.ind-barra-i{display:block;height:100%;border-radius:99px;background:var(--ok)}
+.ind-barra-i.warn{background:var(--warn)} .ind-barra-i.bad{background:var(--bad)}
+.ind-acumulado{font-size:12px;color:var(--muted)} .ind-acumulado b{color:var(--ink);font-family:var(--f-mono)}
+.ind-tabla tbody td .barra{display:block;margin-top:5px}
+@media (max-width:640px){ .campo-filtro,.campo-filtro select{width:100%;min-width:0} }

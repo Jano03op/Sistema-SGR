@@ -20,6 +20,8 @@ from organizacion.models import Delegacion
 from .ponderaciones import FormularioMetas, actor_de_metas, armar_filas, guardar_metas, items_del_grupo, metas_del_periodo
 from .asignaciones import MENSAJE_FUNCIONARIO, leer_asignaciones
 from .vistas_asignaciones import _alcance
+from agenda.cumplimiento import total_filas as _total_filas, nivel as _nivel, redondear as _redondear, porcentaje_item as _porcentaje_item
+from agenda.selectores import filas_propias
 from .permisos import actor_activo
 from .selectores import metas_del_grupo
 from .servicios import gestionar_periodo, guardar_pauta
@@ -279,21 +281,31 @@ def metas(request):
         resumen = {fila['funcionario_id']: fila for fila in AsignacionMetaFuncionario.objects
                    .filter(periodo=periodo, funcionario__in=personas_ind)
                    .values('funcionario_id').annotate(n=Count('id'), peso=Sum('peso'))}
-        personas_ind = [SimpleNamespace(persona=p, metas=resumen.get(p.pk, {}).get('n', 0),
-                                        peso=resumen.get(p.pk, {}).get('peso', 0) or 0) for p in personas_ind]
+        propias = filas_propias(list(personas_ind), periodo) if personas_ind else {}
+        personas_ind = [SimpleNamespace(
+            persona=p, metas=resumen.get(p.pk, {}).get('n', 0),
+            peso=resumen.get(p.pk, {}).get('peso', 0) or 0,
+            logro=_redondear(_total_filas(propias.get(p.pk, []))),
+            nivel=_nivel(_redondear(_total_filas(propias.get(p.pk, []))))) for p in personas_ind]
         def _campo(fila, nombre, defecto=None):
             return fila.get(nombre, defecto) if isinstance(fila, dict) else getattr(fila, nombre, defecto)
         if elegido:
             base = {_campo(fila, 'item').pk: fila for fila in filas if _campo(fila, 'meta')}
             asignadas = {a.item_id: a for a in leer_asignaciones(
                 request.user, elegido, periodo, delegacion=delegacion if es_admin else None)}
+            cumplidas = {fila.item.pk: fila for fila in propias.get(elegido.pk, [])}
             for item_id, fila_base in base.items():
                 a = asignadas.get(item_id)
                 meta_base = _campo(fila_base, 'meta')
+                c = cumplidas.get(item_id)
+                pct = int(_porcentaje_item(c.avance, c.meta)) if c else 0
                 filas_ind.append(SimpleNamespace(
                     item=_campo(fila_base, 'item'), objetivo=(a.objetivo if a else None), peso=(a.peso if a else None),
                     base_objetivo=meta_base.objetivo, base_peso=meta_base.peso,
-                    ajustada=bool(a and (a.objetivo != meta_base.objetivo or a.peso != meta_base.peso))))
+                    ajustada=bool(a and (a.objetivo != meta_base.objetivo or a.peso != meta_base.peso)),
+                    avance=(c.avance if c else 0), objetivo_ejecutado=(int(c.meta) if c else None),
+                    pct=pct, ponderado=(float(c.ponderado) if c else 0), nivel=_nivel(pct),
+                    estado=('Completada' if pct >= 100 else ('En progreso' if pct else 'Sin avance'))))
             total_ind = sum(f.peso or 0 for f in filas_ind)
             ultima = AsignacionMetaFuncionario.objects.filter(periodo=periodo, funcionario=elegido).aggregate(
                 cuando=Max('actualizado_en'))
@@ -310,5 +322,5 @@ def metas(request):
         'total': total, 'total_pct': redondear(total), 'total_nivel': nivel(total), 'error': error,
         'delegacion': delegacion, 'delegaciones': delegaciones, 'es_admin': es_admin,
         'personas_ind': personas_ind, 'filas_ind': filas_ind, 'funcionario_ind': funcionario_ind,
-        'total_ind': total_ind, 'actualizado': actualizado},
+        'total_ind': total_ind, 'actualizado': actualizado, 'logro_ind': _redondear(_total_filas(propias.get(funcionario_ind.pk, []))) if funcionario_ind else 0},
         status=400 if error else 200)
