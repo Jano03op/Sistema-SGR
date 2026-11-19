@@ -149,6 +149,42 @@ class Actividad(models.Model):
         return evidencia.estado == Evidencia.Estado.RECHAZADA
 
     @classmethod
+    def con_vinculo_cierre(cls, queryset):
+        """Anota ``_cierre_vinculado``: la actividad es la constancia de un cierre real.
+
+        La actividad de un cierre de beneficios no tiene contacto ni teléfono del
+        menor y no se inventan (T1, S1-S3). Esa ausencia solo se exime cuando la
+        actividad es **la constancia** de una asignación de cierre ya registrada y
+        el vínculo coincide en dueño, ítem y delegación. Una actividad histórica
+        marcada como beneficio, sin esa asignación cerrada, no hereda la exención.
+        La condición vive aquí para que :meth:`puntuables` y
+        :meth:`es_constancia_de_cierre` no puedan divergir.
+        """
+        from django.db.models import Exists, F, OuterRef
+
+        from beneficios.models import AsignacionCierre
+
+        respaldo = AsignacionCierre.objects.filter(
+            actividad_id=OuterRef('pk'), cerrada_en__isnull=False,
+            funcionario_id=OuterRef('funcionario_id'),
+            item_id=OuterRef('item_id'),
+            delegacion_id=F('funcionario__delegacion_id'))
+        return queryset.annotate(_cierre_vinculado=Exists(respaldo))
+
+    def es_constancia_de_cierre(self):
+        """True solo si esta actividad es la constancia de un cierre ya registrado.
+
+        Reutiliza la misma condición de :meth:`puntuables` y es la única exención
+        de contacto y teléfono en :meth:`revisar_puntaje`. No se amplía a las
+        actividades históricas de beneficios ni a las que solo se declaran como
+        tales: el respaldo es la asignación de cierre cerrada, no el origen.
+        """
+        if self.origen != self.Origen.BENEFICIO or not self.pk:
+            return False
+        return (Actividad.con_vinculo_cierre(Actividad.objects.filter(pk=self.pk))
+                .filter(_cierre_vinculado=True).exists())
+
+    @classmethod
     def puntuables(cls, queryset):
         """Filtro común: decisión, exclusiones, evidencia y meta propia del período de la fecha.
 
@@ -159,6 +195,10 @@ class Actividad(models.Model):
         asignaciones: una fila de un alcance anterior se conserva como historial y no
         vuelve a puntuar después de un traslado. Sin asignación propia no hay aporte; los
         registros, evidencias y contadores guardados no se modifican.
+
+        El contacto y el teléfono siguen siendo obligatorios, salvo para la constancia de
+        un cierre de beneficios ya registrado: esa actividad no tiene datos del menor y
+        no los inventa (T1). La exención exige el vínculo real, no solo el origen.
         """
         from django.db.models import Exists, F, OuterRef
         from django.db.models.functions import Trim
@@ -170,11 +210,16 @@ class Actividad(models.Model):
             periodo__fecha_inicio__lte=OuterRef('fecha'), periodo__fecha_fin__gte=OuterRef('fecha'),
             item__cargo_id=F('funcionario__cargo_id'),
             item__delegacion_id=F('funcionario__delegacion_id'))
-        return (queryset.annotate(_tiene_asignacion=Exists(asignaciones), _correccion_activa=Exists(activas), _nombre_limpio=Trim('contacto'),
-                                  _telefono_limpio=Trim('telefono'))
+        # Se conserva la comparación con los valores recortados: un contacto o un
+        # teléfono en blanco nunca habilita el puntaje.
+        contacto_normal = (~models.Q(_nombre_limpio='') & ~models.Q(_telefono_limpio=''))
+        exento_por_cierre = models.Q(origen=cls.Origen.BENEFICIO, _cierre_vinculado=True)
+        return (cls.con_vinculo_cierre(queryset)
+                .annotate(_tiene_asignacion=Exists(asignaciones), _correccion_activa=Exists(activas), _nombre_limpio=Trim('contacto'),
+                          _telefono_limpio=Trim('telefono'))
                 .filter(_tiene_asignacion=True, _correccion_activa=False, evidencia__estado=Evidencia.Estado.APROBADA,
                         puntuar=True, tipo_confirmado='ejecucion', beneficiario_confirmado='otro')
-                .exclude(_nombre_limpio='').exclude(_telefono_limpio=''))
+                .filter(contacto_normal | exento_por_cierre))
 
     @classmethod
     def aprobadas_de(cls, funcionario, item, periodo):
@@ -202,8 +247,9 @@ class Actividad(models.Model):
             raise ValidationError('La evidencia debe estar aprobada.')
         if tipo not in ('ejecucion', 'preparacion') or beneficiario not in ('otro', 'delegado') or not isinstance(puntuar, bool):
             raise ValidationError('Confirme el tipo, beneficiario y decisión de puntaje.')
+        datos_de_contacto = bool(actual.contacto.strip() and actual.telefono.strip())
         if puntuar and (tipo != 'ejecucion' or beneficiario != 'otro' or
-                        not actual.contacto.strip() or not actual.telefono.strip()):
+                        not (datos_de_contacto or actual.es_constancia_de_cierre())):
             raise ValidationError('Esta gestión está excluida del puntaje.')
         from django.db.models import Exists, OuterRef
         activas = CorreccionActividad.objects.filter(actividad_id=OuterRef('pk'), estado__in=('solicitada', 'enviada'))

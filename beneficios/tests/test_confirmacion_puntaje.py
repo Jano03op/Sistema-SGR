@@ -25,7 +25,7 @@ from django.utils import timezone
 from actividades.models import Actividad, Evidencia
 from beneficios import cierres, entregas, puntajes
 from beneficios.models import AsignacionCierre, Inscripcion
-from indicadores.models import Item, MetaItem, Periodo
+from indicadores.models import AsignacionMetaFuncionario, Item, Periodo
 from organizacion.models import Persona, RegistroAuditoria
 
 from .base import HOY, BaseBeneficios
@@ -55,8 +55,10 @@ class BaseRetiro(BaseBeneficios):
         cls.periodo = Periodo.objects.create(
             nombre='Trimestre demo', fecha_inicio=date(2026, 9, 1),
             fecha_fin=date(2026, 12, 31), abierto=True)
-        cls.meta = MetaItem.objects.create(
-            item=cls.item, periodo=cls.periodo, peso=100, objetivo=10)
+        # La meta propia del funcionario es la que habilita el aporte personal.
+        cls.meta = AsignacionMetaFuncionario.objects.create(
+            funcionario=cls.funcionario, item=cls.item, periodo=cls.periodo,
+            objetivo=10, peso=100)
 
     def crear_entregada(self, rut='12345678-5', nombre='Menor Demo'):
         return self.crear_inscripcion(

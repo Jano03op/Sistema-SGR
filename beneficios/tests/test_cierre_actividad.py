@@ -1,12 +1,16 @@
-"""Cierre por asignación: una actividad pendiente, revisión normal y sin puntaje (S2-S4).
+"""Cierre por asignación: una actividad pendiente, revisión normal y decisión del Delegado (S2-S4).
 
 El Delegado cierra la asignación y el sistema crea **exactamente una** actividad
 del Funcionario asignado, con evidencia pendiente y el resumen real de las
 inscripciones cargadas bajo esa asignación (S2, S3). El cierre es atómico e
 idempotente: un segundo cierre no crea otra actividad. La actividad entra a la
-bandeja de revisión del Delegado y se aprueba con el flujo normal de actividades,
-pero no puntúa —ni antes ni después de la revisión— porque no tiene contacto ni
-teléfono reales: el vínculo con las metas personales es la fase dos (L3).
+bandeja de revisión del Delegado y se aprueba con el flujo normal de actividades.
+
+La actividad no tiene contacto ni teléfono del menor y no los inventa: esa
+excepción solo alcanza a la constancia de un cierre ya registrado. El punto se
+decide explícitamente en la revisión y, con la meta personal del asignado, aporta
+**una** unidad a su avance; sin meta propia no aporta, y la plantilla del cargo no
+la reemplaza (T1, L2).
 
 El cierre tampoco altera lo ya contabilizado: los vínculos históricos
 ``Inscripcion.actividad_derivada`` y el aporte del punto por inscripción se leen
@@ -44,7 +48,7 @@ from actividades.selectores_revision import bandeja_revision
 from beneficios import cierres
 from beneficios.models import AsignacionCierre, Inscripcion
 from cuentas.validadores import Rol
-from indicadores.models import Item, MetaItem, Periodo
+from indicadores.models import AsignacionMetaFuncionario, Item, MetaItem, Periodo
 from organizacion.models import RegistroAuditoria
 
 from .base import HOY, BaseBeneficios, crear_usuario
@@ -78,6 +82,11 @@ class BaseCierreActividad(BaseBeneficios):
             fecha_fin=date(2026, 12, 31), abierto=True)
         cls.meta = MetaItem.objects.create(
             item=cls.item, periodo=cls.periodo, peso=100, objetivo=10)
+        # La meta personal del asignado es la que habilita el aporte: la plantilla
+        # del cargo describe la pauta compartida y no puntúa por sí sola.
+        cls.meta_personal = AsignacionMetaFuncionario.objects.create(
+            funcionario=cls.funcionario, item=cls.item, periodo=cls.periodo,
+            objetivo=10, peso=100)
         cls.companero = crear_usuario(
             'companero.cierre@example.com', Rol.FUNCIONARIO, cls.delegacion,
             cls.cargo)
@@ -153,7 +162,7 @@ class CierreCreaUnaActividadTests(BaseCierreActividad):
         self.assertEqual(actividad.origen, Actividad.Origen.BENEFICIO)
         self.assertFalse(actividad.ingresa_agenda)
         self.assertIsNone(actividad.puntuar)
-        # Sin contacto ni teléfono inventados: eso lo deja fuera del puntaje.
+        # Sin contacto ni teléfono inventados: la exención la da el cierre, no el origen.
         self.assertEqual(actividad.contacto, '')
         self.assertEqual(actividad.telefono, '')
         evidencia = Evidencia.objects.get()
@@ -239,23 +248,43 @@ class RevisionNormalTests(BaseCierreActividad):
             bandeja_revision(self.delegado).get(pk=actividad.pk).estado_revision,
             'puntaje')
 
-    def test_la_revision_no_puede_puntuar_la_actividad_del_cierre(self):
+    def test_la_revision_acredita_una_unidad_con_la_meta_personal_y_la_decision(self):
         _, actividad = self.cerrar_con_evidencia()
         Evidencia.objects.get().aprobar(self.delegado)
         actividad.refresh_from_db()
+        self.client.force_login(self.delegado)
 
-        with self.assertRaisesMessage(
-                ValidationError, 'Esta gestión está excluida del puntaje.'):
-            actividad.revisar_puntaje(
-                self.delegado, revision=actividad.revision_puntaje,
-                tipo='ejecucion', beneficiario='otro', puntuar=True)
+        respuesta = self.client.post(
+            reverse('actividades:revisar_puntaje', args=[actividad.pk]),
+            {'revision': actividad.revision_puntaje, 'tipo': 'ejecucion',
+             'beneficiario': 'otro', 'puntuar': 'si'})
 
+        self.assertEqual(respuesta.status_code, 302)
         actividad.refresh_from_db()
-        self.assertIsNone(actividad.puntuar)
-        self.assertFalse(Actividad.puntuables(
+        self.assertTrue(actividad.puntuar)
+        self.assertTrue(Actividad.puntuables(
             Actividad.objects.filter(pk=actividad.pk)).exists())
         self.assertEqual(Actividad.aprobadas_de(
-            self.funcionario, self.item, self.periodo).count(), 0)
+            self.funcionario, self.item, self.periodo).count(), 1)
+
+    def test_la_pantalla_de_revision_ofrece_la_decision_del_cierre(self):
+        _, actividad = self.cerrar_con_evidencia()
+        Evidencia.objects.get().aprobar(self.delegado)
+        self.client.force_login(self.delegado)
+
+        respuesta = self.client.get(
+            reverse('actividades:revisar_puntaje', args=[actividad.pk]))
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, 'Guardar decisión')
+        self.assertContains(respuesta, 'Puntúa')
+        self.assertContains(respuesta, 'No puntúa')
+        # La mesa de revisión ofrece la misma decisión y no la deshabilita por la
+        # falta de contacto: la exención la da el vínculo con el cierre.
+        cola = self.client.get(
+            reverse('actividades:cola_validacion'), {'actividad': actividad.pk})
+        self.assertContains(cola, 'Decisión de puntaje')
+        self.assertContains(cola, 'Guardar decisión')
 
     def test_la_decision_de_no_puntuar_se_registra_sin_crear_puntaje(self):
         _, actividad = self.cerrar_con_evidencia()

@@ -14,11 +14,14 @@ las inscripciones cargadas bajo esa asignación. No se inventan contacto ni
 teléfono del menor, no se copia ningún dato del menor y no se aprueba nada: la
 revisión es la del flujo normal de actividades, que es la que decide.
 
-Puntaje en la primera fase: la actividad del cierre queda fuera de
-``Actividad.puntuables`` —no tiene contacto ni teléfono— y el Delegado no puede
-puntuarla ni después de aprobar la evidencia («Esta gestión está excluida del
-puntaje.»). El vínculo con las metas personales es la fase dos y no se simula
-aquí (L3).
+Puntaje: la actividad del cierre se integra al flujo regular sin una fórmula
+nueva. No tiene contacto ni teléfono del menor y no se inventan; esa ausencia solo
+se exime para la constancia de un cierre ya registrado, comprobando en la base que
+la asignación coincide en dueño, ítem y delegación (``Actividad.puntuables`` y
+``Actividad.revisar_puntaje``). Aprobar la evidencia no puntúa: el Delegado decide
+explícitamente y el aporte —una unidad— requiere la meta personal del asignado
+para el ítem y el período. Sin meta propia no aporta, y la plantilla del cargo no
+la reemplaza (T1, L2).
 
 Concurrencia: crear una inscripción bajo la asignación y cerrarla compiten por
 los mismos datos. El alta de la inscripción ya bloquea la festividad para el
@@ -347,7 +350,8 @@ def _crear_actividad(asignacion, conteos, fecha):
     activo y corresponder al cargo y la delegación del funcionario. La fecha es
     la del cierre —la misma que el servicio comprobó contra un período abierto—
     y, como la actividad se marca con ``origen='beneficio'``, no consume el cupo
-    diario: el punto lo decide la revisión, no la fecha.
+    diario: el punto lo decide la revisión, no la fecha. La falta de contacto y
+    teléfono es la del cierre real: la revisión la exime solo por este vínculo.
     """
     from actividades.models import Actividad
 

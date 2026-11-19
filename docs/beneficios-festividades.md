@@ -98,6 +98,20 @@ cualquier otra. El botón de cierre se deshabilita cuando la asignación ya est�
 cerrada y un POST repetido informa el rechazo sin crear una segunda actividad ni
 una segunda evidencia.
 
+El puntaje sigue el flujo normal de actividades, sin un circuito paralelo ni una
+segunda fórmula. La actividad del cierre no tiene contacto ni teléfono del menor
+y **no se inventan**: esa ausencia solo se exime para la constancia de un cierre
+ya registrado, comprobando en la base que la asignación cerrada coincide en
+dueño, ítem y delegación. Aprobar la evidencia no asigna puntos. El aporte es la
+decisión explícita del Delegado en la revisión («Puntúa» / «No puntúa») y solo
+suma una unidad con la **meta personal** del asignado para el ítem y el período:
+sin `AsignacionMetaFuncionario` no aporta, y la plantilla del cargo (`MetaItem`)
+no la reemplaza. El avance se lee con los selectores existentes de avance
+personal, de modo que el cierre aporta como cualquier actividad aprobada y
+puntuada, una sola vez por asignación. Una actividad histórica marcada como
+beneficio, sin esa asignación cerrada, conserva la exigencia normal de contacto y
+teléfono.
+
 El cierre exige un período de evaluación abierto que contenga su fecha, la misma
 que después pide la revisión. Sin él se rechaza con el mensaje que ya usa el
 registro de actividades —«La fecha debe caer dentro de un período abierto.»—
@@ -138,7 +152,7 @@ Reutiliza, sin duplicarlas: `organizacion.Delegacion` (solo delegaciones activas
 - **Cupo (RN-11).** Puede fijarse por festividad, por delegación o en ambos niveles; se bloquea el que se agote primero y se informa cuál. El conteo y el bloqueo ocurren en la misma transacción del alta.
 - **Catálogos (RN-03, RN-04, RN-05).** Rango de edad, tramo RSH y teléfono se validan contra el catálogo y sus reglas. Al editar solo se revalida lo que la edición cambia (T3c), porque un catálogo puede retirarse después del evento sin invalidar el registro histórico.
 - **Estados y entrega (RN-12, RN-23).** `inscrita` → `validada` → `entregada`; `anulada` se alcanza desde `inscrita` o `validada`. `entregada` y `anulada` son finales. La entrega es una marca con fecha y responsable, sin archivos, y todo cambio de estado queda auditado con usuario y fecha/hora. No queda rastro de datos del menor en la auditoría.
-- **Cierre por asignación (RN-14, RN-20, RN-22).** El Delegado crea una asignación de cierre por festividad con el cargo como plantilla, un Funcionario individual y el ítem del cierre; el asignado registra a los menores solo bajo esa asignación abierta. Al cerrarla, el sistema crea **una** `Actividad` con `origen='beneficio'` a nombre del asignado y una evidencia **pendiente** con el resumen real de las inscripciones cargadas, sin contacto, sin teléfono del menor y sin datos personales. El límite `(festividad, funcionario)` y el vínculo único `actividad` impiden un segundo cierre o una segunda actividad, también ante un POST repetido. La actividad no consume cupo diario ni entra al Tubo y **no puntúa en esta fase**: sin contacto ni teléfono queda fuera de `Actividad.puntuables`, y la revisión del Delegado —flujo normal de actividades— no puede puntuarla («Esta gestión está excluida del puntaje.»). El vínculo con las metas personales es la fase dos.
+- **Cierre por asignación (RN-14, RN-20, RN-22).** El Delegado crea una asignación de cierre por festividad con el cargo como plantilla, un Funcionario individual y el ítem del cierre; el asignado registra a los menores solo bajo esa asignación abierta. Al cerrarla, el sistema crea **una** `Actividad` con `origen='beneficio'` a nombre del asignado y una evidencia **pendiente** con el resumen real de las inscripciones cargadas, sin contacto, sin teléfono del menor y sin datos personales. El límite `(festividad, funcionario)` y el vínculo único `actividad` impiden un segundo cierre o una segunda actividad, también ante un POST repetido. La actividad no consume cupo diario ni entra al Tubo, y el puntaje se decide en la revisión normal: con la meta personal del asignado y la decisión explícita del Delegado aporta **una** unidad; sin meta propia no aporta. La falta de contacto y teléfono solo se exime para esa constancia, y nunca para una actividad que solo se declare de beneficio.
 - **Historial del punto por inscripción.** La confirmación por inscripción se retiró. Los campos `actividad_derivada`, `punto_confirmado_por` y `punto_confirmado_en` se conservan con los registros que ya los tenían: lo confirmado se sigue leyendo en el detalle, en la auditoría «Puntaje confirmado» y en el aporte a la meta, sin cambios; ninguna inscripción nueva los escribe.
 - **Reportes (REQ-12).** Inscritos, validados, entregados, pendientes y anuladas de una festividad, por delegación, agrupación, rango de edad y género, más los intentos de duplicado rechazados. Las cifras se calculan con una consulta agregada por desglose y coinciden con el listado; no exponen RUT, folio RSH, teléfono ni nombre del menor.
 
@@ -194,7 +208,7 @@ El conteo es el de los registros que efectivamente se limpian en esa ejecución,
 - **Dos ejecuciones simultáneas** pueden crear dos personas anonimizadas para el mismo registro: la última escritura gana y queda una fila anonimizada sin uso. Ejecutar el comando desde una sola tarea programada.
 - **`IntentoDuplicado` conserva el RUT enmascarado indefinidamente.** RN-16 no lo alcanza; si el municipio lo pide, es un cambio aparte.
 - **Escrituras masivas** (`bulk_create`, `QuerySet.update` fuera de este módulo, `loaddata`) no pasan por `clean()` ni por el control de cupo.
-- **El punto del beneficio no se contabiliza en esta fase.** La actividad del cierre queda con evidencia pendiente y fuera de `Actividad.puntuables`; la conexión con las metas personales depende de la rama de metas individuales y no se simula. Cuando esa integración exista, se decide en un cambio aparte: no hay una segunda fórmula de puntaje.
+- **El punto del beneficio se decide en la revisión, no al cerrar.** Cerrar deja la actividad con evidencia pendiente y sin puntaje; aprobar la evidencia tampoco puntúa. El aporte requiere la decisión explícita del Delegado y la meta personal del asignado para el ítem y el período. La exención de contacto y teléfono alcanza solo a la constancia del cierre ya registrado: no hay una excepción general para los beneficios ni se recalculan puntos históricos. La plantilla del cargo no habilita el aporte por sí sola.
 - **La constancia del cierre es una imagen generada, no una foto.** `Evidencia.archivo` es obligatorio y el respaldo real del cierre es el resumen agregado de la evidencia y la revisión del Delegado; el archivo no acredita la entrega de ningún regalo.
 - **Cierre y alta compiten por los mismos datos.** El cierre bloquea la festividad y después la asignación, en el mismo orden que el alta de la inscripción; con MySQL la contienda se resuelve con `SELECT … FOR UPDATE` y con SQLite se informa como conflicto sin reintentar. La prueba de dos procesos reales no corre en esta suite (base de pruebas en memoria y un solo proceso): aquí se comprueba el contrato serializado, no una carrera real.
 - **La revisión de la evidencia del cierre exige un período abierto**, como cualquier actividad del flujo normal, y el cierre lo exige antes de escribir: sin un período abierto que contenga la fecha del cierre, el POST se rechaza con el mensaje del registro de actividades y no queda actividad, evidencia, auditoría ni archivo. Si el período se cierra después del cierre, aprobar la evidencia ya no es posible hasta que exista uno que contenga esa fecha: es la misma regla de siempre, no una excepción del beneficio.

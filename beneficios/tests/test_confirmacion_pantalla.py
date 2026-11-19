@@ -20,7 +20,7 @@ from django.utils import timezone
 from actividades.models import Actividad, Evidencia
 from beneficios.models import Inscripcion
 from cuentas.validadores import Rol
-from indicadores.models import Item, MetaItem, Periodo
+from indicadores.models import AsignacionMetaFuncionario, Item, Periodo
 
 from .base import BaseBeneficios, crear_usuario
 
@@ -56,8 +56,10 @@ class BasePantallaConfirmacion(BaseBeneficios):
         cls.periodo = Periodo.objects.create(
             nombre='Trimestre demo', fecha_inicio=date(2026, 9, 1),
             fecha_fin=date(2026, 12, 31), abierto=True)
-        cls.meta = MetaItem.objects.create(
-            item=cls.item, periodo=cls.periodo, peso=100, objetivo=10)
+        # La meta propia del funcionario es la que habilita el aporte personal.
+        cls.meta = AsignacionMetaFuncionario.objects.create(
+            funcionario=cls.funcionario, item=cls.item, periodo=cls.periodo,
+            objetivo=10, peso=100)
 
     def _persona(self, nombre=None):
         self._secuencia = getattr(self, '_secuencia', 0)
