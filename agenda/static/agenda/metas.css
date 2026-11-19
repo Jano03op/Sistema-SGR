@@ -42,3 +42,10 @@
 .mc-fichas .ficha-nombre{font-weight:650;font-size:14px}
 .mc-fichas .ficha-cargo{font-size:11.5px;color:var(--muted)}
 @media (max-width:640px){ .mc-fichas{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))} }
+
+/* Sección por cargo alineada al diseño de referencia (T5). */
+.mc-cab{align-items:flex-start;gap:10px 12px}
+.mc-cab h3{font-size:17px}
+.mc-cab .etiqueta{display:inline-flex;align-items:center;min-height:26px;margin:2px 0 0}
+.mc-tabla thead th{font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.mc-tabla tfoot .total{font-weight:650;color:var(--ink)}

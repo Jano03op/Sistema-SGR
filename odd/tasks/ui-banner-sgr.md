@@ -10,6 +10,8 @@ S2. «hay mucho q mejorar cambia los enlaces rojos por botones, mantengamos un e
 
 S3. «usa las skill de revision de ui y aplica las mejoras» — the reviewed defects: horizontal overflow on narrow screens, touch targets under 44 px, missing empty/loading/permission/closed-period states, and a decorative search field that is not a field.
 
+S5. «quiero que en la pagina de items y metas, apliques exactamente la interfaz que te muestro una seccion de items y metas por cargo, y en la parte inferior la seccion individual de items y metas donde se puedan ver los detalles como el cumplimiento, felicitaciones y reclamos, y a futuro implementar la las ausencias con su ajuste de metas» — two sections on `/indicadores/metas/`, the reference layout as the target; absences are explicitly future.
+
 S4. «actualizer le banner quiero el diseño igual al stitch solo aplica cambio de color de fondo al de SGR» — the reference layout is followed; only the palette is SGR's.
 
 ## Tasks
@@ -17,6 +19,10 @@ S4. «actualizer le banner quiero el diseño igual al stitch solo aplica cambio 
 T1 | S1, S2, S4 | banner on the assignments screen, shared component styles | done | banner decided as the existing .hero gradient; metas.css presentation block appended; indicadores suite 128 tests OK, check clean, diffcheck clean
 T2 | S1, S3 | recognition list: chips, context, empty/loading/permission/closed states | done | Limpiar as button, filter chip, explanatory empty state, 44px targets; 18 module tests OK and the organizacion module suite exit 0
 T3 | S2, S4 | metas screen: table density and person cards | done | person selector presented as cards over the existing links; 128 tests OK; verified live: 3 cards, selected state, no overflow
+T5 | S5 | ítems y metas: cargo section aligned to the reference | done | title, weighting badge, reference columns and calibrated footer; 128 tests OK
+T6 | S5 | ítems y metas: individual section with person cards and item detail | pending
+T7 | S5 | ítems y metas: footer actions, reset to base and comparative matrix | pending
+T8 | S5 | absences with goal adjustment | pending (declared future by the human)
 T4 | S3 | shared adapt fixes: narrow layout and 44 px targets | done | real pages measured: no horizontal overflow anywhere; 44px reconciled at 390px for perfil, out, sidebar and bell; desktop 36/40 left as the existing design; 30 focused tests OK
 
 ## Log

@@ -251,7 +251,7 @@ class MetasPorCargoTests(BaseActividades):
 
     def test_muestra_pestanas_de_cargos_y_los_items_de_su_delegacion(self):
         r = self.abrir(self.delegado, {'cargo': self.cargo.pk})
-        self.assertContains(r, 'Pauta general · Cargo demo')
+        self.assertContains(r, 'Pauta General Base · Cargo demo')
         self.assertContains(r, self.cargo.nombre)
         self.assertContains(r, self.otro_cargo.nombre)           # pestaña de otro cargo
         self.assertContains(r, self.item.nombre)
