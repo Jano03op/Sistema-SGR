@@ -6,7 +6,9 @@ Administrador y Coordinador ven todo, el Delegado su delegación y el Funcionari
 solo las inscripciones que tiene asignadas o que registró bajo su asignación de
 cierre (REQ-10, REQ-11, REQ-13). El detalle es la pantalla de trabajo: ofrece la
 asignación al Delegado, las acciones de estado a quien puede ejecutarlas y la
-constancia histórica del punto ya confirmado. Cada acción es un POST con
+constancia histórica del punto ya confirmado. Desde T3 de esta ronda el Delegado
+también puede quitar la anulación y volver al estado anterior que registre la
+auditoría (S2, S5): es una acción propia, con su propia ruta POST. Cada acción es un POST con
 redirección al detalle, que informa el resultado con un mensaje; las
 validaciones reales viven en ``beneficios.entregas``, ``beneficios.asignaciones``
 y ``beneficios.cierres``, no en la vista.
@@ -227,7 +229,12 @@ def obtener_inscripcion(actor, pk):
 
 
 def _pasos_del_proceso(inscripcion, auditorias):
-    """Los cuatro hitos reales del proceso, con su fecha y su responsable.
+    """Los tres hitos visibles del proceso, con su fecha y su responsable.
+
+    El avance termina en la entrega (S2): el punto del beneficio no es un paso
+    del proceso porque se decide al cerrar la asignación de inscripciones,
+    fuera de la ficha. Lo confirmado con el flujo anterior se sigue leyendo en
+    su tarjeta de historial y no se presenta como una etapa de este recorrido.
 
     Un hito que no ocurrió queda pendiente: el detalle no adelanta estados ni
     muestra marcas de verificación que el sistema no registre. La validación se
@@ -237,7 +244,6 @@ def _pasos_del_proceso(inscripcion, auditorias):
                      if registro.estado_nuevo == Inscripcion.Estado.VALIDADA.label),
                     None)
     entrega = inscripcion if inscripcion.tiene_entrega() else None
-    punto = inscripcion if inscripcion.tiene_punto_confirmado() else None
     pasos = [
         {'nombre': 'Inscrita', 'hecho': True,
          'fecha': inscripcion.creado_en,
@@ -254,10 +260,6 @@ def _pasos_del_proceso(inscripcion, auditorias):
          'fecha': entrega.entregado_en if entrega else None,
          'responsable': (entrega.entregado_por.get_full_name()
                          if entrega and entrega.entregado_por else '')},
-        {'nombre': 'Puntaje OK', 'hecho': bool(punto),
-         'fecha': punto.punto_confirmado_en if punto else None,
-         'responsable': (punto.punto_confirmado_por.get_full_name()
-                         if punto and punto.punto_confirmado_por else '')},
     ]
     actual = next((paso['nombre'] for paso in pasos if not paso['hecho']), None)
     for paso in pasos:
@@ -281,6 +283,9 @@ def contexto_detalle(actor, inscripcion, form=None):
             'puede_validar': Inscripcion.Estado.VALIDADA in destinos,
             'puede_entregar': Inscripcion.Estado.ENTREGADA in destinos,
             'puede_anular': Inscripcion.Estado.ANULADA in destinos,
+            # Quitar la anulación es una acción propia: su destino lo decide la
+            # auditoría y se ofrece solo al Delegado de la delegación (S5).
+            'puede_desanular': entregas.puede_desanular(inscripcion, actor),
             'rut_visible': rut_visible(actor, inscripcion),
             've_rut_completo': puede_ver_rut_completo(actor, inscripcion),
             'auditorias': auditorias,
@@ -347,21 +352,24 @@ def asignar(request, pk):
 
 
 def _aplicar_transicion(request, pk, accion, mensaje):
-    """POST/redirect/GET común a validar, entregar y anular.
+    """POST/redirect/GET común a validar, entregar, anular y desanular.
 
     El actor y su alcance se comprueban en el servicio: fuera de la delegación
     o fuera de la asignación el rechazo es 403, también por URL directa. Un
     cambio de estado que la secuencia no admite se informa en el detalle, sin
-    alterar el registro.
+    alterar el registro. El mensaje de éxito puede nombrar el estado resultante
+    —lo usa el regreso al estado anterior— y las acciones de siempre conservan
+    su texto intacto.
     """
     actor = actor_vigente(request.user)
     inscripcion = obtener_inscripcion(actor, pk)
     try:
-        accion(inscripcion, actor=actor)
+        aplicada = accion(inscripcion, actor=actor)
     except ValidationError as error:
         messages.error(request, ' '.join(error.messages))
     else:
-        messages.success(request, mensaje.format(codigo=inscripcion.codigo))
+        messages.success(request, mensaje.format(
+            codigo=inscripcion.codigo, estado=aplicada.estado_visible()))
     return redirect('beneficios:inscripcion_detalle', pk=inscripcion.pk)
 
 
@@ -387,6 +395,21 @@ def anular(request, pk):
     """Anular una inscripción sin entrega; exclusivo del Delegado (L22)."""
     return _aplicar_transicion(
         request, pk, entregas.anular, 'Inscripción {codigo} anulada.')
+
+
+@exigir_roles(Rol.DELEGADO)
+@require_POST
+def desanular(request, pk):
+    """Quitar la anulación y volver al estado anterior auditado (S2, S5, L2).
+
+    Solo el Delegado de la delegación, por POST con CSRF y desde el detalle o su
+    panel: es la misma ruta para las dos superficies, así que el panel no tiene
+    un endpoint propio. El destino —Inscrita o Validada— lo decide
+    :func:`beneficios.entregas.desanular` con el historial, no el POST.
+    """
+    return _aplicar_transicion(
+        request, pk, entregas.desanular,
+        'Inscripción {codigo} vuelve a «{estado}».')
 
 
 @exigir_roles(*ROLES_QUE_VEN_REPORTE)

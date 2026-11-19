@@ -62,9 +62,12 @@
     {% endif %}
   </div>
 
-  {% if puede_validar or puede_entregar or puede_anular %}
+  {% if puede_validar or puede_entregar or puede_anular or puede_desanular %}
   <div class="card">
     <h3>Acciones sobre el estado</h3>
+    {% if puede_desanular %}
+    <p class="note">Quitar la anulación es la opción recomendada: la inscripción vuelve a Inscrita o Validada según la auditoría, sin liberar cupo y sin tocar el cierre ni el punto del beneficio. Solo el Delegado de la delegación puede hacerlo, y deja de estar disponible cuando la asignación de cierre ya se registró o la retención ya eliminó los datos del menor.</p>
+    {% endif %}
     <p class="note">Validar y registrar la entrega están disponibles para el Delegado de la delegación y para el Funcionario asignado. Anular solo lo puede hacer el Delegado y únicamente mientras no haya entrega. La entrega se registra con marca, fecha y responsable: no se adjuntan archivos, fotos ni firmas.</p>
     <div class="acts">
       {% if puede_validar %}
@@ -83,6 +86,12 @@
       <form method="post" action="{% url 'beneficios:inscripcion_anular' inscripcion.pk %}">
         {% csrf_token %}
         <button class="btn bad" type="submit">Anular</button>
+      </form>
+      {% endif %}
+      {% if puede_desanular %}
+      <form method="post" action="{% url 'beneficios:inscripcion_desanular' inscripcion.pk %}">
+        {% csrf_token %}
+        <button class="btn sec" type="submit">Volver al estado anterior</button>
       </form>
       {% endif %}
     </div>

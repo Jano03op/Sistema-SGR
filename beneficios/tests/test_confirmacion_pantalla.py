@@ -191,6 +191,48 @@ class HistorialEnElDetalleTests(BasePantallaConfirmacion):
         self.assertNotIn('se decide al cerrar la asignación', contenido)
 
 
+class AvanceVisibleDelProcesoTests(BasePantallaConfirmacion):
+    """S2: el avance visible termina en la entrega; el punto no es un paso."""
+
+    def test_el_avance_visible_termina_en_entregada(self):
+        inscripcion = self.crear_entregada()
+        self.client.force_login(self.delegado)
+
+        respuesta = self.client.get(url_detalle(inscripcion))
+
+        contenido = respuesta.content.decode()
+        self.assertEqual([paso['nombre'] for paso in respuesta.context['pasos']],
+                         ['Inscrita', 'Validada', 'Entregada'])
+        self.assertIn('Entregada', contenido)
+        self.assertNotIn('Puntaje OK', contenido)
+
+    def test_una_inscripcion_validada_muestra_la_entrega_como_el_paso_en_curso(self):
+        inscripcion = self.crear_inscripcion(persona=self._persona())
+        self.client.force_login(self.delegado)
+        self.client.post(reverse('beneficios:inscripcion_validar', args=[inscripcion.pk]))
+
+        respuesta = self.client.get(url_detalle(inscripcion))
+
+        pasos = respuesta.context['pasos']
+        self.assertEqual([paso['nombre'] for paso in pasos],
+                         ['Inscrita', 'Validada', 'Entregada'])
+        self.assertTrue(pasos[-1]['actual'])
+        self.assertNotIn('Puntaje OK', respuesta.content.decode())
+
+    def test_el_punto_historico_sigue_como_historial_y_no_como_paso(self):
+        inscripcion, actividad = self.crear_historica()
+        self.client.force_login(self.delegado)
+
+        respuesta = self.client.get(url_detalle(inscripcion))
+
+        contenido = respuesta.content.decode()
+        self.assertEqual([paso['nombre'] for paso in respuesta.context['pasos']],
+                         ['Inscrita', 'Validada', 'Entregada'])
+        self.assertNotIn('Puntaje OK', contenido)
+        self.assertIn(self.item.nombre, contenido)
+        self.assertIn(actividad.codigo, contenido)
+
+
 class PreservacionTests(BasePantallaConfirmacion):
     """PRESERVE: lo que la retirada no cambia del detalle y de la asignación."""
 

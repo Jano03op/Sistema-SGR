@@ -594,6 +594,27 @@ class AccionesEnElDetalleTests(BaseBeneficios):
             self.assertNotIn(url, contenido)
 
 
+class MensajesDeLasAccionesTests(BaseBeneficios):
+    """PRESERVE: el mensaje de validar, entregar y anular no cambia (S7, S9, L22)."""
+
+    def test_los_mensajes_de_validar_entregar_y_anular_se_conservan(self):
+        inscripcion = self.crear_inscripcion()
+        otra = self.crear_inscripcion(
+            persona=self.crear_persona('11111111-1', 'Menor Anulado'))
+        self.client.force_login(self.delegado)
+
+        respuesta = self.client.post(url_validar(inscripcion), follow=True)
+        self.assertContains(
+            respuesta, f'Inscripción {inscripcion.codigo} validada.')
+
+        respuesta = self.client.post(url_entregar(inscripcion), follow=True)
+        self.assertContains(
+            respuesta, f'Inscripción {inscripcion.codigo}: entrega registrada.')
+
+        respuesta = self.client.post(url_anular(otra), follow=True)
+        self.assertContains(respuesta, f'Inscripción {otra.codigo} anulada.')
+
+
 class AsignacionDespuesDeLaEntregaTests(BaseBeneficios):
     def test_no_se_puede_reasignar_una_inscripcion_entregada(self):
         inscripcion = self.crear_inscripcion(
