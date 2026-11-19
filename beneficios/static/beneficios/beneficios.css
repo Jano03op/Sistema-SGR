@@ -74,6 +74,11 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  /* La pastilla mide lo que mide su texto: en la columna flex de la cabecera
+     no se estira a todo el ancho, y en pantalla angosta envuelve sin pasar del
+     ancho disponible. */
+  align-self: flex-start;
+  max-width: 100%;
   margin: 0;
   padding: 5px 12px;
   border: 1px solid var(--nav-2);
@@ -88,7 +93,7 @@
 
 .beneficios-pantalla .beneficios-contexto > span {
   min-width: 0;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 
 .beneficios-pantalla .beneficios-contexto-modulo {
@@ -382,6 +387,34 @@
 
 .beneficios-pantalla .beneficios-tabla td {
   padding: 7px 8px;
+}
+
+/* La tabla se desplaza dentro de su tarjeta y nunca arrastra el documento: el
+   ancho de la pantalla no crece ni con el panel abierto ni en 390 px. */
+.beneficios-pantalla .tw {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+/* La fila completa abre la ficha y, pulsada otra vez, la cierra; el cursor lo
+   anuncia y el realce no compite con la marca de la fila abierta. */
+.beneficios-pantalla .beneficios-tabla tbody tr[data-beneficios-fila] {
+  cursor: pointer;
+}
+
+.beneficios-pantalla .beneficios-tabla tbody tr[data-beneficios-fila]:not(.beneficios-fila-activa):hover td {
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+
+/* Los controles de la fila conservan su propia zona de clic. */
+.beneficios-pantalla .beneficios-tabla tbody tr[data-beneficios-fila] :is(a, button, label) {
+  cursor: pointer;
+}
+
+.beneficios-pantalla .beneficios-tabla tbody tr[data-beneficios-fila] :is(input, select, textarea) {
+  cursor: auto;
 }
 
 .beneficios-pantalla .beneficios-codigo,

@@ -1,9 +1,15 @@
 /* Panel lateral de detalle del listado de Beneficios (S1-S3).
  *
  * Mejora progresiva: cada fila conserva su enlace «Ver detalle» con la URL de
- * la ficha autorizada. Con JavaScript, el clic normal abre esa ficha en el
- * panel lateral sin cambiar de página ni perder filtros, página ni scroll; el
- * enlace sigue navegando si el clic es modificado o el script no carga.
+ * la ficha autorizada. Con JavaScript, el clic normal en cualquier parte de la
+ * fila —o en su enlace— abre esa ficha en el panel lateral sin cambiar de
+ * página ni perder filtros, página ni scroll, y un segundo clic en la misma
+ * fila la cierra. El enlace sigue navegando si el clic es modificado (Ctrl,
+ * Cmd, Mayús, Alt o botón secundario), si el script no carga o si la persona
+ * venía seleccionando texto; y otro control dentro de la fila conserva su
+ * propio clic. Al abrir o cerrar cambian los anchos: se reinicia el
+ * desplazamiento horizontal obsoleto de la tabla y de la página sin tocar la
+ * posición vertical ni el foco.
  *
  * Las reglas de acceso, alcance y CSRF no viven aquí: el servidor responde el
  * mismo contenido autorizado que la página de detalle, y esta capa solo decide
@@ -42,6 +48,22 @@
 
   const esClicModificado = (evento) => evento.button !== 0 || evento.metaKey
     || evento.ctrlKey || evento.shiftKey || evento.altKey;
+
+  /* Controles que pueden vivir dentro de una fila: la fila abre la ficha, pero
+     nunca se apropia del clic de otro control ni del enlace de la ficha. */
+  const CONTROLES_DE_FILA = 'a, button, input, select, textarea, label, summary,'
+    + ' [role="button"], [contenteditable="true"]';
+
+  /* Un clic que termina una selección de texto no abre ni cierra la ficha. */
+  const haySeleccionDeTexto = (fila) => {
+    const seleccion = window.getSelection ? window.getSelection() : null;
+    if (!seleccion || seleccion.isCollapsed || !seleccion.rangeCount) return false;
+    try {
+      return seleccion.getRangeAt(0).intersectsNode(fila);
+    } catch (error) {
+      return true;
+    }
+  };
 
   const documentoDe = (texto) => new DOMParser().parseFromString(texto, 'text/html');
   const importar = (nodo) => document.importNode(nodo, true);
@@ -114,10 +136,24 @@
     if (actual) enlaceOrigen = actual;
   };
 
+  /* Abrir o cerrar el panel cambia los anchos del listado. El desplazamiento
+     horizontal que había quedado —en la página o dentro de la tabla— deja de
+     corresponder a la maqueta nueva, así que se reinicia solo ese eje: la
+     posición vertical y el foco se conservan. */
+  const reiniciarHorizontal = () => {
+    layout.querySelectorAll('.tw').forEach((contenedor) => {
+      if (contenedor.scrollLeft !== 0) contenedor.scrollLeft = 0;
+    });
+    if (window.scrollX !== 0) {
+      window.scrollTo({ top: window.scrollY, left: 0, behavior: 'auto' });
+    }
+  };
+
   const abrirPanel = () => {
     panel.hidden = false;
     layout.dataset.panelAbierto = 'true';
     abierto = true;
+    reiniciarHorizontal();
   };
 
   const devolverFoco = () => {
@@ -144,6 +180,7 @@
     panel.hidden = true;
     delete layout.dataset.panelAbierto;
     abierto = false;
+    reiniciarHorizontal();
     window.scrollTo({ top: scrollGuardado, left: 0, behavior: 'auto' });
     if (conFoco) devolverFoco();
     enlaceOrigen = null;
@@ -165,6 +202,7 @@
     panel.focus({ preventScroll: true });
     panel.scrollIntoView({
       block: 'nearest',
+      inline: 'nearest',
       behavior: MOVIMIENTO_REDUCIDO ? 'auto' : 'smooth',
     });
     return true;
@@ -371,10 +409,25 @@
       cerrarPanel(true);
       return;
     }
+    // El clic modificado y el botón secundario conservan la navegación nativa.
+    if (esClicModificado(evento)) return;
+    const fila = filaDe(evento.target);
+    if (!fila) return;
     const enlace = evento.target.closest('[data-beneficios-enlace]');
-    if (!enlace || esClicModificado(evento)) return;
+    const control = evento.target.closest(CONTROLES_DE_FILA);
+    // Otro control de la fila manda: no se abre ni se cierra la ficha.
+    if (control && control !== enlace) return;
+    if (haySeleccionDeTexto(fila)) return;
+    const pkFila = fila.dataset.beneficiosFila;
+    if (abierto && pkFila && pkFila === String(pkSeleccionado)) {
+      evento.preventDefault();
+      cerrarPanel(true);
+      return;
+    }
+    const destino = enlace || fila.querySelector('[data-beneficios-enlace]');
+    if (!destino) return;
     evento.preventDefault();
-    abrirDetalle(enlace);
+    abrirDetalle(destino);
   });
 
   panel.addEventListener('submit', (evento) => {

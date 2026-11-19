@@ -42,6 +42,13 @@
  * internas del panel):
  *   - cerrado inicial, abrir, cerrar con «Volver al listado» y con Escape, URL
  *     intacta, foco devuelto y contenido sensible borrado del DOM;
+ *   - la fila completa abre la ficha con un clic normal: URL intacta, fila
+ *     marcada, ficha a la vista, desplazamiento horizontal de la tabla y de la
+ *     página reiniciado y sin desbordar el ancho de la ventana;
+ *   - un segundo clic en la misma fila la cierra: contenido borrado, foco al
+ *     enlace, vista devuelta al listado y horizontal en cero;
+ *   - un clic modificado (Ctrl/Cmd) en el enlace no se intercepta, y ni una
+ *     selección de texto ni otro control de la fila abren la ficha;
  *   - formulario con errores y relectura del listado fallida: aviso neutro, sin
  *     afirmar que la acción quedó registrada;
  *   - POST real ejecutado una sola vez y una redirección seguida que termina en
@@ -53,9 +60,10 @@
  *   - POST en vuelo: cerrar, cambiar de fila y reenviar quedan bloqueados.
  *
  * Uso manual sin JavaScript y en pantalla angosta: esta regresión no los
- * cubre. Se revisan a mano: con JS desactivado el panel no se muestra y cada
- * enlace «Ver detalle» sigue abriendo la ficha completa; en 390 px el panel se
- * apila bajo el listado sin desbordar el documento.
+ * cubre, porque el runner no cambia el tamaño de la ventana. Se revisan a mano:
+ * con JS desactivado el panel no se muestra y cada enlace «Ver detalle» sigue
+ * abriendo la ficha completa; en 390 px el panel se apila bajo el listado y ni
+ * el documento ni la tabla desplazan la página en horizontal.
  */
 
 const assert = (await import('node:assert/strict')).default;
@@ -226,9 +234,12 @@ try {
           .map((fila) => fila.dataset.beneficiosFila),
         enlaces: [...document.querySelectorAll('[data-beneficios-enlace]')]
           .map((enlace) => enlace.getAttribute('href')),
+        expandidos: [...document.querySelectorAll('[data-beneficios-enlace]')]
+          .map((enlace) => enlace.getAttribute('aria-expanded')),
         focoEnlace: Boolean(document.activeElement && document.activeElement.hasAttribute
           && document.activeElement.hasAttribute('data-beneficios-enlace')),
         scrollY: window.scrollY,
+        scrollX: window.scrollX,
         scrollOrigen: window.__panelPrueba?.scrollOrigen ?? null,
         scrollAncho: document.documentElement.scrollWidth,
         anchoVentana: window.innerWidth,
@@ -331,10 +342,11 @@ try {
       },
     };
     // Medir el origen en la captura del clic real, antes del manejador del
-    // panel y después del auto-scroll de la herramienta hasta el enlace.
+    // panel y después del auto-scroll de la herramienta hasta el control. Vale
+    // tanto para el enlace de la fila como para un clic en cualquier celda.
     h.observarOrigen = (evento) => {
       if (evento.target instanceof Element
-          && evento.target.closest('[data-beneficios-enlace]')) {
+          && evento.target.closest('[data-beneficios-fila]')) {
         h.scrollOrigen = window.scrollY;
       }
     };
@@ -435,6 +447,130 @@ try {
   assert.equal(cerradoEscape.focoEnlace, true);
   assert.equal(cerradoEscape.url, urlAntes);
   registrar('escape', { panelOculto: cerradoEscape.panelOculto });
+
+  const celdaMenor = `[data-beneficios-fila="${cfg.pkRegistro}"] td[data-label="Menor"]`;
+  const celdaEstado = `[data-beneficios-fila="${cfg.pkRegistro}"] td[data-label="Estado"]`;
+  const celdaAcciones = `[data-beneficios-fila="${cfg.pkRegistro}"] td[data-label="Acciones"]`;
+
+  /* Paso 4.1 — la fila completa abre la ficha con un clic normal y el
+     desplazamiento horizontal obsoleto se reinicia. */
+  const desfase = await pagina.evaluate(() => {
+    const tabla = document.querySelector('[data-beneficios-listado] .tw');
+    if (!tabla) throw new Error('El listado no tiene el contenedor desplazable de la tabla.');
+    tabla.scrollLeft = 80;
+    window.scrollTo({ top: window.scrollY, left: 120 });
+    return { tabla: tabla.scrollLeft, pagina: window.scrollX };
+  });
+  await pagina.click(celdaMenor);
+  await esperarDetalle();
+  const porFila = await estado();
+  assert.equal(typeof porFila.scrollOrigen, 'number', 'Debe observarse el clic de origen de la fila.');
+  assert.equal(porFila.url, urlAntes, 'Abrir la ficha con un clic en la fila no puede cambiar la URL.');
+  assert.equal(porFila.panelOculto, false);
+  assert.equal(porFila.detalle, true);
+  assert.equal(porFila.seleccion, cfg.pkRegistro, 'La fila clicada debe quedar marcada.');
+  assert.equal(porFila.expandidos.includes('true'), true,
+    'El enlace de la fila abierta debe declararse expandido.');
+  const encuadre = await pagina.evaluate(() => {
+    const panel = document.querySelector('[data-beneficios-panel]');
+    const marco = panel.getBoundingClientRect();
+    const tabla = document.querySelector('[data-beneficios-listado] .tw');
+    return {
+      visible: marco.bottom > 0 && marco.top < window.innerHeight,
+      tablaLeft: tabla.scrollLeft,
+      paginaX: window.scrollX,
+      documento: document.documentElement.scrollWidth,
+      ventana: window.innerWidth,
+    };
+  });
+  assert.equal(encuadre.visible, true,
+    'Tras abrir con un clic en la fila, la ficha debe quedar a la vista.');
+  assert.equal(encuadre.tablaLeft, 0,
+    'El desplazamiento horizontal de la tabla debe reiniciarse al cambiar la maqueta.');
+  assert.equal(encuadre.paginaX, 0,
+    'Abrir la ficha no puede dejar la página desplazada en horizontal.');
+  assert.ok(encuadre.documento <= encuadre.ventana,
+    'Con la ficha abierta la pantalla no debe desbordar el ancho de la ventana.');
+  registrar('fila-abrir', { seleccion: porFila.seleccion, desfase, scrollY: porFila.scrollY });
+
+  /* Paso 4.2 — un segundo clic en la misma fila cierra la ficha: foco al
+     enlace, contenido borrado, vista devuelta y horizontal en cero. */
+  await pagina.click(celdaEstado);
+  const cerradoPorFila = await estado();
+  assert.equal(cerradoPorFila.panelOculto, true, 'El segundo clic en la fila debe cerrar la ficha.');
+  assert.equal(cerradoPorFila.cuerpoVacio, true,
+    'Cerrar desde la fila debe borrar el contenido del panel del DOM.');
+  assert.equal(cerradoPorFila.detalle, false);
+  assert.equal(cerradoPorFila.seleccion, null);
+  assert.equal(cerradoPorFila.focoEnlace, true,
+    'El segundo clic debe devolver el foco al enlace de la fila.');
+  assert.equal(cerradoPorFila.url, urlAntes, 'Cerrar desde la fila no puede cambiar la URL.');
+  assert.equal(cerradoPorFila.expandidos.includes('true'), false,
+    'Cerrada la ficha, ningún enlace de fila puede seguir declarado expandido.');
+  assert.ok(Math.abs(cerradoPorFila.scrollY - porFila.scrollOrigen) <= 40,
+    'Cerrar con el segundo clic debe devolver la vista al listado (tolerancia de animación).');
+  assert.equal(cerradoPorFila.scrollX, 0,
+    'Cerrar la ficha no puede dejar un desplazamiento horizontal de la página.');
+  assert.ok(cerradoPorFila.scrollAncho <= cerradoPorFila.anchoVentana,
+    'Con la ficha cerrada la pantalla no debe desbordar el ancho de la ventana.');
+  registrar('fila-cerrar', { focoEnlace: cerradoPorFila.focoEnlace, scrollY: cerradoPorFila.scrollY });
+
+  /* Paso 4.3 — clic modificado en el enlace: no se intercepta y no abre nada. */
+  const modificado = await pagina.evaluate((href) => {
+    const enlace = document.querySelector(`[data-beneficios-enlace][href="${href}"]`);
+    if (!enlace) throw new Error('No hay enlace de detalle para el registro principal.');
+    const evento = new MouseEvent('click', {
+      bubbles: true, cancelable: true, ctrlKey: true, button: 0, detail: 1,
+    });
+    enlace.dispatchEvent(evento);
+    return { cancelado: !evento.defaultPrevented };
+  }, hrefRegistro);
+  const trasModificado = await estado();
+  assert.equal(modificado.cancelado, true,
+    'Un clic modificado debe conservar la navegación nativa del enlace de detalle.');
+  assert.equal(trasModificado.panelOculto, true, 'Un clic modificado no abre el panel.');
+  assert.equal(trasModificado.seleccion, null);
+  registrar('clic-modificado', modificado);
+
+  /* Paso 4.4 — ni una selección de texto ni otro control de la fila abren la
+     ficha: la fila solo se apropia del clic normal sobre su propio contenido. */
+  const guardas = await pagina.evaluate(([selectorCelda, selectorAcciones]) => {
+    const celda = document.querySelector(selectorCelda);
+    const acciones = document.querySelector(selectorAcciones);
+    if (!celda || !acciones) throw new Error('La fila del registro principal no tiene sus celdas.');
+    const rango = document.createRange();
+    rango.selectNodeContents(celda);
+    const seleccion = window.getSelection();
+    seleccion.removeAllRanges();
+    seleccion.addRange(rango);
+    const conSeleccion = new MouseEvent('click', {
+      bubbles: true, cancelable: true, button: 0, detail: 1,
+    });
+    celda.dispatchEvent(conSeleccion);
+    seleccion.removeAllRanges();
+    const boton = document.createElement('button');
+    boton.type = 'button';
+    boton.id = 'control-prueba-fila';
+    acciones.appendChild(boton);
+    const conControl = new MouseEvent('click', {
+      bubbles: true, cancelable: true, button: 0, detail: 1,
+    });
+    boton.dispatchEvent(conControl);
+    boton.remove();
+    return {
+      seleccionCancelada: !conSeleccion.defaultPrevented,
+      controlCancelado: !conControl.defaultPrevented,
+    };
+  }, [celdaMenor, celdaAcciones]);
+  const trasGuardas = await estado();
+  assert.equal(guardas.seleccionCancelada, true,
+    'Un clic que cierra una selección de texto no debe ser interceptado.');
+  assert.equal(guardas.controlCancelado, true,
+    'La fila no puede apropiarse del clic de otro control.');
+  assert.equal(trasGuardas.panelOculto, true,
+    'Ni la selección de texto ni otro control pueden abrir la ficha.');
+  assert.equal(trasGuardas.seleccion, null);
+  registrar('guardas-de-fila', guardas);
 
   /* Paso 5 — A) formulario inválido (sin escritura) y relectura fallida. */
   await abrirFicha(hrefRegistro);
