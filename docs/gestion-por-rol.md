@@ -34,7 +34,7 @@ La contraseña es obligatoria al crear y se valida con las reglas del sistema. E
 
 ## Asignaciones individuales
 
-**Asignaciones** (`indicadores:asignaciones`) administra una persona por vez: el Delegado en su delegación activa y el Administrador en la delegación que elija. Muestra la cantidad exigida y la ponderación individual de cada ítem activo del cargo, mantiene fijos los pesos de los ítems inactivos y exige que el conjunto sume 100 %. El período abierto se elige como en **Ítems y Metas**; un período cerrado queda en solo lectura y rechaza guardados y copias. **Copiar plantilla del período** es aditivo e idempotente: crea solo las personas sin asignaciones propias y no sobrescribe ajustes. El detalle de reglas y de la API está en [asignaciones-individuales.md](asignaciones-individuales.md).
+**Asignaciones individuales** (dentro de `indicadores:metas`, con `funcionario` y `periodo`) administra una persona por vez: el Delegado en su delegación activa y el Administrador en la delegación que elija. Muestra la cantidad exigida y la ponderación individual de cada ítem activo del cargo, mantiene fijos los pesos de los ítems inactivos y exige que el conjunto sume 100 %. El período abierto se elige como en **Ítems y Metas**; un período cerrado queda en solo lectura y rechaza guardados y copias. **Copiar plantilla del período** es aditivo e idempotente: crea solo las personas sin asignaciones propias y no sobrescribe ajustes. El detalle de reglas y de la API está en [asignaciones-individuales.md](asignaciones-individuales.md).
 
 ## Apariencia y acciones del listado
 

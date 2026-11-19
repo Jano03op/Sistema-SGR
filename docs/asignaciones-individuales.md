@@ -8,9 +8,10 @@ personales no se sincronizan con ella. Desde T2a la asignación propia también 
 actividad aporta al avance y, desde T2b, `perfil` y `equipo_delegacion` calculan con las
 filas y los avances propios de cada persona (el total del equipo es el promedio de los
 totales individuales). Desde T2c los resúmenes globales y la semilla de demostración
-usan esa misma base personal. Desde T3 la pantalla **Asignaciones**
-(`/indicadores/asignaciones/`, ruta `indicadores:asignaciones`) gestiona esa asignación
-propia de una persona por vez sobre la misma API pública.
+usan esa misma base personal. La sección **Asignaciones individuales** dentro de **Ítems y Metas**
+(`/indicadores/metas/?cargo=…&periodo=…&funcionario=…`) gestiona esa asignación propia de
+una persona por vez sobre la misma API pública. La pantalla independiente se retiró: sus
+acciones viven en esa sección, incluida la copia masiva de la plantilla.
 
 ## Ruta rápida
 
@@ -26,11 +27,12 @@ propia de una persona por vez sobre la misma API pública.
 4. La gestión diaria se hace en la pantalla **Asignaciones**, descrita más abajo: una
    persona por vez, sin campos de otros funcionarios.
 
-## La pantalla de asignaciones
+## La sección individual
 
-`indicadores:asignaciones` (`/indicadores/asignaciones/`) usa la misma capacidad
-`indicadores` que la pantalla de metas, así que la abren el Administrador y el Delegado y
-la rechazan el Funcionario y el Coordinador con 403; una sesión anónima vuelve al acceso.
+Se entra por `/indicadores/metas/` con `cargo`, `periodo` y, opcionalmente, `funcionario`.
+Usa la misma capacidad `indicadores` que la pauta del cargo, así que la ven el
+Administrador y el Delegado y la rechazan el Funcionario y el Coordinador con 403; una
+sesión anónima vuelve al acceso. Una persona fuera de alcance responde 403.
 
 - **Un funcionario por vez.** Los botones de funcionario cambian de persona; la tabla
   muestra solo sus filas. El Delegado queda fijo a su delegación activa y el
