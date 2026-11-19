@@ -136,6 +136,57 @@ class UsuariosDeDemostracionTests(TestCase):
                                       "Use una base propia: defina DJANGO_DB_NAME con otro nombre.",
                                       limpiar=True, forzar=forzar)
 
+    def test_siembra_una_asignacion_propia_por_funcionario(self):
+        """S1-S3: la demo deja a cada Funcionario su propia copia de la pauta del cargo."""
+        from indicadores.models import AsignacionMetaFuncionario, Periodo
+        self.ejecutar()
+        abierto = Periodo.objects.get(abierto=True)
+        personas = list(Usuario.objects.filter(rol=Rol.FUNCIONARIO))
+        self.assertEqual(len(personas), 54)
+        for persona in personas:
+            filas = list(AsignacionMetaFuncionario.objects.filter(funcionario=persona))
+            self.assertEqual(len(filas), 6, persona.email)
+            self.assertEqual(sum(fila.peso for fila in filas), 100)
+            for fila in filas:
+                self.assertEqual(fila.periodo_id, abierto.pk)
+                self.assertEqual(fila.item.cargo_id, persona.cargo_id)
+                self.assertEqual(fila.item.delegacion_id, persona.delegacion_id)
+                self.assertGreaterEqual(fila.objetivo, 1)
+
+    def test_cantidad_personal_sigue_la_pauta_y_no_el_total_del_cargo(self):
+        """S2 y S7: la copia no reparte la cantidad del cargo entre sus funcionarios."""
+        from agenda.management.commands.crear_usuarios_demo import ITEMS, PAUTAS
+        from indicadores.models import AsignacionMetaFuncionario, MetaItem
+        self.ejecutar(limpiar=Usuario.objects.exists(), por_cargo=2)
+        persona = Usuario.objects.filter(rol=Rol.FUNCIONARIO, cargo__nombre='Rural').first()
+        fila = AsignacionMetaFuncionario.objects.get(funcionario=persona, item__nombre=ITEMS[0])
+        self.assertEqual((fila.peso, fila.objetivo), tuple(PAUTAS['Rural'][0]))
+        # La planilla del cargo conserva su total (30 × 2) sin copiarse a cada persona.
+        self.assertEqual(MetaItem.objects.get(item=fila.item, periodo=fila.periodo).objetivo, 60)
+
+    def test_rechaza_asignaciones_personales_ajenas_a_la_demo(self):
+        from datetime import date, timedelta
+        from indicadores.models import AsignacionMetaFuncionario, MetaItem, Periodo
+        self.ejecutar()
+        abierto = Periodo.objects.get(abierto=True)
+        cierre = abierto.fecha_inicio - timedelta(days=1)
+        trimestre = (cierre.month - 1) // 3 + 1
+        # Trimestre calendario anterior ya cerrado y con pauta demo: así la única fila
+        # fuera de lo que crea el comando es la asignación personal ajena.
+        anterior = Periodo.objects.create(
+            nombre=f"Q{trimestre} {cierre.year}",
+            fecha_inicio=date(cierre.year, trimestre * 3 - 2, 1), fecha_fin=cierre)
+        item = Actividad.objects.first().item
+        MetaItem.objects.create(item=item, periodo=anterior, objetivo=1, peso=100)
+        persona = Usuario.objects.filter(rol=Rol.FUNCIONARIO).first()
+        AsignacionMetaFuncionario.objects.create(
+            funcionario=persona, item=item, periodo=anterior, objetivo=1, peso=100)
+        for limpiar in (False, True):
+            for forzar in (False, True):
+                with self.subTest(limpiar=limpiar, forzar=forzar):
+                    self.rechazar("La base contiene datos ajenos a la demostración. "
+                                  "Use una base vacía exclusiva.", limpiar=limpiar, forzar=forzar)
+
     def test_rechaza_catalogos_ajenos_sin_usuarios(self):
         from datetime import date
         from django.db import transaction

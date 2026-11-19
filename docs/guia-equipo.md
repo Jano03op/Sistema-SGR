@@ -19,7 +19,7 @@ Esta guía describe lo implementado; no es una configuración de producción.
 |---|---|
 | Cuentas | Acceso, recuperación, contraseña propia y CRUD de usuarios. |
 | Organización | Crear, listar y editar delegaciones/cargos; activar y desactivar, sin borrado físico. |
-| Indicadores | Crear/abrir/cerrar períodos; crear ítems y ajustar pesos/objetivos de metas mediante pautas. No hay CRUD completo de metas. |
+| Indicadores | Crear/abrir/cerrar períodos; crear ítems y ajustar pesos/objetivos de metas mediante pautas; asignaciones trimestrales por funcionario. No hay CRUD completo de metas. |
 | Actividades | Registrar/asignar, entregar/corregir evidencia, validar y consultar historiales. No hay edición ni eliminación general de actividades. |
 | Agenda | Paneles y consultas de cumplimiento; no tiene CRUD ni escribe datos del dominio. |
 
@@ -45,6 +45,10 @@ Cada vista verifica autorización: ocultar enlaces no concede ni reemplaza permi
 Administrador y Coordinador pueden trabajar sin catálogos asignados.
 Las asignaciones nuevas requieren catálogos activos; el Delegado asigna únicamente a
 funcionarios activos de su delegación, con ítem/cargo compatibles y período abierto.
+Cada funcionario tiene además su propia asignación trimestral (cantidad exigida y
+ponderación) sobre las fechas del período; su cumplimiento usa solo sus registros
+aprobados compatibles y los resúmenes de cargos y delegaciones promedian esos
+resultados individuales. Sin asignación propia, el aporte es cero.
 Una desactivación conserva historia; no equivale a borrar actividades anteriores.
 
 ## URLs implementadas
@@ -211,6 +215,8 @@ junto con el filtro por acción; no se convirtió en búsqueda exacta.
 - Cada integrante debe usar una base separada mediante `DJANGO_DB_NAME`.
   La predeterminada es `db_equipo_demo.sqlite3`; `db.sqlite3` anterior está protegida.
   No ejecuten migraciones ni comandos demo sobre una base compartida o con datos reales.
+  `crear_usuarios_demo` crea también la asignación personal de cada Funcionario demo y se
+  niega a correr sobre una base que ya tenga asignaciones personales ajenas a la demo.
 - Correo: `DJANGO_MAIL_MODE=console` por defecto; los mensajes aparecen en consola.
   Para SMTP: `DJANGO_MAIL_MODE=smtp`, `DJANGO_SMTP_HOST`, `DJANGO_SMTP_PORT`,
   `DJANGO_SMTP_USER`, `DJANGO_SMTP_PASSWORD` y `DJANGO_FROM_EMAIL` (remitente).

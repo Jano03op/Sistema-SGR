@@ -2,7 +2,7 @@
 from django.test import override_settings
 from django.urls import reverse
 
-from actividades.tests.base import BaseActividades
+from actividades.tests.base import BaseActividades, crear_asignacion
 from indicadores.models import MetaItem
 from organizacion.tests.test_navegacion import EnlacesNavbar
 
@@ -11,6 +11,7 @@ from organizacion.tests.test_navegacion import EnlacesNavbar
 class InicioConDatosTests(BaseActividades):
     def setUp(self):
         MetaItem.objects.create(item=self.item, periodo=self.periodo, objetivo=4, peso=100)
+        crear_asignacion(self.funcionario, self.item, objetivo=4)
 
     def inicio(self, usuario):
         self.client.force_login(usuario)

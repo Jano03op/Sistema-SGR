@@ -15,8 +15,10 @@
     <a class="btn" href="{% url 'actividades:registrar' %}">Registrar actividad</a>
     <a class="btn sec" href="{% url 'actividades:mis_actividades' %}">Consultar y entregar evidencia</a>
     <a class="btn sec" href="{% url 'agenda:tubo' %}">El Tubo</a>
+    <a class="btn sec" href="{% url 'organizacion:felicitacion_reclamo_list' %}?funcionario={{ persona.pk }}{% if periodo %}&amp;periodo={{ periodo.pk }}{% endif %}">Mis felicitaciones y reclamos</a>
   </div>
 </div>
 {% include "agenda/partials/conteos.html" %}
+{% include "agenda/partials/reconocimiento.html" with recon=reconocimiento %}
 {% include "agenda/partials/metas.html" %}
 {% endblock %}

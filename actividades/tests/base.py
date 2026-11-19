@@ -11,7 +11,7 @@ from PIL import Image
 
 from cuentas.models import Usuario
 from cuentas.validadores import Rol
-from indicadores.models import Item, Periodo
+from indicadores.models import AsignacionMetaFuncionario, Item, Periodo
 from organizacion.models import Cargo, Delegacion
 
 CLAVE = "Clave-segura-2026!"
@@ -29,6 +29,21 @@ def crear_usuario(correo, rol, delegacion=None, cargo=None):
     return Usuario.objects.create_user(
         correo, CLAVE, first_name="Prueba", last_name=rol, rol=rol,
         delegacion=delegacion, cargo=cargo,
+    )
+
+
+def crear_asignacion(funcionario, item, periodo=None, objetivo=1, peso=100):
+    """Asignación personal válida: la meta propia que habilita el aporte del funcionario.
+
+    Sin ``periodo`` se usa el período abierto del escenario, que es el que cubre las
+    fechas de las actividades de prueba. La plantilla por cargo (``MetaItem``) no se
+    toca: sigue siendo la referencia compartida de pautas y metas.
+    """
+    if periodo is None:
+        periodo = Periodo.objects.get(abierto=True)
+    return AsignacionMetaFuncionario.objects.create(
+        funcionario=funcionario, item=item, periodo=periodo,
+        objetivo=objetivo, peso=peso,
     )
 
 

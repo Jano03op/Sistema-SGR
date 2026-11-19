@@ -54,6 +54,16 @@
 </div>
 
 <div class="sidebar-group">
+  <span class="sidebar-heading">RECONOCIMIENTOS</span>
+  <a href="{% url 'organizacion:felicitacion_reclamo_list' %}" class="sidebar-item" title="Felicitaciones y reclamos"{% if 'organizacion:felicitacion_reclamo_' in route %} aria-current="page"{% endif %}>
+    <span class="delegado-icon" aria-hidden="true">
+      <svg class="nav-icon" viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6.1.8-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.3 9.4l6.1-.8Z"/></svg>
+    </span>
+    <span class="delegado-label">Felicitaciones y reclamos</span>
+  </a>
+</div>
+
+<div class="sidebar-group">
   <span class="sidebar-heading">AUDITORÍA & SISTEMA</span>
   <a href="{% url 'actividades:cambios' %}" class="sidebar-item" title="Historial de cambios"{% if route == 'actividades:cambios' %} aria-current="page"{% endif %}>
     <span class="delegado-icon" aria-hidden="true">

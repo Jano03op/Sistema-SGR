@@ -1,6 +1,11 @@
 # Cumplimiento: tope de 120 % por ítem
 
-Agenda, Metas y resúmenes comparten el resultado del cargo en su delegación.
+La base de cada funcionario es su propio resultado: la cantidad exigida y la ponderación
+individual de sus ítems contra sus propias evidencias aprobadas. Mi cumplimiento, el
+detalle de funcionario, el tablero del equipo y el resumen de delegación usan ese
+resultado individual, y las tarjetas de cargo y de delegación son promedios de los
+resultados individuales. La página de metas sigue mostrando la plantilla por cargo como
+referencia compartida.
 Solo las evidencias actualmente aprobadas dentro del período aportan al avance.
 El nuevo tope se aplica al calcular, sin borrar ni reescribir actividades o evidencias.
 
@@ -20,6 +25,31 @@ Con meta 10 y ponderador 25 %:
 
 Los ponderadores siguen sumando 100 %. Sin meta o con meta cero el aporte es cero.
 No cambian los umbrales del semáforo: verde desde 80, ámbar desde 60.
+
+## Resultado individual sobre la base personal
+
+La base personal de cada funcionario es su propia asignación del período: la cantidad
+exigida y la ponderación individual de cada ítem, contra sus propias evidencias
+actualmente aprobadas y puntuables. Se calcula con el mismo `agenda/cumplimiento.py`
+(porcentaje con tope de 120 % y aporte ponderado) y se obtiene sumando los aportes de sus
+filas vigentes. La plantilla por cargo (`MetaItem`) no es la base personal: quien no
+tiene asignación propia obtiene 0 % aunque la plantilla exista, y sus registros
+aprobados siguen guardados. Un traslado de cargo o delegación no resucita el avance de
+ítems anteriores.
+
+Sobre ese resultado personal se aplica el **ajuste individual**: +10 puntos por
+felicitación asignada con respaldo formal y −30 por reclamo asignado, con límite
+[0, 120]. El ajuste de una persona nunca cambia el de un compañero. El tablero del
+equipo muestra el resultado de cada persona y su total es el **promedio de los
+totales individuales**.
+
+Las pantallas muestran «Base propia del funcionario», «Ajuste individual» y «Resultado
+individual (límite 0–120)» en Mi cumplimiento, en el detalle de funcionario del Delegado
+y en el tablero del equipo, y el desglose «base … · ajuste … puntos» junto al «Resultado
+individual» de cada fila del resumen de delegación. Las metas trimestrales son
+cantidades de referencia y no alteran ninguna de las dos fórmulas. El detalle de la
+regla y sus ejemplos está en [reglas de reconocimientos](reglas-reconocimientos.md); el
+registro de los datos está en [felicitaciones y reclamos](felicitaciones-reclamos.md).
 
 ## Lectura de las pantallas
 

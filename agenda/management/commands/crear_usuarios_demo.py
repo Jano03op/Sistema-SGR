@@ -5,11 +5,14 @@ Crea una base de demostración con usuarios de cada rol para recorrer las pantal
   * Pauta de cada cargo en cada delegación (6 ítems con ponderadores que suman 100).
   * 1 Administrador, 1 Coordinador, 1 Delegado por delegación y 6 Funcionarios
     por cargo en cada delegación (datos ficticios, correos @sgr.demo).
+  * Asignación individual de cada Funcionario: los mismos ítems, cantidades y pesos de
+    la pauta de su cargo, sin repartir la cantidad del cargo entre compañeros.
   * Actividades de ejemplo con evidencias aprobadas, pendientes y rechazadas, actividades
     asignadas por el Delegado que aún no se entregan, y su historial de cambios.
 
 Todas las cuentas usan la misma contraseña de demostración (se imprime al final).
-No es para producción. Se niega a correr sobre la base canónica del equipo.
+No es para producción. Se niega a correr sobre la base canónica del equipo o sobre una
+base que ya contenga datos personales ajenos, incluidas asignaciones de metas.
 
 Uso:  python manage.py crear_usuarios_demo [--limpiar] [--por-cargo N]
 """
@@ -30,7 +33,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from cuentas.validadores import Rol
-from indicadores.models import Item, MetaItem, Periodo
+from indicadores.models import AsignacionMetaFuncionario, Item, MetaItem, Periodo
 from organizacion.models import Cargo, Delegacion
 from actividades.historial import CambioActividad
 from actividades.models import Actividad, Evidencia, Validacion
@@ -82,7 +85,8 @@ def _slug(texto):
 
 
 class Command(BaseCommand):
-    help = "Crea usuarios de demostración de cada rol, con delegaciones, cargos, pautas y actividades de ejemplo."
+    help = "Crea usuarios de demostración de cada rol, con delegaciones, cargos, pautas, " \
+           "asignaciones individuales y actividades de ejemplo."
 
     def add_arguments(self, parser):
         parser.add_argument("--limpiar", action="store_true", help="Borra antes los datos de demostración.")
@@ -121,6 +125,12 @@ class Command(BaseCommand):
         # sin cuentas demo no puede aportar catálogos ni períodos que adoptar.
         hay_demo = usuarios.filter(email=f"administrador@{DOMINIO}").exists()
         hay_catalogos = any(m.objects.exists() for m in (Delegacion, Cargo, Periodo, Item, MetaItem))
+        # El comando solo escribe asignaciones de sus propios Funcionarios demo, sobre sus
+        # ítems demo y el período abierto que usa para la semilla. Cualquier otra fila
+        # personal es dato ajeno: no se crea ni se borra.
+        abierto = Periodo.objects.filter(abierto=True).first()
+        propias = AsignacionMetaFuncionario.objects.filter(
+            funcionario__in=usuarios, item__in=items, periodo=abierto)
         ajenos = (
             User.objects.exclude(pk__in=usuarios).exists()
             or (not hay_demo and hay_catalogos)
@@ -128,6 +138,7 @@ class Command(BaseCommand):
             or Cargo.objects.exclude(nombre__in=PAUTAS).exists()
             or Item.objects.exclude(pk__in=items).exists()
             or MetaItem.objects.exclude(item__in=items).exists()
+            or AsignacionMetaFuncionario.objects.exclude(pk__in=propias).exists()
             or Actividad.objects.exclude(pk__in=actividades).exists()
             or Evidencia.objects.exclude(actividad__in=actividades).exists()
             or Validacion.objects.exclude(evidencia__actividad__in=actividades).exists()
@@ -153,6 +164,10 @@ class Command(BaseCommand):
         Validacion.objects.filter(evidencia__actividad__in=actividades).delete()
         Evidencia.objects.filter(actividad__in=actividades).delete()
         actividades.delete()
+        # Primero las metas personales: la asignación referencia con PROTECT al ítem
+        # y al funcionario que se eliminan justo después.
+        AsignacionMetaFuncionario.objects.filter(
+            funcionario__email__endswith=f"@{DOMINIO}").delete()
         MetaItem.objects.filter(item__in=items).delete()
         items.delete()
         User = get_user_model()
@@ -221,12 +236,14 @@ class Command(BaseCommand):
         # ---- pautas, ítems y funcionarios
         funcionarios, usados, n = [], set(), 0
         metas_por_cargo = {}
+        pautas_personales = {}
         for nombre_del, delegacion in delegaciones.items():
             for nombre_cargo, filas in PAUTAS.items():
                 for nombre_item, (peso, meta) in zip(ITEMS, filas):
                     item = Item.objects.create(nombre=nombre_item, cargo=cargos[nombre_cargo], delegacion=delegacion)
                     MetaItem.objects.create(item=item, periodo=periodo, objetivo=meta * opciones['por_cargo'], peso=peso)
                     metas_por_cargo.setdefault((nombre_del, nombre_cargo), []).append((item, meta))
+                    pautas_personales.setdefault((nombre_del, nombre_cargo), []).append((item, peso, meta))
                 for k in range(opciones['por_cargo']):
                     n += 1
                     while True:
@@ -240,6 +257,28 @@ class Command(BaseCommand):
                     else:
                         correo = f"{_slug(nombre)}.{n:03d}@{DOMINIO}"
                     funcionarios.append(crear(correo, nombre, Rol.FUNCIONARIO, delegacion, cargos[nombre_cargo]))
+
+        # ---- asignaciones personales: la misma plantilla ítem/cantidad/peso del cargo,
+        # copiada tal cual a cada Funcionario (S1, S2, S3 y S7), después de crear las cuentas.
+        asignaciones = []
+        for persona in funcionarios:
+            filas_personales = pautas_personales[(persona.delegacion.nombre, persona.cargo.nombre)]
+            asignaciones.extend(
+                AsignacionMetaFuncionario(funcionario=persona, item=item, periodo=periodo,
+                                          objetivo=meta, peso=peso)
+                for item, peso, meta in filas_personales)
+        AsignacionMetaFuncionario.objects.bulk_create(asignaciones, batch_size=500)
+        # Misma validación que la copia inicial canónica (peso 1-100 y suma ≤ 100 % por
+        # funcionario), ahora que el estado final está guardado: una fila leída por
+        # funcionario comprueba el presupuesto completo de esa persona, y todas las
+        # personas de un cargo reciben los mismos ítems y pesos.
+        representantes = {}
+        for asignacion in asignaciones:
+            representantes.setdefault(asignacion.funcionario_id, asignacion)
+        for asignacion in representantes.values():
+            AsignacionMetaFuncionario.objects.get(
+                funcionario_id=asignacion.funcionario_id, item_id=asignacion.item_id,
+                periodo_id=asignacion.periodo_id).full_clean()
 
         # ---- actividades de ejemplo (modelos canónicos; sin validar fila por fila, solo para la demostración)
         destino = Path(settings.MEDIA_ROOT) / "evidencias"

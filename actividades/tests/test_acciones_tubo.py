@@ -6,7 +6,7 @@ from django.test import Client
 from django.urls import reverse
 
 from actividades.models import Actividad, Solicitud, Validacion
-from .base import HOY
+from .base import HOY, crear_asignacion
 from .test_vistas import BaseVistas, url
 
 
@@ -55,8 +55,7 @@ class AccionesTubo(BaseVistas):
         actividad = self.crear_actividad(ingresa_agenda=True)
         evidencia = self.crear_evidencia(actividad)
         evidencia.aprobar(self.delegado)
-        from indicadores.models import MetaItem
-        MetaItem.objects.create(item=self.item, periodo=self.periodo, objetivo=1, peso=100)
+        crear_asignacion(self.funcionario, self.item)
         actividad.revisar_puntaje(self.delegado, revision=actividad.revision_puntaje,
                                   tipo="ejecucion", beneficiario="otro", puntuar=True)
         antes = Actividad.objects.values().get(pk=actividad.pk)

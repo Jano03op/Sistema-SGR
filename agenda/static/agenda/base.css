@@ -118,3 +118,8 @@ button,.btn,.out,.perfil{min-width:44px}
   .nav .me{display:none}
   .nav.nav-abierta .me{display:flex;flex-wrap:wrap;width:100%;margin-top:8px;padding-bottom:12px}
 }
+
+/* Objetivos táctiles: base.css declara 44px para controles en la línea ~104, pero reglas
+   posteriores de la barra y la navegación lo dejaban en 36 y 40. Se reconcilia aquí. */
+.nav .me a.perfil,.out{min-height:44px;min-width:44px}
+.sidebar-item{min-height:44px}

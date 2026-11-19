@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 from organizacion.validadores import validar_catalogos_activos
 from organizacion.models import Cargo, Delegacion
@@ -149,3 +150,92 @@ class MetaItem(models.Model):
             raise ValidationError(
                 f"Los pesos suman {peso_total} y no pueden pasar de 100."
             )
+
+
+class AsignacionMetaFuncionario(models.Model):
+    """Cantidad exigida y ponderación propia de un funcionario para un ítem y período.
+
+    No reemplaza a ``MetaItem``: la meta por cargo sigue siendo la plantilla compartida
+    que sirve de punto de partida. La copia inicial crea filas propias con los mismos
+    valores y los ajustes posteriores no se vuelven a sincronizar con la plantilla.
+    """
+
+    funcionario = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name='asignaciones_metas', verbose_name='funcionario')
+    item = models.ForeignKey(
+        Item, on_delete=models.PROTECT, related_name='asignaciones_funcionarios',
+        verbose_name='ítem')
+    periodo = models.ForeignKey(
+        Periodo, on_delete=models.PROTECT, related_name='asignaciones_funcionarios',
+        verbose_name='período')
+    objetivo = models.PositiveIntegerField(
+        'cantidad exigida', validators=[MinValueValidator(1)])
+    peso = models.PositiveIntegerField(
+        'ponderación individual', validators=[MinValueValidator(1)])
+    actualizado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+        related_name='asignaciones_metas_actualizadas', verbose_name='actualizado por')
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'asignación de meta por funcionario'
+        verbose_name_plural = 'asignaciones de metas por funcionario'
+        ordering = ('periodo_id', 'funcionario_id', 'item_id')
+        constraints = [
+            models.UniqueConstraint(
+                fields=['funcionario', 'item', 'periodo'],
+                name='asignacion_meta_funcionario_unica',
+                violation_error_message='Este funcionario ya tiene una meta de este ítem en este período.',
+            ),
+            models.CheckConstraint(
+                condition=models.Q(objetivo__gte=1),
+                name='asignacion_meta_funcionario_objetivo_positivo',
+            ),
+            models.CheckConstraint(
+                condition=models.Q(peso__gte=1, peso__lte=100),
+                name='asignacion_meta_funcionario_peso_valido',
+            ),
+        ]
+
+    def __str__(self):
+        return f'{self.funcionario} · {self.item} · {self.periodo}'
+
+    def clean(self):
+        """Las mismas reglas de ponderación de la plantilla, aplicadas a una sola persona.
+
+        1. La ponderación individual está entre 1 y 100.
+        2. Un funcionario tiene UNA sola meta por ítem y período.
+        3. La suma de sus ponderaciones vigentes en el período no puede pasar de 100.
+
+        El presupuesto del punto 3 es el de la asignación vigente: solo cuentan las filas
+        cuyo ítem pertenece al cargo y la delegación actuales del funcionario. Las filas
+        de un alcance anterior se conservan como historial y no consumen ponderación.
+        """
+        super().clean()
+        # Si falta algún dato, el formulario ya avisa que es obligatorio.
+        if (self.peso is None or self.item_id is None or self.periodo_id is None
+                or self.funcionario_id is None):
+            return
+
+        if self.peso < 1 or self.peso > 100:
+            raise ValidationError('El peso debe estar entre 1 y 100.')
+
+        for otra in AsignacionMetaFuncionario.objects.filter(
+                funcionario_id=self.funcionario_id, item_id=self.item_id,
+                periodo_id=self.periodo_id):
+            if otra.pk != self.pk:
+                raise ValidationError(
+                    'Este funcionario ya tiene una meta de este ítem en este período.')
+
+        peso_total = self.peso
+        for otra in AsignacionMetaFuncionario.objects.filter(
+                funcionario_id=self.funcionario_id, periodo_id=self.periodo_id,
+                item__cargo_id=models.F('funcionario__cargo_id'),
+                item__delegacion_id=models.F('funcionario__delegacion_id')):
+            if otra.pk != self.pk:
+                peso_total = peso_total + otra.peso
+
+        if peso_total > 100:
+            raise ValidationError(
+                f'Los pesos suman {peso_total} y no pueden pasar de 100.')

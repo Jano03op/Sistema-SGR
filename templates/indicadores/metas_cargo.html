@@ -15,8 +15,11 @@
   </div>
   {% if not periodo %}<p class="banner">No hay un período abierto. Pide al Administrador que abra uno, o elige uno del historial.</p>{% endif %}
   <nav class="mc-tabs" aria-label="Cargos">{% for c in cargos %}<a href="?{% if es_admin and delegacion %}delegacion={{ delegacion.pk }}&amp;{% endif %}cargo={{ c.pk }}{% if periodo %}&amp;periodo={{ periodo.pk }}{% endif %}"{% if c.pk == cargo.pk %} class="on" aria-current="page"{% endif %}>{{ c.nombre }}</a>{% empty %}<span class="vacio">No hay cargos activos.</span>{% endfor %}</nav>
+  {% if cargo and periodo %}
+  {% endif %}
   <p role="status" aria-live="polite" data-status></p>
   <div data-workspace>{% include 'indicadores/_metas_contenido.html' %}</div>
+  <div data-workspace-individual>{% include 'indicadores/_individual_contenido.html' %}</div>
   <dialog data-panel aria-labelledby="item-panel-title"><div data-panel-content></div></dialog>
 </div>
 {% endblock %}

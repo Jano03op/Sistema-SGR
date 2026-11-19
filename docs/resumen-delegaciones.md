@@ -19,14 +19,17 @@ del período. Total = aprobadas + en revisión + rechazadas + sin evidencia.
 Son estados actuales de la evidencia, no un historial de decisiones. No se
 calculan vencimientos. Los inactivos se excluyen de estos conteos y de la tabla.
 
-**Cumplimiento del cargo** es el resultado canónico compartido: no una nota
-individual. Dos personas del mismo cargo pueden tener conteos distintos y el
-mismo porcentaje. La delegación conserva el promedio canónico de los resultados
-de sus funcionarios activos; no divide aprobaciones personales por metas.
-Las aprobaciones históricas de personal inactivo siguen aportando al avance
-canónico del cargo. Cada ítem tiene un tope de 120 % antes de ponderar;
-los totales no se recortan a 100 %. Las barras usan escala 0–120 % y las
-etiquetas conservan el porcentaje calculado. Ver [regla y ejemplos](limite-cumplimiento.md).
+**Cumplimiento del cargo** es el resultado propio de esa persona: sus asignaciones
+individuales del período y sus propios registros aprobados. Dos personas del mismo
+cargo pueden tener conteos distintos y porcentajes distintos; el avance de un
+compañero nunca se suma al propio. La tarjeta de cada cargo y la tarjeta de la
+delegación promedian esos resultados individuales del personal activo.
+Sin asignación propia el aporte es cero: la pauta del cargo no reemplaza la meta
+personal y los registros ya guardados dejan de sumar hasta que exista la asignación.
+Las aprobaciones históricas de personal inactivo no aportan a este resumen porque los
+inactivos se excluyen de los conteos y de la tabla. Cada ítem tiene un tope de 120 %
+antes de ponderar; los totales no se recortan a 100 %. Las barras usan escala 0–120 %
+y las etiquetas conservan el porcentaje calculado. Ver [regla y ejemplos](limite-cumplimiento.md).
 El resumen del inicio del coordinador conserva su alcance.
 
 Sin período abierto se pide seleccionar uno del historial y no se cuenta todo
@@ -54,13 +57,14 @@ restablece su orden predeterminado (los campos de ambas páginas son distintos).
 ## Lectura y accesibilidad
 
 Las tarjetas separan los cuatro estados en pares etiqueta/valor y enlazan completas
-a su detalle. El resumen horizontal y los cargos conservan el porcentaje canónico.
+a su detalle. El resumen horizontal y las tarjetas de cargo muestran el promedio
+de los resultados individuales.
 La tabla global no se reagrupa por cargo: mantiene el orden solicitado entre todos
 los funcionarios, con ocho columnas y cifras alineadas a la derecha. En móvil,
 su región «Conteos por funcionario» recibe foco para desplazarse con teclado.
 
 **Cómo se calcula** abre una explicación nativa, utilizable sin JavaScript, sobre
-conteos y cumplimiento compartido. El alcance de personal activo, el período,
+conteos y cumplimiento individual. El alcance de personal activo, el período,
 los avisos de cierre y los estados vacíos permanecen visibles fuera del desplegable.
 Los estilos específicos usan los tokens existentes de ambos temas; no agregan
 fuentes ni dependencias y desactivan las transiciones con movimiento reducido.

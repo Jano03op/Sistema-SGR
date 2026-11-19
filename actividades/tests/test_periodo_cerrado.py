@@ -3,8 +3,9 @@
 from django.core.exceptions import ValidationError
 
 from actividades.models import Actividad, Evidencia
-from indicadores.models import MetaItem, Periodo
+from indicadores.models import Periodo
 
+from .base import crear_asignacion
 from .test_vistas import BaseVistas, url
 
 
@@ -58,7 +59,7 @@ class PeriodoCerrado(BaseVistas):
     def test_lo_aprobado_antes_del_cierre_sigue_contando(self):
         evidencia = self.crear_evidencia()
         evidencia.aprobar(self.delegado)
-        MetaItem.objects.create(item=self.item, periodo=self.periodo, objetivo=1, peso=100)
+        crear_asignacion(self.funcionario, self.item)
         actividad = evidencia.actividad
         actividad.revisar_puntaje(self.delegado, revision=actividad.revision_puntaje,
                                   tipo="ejecucion", beneficiario="otro", puntuar=True)

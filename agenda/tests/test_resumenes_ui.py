@@ -62,7 +62,7 @@ class ResumenUITests(BaseActividades):
                         self.assertNotContains(respuesta, obsoleto)
                     if ruta != '/agenda/delegaciones/':
                         self.assertContains(respuesta, 'role="region" aria-label="Conteos por funcionario" tabindex="0"')
-                        self.assertContains(respuesta, '<th scope="col">', count=8)
+                        self.assertContains(respuesta, '<th scope="col">', count=9)
                         self.assertContains(respuesta, f'data-persona="{self.funcionario.pk}"')
                     else:
                         self.assertContains(respuesta, 'Ver detalle')

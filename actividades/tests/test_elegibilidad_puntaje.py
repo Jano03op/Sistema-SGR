@@ -1,5 +1,5 @@
 """Regresiones públicas de elegibilidad para el puntaje."""
-from datetime import timedelta
+from datetime import date, timedelta
 from concurrent.futures import ThreadPoolExecutor
 from tempfile import TemporaryDirectory
 from threading import Barrier, Event
@@ -12,14 +12,17 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.urls import reverse
 
 from agenda.selectores import avances_aprobados, avances_cargo, conteos
-from indicadores.models import MetaItem
+from cuentas.validadores import Rol
+from indicadores.models import AsignacionMetaFuncionario, MetaItem, Periodo
 from indicadores.ponderaciones import avances_por_item
-from .base import BaseActividades, HOY, imagen_png
+from .base import BaseActividades, HOY, crear_asignacion, crear_usuario, imagen_png
 
 
 class ElegibilidadTests(BaseActividades):
     def setUp(self):
+        # La plantilla del cargo se conserva; la meta propia es la que habilita el aporte.
         self.meta = MetaItem.objects.create(item=self.item, periodo=self.periodo, objetivo=1, peso=100)
+        self.asignacion = crear_asignacion(self.funcionario, self.item)
 
     def aprobada(self, **datos):
         actividad = self.crear_actividad(**datos)
@@ -49,20 +52,24 @@ class ElegibilidadTests(BaseActividades):
         self.assertEqual(avances_por_item(self.delegacion.pk, self.cargo, self.periodo)[self.item.pk], 1)
 
     def test_exclusiones_no_se_pueden_marcar_puntuables(self):
+        elegible = self.aprobada()
+        self.revisar(elegible)
+        self.assertEqual(self.cuenta(), 1)  # control: la asignación propia sí aporta
         for cambio, revision in [({'contacto': ''}, {}), ({'telefono': ''}, {}), ({}, {'tipo': 'preparacion'}), ({}, {'beneficiario': 'delegado'})]:
             with self.subTest(cambio=cambio, revision=revision):
                 actividad = self.aprobada(**cambio)
                 with self.assertRaises(ValidationError):
                     self.revisar(actividad, **revision)
-                self.assertEqual(self.cuenta(), 0)
+                self.assertEqual(self.cuenta(), 1)
                 actividad.refresh_from_db()
                 self.assertEqual(actividad.revision_puntaje, 1)
 
-    def test_no_meta_no_aporta_aun_con_decision_positiva(self):
+    def test_sin_asignacion_no_aporta_aun_con_decision_positiva(self):
         actividad = self.aprobada()
         self.revisar(actividad)
-        self.meta.delete()
+        self.asignacion.delete()
         self.assertEqual(self.cuenta(), 0)
+        self.assertEqual(MetaItem.objects.count(), 1)  # la plantilla no habilita el puntaje
 
     def test_decision_negativa_y_revision_obsoleta(self):
         actividad = self.aprobada()
@@ -271,7 +278,7 @@ class ElegibilidadTests(BaseActividades):
             respuesta = self.client.get(url)
             self.assertContains(respuesta, 'Realizado · Ya suma a las metas')
             self.assertNotContains(respuesta, '/media/')
-            self.meta.delete()
+            self.asignacion.delete()
             respuesta = self.client.get(url)
             self.assertContains(respuesta, 'No suma a las metas')
             self.assertNotContains(respuesta, 'Ya suma a las metas')
@@ -300,6 +307,74 @@ class ElegibilidadTests(BaseActividades):
         self.client.force_login(self.delegado)
         respuesta = self.client.get(reverse('actividades:revisar_puntaje', args=[actividad.pk]))
         self.assertContains(respuesta, 'Declaración: Preparación · Delegado')
+
+
+class AsignacionPropiaTests(BaseActividades):
+    """S1 y S4: solo la asignación de esa persona, ítem y fecha habilita el aporte."""
+
+    def setUp(self):
+        self.meta = MetaItem.objects.create(item=self.item, periodo=self.periodo, objetivo=1, peso=100)
+        self.asignacion = crear_asignacion(self.funcionario, self.item)
+
+    def aprobada(self, funcionario=None, **datos):
+        actividad = self.crear_actividad(funcionario=funcionario or self.funcionario, **datos)
+        self.crear_evidencia(actividad).aprobar(self.delegado)
+        return actividad
+
+    def decidir(self, actividad):
+        actividad.revisar_puntaje(self.delegado, revision=actividad.revision_puntaje,
+                                  tipo='ejecucion', beneficiario='otro', puntuar=True)
+
+    def cuenta(self, funcionario=None):
+        from actividades.models import Actividad
+        return Actividad.aprobadas_de(funcionario or self.funcionario, self.item, self.periodo).count()
+
+    def test_plantilla_sin_asignacion_propia_no_puntua(self):
+        actividad = self.aprobada()
+        self.decidir(actividad)
+        self.asignacion.delete()
+        self.assertEqual(self.cuenta(), 0)
+        self.assertEqual(MetaItem.objects.count(), 1)
+
+    def test_asignacion_de_otro_funcionario_no_puntua(self):
+        from actividades.models import Actividad
+
+        self.asignacion.delete()
+        par = crear_usuario('par.elegibilidad@example.com', Rol.FUNCIONARIO, self.delegacion, self.cargo)
+        crear_asignacion(par, self.item)
+        propia = self.aprobada()
+        self.decidir(propia)
+        ajena = self.aprobada(funcionario=par)
+        self.decidir(ajena)
+        self.assertFalse(Actividad.puntuables(Actividad.objects.filter(pk=propia.pk)).exists())
+        self.assertTrue(Actividad.puntuables(Actividad.objects.filter(pk=ajena.pk)).exists())
+        self.assertEqual(self.cuenta(), 0)
+        self.assertEqual(self.cuenta(par), 1)
+        self.assertEqual(avances_aprobados(Actividad.objects.all(), self.periodo),
+                         {par.pk: {self.item.pk: 1}})
+
+    def test_asignacion_de_otro_periodo_no_puntua(self):
+        anterior = Periodo.objects.create(
+            nombre='Anterior', fecha_inicio=date(2026, 7, 1), fecha_fin=date(2026, 9, 30))
+        self.asignacion.delete()
+        crear_asignacion(self.funcionario, self.item, anterior)
+        actividad = self.aprobada()
+        self.decidir(actividad)
+        self.assertEqual(self.cuenta(), 0)
+
+    def test_asignacion_de_alcance_anterior_no_puntua_tras_traslado(self):
+        from actividades.models import Actividad
+
+        actividad = self.aprobada()
+        self.decidir(actividad)
+        self.assertEqual(self.cuenta(), 1)
+        antes = list(Actividad.objects.order_by('pk').values())
+        self.funcionario.cargo = self.otro_cargo
+        self.funcionario.save()
+        self.assertEqual(self.cuenta(), 0)
+        self.assertEqual(list(Actividad.objects.order_by('pk').values()), antes)
+        self.assertEqual(
+            AsignacionMetaFuncionario.objects.filter(funcionario=self.funcionario).count(), 1)
 
 
 class RevisionConcurrenteTests(TransactionTestCase):

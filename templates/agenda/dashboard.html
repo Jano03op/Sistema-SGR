@@ -10,7 +10,9 @@
   <div class="grid g3">
     {% for emp in equipo %}<div class="card persona">
       <div class="id"><span class="avatar sm">{{ emp.funcionario|iniciales }}</span><div><b>{{ emp.funcionario.get_full_name }}</b><span>{{ emp.funcionario.cargo.nombre }}</span></div></div>
-      <div class="linea">{% include "agenda/partials/semaforo.html" with pct=emp.total %}</div>
+      <div class="linea">{% include "agenda/partials/semaforo.html" with pct=emp.total %}<span class="mini">Cumplimiento del cargo</span></div>
+      <div class="linea">{% include "agenda/partials/semaforo.html" with pct=emp.reconocimiento.puntaje %}<span class="mini">Resultado individual</span></div>
+      <p class="mini">Base de su resultado {{ emp.reconocimiento.base|entero }}% · ajuste personal {{ emp.reconocimiento.delta|entero }} puntos · {{ emp.reconocimiento.felicitaciones }} felicitaciones y {{ emp.reconocimiento.reclamos }} reclamos del período</p>
       <a class="btn sec sm" href="{% url 'agenda:funcionario_detalle' emp.funcionario.pk %}{% if periodo %}?periodo={{ periodo.pk }}{% endif %}">Ver detalle</a>
     </div>{% empty %}<div class="card vacio">No hay funcionarios activos en tu delegación.</div>{% endfor %}
   </div>

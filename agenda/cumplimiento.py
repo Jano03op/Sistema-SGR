@@ -1,8 +1,9 @@
 """Aritmética pura de la agenda validada; no consulta ni modifica modelos.
 
-El cumplimiento es el del cargo en su delegación: evidencias aprobadas de cada ítem
-contra la meta del ítem, con tope de 120 % y multiplicado por su ponderador. Es el mismo
-cálculo de la pantalla Metas; todos los funcionarios de un cargo comparten el resultado.
+El cálculo recibe las filas de una persona o de un cargo: evidencias aprobadas de cada
+ítem contra la meta de ese ítem, con tope de 120 % y multiplicado por su ponderador.
+Cada funcionario aporta con su propia asignación y su propio avance; el resultado del
+cargo es el promedio de los resultados individuales, no un valor compartido.
 """
 from dataclasses import dataclass
 from decimal import Decimal, ROUND_HALF_UP
