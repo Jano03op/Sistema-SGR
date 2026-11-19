@@ -63,6 +63,20 @@ class ContextoAsignacionesTests(BaseAsignaciones):
             self.assertContains(respuesta, 'El período está cerrado', status_code=400)
         self.assertEqual(self.instantanea(), antes)
 
+    def test_la_fila_individual_muestra_cumplimiento_con_asignacion(self):
+        """Regresión: con asignación guardada la fila lee la meta real y no rompe la página.
+
+        Este caso no existía y por eso el AttributeError de FilaCumplimiento (la meta vive
+        en ``meta``, no en ``objetivo``) pasó la suite entera y sólo lo vio el navegador.
+        """
+        self.guardar(self.funcionario, {self.item.pk: (60, 10), self.segundo_item.pk: (40, 5)})
+        html = self.abrir({'funcionario': self.funcionario.pk, 'periodo': self.periodo.pk})
+        # La tabla tocó la meta del ítem para calcular avance y aporte.
+        self.assertIn('aporta', html)
+        self.assertIn('0 / 10', html)
+        self.assertIn('de logro', html)
+        self.assertIn('Desempeño acumulado', html)
+
     def test_persona_de_otra_delegacion_sigue_rechazada(self):
         self.client.force_login(self.delegado)
         respuesta = self.client.get(reverse(URL), {'funcionario': self.funcionario_ajeno.pk,
