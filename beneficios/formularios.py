@@ -6,6 +6,12 @@ menor en el maestro compartido ``Persona`` y, si no existe, lo crea con su
 nombre (S10, RN-24). La delegación del Delegado se fija desde su cuenta y no
 puede cambiarse desde el POST (RN-17).
 
+El correo de quien registra no se escribe: es un dato de la cuenta que inscribe
+y se toma del actor en el servidor (S4). El formulario no ofrece ese campo y un
+correo enviado en el POST se ignora, así el registro siempre queda con el correo
+de la cuenta que hizo el alta, sea Administración, Coordinación, Delegación o el
+Funcionario asignado.
+
 El Funcionario con una asignación de cierre abierta inscribe bajo esa
 asignación: la festividad y la delegación salen de ella y no se eligen en el
 formulario, así que un identificador ajeno o una asignación cerrada no se
@@ -44,12 +50,12 @@ class FormularioInscripcion(forms.ModelForm):
 
     class Meta:
         model = Inscripcion
+        # ``correo`` no se elige: se copia de la cuenta que inscribe (S4).
         fields = ('festividad', 'delegacion', 'rango_edad', 'genero', 'folio_rsh',
-                  'tramo_rsh', 'agrupacion', 'telefono', 'correo')
+                  'tramo_rsh', 'agrupacion', 'telefono')
         labels = {
             'folio_rsh': 'Folio de la cartola RSH',
             'agrupacion': 'JJ.VV. o agrupación que solicita',
-            'correo': 'Correo de quien registra',
         }
         help_texts = {
             'festividad': 'Solo se inscribe dentro de su ventana y con la festividad activa.',
@@ -63,6 +69,9 @@ class FormularioInscripcion(forms.ModelForm):
         # El modelo compara la asignación de cierre con quien registra antes de
         # guardar: la cuenta se deja puesta en la instancia desde el inicio.
         self.instance.creado_por = actor
+        # El correo es un dato de la cuenta, no del formulario: se resuelve aquí
+        # y se vuelve a fijar al guardar, sin leer el POST (S4).
+        self.instance.correo = actor.email
         self.persona_existente = None
         # El alta rechazada deja constancia del intento (RN-01): el RUT ya
         # normalizado y la marca del duplicado quedan disponibles para la vista.
@@ -96,10 +105,12 @@ class FormularioInscripcion(forms.ModelForm):
                 })
             if len(abiertas) == 1:
                 self.fields['cierre'].initial = abiertas[0].pk
+        # El orden sigue los tres bloques de la pantalla (S4): contexto y
+        # origen, datos del menor y cartola RSH.
         self.order_fields([campo for campo in (
-            'cierre', 'festividad', 'delegacion', 'rut', 'nombre', 'rango_edad',
-            'genero', 'folio_rsh', 'tramo_rsh', 'agrupacion', 'telefono',
-            'correo') if campo in self.fields])
+            'cierre', 'festividad', 'delegacion', 'agrupacion', 'telefono', 'rut',
+            'nombre', 'genero', 'rango_edad', 'folio_rsh', 'tramo_rsh')
+            if campo in self.fields])
 
     def clean_rut(self):
         try:
@@ -177,6 +188,9 @@ class FormularioInscripcion(forms.ModelForm):
             if 'cierre' in datos:
                 inscripcion.asignacion_cierre = datos['cierre']
             inscripcion.creado_por = actor
+            # El correo registrado es siempre el de la cuenta que inscribe: el
+            # POST no puede cambiarlo ni aportarlo (S4).
+            inscripcion.correo = actor.email
             inscripcion.save()
             return inscripcion
 

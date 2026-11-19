@@ -24,7 +24,8 @@ class AltaInscripcionTests(BaseBeneficios):
         self.assertEqual(inscripcion.festividad, self.festividad)
         self.assertEqual(inscripcion.creado_por, self.delegado)
         self.assertEqual(inscripcion.codigo, f'INS-2026-{inscripcion.pk:06d}')
-        self.assertEqual(inscripcion.correo, 'quien.registra@example.com')
+        # S4: el correo registrado es el de la cuenta que inscribe, no el del POST.
+        self.assertEqual(inscripcion.correo, self.delegado.email)
         self.assertIsNone(inscripcion.funcionario_asignado)
         persona = Persona.buscar_por_rut('12345678-5')
         self.assertIsNotNone(persona)
