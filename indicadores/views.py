@@ -18,7 +18,7 @@ from .formularios import FilasMetas, ItemFormulario, PeriodoFormulario, PeriodoN
 from .models import Item, Periodo
 from organizacion.models import Delegacion
 from .ponderaciones import FormularioMetas, actor_de_metas, armar_filas, guardar_metas, items_del_grupo, metas_del_periodo
-from .asignaciones import MENSAJE_FUNCIONARIO, leer_asignaciones
+from .asignaciones import MENSAJE_FUNCIONARIO, leer_asignaciones, guardar_asignaciones
 from .vistas_asignaciones import _alcance
 from agenda.cumplimiento import total_filas as _total_filas, nivel as _nivel, redondear as _redondear, porcentaje_item as _porcentaje_item
 from agenda.selectores import filas_propias
@@ -275,7 +275,7 @@ def metas(request):
         from django.db.models import Count, Max, Sum
         from .models import AsignacionMetaFuncionario
         personas_ind = [p for p in funcionarios_asignables(_alcance(delegacion)) if p.cargo_id == cargo.pk]
-        pedido = request.GET.get('funcionario', '')
+        pedido = request.POST.get('funcionario') or request.GET.get('funcionario', '')
         elegido = next((p for p in personas_ind if str(p.pk) == pedido), None)
         funcionario_ind = elegido
         resumen = {fila['funcionario_id']: fila for fila in AsignacionMetaFuncionario.objects
@@ -307,6 +307,28 @@ def metas(request):
                     pct=pct, ponderado=(float(c.ponderado) if c else 0), nivel=_nivel(pct),
                     estado=('Completada' if pct >= 100 else ('En progreso' if pct else 'Sin avance'))))
             total_ind = sum(f.peso or 0 for f in filas_ind)
+            if request.method == 'POST' and request.POST.get('accion') == 'guardar_individual':
+                try:
+                    if not periodo.abierto:
+                        raise ValidationError('El período está cerrado: solo lectura.')
+                    valores = {}
+                    for f in filas_ind:
+                        peso = (request.POST.get(f'peso_{f.item.pk}') or '').strip()
+                        cantidad = (request.POST.get(f'objetivo_{f.item.pk}') or '').strip()
+                        if peso and cantidad:
+                            valores[f.item.pk] = (peso, cantidad)
+                    if not valores:
+                        raise ValidationError('Indica cantidad y ponderación en al menos un ítem.')
+                    guardar_asignaciones(request.user, elegido, periodo, valores,
+                                         delegacion=delegacion if es_admin else None)
+                    messages.success(request, f'Asignaciones de {elegido.get_full_name} guardadas correctamente.')
+                    return redirect(f'{reverse("indicadores:metas")}?cargo={cargo.pk}&periodo={periodo.pk}'
+                                    f'&funcionario={elegido.pk}' + (f'&delegacion={delegacion.pk}' if es_admin else '')
+                                    + '#ind-tabla')
+                except ValidationError as exc:
+                    error = ' '.join(exc.messages)
+                except DatabaseError:
+                    error = 'Conflicto al guardar; recargue y vuelva a intentar.'
             ultima = AsignacionMetaFuncionario.objects.filter(periodo=periodo, funcionario=elegido).aggregate(
                 cuando=Max('actualizado_en'))
             if ultima['cuando']:
@@ -322,5 +344,5 @@ def metas(request):
         'total': total, 'total_pct': redondear(total), 'total_nivel': nivel(total), 'error': error,
         'delegacion': delegacion, 'delegaciones': delegaciones, 'es_admin': es_admin,
         'personas_ind': personas_ind, 'filas_ind': filas_ind, 'funcionario_ind': funcionario_ind,
-        'total_ind': total_ind, 'actualizado': actualizado, 'logro_ind': _redondear(_total_filas(propias.get(funcionario_ind.pk, []))) if funcionario_ind else 0},
+        'total_ind': total_ind, 'editable_ind': bool(funcionario_ind and periodo and periodo.abierto), 'actualizado': actualizado, 'logro_ind': _redondear(_total_filas(propias.get(funcionario_ind.pk, []))) if funcionario_ind else 0},
         status=400 if error else 200)

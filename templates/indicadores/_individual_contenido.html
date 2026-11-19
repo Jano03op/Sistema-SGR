@@ -60,7 +60,15 @@
       <a class="btn sec" href="{% url 'indicadores:metas' %}?{% if es_admin and delegacion %}delegacion={{ delegacion.pk }}&amp;{% endif %}cargo={{ cargo.pk }}&amp;periodo={{ periodo.pk }}&amp;funcionario={{ funcionario_ind.pk }}">Ver plantilla del cargo</a>
     </div>
 
-    <div class="tw"><table class="mc-tabla ind-tabla">
+    {% if error %}<div class="banner bad" role="alert">No se guardó: {{ error }}</div>{% endif %}
+    <form method="post" class="ind-form">
+      {% csrf_token %}
+      <input type="hidden" name="accion" value="guardar_individual">
+      <input type="hidden" name="funcionario" value="{{ funcionario_ind.pk }}">
+      <input type="hidden" name="cargo" value="{{ cargo.pk }}">
+      {% if periodo %}<input type="hidden" name="periodo" value="{{ periodo.pk }}">{% endif %}
+      {% if es_admin and delegacion %}<input type="hidden" name="delegacion" value="{{ delegacion.pk }}">{% endif %}
+    <div class="tw" id="ind-tabla" tabindex="-1" role="region" aria-label="Asignaciones del funcionario elegido"><table class="mc-tabla ind-tabla">
       <thead><tr>
         <th>Ítem / indicador personalizado</th>
         <th class="r">Cantidad exigida</th>
@@ -74,8 +82,8 @@
         <td class="item">{{ f.item.nombre }}
           <p class="mc-sub ind-herencia">Meta heredada base: {{ f.base_objetivo }} ({{ f.base_peso }}%){% if f.ajustada %} · ajustada a {{ f.objetivo }} ({{ f.peso }}%) para este funcionario{% endif %}</p>
         </td>
-        <td class="r">{% if f.objetivo %}{{ f.objetivo }}{% else %}<span class="note">sin asignar</span>{% endif %}</td>
-        <td class="r">{% if f.peso %}{{ f.peso }}%{% else %}<span class="note">—</span>{% endif %}</td>
+        <td class="r">{% if editable_ind %}<input type="number" name="objetivo_{{ f.item.pk }}" value="{{ f.objetivo|default_if_none:'' }}" min="1" max="2147483647" aria-label="Cantidad exigida de {{ f.item.nombre }}">{% elif f.objetivo %}{{ f.objetivo }}{% else %}<span class="note">sin asignar</span>{% endif %}</td>
+        <td class="r">{% if editable_ind %}<input type="number" name="peso_{{ f.item.pk }}" value="{{ f.peso|default_if_none:'' }}" min="1" max="100" aria-label="Ponderación individual de {{ f.item.nombre }}">{% elif f.peso %}{{ f.peso }}%{% else %}<span class="note">—</span>{% endif %}</td>
         <td class="r">{% if f.objetivo %}{{ f.avance }} / {{ f.objetivo_ejecutado|default:f.objetivo }}{% else %}<span class="note">—</span>{% endif %}</td>
         <td>{% if f.objetivo %}<b>{{ f.pct }}%</b> <span class="note">aporta {{ f.ponderado|floatformat:"-1" }} pts</span>
           <span class="barra {{ f.nivel }}" role="progressbar" aria-valuemin="0" aria-valuemax="120" aria-valuenow="{{ f.pct }}" aria-label="Cumplimiento de {{ f.item.nombre }}"><i style="width:{% if f.pct > 100 %}100{% else %}{{ f.pct }}{% endif %}%"></i></span>
@@ -94,9 +102,11 @@
       <span class="note">Las ponderaciones individuales deben sumar exactamente 100%. Los ítems inactivos conservan su peso fijo y no se divide la meta entre compañeros.</span>
       <div class="ind-pie-acciones">
         <button class="btn sec" type="button" disabled aria-disabled="true" title="Próxima unidad">Restablecer a valores de pauta base</button>
-        <a class="btn" href="{% url 'indicadores:asignaciones' %}?cargo={{ cargo.pk }}&amp;periodo={{ periodo.pk }}&amp;funcionario={{ funcionario_ind.pk }}{% if es_admin and delegacion %}&amp;delegacion={{ delegacion.pk }}{% endif %}">Editar asignaciones de {{ funcionario_ind.get_full_name }}</a>
+        {% if editable_ind %}<button class="btn" type="submit">Guardar asignaciones de {{ funcionario_ind.get_full_name }}</button>
+        {% else %}<span class="etiqueta warn">Período cerrado: solo lectura</span>{% endif %}
       </div>
     </div>
+    </form>
     {% if actualizado %}
     <p class="note ind-actualizado">Última actualización: {{ actualizado.cuando|date:"d-m-Y H:i" }}{% if actualizado.quien %} por {{ actualizado.quien }}{% endif %}</p>
     {% endif %}
@@ -104,5 +114,13 @@
   {% else %}
   <p class="banner">Elige una persona de las fichas para ver su detalle. No se selecciona a nadie automáticamente.</p>
   {% endif %}
+<script>
+  (function () {
+    var pedido = new URLSearchParams(window.location.search).get('funcionario');
+    if (!pedido) return;
+    var region = document.getElementById('ind-tabla');
+    if (region) { region.focus({ preventScroll: true }); }
+  })();
+</script>
 </section>
 {% endif %}
