@@ -13,7 +13,7 @@ from django.urls import reverse
 from indicadores.models import AsignacionMetaFuncionario, MetaItem
 from indicadores.tests.asignaciones_fixtures import BaseAsignaciones
 
-ASIGNACIONES = 'indicadores:asignaciones'
+ASIGNACIONES = 'indicadores:metas'
 PLANTILLAS = 'indicadores:metas'
 ETIQUETA_ASIGNACIONES = 'Ver asignaciones de este cargo'
 ETIQUETA_PLANTILLA = 'Ver plantilla del cargo'
@@ -77,12 +77,6 @@ class IntegracionPlantillasTests(BaseAsignaciones):
         return {a.item_id: (a.peso, a.objetivo) for a in AsignacionMetaFuncionario.objects.filter(
             funcionario=funcionario, periodo=self.periodo)}
 
-    def test_la_plantilla_ofrece_las_asignaciones_de_su_cargo(self):
-        html = self.abrir(PLANTILLAS, {'cargo': self.cargo.pk, 'periodo': self.periodo.pk})
-        href = href_de(html, ETIQUETA_ASIGNACIONES)
-        self.assertIsNotNone(href, 'la página de plantillas no ofrece las asignaciones')
-        self.assertEqual(parametros(href).get('cargo'), str(self.cargo.pk))
-        self.assertEqual(parametros(href).get('periodo'), str(self.periodo.pk))
 
     def test_la_asignacion_vuelve_a_la_plantilla_de_su_cargo(self):
         html = self.abrir(ASIGNACIONES, {'funcionario': self.funcionario.pk,
@@ -113,7 +107,7 @@ class IntegracionPlantillasTests(BaseAsignaciones):
     def test_copiar_cuenta_funcionarios_y_no_filas_de_metas(self):
         self.client.force_login(self.delegado)
         respuesta = self.client.post(reverse(ASIGNACIONES),
-                                     {'accion': 'copiar', 'periodo': self.periodo.pk},
+                                     {'accion': 'copiar_faltantes', 'periodo': self.periodo.pk},
                                      follow=True)
         self.assertEqual(respuesta.status_code, 200)
         # 3 ítems × 2 personas = 6 filas, pero son 2 funcionarios.
@@ -137,7 +131,7 @@ class IntegracionPlantillasTests(BaseAsignaciones):
         self.guardar(self.funcionario, {self.item.pk: (70, 12), self.segundo_item.pk: (30, 5)})
         self.client.force_login(self.delegado)
         respuesta = self.client.post(reverse(ASIGNACIONES),
-                                     {'accion': 'copiar', 'periodo': self.periodo.pk},
+                                     {'accion': 'copiar_faltantes', 'periodo': self.periodo.pk},
                                      follow=True)
         self.assertEqual(respuesta.status_code, 200)
         # El otro cargo de la delegación también recibe sus asignaciones faltantes.
@@ -158,7 +152,7 @@ class IntegracionPlantillasTests(BaseAsignaciones):
         self.guardar(self.funcionario, {self.item.pk: (70, 12), self.segundo_item.pk: (30, 5)})
         self.client.force_login(self.delegado)
         self.client.post(reverse(ASIGNACIONES),
-                         {'accion': 'copiar', 'periodo': self.periodo.pk})
+                         {'accion': 'copiar_faltantes', 'periodo': self.periodo.pk})
         self.assertEqual(self.filas(self.funcionario),
                          {self.item.pk: (70, 12), self.segundo_item.pk: (30, 5)})
         self.assertEqual(self.filas(self.funcionario_2),
@@ -178,48 +172,6 @@ class IntegracionPlantillasTests(BaseAsignaciones):
         return list(AsignacionMetaFuncionario.objects.order_by('pk').values_list(
             'pk', 'funcionario_id', 'item_id', 'periodo_id', 'peso', 'objetivo'))
 
-    def test_recorrido_plantilla_asignacion_y_regreso(self):
-        """Los enlaces reales de ida y vuelta conservan delegación, cargo y período."""
-        self.client.force_login(self.delegado)
-        plantilla = self.client.get(reverse(PLANTILLAS),
-                                   {'cargo': self.cargo.pk, 'periodo': self.periodo.pk})
-        self.assertEqual(plantilla.status_code, 200)
-        html = plantilla.content.decode()
-        ida = absoluto(reverse(PLANTILLAS), href_de(html, ETIQUETA_ASIGNACIONES))
-        self.assertIsNotNone(ida, 'la plantilla no ofreció el enlace de ida')
-
-        asignaciones = self.client.get(ida)
-        self.assertEqual(asignaciones.status_code, 200)
-        html = asignaciones.content.decode()
-        # Llegamos al cargo y período del enlace, no a otro alcance.
-        self.assertIn(self.delegacion.nombre, html)
-        self.assertIn(self.cargo.nombre, html)
-        self.assertIn(self.periodo.nombre, html)
-        self.assertNotIn(self.funcionario_otro_cargo.email, html)
-
-        # Persona elegida explícitamente desde los enlaces que devolvió la página.
-        elegida = next(href for href, _ in enlaces(html)
-                       if parametros(href).get('funcionario') == str(self.funcionario_2.pk))
-        detalle = self.client.get(absoluto(reverse(ASIGNACIONES), elegida))
-        self.assertEqual(detalle.status_code, 200)
-        html = detalle.content.decode()
-        self.assertIn(f'name="funcionario" value="{self.funcionario_2.pk}"', html)
-        self.assertIn(self.delegacion.nombre, html)
-        self.assertIn(self.cargo.nombre, html)
-        self.assertIn(self.periodo.nombre, html)
-
-        # Vuelta real a la plantilla del cargo con el mismo contexto.
-        vuelta = absoluto(reverse(ASIGNACIONES), href_de(html, ETIQUETA_PLANTILLA))
-        self.assertIsNotNone(vuelta, 'la asignación no ofreció el regreso a la plantilla')
-        regreso = self.client.get(vuelta)
-        self.assertEqual(regreso.status_code, 200)
-        html = regreso.content.decode()
-        self.assertIn(self.delegacion.nombre, html)
-        self.assertIn(self.periodo.nombre, html)
-        # S4: la vuelta conserva además la persona explícita que se había elegido.
-        self.assertEqual(parametros(href_de(html, ETIQUETA_ASIGNACIONES)),
-                         {'cargo': str(self.cargo.pk), 'periodo': str(self.periodo.pk),
-                          'funcionario': str(self.funcionario_2.pk)})
 
     def test_editar_plantilla_no_altera_asignaciones(self):
         """Guardar la plantilla del cargo por la UI no toca las asignaciones personales."""
@@ -250,7 +202,7 @@ class IntegracionPlantillasTests(BaseAsignaciones):
         self.guardar(self.funcionario, {self.item.pk: (70, 12), self.segundo_item.pk: (30, 5)})
         self.client.force_login(self.administrador)
         respuesta = self.client.post(reverse(ASIGNACIONES), {
-            'accion': 'copiar', 'delegacion': self.delegacion.pk,
+            'accion': 'copiar_faltantes', 'delegacion': self.delegacion.pk,
             'periodo': self.periodo.pk}, follow=True)
         self.assertEqual(respuesta.status_code, 200)
         # 3 filas creadas para 1 persona: el mensaje cuenta personas.
@@ -268,7 +220,7 @@ class IntegracionPlantillasTests(BaseAsignaciones):
         self.assertEqual(MetaItem.objects.filter(item=self.item_otra_delegacion).count(), 1)
         # Elegir la otra delegación sí crea sus filas: antes no copió por alcance, no por falta de datos.
         respuesta = self.client.post(reverse(ASIGNACIONES), {
-            'accion': 'copiar', 'delegacion': self.otra_delegacion.pk,
+            'accion': 'copiar_faltantes', 'delegacion': self.otra_delegacion.pk,
             'periodo': self.periodo.pk}, follow=True)
         self.assertContains(respuesta, 'asignaciones faltantes de 1 funcionario(s)')
         self.assertEqual(self.filas(self.funcionario_ajeno),

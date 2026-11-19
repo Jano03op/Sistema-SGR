@@ -16,7 +16,7 @@ from indicadores.models import AsignacionMetaFuncionario, Periodo
 from indicadores.tests.asignaciones_fixtures import BaseAsignaciones
 from organizacion.tests.test_navegacion import EnlacesNavbar
 
-URL = 'indicadores:asignaciones'
+URL = 'indicadores:metas'
 
 
 class Campos(HTMLParser):
@@ -43,7 +43,8 @@ class PantallaAsignacionesTests(BaseAsignaciones):
 
     def formulario(self, funcionario, *, peso, objetivo, peso2, objetivo2, **extra):
         """Los campos del formulario de la persona, ya listos para un POST."""
-        datos = {'accion': 'guardar', 'funcionario': funcionario.pk, 'periodo': self.periodo.pk,
+        datos = {'accion': 'guardar_individual', 'funcionario': funcionario.pk, 'periodo': self.periodo.pk,
+                 'cargo': self.cargo.pk,
                  f'peso_{self.item.pk}': peso, f'objetivo_{self.item.pk}': objetivo,
                  f'peso_{self.segundo_item.pk}': peso2,
                  f'objetivo_{self.segundo_item.pk}': objetivo2}
@@ -156,13 +157,13 @@ class PantallaAsignacionesTests(BaseAsignaciones):
         antes = self.instantanea()
         respuesta = self.client.post(reverse(URL), self.formulario(
             self.funcionario, peso='80', objetivo='12', peso2='20', objetivo2='5'))
-        self.assertContains(respuesta, 'Solo se pueden editar las asignaciones de un período abierto.',
+        self.assertContains(respuesta, 'El período está cerrado',
                             status_code=400)
         self.assertEqual(self.instantanea(), antes)
 
     def test_copiar_plantilla_es_aditiva_e_idempotente(self):
         self.client.force_login(self.delegado)
-        copiar = {'accion': 'copiar', 'periodo': self.periodo.pk, 'funcionario': self.funcionario.pk}
+        copiar = {'accion': 'copiar_faltantes', 'periodo': self.periodo.pk, 'funcionario': self.funcionario.pk}
 
         self.assertEqual(self.client.post(reverse(URL), copiar).status_code, 302)
         plantilla = {self.item.pk: (60, 10), self.segundo_item.pk: (30, 5),
@@ -184,7 +185,7 @@ class PantallaAsignacionesTests(BaseAsignaciones):
         Periodo.objects.filter(pk=self.periodo.pk).update(abierto=False)
         antes = self.instantanea()
         respuesta = self.client.post(reverse(URL), copiar)
-        self.assertContains(respuesta, 'Solo se pueden editar las asignaciones de un período abierto.',
+        self.assertContains(respuesta, 'El período está cerrado',
                             status_code=400)
         self.assertEqual(self.instantanea(), antes)
 
@@ -202,23 +203,3 @@ class PantallaAsignacionesTests(BaseAsignaciones):
                     status_code=400)
                 self.assertContains(respuesta, 'No se guardó', status_code=400)
                 self.assertEqual(self.instantanea(), antes)
-
-    def test_enlaces_de_navegacion_de_ambos_perfiles(self):
-        self.client.force_login(self.administrador)
-        enlaces = EnlacesNavbar(
-            self.client.get(reverse('cuentas:inicio'), follow=True).content.decode()).enlaces
-        # La misma pantalla se llama igual en los dos perfiles. El Administrador ya
-        # tenía el destino; S2 fija su nombre junto al del Delegado.
-        self.assertIn((reverse(URL), 'Asignaciones individuales'), enlaces)
-        self.assertIn((reverse('indicadores:metas'), 'Ítems y Metas'), enlaces)
-
-        # El subnav del Delegado conserva «Ítems y Metas» y agrega la pantalla al lado.
-        request = RequestFactory().get(reverse(URL))
-        request.user = self.delegado
-        request.resolver_match = SimpleNamespace(view_name='indicadores:asignaciones',
-                                                 namespace='indicadores')
-        html = render_to_string('includes/delegado_subnav.html', {'request': request})
-        self.assertIn(f'href="{reverse("indicadores:metas")}"', html)
-        self.assertIn('>Ítems y Metas</a>', html)
-        self.assertIn(f'href="{reverse(URL)}"', html)
-        self.assertIn('>Asignaciones</a>', html)

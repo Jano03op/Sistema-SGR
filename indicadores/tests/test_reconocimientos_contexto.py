@@ -16,7 +16,7 @@ from indicadores.tests.asignaciones_fixtures import BaseAsignaciones
 from indicadores.tests.test_integracion_plantillas import enlaces, href_de, parametros
 from organizacion.models import FelicitacionReclamo
 
-ASIGNACIONES = 'indicadores:asignaciones'
+ASIGNACIONES = 'indicadores:metas'
 LISTA = 'organizacion:felicitacion_reclamo_list'
 CREAR = 'organizacion:felicitacion_reclamo_create'
 RESUMEN = 'agenda:delegacion_detalle'
@@ -69,7 +69,7 @@ class ReconocimientosDesdeAsignacionesTests(BaseAsignaciones):
                                               'funcionario': self.funcionario_2.pk,
                                               'periodo': self.periodo.pk},
                                usuario=self.administrador)
-        resultado = unescape(href_de(contenido, 'Ver resultado'))
+        resultado = unescape(href_de(contenido, 'Ver resultado completo'))
         self.assertIsNotNone(resultado, 'la asignación no ofrece el resumen de resultados')
         self.assertIn(reverse(RESUMEN, args=[self.delegacion.pk]), resultado)
         self.assertNotIn(reverse('agenda:funcionario_detalle', args=[self.funcionario_2.pk]),

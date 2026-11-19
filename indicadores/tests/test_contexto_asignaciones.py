@@ -15,14 +15,16 @@ from indicadores.models import AsignacionMetaFuncionario, MetaItem, Periodo
 from indicadores.tests.asignaciones_fixtures import BaseAsignaciones
 from indicadores.tests.test_integracion_plantillas import enlaces, href_de, parametros
 
-URL = 'indicadores:asignaciones'
+URL = 'indicadores:metas'
 
 
 @override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class ContextoAsignacionesTests(BaseAsignaciones):
     def abrir(self, datos=None, usuario=None):
         self.client.force_login(usuario or self.delegado)
-        respuesta = self.client.get(reverse(URL), datos or {})
+        datos = dict(datos or {})
+        datos.setdefault('cargo', self.cargo.pk)
+        respuesta = self.client.get(reverse(URL), datos)
         self.assertEqual(respuesta.status_code, 200)
         return respuesta.content.decode()
 
@@ -36,14 +38,15 @@ class ContextoAsignacionesTests(BaseAsignaciones):
 
     def test_sin_persona_no_se_elige_a_nadie_por_ella(self):
         html = self.abrir({'periodo': self.periodo.pk})
-        self.assertNotIn('name="funcionario"', html)
-        self.assertIn('Elige un funcionario', html)
+        fichas = html.split('ind-fichas')[1].split('</nav>')[0]
+        self.assertNotIn('aria-current', fichas, 'una ficha quedó marcada sin persona pedida')
+        self.assertIn('Elige una persona', html)
         self.assertFalse(AsignacionMetaFuncionario.objects.exists())
 
     def test_persona_explicita_manda_sobre_un_cargo_viejo(self):
         html = self.abrir({'funcionario': self.funcionario_otro_cargo.pk,
                            'cargo': self.cargo.pk, 'periodo': self.periodo.pk})
-        self.assertIn(f'name="funcionario" value="{self.funcionario_otro_cargo.pk}"', html)
+        self.assertIn(f'funcionario={self.funcionario_otro_cargo.pk}', html)
 
     def test_periodo_cerrado_es_solo_lectura_y_rechaza_escrituras(self):
         html = self.abrir({'funcionario': self.funcionario.pk,
@@ -52,12 +55,12 @@ class ContextoAsignacionesTests(BaseAsignaciones):
         self.assertIn('solo lectura', html)
         antes = self.instantanea()
         self.client.force_login(self.delegado)
-        for datos in ({'accion': 'guardar', 'funcionario': self.funcionario.pk,
-                       'periodo': self.periodo_cerrado.pk},
-                      {'accion': 'copiar', 'periodo': self.periodo_cerrado.pk}):
+        for datos in ({'accion': 'guardar_individual', 'funcionario': self.funcionario.pk,
+                       'cargo': self.cargo.pk, 'periodo': self.periodo_cerrado.pk},
+                      {'accion': 'copiar_faltantes', 'cargo': self.cargo.pk,
+                       'periodo': self.periodo_cerrado.pk}):
             respuesta = self.client.post(reverse(URL), datos)
-            self.assertContains(respuesta, 'Solo se pueden editar las asignaciones de un período abierto.',
-                                status_code=400)
+            self.assertContains(respuesta, 'El período está cerrado', status_code=400)
         self.assertEqual(self.instantanea(), antes)
 
     def test_persona_de_otra_delegacion_sigue_rechazada(self):
@@ -78,30 +81,37 @@ class ContextoAsignacionesTests(BaseAsignaciones):
             params = parametros(href)
             self.assertEqual(params.get('periodo'), str(self.periodo.pk))
             self.assertNotIn('funcionario', params)
-            self.assertNotIn('cargo', params)
+            # El cargo se conserva: en Ítems y Metas es el filtro de la propia página.
 
     def test_guardar_conserva_persona_y_periodo(self):
         self.client.force_login(self.delegado)
         respuesta = self.client.post(reverse(URL), {
-            'accion': 'guardar', 'funcionario': self.funcionario.pk,
-            'periodo': self.periodo.pk,
+            'accion': 'guardar_individual', 'funcionario': self.funcionario.pk,
+            'cargo': self.cargo.pk, 'periodo': self.periodo.pk,
             # Los dos ítems activos del cargo suman el 100 %.
             f'peso_{self.item.pk}': '70', f'objetivo_{self.item.pk}': '10',
             f'peso_{self.segundo_item.pk}': '30', f'objetivo_{self.segundo_item.pk}': '5',
         })
         self.assertEqual(respuesta.status_code, 302)
-        params = parametros(respuesta['Location'])
+        params = parametros(respuesta['Location'].split('#')[0])
         self.assertEqual(params.get('funcionario'), str(self.funcionario.pk))
         self.assertEqual(params.get('periodo'), str(self.periodo.pk))
 
     def test_persona_sin_asignaciones_lo_dice_y_no_copia_sola(self):
         html = self.abrir({'funcionario': self.funcionario.pk, 'periodo': self.periodo.pk})
-        self.assertIn('todavía no tiene asignaciones', html)
+        self.assertIn('Sin asignar', html)
         self.assertFalse(AsignacionMetaFuncionario.objects.exists())
+
+    def campos_individuales(self, html):
+        """Campos ocultos del formulario de la tabla individual, tal como se renderizó."""
+        inicio = html.index('class="ind-form"')
+        inicio = html.rindex('<form', 0, inicio)
+        bloque = html[inicio:html.index('</form>', inicio)]
+        return dict(re.findall(r'name="([^"]+)" value="([^"]*)"', bloque))
 
     def formulario_copia(self, html):
         """Los campos reales del formulario de copia masiva, tal como se renderizó."""
-        marca = html.index('value="copiar"')
+        marca = html.index('value="copiar_faltantes"')
         inicio = html.rindex('<form', 0, marca)
         bloque = html[inicio:html.index('</form>', marca)]
         return dict(re.findall(r'name="([^"]+)" value="([^"]*)"', bloque))
@@ -112,13 +122,14 @@ class ContextoAsignacionesTests(BaseAsignaciones):
         html = self.abrir({'funcionario': self.funcionario_2.pk, 'cargo': self.cargo.pk,
                            'periodo': self.periodo.pk})
         campos = self.formulario_copia(html)
-        self.assertEqual(campos.get('accion'), 'copiar')
-        self.assertEqual(campos.get('funcionario'), str(self.funcionario_2.pk))
+        self.assertEqual(campos.get('accion'), 'copiar_faltantes')
+        self.assertNotIn('funcionario', campos, 'la copia dejó de ser toda la delegación')
+        campos['funcionario'] = str(self.funcionario_2.pk)
         self.assertEqual(campos.get('periodo'), str(self.periodo.pk))
         self.client.force_login(self.delegado)
         respuesta = self.client.post(reverse(URL), campos)
         self.assertEqual(respuesta.status_code, 302)
-        params = parametros(respuesta['Location'])
+        params = parametros(respuesta['Location'].split('#')[0])
         self.assertEqual(params.get('funcionario'), str(self.funcionario_2.pk))
         self.assertEqual(params.get('periodo'), str(self.periodo.pk))
         # La copia sigue siendo de toda la delegación, aunque había una persona elegida.
@@ -126,8 +137,7 @@ class ContextoAsignacionesTests(BaseAsignaciones):
             funcionario=self.funcionario_2).exists())
         volvio = self.client.get(respuesta['Location'])
         self.assertEqual(volvio.status_code, 200)
-        self.assertIn(f'name="funcionario" value="{self.funcionario_2.pk}"',
-                      volvio.content.decode())
+        self.assertIn(f'funcionario={self.funcionario_2.pk}', volvio.content.decode())
 
     def test_plantilla_y_asignacion_conservan_la_persona_explicita(self):
         """B3: la ida y vuelta por la plantilla no pierde la persona elegida."""
@@ -138,14 +148,8 @@ class ContextoAsignacionesTests(BaseAsignaciones):
         self.assertEqual(parametros(ida).get('cargo'), str(self.funcionario_2.cargo_id))
         plantilla = self.client.get(ida if ida.startswith('/') else reverse(URL) + ida)
         self.assertEqual(plantilla.status_code, 200)
-        vuelta = href_de(plantilla.content.decode(), 'Ver asignaciones de este cargo')
-        self.assertIsNotNone(vuelta, 'la plantilla no ofreció volver a las asignaciones')
-        self.assertEqual(parametros(vuelta).get('funcionario'), str(self.funcionario_2.pk))
-        destino = self.client.get(reverse('indicadores:metas') + vuelta
-                                  if vuelta.startswith('?') else vuelta)
-        self.assertEqual(destino.status_code, 200)
-        self.assertIn(f'name="funcionario" value="{self.funcionario_2.pk}"',
-                      destino.content.decode())
+        # Plantilla y asignación comparten página: la persona sigue elegida al volver.
+        self.assertIn(f'funcionario={self.funcionario_2.pk}', plantilla.content.decode())
 
     def test_plantilla_rechaza_una_persona_ajena_sin_tocar_nada(self):
         """B3: la persona opcional de la plantilla también respeta el alcance."""
@@ -195,16 +199,10 @@ class ContextoAsignacionesTests(BaseAsignaciones):
         ida_html = ida.content.decode()
         self.assertIn('10-02-2027', ida_html)
         self.assertIn('17-05-2027', ida_html)
-        vuelta = href_de(ida_html, 'Ver asignaciones de este cargo')
-        self.assertIsNotNone(vuelta)
-        self.assertEqual(parametros(vuelta).get('periodo'), str(propio.pk))
-        self.assertEqual(parametros(vuelta).get('funcionario'), str(self.funcionario_2.pk))
-        regreso = self.client.get(reverse('indicadores:metas') + vuelta
-                                  if vuelta.startswith('?') else vuelta)
-        self.assertEqual(regreso.status_code, 200)
-        self.assertIn(f'name="periodo" value="{propio.pk}"', regreso.content.decode())
+        self.assertIn(f'funcionario={self.funcionario_2.pk}', ida_html)
+        self.assertIn(f'name="periodo" value="{propio.pk}"', ida_html)
         resultado = href_de(self.abrir({'funcionario': self.funcionario_2.pk,
-                                        'periodo': propio.pk}), 'Ver resultado')
+                                        'periodo': propio.pk}), 'Ver resultado completo')
         self.assertIsNotNone(resultado)
         self.assertEqual(parametros(resultado).get('periodo'), str(propio.pk))
 
@@ -218,14 +216,14 @@ class ContextoAsignacionesTests(BaseAsignaciones):
 
         # Guardar desde los campos ocultos reales del formulario renderizado.
         html = self.client.get(reverse(URL), base).content.decode()
-        guardar = self.campos(html, 'guardar')
+        guardar = self.campos_individuales(html)
         self.assertEqual(guardar.get('delegacion'), str(self.delegacion.pk))
         self.assertEqual(guardar.get('funcionario'), str(self.funcionario_2.pk))
         guardar.update({f'peso_{self.item.pk}': '70', f'objetivo_{self.item.pk}': '11',
                         f'peso_{self.segundo_item.pk}': '30', f'objetivo_{self.segundo_item.pk}': '5'})
         guardado = self.client.post(reverse(URL), guardar)
         self.assertEqual(guardado.status_code, 302)
-        params = parametros(guardado['Location'])
+        params = parametros(guardado['Location'].split('#')[0])
         self.assertEqual(params.get('delegacion'), str(self.delegacion.pk))
         self.assertEqual(params.get('funcionario'), str(self.funcionario_2.pk))
         self.assertEqual(params.get('periodo'), str(self.periodo.pk))
@@ -234,14 +232,13 @@ class ContextoAsignacionesTests(BaseAsignaciones):
 
         # Copiar desde los campos ocultos reales del formulario renderizado.
         html = self.client.get(reverse(URL), base).content.decode()
-        copia = self.campos(html, 'copiar')
+        copia = self.campos(html, 'copiar_faltantes')
         self.assertEqual(copia.get('delegacion'), str(self.delegacion.pk))
-        self.assertEqual(copia.get('funcionario'), str(self.funcionario_2.pk))
+        self.assertNotIn('funcionario', copia, 'la copia es de toda la delegación')
         copiado = self.client.post(reverse(URL), copia)
         self.assertEqual(copiado.status_code, 302)
-        params = parametros(copiado['Location'])
+        params = parametros(copiado['Location'].split('#')[0])
         self.assertEqual(params.get('delegacion'), str(self.delegacion.pk))
-        self.assertEqual(params.get('funcionario'), str(self.funcionario_2.pk))
         self.assertEqual(params.get('periodo'), str(self.periodo.pk))
         self.assertEqual(self.client.get(copiado['Location']).status_code, 200)
         # La copia sigue siendo de la delegación elegida y no pisa lo guardado.

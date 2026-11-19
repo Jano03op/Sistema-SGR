@@ -10,10 +10,10 @@ from django.urls import reverse
 from indicadores.tests.asignaciones_fixtures import BaseAsignaciones
 from indicadores.tests.test_integracion_plantillas import enlaces, href_de, parametros
 
-ASIGNACIONES = 'indicadores:asignaciones'
+ASIGNACIONES = 'indicadores:metas'
 DETALLE_PERSONAL = 'agenda:funcionario_detalle'
 RESUMEN_NOMINAL = 'agenda:delegacion_detalle'
-ETIQUETA_RESULTADO = 'Ver resultado'
+ETIQUETA_RESULTADO = 'Ver resultado completo'
 ETIQUETA_ASIGNACION = 'Asignaciones'
 ETIQUETA_METAS = 'Metas'
 
@@ -77,6 +77,6 @@ class ContextoResultadoTests(BaseAsignaciones):
         self.assertEqual(params.get('periodo'), str(self.periodo.pk))
         plantilla = self.client.get(absoluto(reverse('indicadores:metas'), href))
         self.assertEqual(plantilla.status_code, 200)
-        vuelta = href_de(plantilla.content.decode(), 'Ver asignaciones de este cargo')
+        vuelta = href_de(plantilla.content.decode(), 'Ver plantilla del cargo')
         self.assertIsNotNone(vuelta, 'la plantilla no ofreció volver a las asignaciones')
         self.assertEqual(parametros(vuelta).get('funcionario'), str(self.funcionario.pk))

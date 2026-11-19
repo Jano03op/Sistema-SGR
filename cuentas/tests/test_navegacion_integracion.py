@@ -15,7 +15,6 @@ from organizacion.tests.test_navegacion import EnlacesNavbar
 # Los tres destinos que S2 pide incorporar en la navegación existente.
 DESTINOS = (
     ('indicadores:metas', 'Ítems y Metas'),
-    ('indicadores:asignaciones', 'Asignaciones individuales'),
     ('organizacion:felicitacion_reclamo_list', 'Felicitaciones y reclamos'),
 )
 
@@ -70,7 +69,7 @@ class NavegacionIntegracionTests(TestCase):
 
     def test_funcionario_no_recibe_los_destinos_de_gestion_de_metas(self):
         destinos = {href for href, _ in self.enlaces(Rol.FUNCIONARIO)}
-        for nombre in ('indicadores:metas', 'indicadores:asignaciones'):
+        for nombre in ('indicadores:metas',):
             with self.subTest(destino=nombre):
                 self.assertNotIn(reverse(nombre), destinos)
         # El registro personal de reconocimientos sigue siendo visible para él.
