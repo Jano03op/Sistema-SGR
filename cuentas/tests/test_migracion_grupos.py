@@ -16,7 +16,9 @@ class MigracionGruposTests(TestCase):
 class BackfillGruposTests(TransactionTestCase):
     def test_migracion_preserva_cuentas_y_grupos_ajenos(self):
         hojas = MigrationExecutor(connection).loader.graph.leaf_nodes()
-        anteriores = [hoja for hoja in hojas if hoja[0] != "cuentas"] + [("cuentas", "0003_renombrar_superadmin_administrador")]
+        # Retroceder solo Cuentas y las migraciones que dependan de ella.
+        # Pedir también las hojas de otras apps puede mezclar avances y retrocesos.
+        anteriores = [("cuentas", "0003_renombrar_superadmin_administrador")]
         try:
             ejecutor = MigrationExecutor(connection)
             ejecutor.migrate(anteriores)
