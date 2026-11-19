@@ -13,6 +13,11 @@
   </div>
   <div class="acts"><a class="btn sec" href="{% url 'beneficios:inscripcion_listado' %}">Ver inscripciones</a></div>
 </div>
+{% if actor.rol == 'Funcionario' %}
+<div class="card">
+  <p class="note">Registra a los menores bajo su asignación de cierre abierta: la festividad y la delegación salen de esa asignación. La ventana de la festividad, el cupo y el RUT único por festividad se aplican igual que en el alta directa.</p>
+</div>
+{% endif %}
 <form method="post" class="card" novalidate>
   {% csrf_token %}
   {% if form.non_field_errors %}<div class="banner bad" role="alert">{{ form.non_field_errors }}</div>{% endif %}

@@ -115,38 +115,22 @@
       </div>
     </form>
     {% endif %}
+    {% if inscripcion.asignacion_cierre_id %}
+    <p class="note">Registrada bajo la asignación de cierre de {{ inscripcion.asignacion_cierre.funcionario.get_full_name }} para {{ inscripcion.asignacion_cierre.festividad }}.</p>
+    {% endif %}
   </div>
 
-  {% if inscripcion.tiene_entrega or inscripcion.tiene_punto_confirmado %}
+  {% if inscripcion.tiene_punto_confirmado %}
   <div class="card">
     <h3>Puntaje del beneficio</h3>
-    {% if inscripcion.tiene_punto_confirmado %}
     <p>Ítem confirmado: {{ inscripcion.actividad_derivada.item.nombre }}</p>
     <p>Confirmó: {{ inscripcion.punto_confirmado_por.get_full_name }} el {{ inscripcion.punto_confirmado_en|date:'d/m/Y H:i' }}</p>
-    <p class="note">El punto ya está confirmado y la actividad {{ inscripcion.actividad_derivada.codigo }} quedó a nombre del Funcionario asignado. Un mismo beneficio no se confirma dos veces.</p>
-    {% elif form_confirmacion %}
-    <form method="post" action="{% url 'beneficios:inscripcion_confirmar_puntaje' inscripcion.pk %}" novalidate>
-      {% csrf_token %}
-      <p class="note">El punto del beneficio entregado se confirma una sola vez, con un ítem activo del cargo y la delegación del Funcionario asignado. El punto acredita al asignado aunque la entrega la haya registrado otra persona.</p>
-      <div class="form">
-        {% for campo in form_confirmacion %}
-        <div>
-          <label for="{{ campo.id_for_label }}">{{ campo.label }}{% if campo.field.required %} *{% endif %}</label>
-          {{ campo }}
-          {% if campo.errors %}<div class="emsg" role="alert">{{ campo.errors }}</div>{% endif %}
-        </div>
-        {% endfor %}
-        {% if form_confirmacion.non_field_errors %}<div class="emsg" role="alert">{{ form_confirmacion.non_field_errors }}</div>{% endif %}
-      </div>
-      <div class="acts" style="margin-top:16px">
-        <button class="btn ok" type="submit">Confirmar puntaje</button>
-      </div>
-    </form>
-    {% elif motivo_sin_items %}
-    <p class="note">{{ motivo_sin_items }}</p>
-    {% else %}
-    <p class="note">El Delegado de la delegación confirma el ítem y el punto del beneficio entregado.</p>
-    {% endif %}
+    <p class="note">El punto quedó registrado con el flujo anterior y la actividad {{ inscripcion.actividad_derivada.codigo }} se conserva como historial: no se confirma otra vez.</p>
+  </div>
+  {% elif inscripcion.tiene_entrega %}
+  <div class="card">
+    <h3>Puntaje del beneficio</h3>
+    <p class="note">El punto del beneficio se decide al cerrar la asignación de inscripciones, no por cada menor entregado: el cierre lo registra el Delegado y la actividad queda pendiente de su revisión.</p>
   </div>
   {% endif %}
 

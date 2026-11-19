@@ -12,6 +12,6 @@ urlpatterns = [
     path('inscripciones/<int:pk>/validar/', vistas.validar, name='inscripcion_validar'),
     path('inscripciones/<int:pk>/entregar/', vistas.entregar, name='inscripcion_entregar'),
     path('inscripciones/<int:pk>/anular/', vistas.anular, name='inscripcion_anular'),
-    path('inscripciones/<int:pk>/confirmar-puntaje/', vistas.confirmar_puntaje,
-         name='inscripcion_confirmar_puntaje'),
+    path('cierres/', vistas.asignaciones_cierre, name='cierre_listado'),
+    path('cierres/<int:pk>/cerrar/', vistas.cerrar_cierre, name='cierre_cerrar'),
 ]

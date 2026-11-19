@@ -11,6 +11,16 @@ exigencia solo del alta. T4a agrega la confirmación del punto por el Delegado y
 la actividad derivada (S4, S7, RN-14, RN-20, RN-22). T6a agrega la constancia
 del intento de alta rechazado por RUT ya inscrito en la festividad (RN-01); los
 reportes agregados viven en :mod:`beneficios.reportes`.
+
+T1 del cierre por asignación (S1-S4, L1-L4) reemplaza la confirmación de un
+punto por cada menor entregado: el Delegado crea una
+:class:`AsignacionCierre` con cargo plantilla y Funcionario individual, el
+asignado registra a los menores bajo esa asignación abierta y el cierre genera
+**una** actividad con evidencia pendiente para la revisión normal de
+actividades (:mod:`beneficios.cierres`). Los campos ``actividad_derivada``,
+``punto_confirmado_por`` y ``punto_confirmado_en`` de la inscripción se
+conservan solo como historial: ya no se escriben, pero lo confirmado sigue
+leyéndose y aportando igual que antes.
 """
 
 from django.conf import settings
@@ -21,6 +31,8 @@ from django.utils import timezone
 from cuentas.validadores import Rol, normalizar_nombre
 from organizacion.models import Delegacion, OrganizacionComunitaria, Persona
 
+from .cierres import (ASIGNACION_AJENA, ASIGNACION_NO_CORRESPONDE,
+                      CIERRE_NO_DISPONIBLE, asegurar_asignacion_abierta)
 from .cupos import verificar_cupo
 from .validadores import validar_telefono
 
@@ -125,6 +137,133 @@ class CupoDelegacion(models.Model):
         return f'{self.festividad} / {self.delegacion} ({self.limite})'
 
 
+class AsignacionCierre(models.Model):
+    """Asignación de cierre de las inscripciones de una festividad (S1-S3).
+
+    El Delegado la crea con la festividad, el cargo como plantilla, el
+    Funcionario individual que registra a los menores y el ítem con el que se
+    creará la actividad del cierre (S1). ``cargo`` filtra a los destinatarios
+    posibles y se guarda para comprobar que el ítem corresponde al cargo real
+    del asignado: no hay una bolsa compartida por cargo ni un cierre sin dueño
+    (L3). El ítem debe estar activo y ser de la misma delegación y del cargo del
+    asignado.
+
+    ``cerrada_en``, ``cerrada_por`` y ``actividad`` van juntos y son la
+    constancia de que el cierre ya ocurrió: el sistema crea una sola actividad
+    por asignación —``actividad`` es única— con evidencia pendiente para la
+    revisión normal del Delegado (S2, S3). La unicidad
+    ``(festividad, funcionario)`` impide crear dos asignaciones de cierre para la
+    misma persona en la misma festividad, y por tanto dos actividades de cierre
+    para el mismo trabajo.
+    """
+
+    festividad = models.ForeignKey(
+        Festividad, on_delete=models.PROTECT, related_name='asignaciones_cierre',
+        verbose_name='festividad')
+    delegacion = models.ForeignKey(
+        Delegacion, on_delete=models.PROTECT,
+        related_name='asignaciones_cierre_beneficios', verbose_name='delegación')
+    cargo = models.ForeignKey(
+        'organizacion.Cargo', on_delete=models.PROTECT,
+        related_name='asignaciones_cierre_beneficios', verbose_name='cargo')
+    funcionario = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name='asignaciones_cierre_beneficios',
+        verbose_name='funcionario asignado')
+    item = models.ForeignKey(
+        'indicadores.Item', on_delete=models.PROTECT,
+        related_name='asignaciones_cierre_beneficios', verbose_name='ítem del cierre')
+    creada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name='asignaciones_cierre_beneficios_creadas',
+        verbose_name='creada por')
+    creada_en = models.DateTimeField('fecha y hora', auto_now_add=True)
+    cerrada_en = models.DateTimeField(
+        'fecha y hora del cierre', null=True, blank=True)
+    cerrada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+        related_name='asignaciones_cierre_beneficios_cerradas',
+        verbose_name='cerrada por')
+    actividad = models.OneToOneField(
+        'actividades.Actividad', null=True, blank=True, on_delete=models.PROTECT,
+        related_name='cierre_beneficio', editable=False,
+        verbose_name='actividad del cierre')
+
+    class Meta:
+        verbose_name = 'asignación de cierre'
+        verbose_name_plural = 'asignaciones de cierre'
+        ordering = ('festividad', 'delegacion', 'pk')
+        constraints = [
+            models.UniqueConstraint(
+                fields=['festividad', 'funcionario'],
+                name='asignacion_cierre_unica_por_festividad_funcionario',
+                violation_error_message=(
+                    'Ya existe una asignación de cierre para ese Funcionario en '
+                    'la festividad.'),
+            ),
+            # El cierre y su actividad son un solo hecho: o están los tres datos,
+            # o no hay ninguno. La base lo exige aunque la escritura no pase por
+            # el servicio (S2, S3).
+            models.CheckConstraint(
+                condition=(
+                    models.Q(cerrada_en__isnull=False, cerrada_por__isnull=False,
+                             actividad__isnull=False)
+                    | models.Q(cerrada_en__isnull=True, cerrada_por__isnull=True,
+                               actividad__isnull=True)),
+                name='asignacion_cierre_coherente',
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        errores = {}
+        if self._state.adding:
+            # El alcance se exige al crear; un catálogo retirado después no
+            # invalida la asignación histórica ni bloquea su cierre.
+            funcionario = self.funcionario if self.funcionario_id else None
+            if funcionario is None:
+                errores['funcionario'] = (
+                    'Debe asignarse a un Funcionario activo de su delegación.')
+            elif (not funcionario.is_active
+                  or funcionario.rol != Rol.FUNCIONARIO
+                  or funcionario.delegacion_id != self.delegacion_id):
+                errores['funcionario'] = (
+                    'Debe asignarse a un Funcionario activo de su delegación.')
+            elif funcionario.cargo_id is None:
+                errores['funcionario'] = (
+                    'El Funcionario no tiene un cargo: no hay ítem que asignarle.')
+            elif funcionario.cargo_id != self.cargo_id:
+                errores['cargo'] = (
+                    'El cargo de la asignación debe ser el cargo del Funcionario.')
+            item = self.item if self.item_id else None
+            if item is not None:
+                if not item.activo:
+                    errores['item'] = 'El ítem está inactivo.'
+                elif item.cargo_id != self.cargo_id:
+                    errores['item'] = 'El ítem debe ser del cargo del asignado.'
+                elif item.delegacion_id != self.delegacion_id:
+                    errores['item'] = (
+                        'El ítem debe ser de la delegación de la asignación.')
+        if (bool(self.cerrada_en) != bool(self.cerrada_por_id)
+                or bool(self.cerrada_en) != bool(self.actividad_id)):
+            errores['cerrada_en'] = (
+                'El cierre requiere fecha, responsable y actividad.')
+        if errores:
+            raise ValidationError(errores)
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+    def esta_abierta(self):
+        """True mientras el Delegado no haya registrado el cierre (S2)."""
+        return self.cerrada_en is None and self.actividad_id is None
+
+    def __str__(self):
+        return (f'{self.festividad} · {self.delegacion} · '
+                f'{self.funcionario.get_full_name() if self.funcionario_id else ""}')
+
+
 class CatalogoBeneficio(models.Model):
     """Catálogo cerrado de valores administrables, sin texto libre (REQ-03).
 
@@ -186,6 +325,11 @@ class Inscripcion(models.Model):
     ``actividades.Actividad`` marcada y deja quién la confirmó y cuándo (T4a,
     S4, S7, RN-14, RN-22): el vínculo ``actividad_derivada`` es la constancia
     de que esa inscripción ya aportó y no puede volver a aportar (RN-20).
+    Desde T1 del cierre por asignación esa confirmación ya no se escribe: estos
+    campos se conservan solo como historial de lo ya confirmado.
+    ``asignacion_cierre`` es la asignación bajo la cual el Funcionario registró
+    al menor; si es nula, el alta fue directa de Administración, Coordinación o
+    Delegación, como antes.
 
     El estado avanza en un solo sentido (``inscrita`` → ``validada`` →
     ``entregada``) y ``anulada`` se alcanza desde ``inscrita`` o ``validada``.
@@ -262,6 +406,10 @@ class Inscripcion(models.Model):
         'actividades.Actividad', null=True, blank=True, on_delete=models.PROTECT,
         related_name='inscripcion_beneficio', editable=False,
         verbose_name='actividad derivada')
+    asignacion_cierre = models.ForeignKey(
+        'AsignacionCierre', null=True, blank=True, on_delete=models.PROTECT,
+        related_name='inscripciones', editable=False,
+        verbose_name='asignación de cierre')
     punto_confirmado_por = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
         related_name='inscripciones_beneficios_confirmadas',
@@ -371,8 +519,29 @@ class Inscripcion(models.Model):
                 errores['funcionario_asignado'] = (
                     'Debe asignarse a un Funcionario activo de la misma delegación.')
         errores.update(self._errores_de_entrega())
+        errores.update(self._errores_de_asignacion_cierre(guardado))
         if errores:
             raise ValidationError(errores)
+
+    def _errores_de_asignacion_cierre(self, guardado):
+        """La inscripción cargada por el asignado pertenece a su cierre abierto.
+
+        Solo se revalida cuando la asignación es nueva en esta escritura: si el
+        Delegado la cierra después, la inscripción histórica se conserva y se
+        puede seguir leyendo.
+        """
+        if not self.asignacion_cierre_id or not self._cambia(
+                guardado, 'asignacion_cierre'):
+            return {}
+        asignacion = self.asignacion_cierre
+        if not asignacion.esta_abierta():
+            return {NON_FIELD_ERRORS: CIERRE_NO_DISPONIBLE}
+        if (asignacion.festividad_id != self.festividad_id
+                or asignacion.delegacion_id != self.delegacion_id):
+            return {NON_FIELD_ERRORS: ASIGNACION_NO_CORRESPONDE}
+        if self.creado_por_id != asignacion.funcionario_id:
+            return {NON_FIELD_ERRORS: ASIGNACION_AJENA}
+        return {}
 
     def _valores_guardados(self):
         """Valores guardados de los campos que solo se revalidan si cambian (T3c).
@@ -386,7 +555,8 @@ class Inscripcion(models.Model):
             return None
         return (type(self)._base_manager.filter(pk=self.pk)
                 .values('delegacion_id', 'rango_edad_id', 'tramo_rsh_id',
-                        'agrupacion_id', 'funcionario_asignado_id').first())
+                        'agrupacion_id', 'funcionario_asignado_id',
+                        'asignacion_cierre_id').first())
 
     def _cambia(self, guardado, campo):
         """True si el campo difiere del guardado; en un alta, siempre."""
@@ -440,6 +610,10 @@ class Inscripcion(models.Model):
             # El cupo se cuenta bajo el bloqueo de la festividad y dentro de esta
             # misma transacción: rechazar deshace también el alta de la persona.
             verificar_cupo(self)
+            # La asignación de cierre se bloquea después de la festividad, en el
+            # mismo orden que el cierre: si el Delegado ya cerró, el alta se
+            # rechaza sin dejar la inscripción ligada a un cierre registrado.
+            asegurar_asignacion_abierta(self)
             super().save(*args, **kwargs)
             # El código usa el id, que solo existe después de la primera escritura.
             self.codigo = f'INS-{self.festividad.anio}-{self.pk:06d}'

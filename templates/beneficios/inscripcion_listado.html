@@ -19,9 +19,10 @@
     </p>
     <div class="beneficios-hero-fila">
       <h2 id="beneficios-titulo">Inscripciones y Entrega por Festividad</h2>
-      {% if puede_crear or puede_ver_reporte %}
+      {% if puede_crear or puede_ver_reporte or puede_ver_cierres %}
       <div class="beneficios-hero-acciones">
         {% if puede_crear %}<a class="btn lt" href="{% url 'beneficios:inscripcion_crear' %}">+ Nueva inscripción</a>{% endif %}
+        {% if puede_ver_cierres %}<a class="btn lt" href="{% url 'beneficios:cierre_listado' %}">Cierre de inscripciones</a>{% endif %}
         {% if puede_ver_reporte %}<a class="btn beneficios-boton-hero" href="{% url 'beneficios:reporte' %}">Ver reporte</a>{% endif %}
       </div>
       {% endif %}

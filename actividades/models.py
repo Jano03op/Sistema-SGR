@@ -31,10 +31,12 @@ class Actividad(models.Model):
     telefono = models.CharField(max_length=20, blank=True, validators=[validar_telefono])
     ingresa_agenda = models.BooleanField(default=False)
     # Marca de origen: una actividad normal la registra el Funcionario; la de
-    # origen ``beneficio`` la deriva la confirmación del Delegado sobre una
-    # inscripción entregada (T4a, RN-14, RN-20, RN-22). Es inmutable y, cuando
-    # vale ``beneficio``, la actividad no se edita ni se elimina por el flujo
-    # normal: es la constancia del punto ya contabilizado.
+    # origen ``beneficio`` la sube el sistema al registrar el cierre de una
+    # asignación de beneficios, con evidencia pendiente para la revisión normal
+    # del Delegado (T1: S2, S3). También la usan las actividades históricas que
+    # derivó la confirmación de un punto por inscripción, retirada en T1. Es
+    # inmutable y, cuando vale ``beneficio``, la actividad no se edita ni se
+    # elimina por el flujo normal: es la constancia de un cierre ya registrado.
     origen = models.CharField(
         "origen", max_length=9, choices=Origen.choices, default=Origen.ACTIVIDAD,
         editable=False)

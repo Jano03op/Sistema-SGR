@@ -69,7 +69,7 @@ Campos del formulario, **todos obligatorios**:
 | RN-11 | El cupo puede definirse por festividad, por delegación o en ambos niveles. Al agotarse cualquiera de los aplicables se bloquean nuevas inscripciones y se informa cuál se agotó. |
 | RN-12 | Todo cambio de estado queda auditado con usuario, fecha y hora. |
 | RN-13 | La delegación se elige entre las **delegaciones activas** del sistema. No se aceptan unidades internas ni texto libre. |
-| RN-14 | El beneficio **no puntúa automáticamente**. Al cerrar la festividad, el delegado puede asignar un ítem y confirmar el punto del beneficio entregado; sin esa confirmación no hay aporte. |
+| RN-14 | El beneficio **no puntúa automáticamente**. El cierre de las inscripciones lo registra el Delegado y el sistema sube una actividad con evidencia pendiente; el aporte del beneficio a la meta es una decisión del Delegado en la revisión de actividades. En la primera fase esa actividad **no contabiliza puntos**: la conexión con las metas personales queda pendiente (ver la actualización, sección 10). |
 | RN-15 | Cuando el delegado confirma el punto, se respetan las exclusiones vigentes: no puntúa sin entrega registrada, ni si el beneficiario es el delegado, y el aporte queda sujeto al tope del 120 %. |
 | RN-16 | El RUT, el folio RSH y el teléfono se conservan mientras la festividad está activa y **doce meses** después de su cierre, con el plazo configurable. Al vencer se eliminan y quedan los agregados. **No hay excepciones**: ningún registro se conserva más allá del plazo, ni siquiera por un reclamo. |
 | RN-17 | **Crear** una inscripción requiere rol Administrador, Coordinador o Delegado. El funcionario no crea inscripciones. |
@@ -148,7 +148,7 @@ Decidido: **A**, doce meses con plazo configurable y **sin excepción por reclam
 | REQ-13 | Permisos por rol y delegación | Acceso denegado fuera del alcance, comprobado en servidor |
 | REQ-14 | Auditoría | Cada cambio de estado deja usuario y fecha |
 | REQ-15 | Duplicado entre delegaciones | El segundo intento desde otra delegación se rechaza igual, sin revelar datos del menor |
-| REQ-16 | Puntaje confirmado por el delegado | Al cerrar la festividad el delegado asigna ítem y confirma el punto; sin confirmación el beneficio no aporta a la meta |
+| REQ-16 | Cierre de inscripciones | El delegado crea la asignación de cierre con cargo plantilla, funcionario individual e ítem, y la cierra; el sistema sube una actividad con evidencia pendiente que se revisa por el flujo normal de actividades. El aporte a la meta del beneficio queda pendiente de la integración con las metas personales (sección 10) |
 | REQ-17 | Retención de datos | Cumplido el plazo, se eliminan RUT, folio RSH y teléfono de todos los registros vencidos, sin excepciones, y se conservan los agregados |
 | REQ-18 | Creación restringida | Solo Administrador, Coordinador y Delegado crean inscripciones; el funcionario recibe rechazo también por URL directa |
 | REQ-19 | Asignación a funcionario | El delegado asigna la inscripción a un funcionario de su delegación y el cambio queda auditado |
@@ -175,7 +175,7 @@ Decidido: **A**, doce meses con plazo configurable y **sin excepción por reclam
 | CP-10 | Cupo | La inscripción que excede el cupo se rechaza sin efectos |
 | CP-11 | Reporte | Totales por delegación coinciden con los registros |
 | CP-12 | Duplicado entre delegaciones | Alta en una delegación y reintento en otra: rechazo sin crear registro ni revelar el nombre |
-| CP-13 | Puntaje | Beneficio entregado sin confirmación del delegado no suma; con confirmación e ítem suma dentro del tope |
+| CP-13 | Puntaje | Beneficio cerrado sin decisión del delegado no suma; la actividad del cierre queda fuera del puntaje hasta la integración con las metas personales (sección 10) |
 | CP-14 | Retención | Al superar el plazo, el RUT deja de estar disponible y el agregado se conserva |
 | CP-15 | Permisos de creación | Un funcionario no puede crear una inscripción, ni por URL directa |
 | CP-16 | Asignación | El delegado asigna a un funcionario de su delegación; asignar a otra delegación se rechaza |
@@ -235,3 +235,33 @@ Este requerimiento toca varias áreas de la pauta: catálogos y delegaciones (PI
 Ver también [pendientes de la Evaluación 3](evaluacion-3/pendientes-proyecto-integrado.md) y [requerimientos de octubre](requerimientos-octubre-2026.md), que no cubren este caso.
 
 **Seguimiento:** registrado en el tablero como issue #28, con prioridad P2.
+
+## 10. Actualización: cierre por asignación (primera fase)
+
+Decisión del equipo (L1-L4): el punto del beneficio **es uno solo y se decide al
+terminar las inscripciones**, no por cada menor entregado. El Delegado crea la
+inscripción de la festividad y la asigna a un cargo o empleado individual, que
+completa las inscripciones y entrega la actividad finalizada; después el Delegado
+la revisa y decide el punto igual que en el flujo de actividades.
+
+Lo implementado en esta fase:
+
+- Asignación de cierre por festividad, con el cargo como plantilla y un
+  Funcionario individual, sin bolsa compartida por cargo.
+- El Funcionario asignado registra a los menores solo bajo su asignación abierta;
+  la ventana, el cupo y el duplicado por RUT se aplican igual que en el alta
+  directa, que conserva su comportamiento para Administración, Coordinación y
+  Delegación.
+- Al cerrar, el sistema sube **una** actividad por asignación con evidencia
+  pendiente, sin datos del menor ni contacto o teléfono inventados, y sin
+  aprobación automática; la revisión es la del flujo normal de actividades.
+- La confirmación del punto por cada inscripción se retira. Lo ya confirmado se
+  conserva como historial de solo lectura y su aporte queda intacto.
+
+Queda pendiente, como fase dos: la conexión de la actividad del cierre con las
+metas personales (`Actividad.funcionario` y la meta individual compatible) y el
+criterio con el que se acredita el punto. Hasta entonces ninguna actividad de
+cierre puntúa, ni siquiera después de aprobar la evidencia, y no se crea una
+fórmula de puntaje paralela. También queda pendiente la prueba con dos procesos
+reales sobre una base compartida: la suite comprueba el contrato serializado,
+no una carrera real.

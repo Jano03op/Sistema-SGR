@@ -28,7 +28,6 @@ from django.utils import timezone
 
 from beneficios.models import Inscripcion
 from cuentas.validadores import Rol
-from indicadores.models import Item
 from organizacion.models import RegistroAuditoria
 
 from .base import BaseBeneficios, crear_usuario
@@ -62,8 +61,9 @@ def url_entregar(inscripcion):
     return reverse('beneficios:inscripcion_entregar', args=[inscripcion.pk])
 
 
-def url_confirmar(inscripcion):
-    return reverse('beneficios:inscripcion_confirmar_puntaje', args=[inscripcion.pk])
+def ruta_confirmacion_retirada(inscripcion):
+    """Ruta de la confirmación por inscripción, retirada con el cierre (T1)."""
+    return f'/beneficios/inscripciones/{inscripcion.pk}/confirmar-puntaje/'
 
 
 def etiqueta_aside(html):
@@ -78,14 +78,6 @@ def normalizar(html):
 
 class BasePanel(BaseBeneficios):
     """Tres inscripciones: dos de la delegación A (una entregada) y una de la B."""
-
-    @classmethod
-    def setUpTestData(cls):
-        super().setUpTestData()
-        # Ítem del cargo y la delegación del Funcionario asignado: sin él la
-        # confirmación del punto no ofrece formulario y no habría POST que probar.
-        cls.item = Item.objects.create(
-            nombre='Entrega de beneficios', cargo=cls.cargo, delegacion=cls.delegacion)
 
     def setUp(self):
         super().setUp()
@@ -363,19 +355,17 @@ class FormulariosEnLaParcialTests(BasePanel):
         self.assertIsNone(
             Inscripcion.objects.get(pk=self.inscrita.pk).funcionario_asignado)
 
-    def test_la_confirmacion_invalida_vuelve_a_la_parcial_con_su_error(self):
+    def test_la_confirmacion_por_inscripcion_ya_no_existe_en_el_panel(self):
         self.client.force_login(self.delegado)
 
+        contenido = self.client.get(
+            url_detalle(self.entregada), **CABECERA_PANEL).content.decode()
         respuesta = self.client.post(
-            url_confirmar(self.entregada), {'item': ''}, **CABECERA_PANEL)
+            ruta_confirmacion_retirada(self.entregada), {'item': ''},
+            **CABECERA_PANEL)
 
-        contenido = respuesta.content.decode()
-        self.assertEqual(respuesta.status_code, 200)
-        self.assertIn(MARCA_DETALLE, contenido)
-        self.assertNotIn(PAGINA, contenido)
-        self.assertIn(url_confirmar(self.entregada), contenido)
-        self.assertIn('Confirmar puntaje', contenido)
-        self.assertIn('emsg', contenido)
+        self.assertNotIn('Confirmar puntaje', contenido)
+        self.assertEqual(respuesta.status_code, 404)
         self.assertIsNone(
             Inscripcion.objects.get(pk=self.entregada.pk).actividad_derivada_id)
 
