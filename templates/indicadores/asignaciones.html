@@ -25,7 +25,7 @@
     </div>
   </div>
   {% endif %}
-  <nav class="mc-tabs" aria-label="Funcionarios">{% for p in personas %}<a href="?{% if es_admin and delegacion %}delegacion={{ delegacion.pk }}&amp;{% endif %}{% if cargo %}cargo={{ cargo }}&amp;{% endif %}funcionario={{ p.pk }}{% if periodo %}&amp;periodo={{ periodo.pk }}{% endif %}"{% if p.pk == funcionario.pk %} class="on" aria-current="page"{% endif %} title="{{ p.email }}">{{ p.get_full_name }}{% if p.cargo %} · {{ p.cargo.nombre }}{% endif %}</a>{% empty %}<span class="vacio">No hay funcionarios activos en esta delegación.</span>{% endfor %}</nav>
+  <nav class="mc-tabs mc-fichas" aria-label="Funcionarios">{% for p in personas %}<a href="?{% if es_admin and delegacion %}delegacion={{ delegacion.pk }}&amp;{% endif %}{% if cargo %}cargo={{ cargo }}&amp;{% endif %}funcionario={{ p.pk }}{% if periodo %}&amp;periodo={{ periodo.pk }}{% endif %}"{% if p.pk == funcionario.pk %} class="on" aria-current="page"{% endif %} title="{{ p.email }}"><span class="ficha-nombre">{{ p.get_full_name }}</span>{% if p.cargo %}<span class="ficha-cargo">{{ p.cargo.nombre }}</span>{% endif %}</a>{% empty %}<span class="vacio">No hay funcionarios activos en esta delegación.</span>{% endfor %}</nav>
   {% if error %}<div class="banner bad" role="alert">No se guardó: {{ error }}</div>{% endif %}
   {% if personas and not funcionario %}
   <div class="card"><div class="mc-fila"><span class="mc-et">Funcionario</span><span class="note">Elige un funcionario para ver o ajustar sus asignaciones. No se selecciona a nadie automáticamente.</span></div></div>

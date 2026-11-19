@@ -32,3 +32,13 @@
   .mc-cab .mc-der{justify-content:flex-start;width:100%}
   .mc-chips{overflow-wrap:anywhere}
 }
+
+/* Fichas de personas: mismo enlace, misma semántica, presentación de tarjeta (T3). */
+.mc-fichas{display:grid;grid-template-columns:repeat(auto-fit,minmax(196px,1fr));gap:10px;padding:0;border:0;background:none}
+.mc-fichas a{display:flex;flex-direction:column;gap:3px;min-height:76px;padding:11px 13px;background:var(--surface);
+  border:1px solid var(--line);border-radius:8px;color:var(--ink);text-decoration:none;line-height:1.25}
+.mc-fichas a:hover{border-color:var(--accent)}
+.mc-fichas a[aria-current]{border-color:var(--accent);background:var(--soft)}
+.mc-fichas .ficha-nombre{font-weight:650;font-size:14px}
+.mc-fichas .ficha-cargo{font-size:11.5px;color:var(--muted)}
+@media (max-width:640px){ .mc-fichas{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))} }
