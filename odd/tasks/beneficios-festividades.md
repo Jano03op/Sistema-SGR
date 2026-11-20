@@ -149,4 +149,3 @@ L51. T6b: criterio de vencimiento `cierre_inscripcion + plazo` en meses calendar
 L52. Interpretación de T6b: la persona anonimizada es una por registro, no compartida. La unicidad `(festividad, persona)` impediría que dos inscripciones de la misma festividad apunten a la misma persona. Efecto conocido: el maestro acumula personas anonimizadas.
 
 L53. Límites de T6b: no hay campo `anonimizada_en`, así que la constancia es la persona preservada sin RUT; un registro anonimizado ya no se puede editar por el formulario; dos ejecuciones simultáneas del comando podrían crear dos personas anonimizadas para el mismo registro, por lo que conviene una sola tarea programada; y el RUT sigue en el maestro de personas porque es compartido con organizaciones.
-
