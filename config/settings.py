@@ -256,6 +256,8 @@ SPECTACULAR_SETTINGS = {
     'SERVE_INCLUDE_SCHEMA': False,
     'SERVE_PERMISSIONS': ['rest_framework.permissions.AllowAny'],
     'COMPONENT_SPLIT_REQUEST': True,
+    # Swagger recuerda el token al recargar la página (solo en el navegador de quien prueba).
+    'SWAGGER_UI_SETTINGS': {'persistAuthorization': True},
     # Nombres claros para las opciones repetidas en actividades, solicitudes y evidencias.
     'ENUM_NAME_OVERRIDES': {
         'TipoGestionEnum': [('ejecucion', 'Ejecución'), ('preparacion', 'Preparación')],
