@@ -13,6 +13,8 @@
 <link rel="stylesheet" href="{% static 'cuentas/campana.css' %}">
 <script src="{% static 'agenda/tema.js' %}?v=nav-movil-3" defer></script>
 <script src="{% static 'agenda/feedback.js' %}" defer></script>
+<link rel="stylesheet" href="{% static 'agenda/controles-formulario.css' %}">
+<script src="{% static 'agenda/controles-formulario.js' %}" defer></script>
 {% if request.user.is_authenticated and request.user.rol == 'Delegado' and not request.user.contrasena_temporal %}
 <link rel="stylesheet" href="{% static 'agenda/delegado.css' %}?v=delegado-movil-2">
 <script src="{% static 'agenda/delegado.js' %}?v=delegado-movil-2" defer></script>
