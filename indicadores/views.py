@@ -247,6 +247,29 @@ def metas(request):
                else (abiertos[0] if len(abiertos) == 1 else None))
     editable = bool(delegacion and cargo and periodo and periodo.abierto)
     formulario = error = None
+    referencias, error_referencias = [], None
+    if funcionario and periodo:
+        from .metas_reconocimientos import (filas_reconocimientos, formulario_reconocimientos,
+                                            guardar_reconocimientos)
+        guardar = request.method == 'POST' and datos.get('accion') == 'guardar_reconocimientos'
+        form_ref = formulario_reconocimientos(funcionario, periodo, datos if guardar else None)
+        if guardar:
+            try:
+                if not periodo.abierto:
+                    raise ValidationError('El período está cerrado: solo lectura.')
+                if not form_ref.is_valid():
+                    raise ValidationError([m for errores in form_ref.errors.values() for m in errores])
+                guardar_reconocimientos(funcionario, delegacion, periodo, form_ref.cleaned_data)
+                messages.success(request, 'Metas de felicitaciones y reclamos guardadas.')
+                return redirect(f'{reverse("indicadores:metas")}?periodo={periodo.pk}'
+                                f'&funcionario={funcionario.pk}'
+                                + (f'&delegacion={delegacion.pk}' if es_admin else '')
+                                + '#metas-reconocimientos')
+            except ValidationError as exc:
+                error_referencias = ' '.join(exc.messages)
+            except DatabaseError:
+                error_referencias = 'Conflicto al guardar; recargue y vuelva a intentar.'
+        referencias = filas_reconocimientos(funcionario, periodo, form_ref)
     if delegacion and cargo and periodo:
         items = list(items_del_grupo(delegacion.pk, cargo))
         items_activos = [i for i in items if i.activo]
@@ -381,5 +404,6 @@ def metas(request):
         'total': total, 'total_pct': redondear(total), 'total_nivel': nivel(total), 'error': error,
         'delegacion': delegacion, 'delegaciones': delegaciones, 'es_admin': es_admin,
         'personas_ind': personas_ind, 'filas_ind': filas_ind, 'funcionario_ind': funcionario_ind,
+        'referencias': referencias, 'error_referencias': error_referencias,
         'total_ind': total_ind, 'editable_ind': bool(funcionario_ind and periodo and periodo.abierto), 'actualizado': actualizado, 'logro_ind': _redondear(_total_filas(propias.get(funcionario_ind.pk, []))) if funcionario_ind else 0},
-        status=400 if error else 200)
+        status=400 if error or error_referencias else 200)

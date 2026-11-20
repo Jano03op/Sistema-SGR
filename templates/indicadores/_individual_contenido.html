@@ -119,6 +119,7 @@
       </div>
     </div>
     </form>
+    {% include 'indicadores/_metas_reconocimientos.html' %}
     {% if actualizado %}
     <p class="note ind-actualizado">Última actualización: {{ actualizado.cuando|date:"d-m-Y H:i" }}{% if actualizado.quien %} por {{ actualizado.quien }}{% endif %}</p>
     {% endif %}

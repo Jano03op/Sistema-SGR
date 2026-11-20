@@ -152,6 +152,24 @@ class MetaItem(models.Model):
             )
 
 
+class MetaReconocimientos(models.Model):
+    """Objetivos opcionales de los dos ítems fijos, fuera de la ponderación."""
+
+    funcionario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    periodo = models.ForeignKey(Periodo, on_delete=models.PROTECT)
+    minimo_felicitaciones = models.PositiveIntegerField(
+        null=True, blank=True, validators=[MinValueValidator(1)])
+    maximo_reclamos = models.PositiveIntegerField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['funcionario', 'periodo'], name='meta_reconocimientos_unica'),
+            models.CheckConstraint(
+                condition=models.Q(minimo_felicitaciones__isnull=True) | models.Q(minimo_felicitaciones__gte=1),
+                name='meta_reconocimientos_minimo_valido'),
+        ]
+
+
 class AsignacionMetaFuncionario(models.Model):
     """Cantidad exigida y ponderación propia de un funcionario para un ítem y período.
 
