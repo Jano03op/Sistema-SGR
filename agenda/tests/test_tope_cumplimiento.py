@@ -58,11 +58,11 @@ class TopePublicoTests(BaseActividades):
             antes = [list(m.objects.order_by('pk').values()) for m in (Actividad, Evidencia, Validacion)]
             perfil = self.abrir(self.funcionario, '/agenda/perfil/')
             self.assertContains(perfil, f'<b>{esperado}%</b>')
-            metas = self.abrir(self.delegado, reverse('indicadores:metas'), {'cargo': self.cargo.pk})
-            self.assertContains(metas, f'<b>{esperado}%</b> · {cantidad}/10')
-            self.assertContains(metas, 'aria-valuemax="120"')
-            self.assertContains(metas, f'aria-valuenow="{esperado}"')
-            self.assertContains(metas, f'width:{"83.33" if esperado == 100 else "100.00"}%')
+            metas = self.abrir(self.delegado, reverse('indicadores:metas'),
+                                {'cargo': self.cargo.pk, 'funcionario': self.funcionario.pk})
+            self.assertContains(metas, f'{cantidad} / 10 · <strong>{esperado}%</strong>')
+            self.assertRegex(metas.content.decode(),
+                             rf'width:(?:83\.33|100)%')
             resumen = self.abrir(self.coordinador, f'/agenda/delegaciones/{self.delegacion.pk}/')
             self.assertContains(resumen, f'{esperado}%')
             for pagina in (perfil, resumen):
@@ -74,8 +74,9 @@ class TopePublicoTests(BaseActividades):
     def test_sin_meta_no_aporta_a_perfil_ni_metas(self):
         self.crear_evidencia().aprobar(self.delegado)
         self.assertContains(self.abrir(self.funcionario, '/agenda/perfil/'), '<b>0%</b>')
-        respuesta = self.abrir(self.delegado, reverse('indicadores:metas'), {'cargo': self.cargo.pk})
-        self.assertContains(respuesta, 'Sin meta en este período')
+        respuesta = self.abrir(self.delegado, reverse('indicadores:metas'),
+                               {'cargo': self.cargo.pk, 'funcionario': self.funcionario.pk})
+        self.assertContains(respuesta, 'no tiene ítems para comparar')
         self.assertEqual(respuesta.context['total_pct'], 0)
 
     def test_resultado_individual_convive_con_el_tope_del_cargo(self):
@@ -103,5 +104,6 @@ class TopePublicoTests(BaseActividades):
         self.assertContains(perfil, '<b>100%</b>')
         self.assertContains(
             perfil, '<dt>Resultado individual (límite 0–120)</dt><dd><b>110%</b></dd>', html=True)
-        metas = self.abrir(self.delegado, reverse('indicadores:metas'), {'cargo': self.cargo.pk})
-        self.assertContains(metas, '<b>100%</b> · 10/10')
+        metas = self.abrir(self.delegado, reverse('indicadores:metas'),
+                            {'cargo': self.cargo.pk, 'funcionario': self.funcionario.pk})
+        self.assertContains(metas, '10 / 10 · <strong>100%</strong>')

@@ -39,14 +39,16 @@ class EvidenciaSolicitudTests(SolicitudesTests):
                             "Sin registros todavía.")
         self.client.force_login(self.delegado)
         revision = self.revision(url)
-        metas_url = reverse("indicadores:metas") + f"?cargo={self.cargo.pk}&periodo={self.periodo.pk}"
-        self.assertContains(self.client.get(metas_url), "0/2")
+        metas_url = (reverse("indicadores:metas") +
+                      f"?cargo={self.cargo.pk}&periodo={self.periodo.pk}"
+                      f"&funcionario={self.funcionario.pk}")
+        self.assertContains(self.client.get(metas_url), "0 / 2 ·")
         self.assertEqual(self.resolver(url).status_code, 302)
         from actividades.models import Solicitud
         actividad = Solicitud.objects.get(descripcion="Construir cruce peatonal").actividad
         actividad.revisar_puntaje(self.delegado, revision=actividad.revision_puntaje,
                                   tipo="ejecucion", beneficiario="otro", puntuar=True)
-        self.assertContains(self.client.get(metas_url), "1/2")
+        self.assertContains(self.client.get(metas_url), "1 / 2 ·")
         detalle = self.client.get(url)
         self.assertContains(detalle, "Realizado · Ya suma a las metas")
         self.assertNotContains(detalle, "/media/")
@@ -55,7 +57,7 @@ class EvidenciaSolicitudTests(SolicitudesTests):
             "revision": revision, "accion": "aprobar"})
         self.assertContains(respuesta, "La solicitud cambió.", status_code=409)
         self.assertPaginaIgual(url, antes)
-        self.assertContains(self.client.get(metas_url), "1/2")
+        self.assertContains(self.client.get(metas_url), "1 / 2 ·")
         historial = self.client.get(reverse("actividades:historial_validaciones"))
         self.assertContains(historial, "ACT-2026-", count=1)
         self.client.force_login(self.funcionario)
