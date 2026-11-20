@@ -7,8 +7,16 @@ descarta y no restringe: la pantalla responde igual y no devuelve datos de un
 filtro que no existe. Un identificador numérico que no corresponde a ningún
 registro sí filtra, así que la pantalla queda sin resultados en vez de mostrar
 los de otra festividad o delegación.
+
+Con el flujo de cobertura encendido (``BENEFICIOS_FLUJO_DELEGACION``) las
+opciones de los filtros se acotan a lo que de verdad tiene cobertura: un
+beneficio histórico sin filas de cobertura no se ofrece, porque esas filas no se
+infieren, y la delegación solo aparece si algún beneficio la cubre. Apagado, las
+opciones son las de siempre: todas las festividades y las delegaciones del
+alcance del rol.
 """
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db.models import Q
 
@@ -17,7 +25,7 @@ from organizacion.models import Delegacion, Persona
 from organizacion.personas import normalizar_busqueda
 from organizacion.validadores import normalizar_rut
 
-from .models import Festividad, Inscripcion, RangoEdad
+from .models import CoberturaDelegacion, Festividad, Inscripcion, RangoEdad
 
 #: Parámetros del listado; el orden es el del formulario de filtros.
 CAMPOS = ('q', 'festividad', 'delegacion', 'estado', 'rango_edad')
@@ -84,18 +92,71 @@ def busqueda_de(texto, consulta):
     return busqueda
 
 
+def flujo_delegacion_activo():
+    """True si el flujo de cobertura y habilitación está encendido (despliegue).
+
+    Es un interruptor de despliegue, no un permiso: apagado, las pantallas del
+    módulo conservan su comportamiento anterior y no ofrecen alcance ni
+    habilitaciones.
+    """
+    return bool(getattr(settings, 'BENEFICIOS_FLUJO_DELEGACION', False))
+
+
+def festividades_visibles(actor):
+    """Festividades que el actor puede elegir en un filtro o en un reporte.
+
+    Con el flujo encendido solo se ofrecen las que tienen cobertura y, para el
+    Delegado y el Funcionario, las que cubren su delegación. Apagado, todas: es
+    el comportamiento histórico.
+    """
+    consulta = Festividad.objects.order_by('-anio', 'nombre')
+    if not flujo_delegacion_activo():
+        return consulta
+    consulta = consulta.filter(coberturas__isnull=False)
+    if actor.rol in (Rol.DELEGADO, Rol.FUNCIONARIO):
+        consulta = consulta.filter(coberturas__delegacion_id=actor.delegacion_id)
+    return consulta.distinct()
+
+
+def delegaciones_visibles(actor):
+    """Delegaciones que el actor puede elegir: su alcance y, con cobertura, cubiertas.
+
+    El Delegado y el Funcionario solo ven la propia; Administración y
+    Coordinación, todas. Con el flujo encendido se descartan las delegaciones
+    que ningún beneficio cubre, igual que las festividades sin cobertura.
+    """
+    consulta = Delegacion.objects.all()
+    if actor.rol in (Rol.DELEGADO, Rol.FUNCIONARIO):
+        consulta = consulta.filter(pk=actor.delegacion_id)
+    if flujo_delegacion_activo():
+        consulta = consulta.filter(coberturas_beneficios__isnull=False)
+    return consulta.distinct().order_by('nombre')
+
+
+def coberturas_visibles(actor):
+    """Coberturas que el actor puede configurar: las de su delegación (S2).
+
+    La habilitación de la inscripción la hace el Delegado y solo dentro de su
+    propia delegación; ofrecer otra cobertura sería ofrecer un alcance que no
+    tiene, y el servicio lo vuelve a comprobar.
+    """
+    consulta = CoberturaDelegacion.objects.select_related(
+        'festividad', 'delegacion')
+    if actor.rol in (Rol.DELEGADO, Rol.FUNCIONARIO):
+        consulta = consulta.filter(delegacion_id=actor.delegacion_id)
+    return consulta.order_by('-festividad__anio', 'festividad__nombre', 'pk')
+
+
 def opciones(actor):
     """Opciones de los filtros, acotadas al alcance del actor (REQ-13).
 
     El Delegado y el Funcionario solo pueden filtrar por su propia delegación:
-    ofrecer las demás sería mostrar un alcance que no tienen.
+    ofrecer las demás sería mostrar un alcance que no tienen. Con el flujo de
+    cobertura encendido, además, solo se ofrecen beneficios cubiertos.
     """
-    delegaciones = Delegacion.objects.all()
-    if actor.rol in (Rol.DELEGADO, Rol.FUNCIONARIO):
-        delegaciones = delegaciones.filter(pk=actor.delegacion_id)
     return {
-        'festividades': Festividad.objects.order_by('-anio', 'nombre'),
-        'delegaciones': delegaciones.order_by('nombre'),
+        'festividades': festividades_visibles(actor),
+        'delegaciones': delegaciones_visibles(actor),
         'estados': Inscripcion.Estado.choices,
         'rangos': RangoEdad.objects.all(),
     }

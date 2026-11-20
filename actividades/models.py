@@ -1,9 +1,11 @@
 """Actividades registradas por los funcionarios."""
 
+import contextlib
 import os
 
 from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.files.storage import default_storage
 from django.db import models, transaction
 from django.utils.text import slugify
 
@@ -11,6 +13,12 @@ from cuentas.validadores import Rol
 from indicadores.models import Periodo
 
 from .validadores import validar_archivo_evidencia, validar_telefono
+
+#: Mensajes del adjunto privado de la constancia de un cierre (T5).
+EVIDENCIA_COMPLEMENTARIA_SIN_CONSTANCIA = (
+    "Solo la constancia de un cierre de beneficios admite evidencia complementaria.")
+EVIDENCIA_COMPLEMENTARIA_SIN_DUENO = (
+    "Solo el dueño Funcionario de la constancia puede adjuntar evidencia complementaria.")
 
 
 class Actividad(models.Model):
@@ -154,30 +162,47 @@ class Actividad(models.Model):
 
         La actividad de un cierre de beneficios no tiene contacto ni teléfono del
         menor y no se inventan (T1, S1-S3). Esa ausencia solo se exime cuando la
-        actividad es **la constancia** de una asignación de cierre ya registrada y
-        el vínculo coincide en dueño, ítem y delegación. Una actividad histórica
-        marcada como beneficio, sin esa asignación cerrada, no hereda la exención.
-        La condición vive aquí para que :meth:`puntuables` y
-        :meth:`es_constancia_de_cierre` no puedan divergir.
-        """
-        from django.db.models import Exists, F, OuterRef
+        actividad es **la constancia** de un cierre ya registrado y el vínculo
+        coincide en dueño, ítem y delegación.
 
-        from beneficios.models import AsignacionCierre
+        Hay dos vínculos que cuentan, con la misma exigencia: la asignación de
+        cierre histórica, que exige ``cerrada_en`` (T1), y el cierre por cobertura
+        del flujo por delegación (T4/T5), cuya fila
+        :class:`~beneficios.models.CierreCoberturaFuncionario` une la actividad, su
+        autor y el ítem, y llega por ``cierre.cobertura`` a la delegación que se
+        cierra. Una actividad común, una histórica marcada como beneficio sin
+        vínculo y una constancia cuyo autor se trasladó de delegación no heredan
+        la exención. La condición vive aquí para que :meth:`puntuables` y
+        :meth:`es_constancia_de_cierre` no puedan divergir: el adjunto privado y
+        el puntaje usan exactamente la misma puerta.
+        """
+        from django.db.models import (BooleanField, Exists, ExpressionWrapper, F,
+                                      OuterRef)
+
+        from beneficios.models import AsignacionCierre, CierreCoberturaFuncionario
 
         respaldo = AsignacionCierre.objects.filter(
             actividad_id=OuterRef('pk'), cerrada_en__isnull=False,
             funcionario_id=OuterRef('funcionario_id'),
             item_id=OuterRef('item_id'),
             delegacion_id=F('funcionario__delegacion_id'))
-        return queryset.annotate(_cierre_vinculado=Exists(respaldo))
+        cobertura = CierreCoberturaFuncionario.objects.filter(
+            actividad_id=OuterRef('pk'),
+            funcionario_id=OuterRef('funcionario_id'),
+            item_id=OuterRef('item_id'),
+            cierre__cobertura__delegacion_id=F('funcionario__delegacion_id'))
+        return queryset.annotate(_cierre_vinculado=ExpressionWrapper(
+            Exists(respaldo) | Exists(cobertura), output_field=BooleanField()))
 
     def es_constancia_de_cierre(self):
         """True solo si esta actividad es la constancia de un cierre ya registrado.
 
         Reutiliza la misma condición de :meth:`puntuables` y es la única exención
-        de contacto y teléfono en :meth:`revisar_puntaje`. No se amplía a las
-        actividades históricas de beneficios ni a las que solo se declaran como
-        tales: el respaldo es la asignación de cierre cerrada, no el origen.
+        de contacto y teléfono en :meth:`revisar_puntaje`; también habilita el
+        adjunto privado del cierre. No se amplía a las actividades históricas de
+        beneficios ni a las que solo se declaran como tales: el respaldo es el
+        cierre registrado —la asignación cerrada o el cierre por cobertura—, no
+        el origen.
         """
         if self.origen != self.Origen.BENEFICIO or not self.pk:
             return False
@@ -268,6 +293,12 @@ def _ruta_evidencia(instance, filename):
     nombre_base = slugify(os.path.splitext(os.path.basename(filename))[0])
     ext = os.path.splitext(filename)[1].lower()
     return f"evidencias/{instance.actividad_id}_{nombre_base}{ext}"
+
+
+def _ruta_evidencia_complementaria(instance, filename):
+    nombre_base = slugify(os.path.splitext(os.path.basename(filename))[0])
+    ext = os.path.splitext(filename)[1].lower()
+    return f"evidencias/complementarias/{instance.actividad_id}_{nombre_base}{ext}"
 
 
 class Evidencia(models.Model):
@@ -403,6 +434,115 @@ class Evidencia(models.Model):
             self.save(update_fields=[
                 "archivo", "estado", "validador_id", "validada_en", "observacion",
             ])
+
+
+class EvidenciaComplementaria(models.Model):
+    """Adjunto privado y opcional de la constancia de un cierre de beneficios (T5, S4).
+
+    Es **extra**: no reemplaza la ``Evidencia`` principal, no la aprueba ni la
+    modifica. La evidencia principal sigue siendo la única puerta de la revisión
+    y del puntaje, así que este archivo no altera el contrato de las actividades
+    comunes ni el cálculo de metas. Solo se acepta cuando la actividad es la
+    constancia de un cierre real (:meth:`Actividad.es_constancia_de_cierre`) y no
+    se puede editar después de subirse: es el registro de lo que el dueño adjuntó.
+
+    El archivo se guarda bajo ``evidencias/complementarias/`` y se entrega solo al
+    dueño Funcionario de la constancia y al Delegado de su delegación, igual que
+    la foto de la evidencia principal. La escritura del archivo y la fila van
+    juntas: si la fila falla, el archivo de este intento se borra.
+    """
+
+    actividad = models.ForeignKey(
+        Actividad, on_delete=models.PROTECT,
+        related_name="evidencias_complementarias", verbose_name="actividad")
+    archivo = models.ImageField(
+        "archivo", upload_to=_ruta_evidencia_complementaria,
+        validators=[validar_archivo_evidencia])
+    descripcion = models.CharField("descripción", max_length=200, blank=True)
+    subida_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="evidencias_complementarias_subidas",
+        verbose_name="subida por")
+    subida_en = models.DateTimeField("fecha y hora", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "evidencia complementaria"
+        verbose_name_plural = "evidencias complementarias"
+        ordering = ("subida_en", "pk")
+
+    def __str__(self):
+        return f"Evidencia complementaria de {self.actividad_id}"
+
+    def clean(self):
+        errores = {}
+        if self.actividad_id and not self.actividad.es_constancia_de_cierre():
+            # Una actividad histórica de beneficios, sin la asignación cerrada
+            # que la respalde, no es la constancia de un cierre real.
+            errores["actividad"] = EVIDENCIA_COMPLEMENTARIA_SIN_CONSTANCIA
+        if errores:
+            raise ValidationError(errores)
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValidationError(
+                "La evidencia complementaria no se puede modificar.")
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+    def puede_ver(self, usuario):
+        """El dueño de la constancia y el Delegado de su delegación; nadie más."""
+        rol = getattr(usuario, "rol", None)
+        if rol == Rol.FUNCIONARIO:
+            return self.actividad.funcionario_id == getattr(usuario, "pk", None)
+        if rol == Rol.DELEGADO:
+            return (self.actividad.funcionario.delegacion_id
+                    == getattr(usuario, "delegacion_id", None))
+        return False
+
+    @classmethod
+    def registrar(cls, usuario, actividad, archivo, descripcion=""):
+        """Adjunta el archivo privado y crea su fila, con escritura compensada.
+
+        La autorización y la validación ocurren antes de escribir el archivo: un
+        intento rechazado no deja archivo ni fila. El nombre del archivo escrito
+        queda como rastro y se borra si la fila falla después; nunca se toca un
+        archivo que este intento no escribió.
+        """
+        cls._verificar_dueno(usuario, actividad)
+        instancia = cls(
+            actividad=actividad, archivo=archivo,
+            descripcion=(descripcion or "").strip(), subida_por=usuario)
+        instancia.full_clean()
+        instancia.archivo.save(
+            os.path.basename(getattr(archivo, "name", "") or "evidencia"),
+            archivo, save=False)
+        try:
+            instancia.save()
+        except Exception:
+            cls._descartar(instancia.archivo.name)
+            raise
+        return instancia
+
+    @staticmethod
+    def _verificar_dueno(usuario, actividad):
+        """Solo el Funcionario dueño y activo de la constancia adjunta."""
+        from cuentas.models import Usuario as UsuarioModel
+
+        if not getattr(usuario, "pk", None):
+            raise PermissionDenied(EVIDENCIA_COMPLEMENTARIA_SIN_DUENO)
+        fresco = UsuarioModel.objects.filter(pk=usuario.pk).first()
+        if (fresco is None or not fresco.is_active
+                or fresco.rol != Rol.FUNCIONARIO
+                or fresco.pk != actividad.funcionario_id):
+            raise PermissionDenied(EVIDENCIA_COMPLEMENTARIA_SIN_DUENO)
+
+    @staticmethod
+    def _descartar(nombre):
+        """Borra el archivo que este intento escribió; el error se propaga igual."""
+        if not nombre:
+            return
+        with contextlib.suppress(Exception):
+            default_storage.delete(nombre)
 
 
 class CorreccionActividad(models.Model):

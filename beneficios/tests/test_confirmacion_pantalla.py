@@ -115,7 +115,7 @@ class FormularioRetiradoTests(BasePantallaConfirmacion):
         self.assertNotIn('name="item"', contenido)
         self.assertNotIn('Confirmar puntaje', contenido)
         self.assertNotIn('confirmar-puntaje', contenido)
-        self.assertIn('se decide al cerrar la asignación', contenido)
+        self.assertNotIn('Puntaje del beneficio', contenido)
 
     def test_la_ruta_retirada_no_escribe_nada(self):
         inscripcion = self.crear_entregada()
@@ -162,7 +162,7 @@ class FormularioRetiradoTests(BasePantallaConfirmacion):
 
 
 class HistorialEnElDetalleTests(BasePantallaConfirmacion):
-    """Positivo: el punto histórico se muestra, sin ofrecer confirmarlo otra vez."""
+    """Positivo: el punto histórico sigue acreditado en metas, ya sin tarjeta propia."""
 
     def test_el_detalle_muestra_item_quien_y_cuando_sin_formulario(self):
         inscripcion, actividad = self.crear_historica()
@@ -170,24 +170,22 @@ class HistorialEnElDetalleTests(BasePantallaConfirmacion):
 
         contenido = self.client.get(url_detalle(inscripcion)).content.decode()
 
-        self.assertIn(self.item.nombre, contenido)
         self.assertIn(self.delegado.get_full_name(), contenido)
         self.assertIn(
             timezone.localtime(inscripcion.punto_confirmado_en)
             .strftime('%d/%m/%Y %H:%M'), contenido)
-        self.assertIn(actividad.codigo, contenido)
         self.assertNotIn('name="item"', contenido)
         self.assertNotIn('Confirmar puntaje', contenido)
 
-    def test_la_tarjeta_del_historial_explica_que_no_se_confirma_otra_vez(self):
-        self.crear_historica()
+    def test_la_tarjeta_del_historial_ya_no_se_muestra(self):
+        inscripcion, actividad = self.crear_historica()
         self.client.force_login(self.delegado)
 
         contenido = self.client.get(url_detalle(
             Inscripcion.objects.get())).content.decode()
 
-        self.assertIn('Puntaje del beneficio', contenido)
-        self.assertIn('no se confirma otra vez', contenido)
+        self.assertNotIn('Puntaje del beneficio', contenido)
+        self.assertNotIn('no se confirma otra vez', contenido)
         self.assertNotIn('se decide al cerrar la asignación', contenido)
 
 
@@ -219,18 +217,15 @@ class AvanceVisibleDelProcesoTests(BasePantallaConfirmacion):
         self.assertTrue(pasos[-1]['actual'])
         self.assertNotIn('Puntaje OK', respuesta.content.decode())
 
-    def test_el_punto_historico_sigue_como_historial_y_no_como_paso(self):
+    def test_el_punto_historico_sigue_fuera_del_avance_visible(self):
         inscripcion, actividad = self.crear_historica()
         self.client.force_login(self.delegado)
 
         respuesta = self.client.get(url_detalle(inscripcion))
 
-        contenido = respuesta.content.decode()
         self.assertEqual([paso['nombre'] for paso in respuesta.context['pasos']],
                          ['Inscrita', 'Validada', 'Entregada'])
-        self.assertNotIn('Puntaje OK', contenido)
-        self.assertIn(self.item.nombre, contenido)
-        self.assertIn(actividad.codigo, contenido)
+        self.assertNotIn('Puntaje OK', respuesta.content.decode())
 
 
 class PreservacionTests(BasePantallaConfirmacion):

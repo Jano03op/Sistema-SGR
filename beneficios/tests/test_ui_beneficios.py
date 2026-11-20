@@ -53,11 +53,6 @@ def bloque_hero(html):
     return bloque_hasta(html, 'beneficios-hero', '</section>')
 
 
-def bloque_privacidad(html):
-    """Nota breve de privacidad que conserva la promesa de la primera versión."""
-    return bloque_hasta(html, 'beneficios-nota-privacidad', '</p>')
-
-
 def bloque_panel_detalle(html):
     """Fragmento renderizado del panel lateral de detalle."""
     inicio = html.index('data-beneficios-panel')
@@ -444,9 +439,7 @@ class NavegacionYPantallaTests(BaseUi):
 
         hero = bloque_hero(contenido)
         self.assertNotIn('son datos de menores', hero)
-        nota = bloque_privacidad(contenido)
-        self.assertIn('RUT completo', nota)
-        self.assertIn('folio RSH', nota)
+        self.assertNotIn('beneficios-nota-privacidad', contenido)
 
 
 class PaletaCssTests(SimpleTestCase):
@@ -468,6 +461,18 @@ class PaletaCssTests(SimpleTestCase):
         self.assertNotRegex(nuevo, r'--bg\s*:')
         self.assertNotRegex(nuevo, r'\bbody\s*\{[^}]*background')
 
+class DetalleEnListadoTests(BaseUi):
+    def test_el_scroll_tiene_region_enfocable_y_el_icono_conserva_el_enlace(self):
+        self.client.force_login(self.delegado)
+        respuesta = self.client.get(reverse('beneficios:inscripcion_listado'))
+        detalle = reverse('beneficios:inscripcion_detalle', args=[self.validada_a.pk])
+        self.assertContains(respuesta, 'class="tw beneficios-tabla-scroll" tabindex="0"')
+        self.assertContains(respuesta, '<th scope="col">Acciones</th>', html=True)
+        self.assertContains(respuesta, f'href="{detalle}" data-beneficios-enlace aria-label="Ver detalle"')
+        self.assertContains(respuesta, '<svg class="beneficios-icono-lupa"')
+        self.assertNotContains(respuesta, '>Ver detalle</a>')
+
+
 class PantallasRelacionadasTests(BaseUi):
     def test_alta_detalle_y_reporte_conservan_su_maqueta_y_sus_datos(self):
         self.client.force_login(self.delegado)
@@ -486,3 +491,17 @@ class PantallasRelacionadasTests(BaseUi):
                 # El estilo nuevo no se filtra fuera del listado.
                 self.assertNotIn('beneficios-pantalla', contenido)
                 self.assertNotIn('data-beneficios-panel', contenido)
+
+    def test_reporte_muestra_indicadores_y_desgloses_sin_cambiar_el_alcance(self):
+        self.client.force_login(self.delegado)
+        respuesta = self.client.get(reverse('beneficios:reporte'))
+        self.assertContains(respuesta, 'beneficios-reporte')
+        self.assertContains(respuesta, 'class="br-indicador"', count=5)
+        self.assertContains(respuesta, 'class="beneficios-hero"')
+        self.assertContains(respuesta, 'class="beneficios-contexto"')
+        self.assertContains(respuesta, 'class="beneficios-tabs"')
+        self.assertContains(respuesta, '<a class="beneficios-tab" href="/beneficios/reportes/" aria-current="page">Reportes</a>', html=True)
+        for titulo in ('Totales generales', 'Por delegación territorial',
+                       'Por agrupación comunitaria', 'Por rango de edad', 'Por género'):
+            self.assertContains(respuesta, titulo)
+        self.assertNotContains(respuesta, 'name="delegacion"')

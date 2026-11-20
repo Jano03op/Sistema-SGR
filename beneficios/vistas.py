@@ -17,6 +17,23 @@ Desde T1 del cierre por asignación, el punto del beneficio se decide al cerrar 
 asignación de inscripciones (:mod:`beneficios.cierres`) y no por cada menor
 entregado: la ruta de confirmación por inscripción se retiró y lo ya confirmado
 se conserva solo como historial.
+
+Con el flujo de cobertura encendido (``BENEFICIOS_FLUJO_DELEGACION``), el alta
+pide el alcance del beneficio y lo escribe con su cobertura (S1), la inscripción
+queda vinculada a la cobertura de su delegación (S3) y el Delegado suma en su
+cobertura los cargos y Funcionarios que pueden inscribir (S2) desde la pantalla
+de habilitación. En ese flujo el Funcionario inscribe en el beneficio que hoy lo
+habilita, sin asignación de cierre, y la ficha no ofrece validar, entregar ni
+asignar porque son tareas del Funcionario fuera del SGR (S5). El listado y el
+reporte solo ofrecen beneficios con cobertura en el alcance del actor: un
+beneficio histórico sin cobertura no se infiere. Apagado, todas estas pantallas
+conservan su comportamiento anterior.
+
+Desde T4 el Delegado cierra manualmente la inscripción de su cobertura desde
+:func:`cierre_cobertura`: la pantalla ofrece un ítem por cargo participante y el
+servicio escribe el cierre y una actividad por Funcionario autor, con la
+delegación y la selección comprobadas de nuevo en el servidor. Sin el flujo
+encendido la ruta no existe y el listado no la ofrece.
 """
 
 from django.contrib import messages
@@ -27,6 +44,7 @@ from django.db.models import Count, Q
 from django.http import Http404, HttpResponse
 from django.shortcuts import redirect, render
 from django.template.loader import render_to_string
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST
 
@@ -35,11 +53,16 @@ from cuentas.validadores import Rol
 from organizacion.comunitarias import actor_vigente
 from organizacion.models import Delegacion
 
-from . import cierres, consultas, duplicados, entregas, reportes
-from .asignaciones import MENSAJE_SIN_ASIGNACION, asignar_funcionario
+from . import (cierre_cobertura as servicio_cierre_cobertura, cierres, coberturas,
+               consultas, duplicados, entregas, reportes)
+from .asignaciones import (MENSAJE_ASIGNACION_FUERA_DEL_FLUJO,
+                           MENSAJE_SIN_ASIGNACION, asignar_funcionario)
+from .coberturas import COBERTURA_AJENA, COBERTURA_NO_EXISTE
 from .formularios import (FormularioAsignacion, FormularioAsignacionCierre,
-                          FormularioInscripcion)
-from .models import AsignacionCierre, Festividad, Inscripcion
+                          FormularioCierreCobertura, FormularioFestividad,
+                          FormularioHabilitacion, FormularioInscripcion)
+from .models import (SIN_HABILITACION, AsignacionCierre, CoberturaDelegacion,
+                     Festividad, Inscripcion)
 from .privacidad import puede_ver_rut_completo, rut_visible
 
 #: Roles del alta directa, sin asignación de cierre (S5, RN-17). El Funcionario
@@ -59,13 +82,18 @@ def inscribir(request):
     """Pantalla de alta directa y alta del Funcionario bajo su cierre (S1, RN-17).
 
     Administración, Coordinación y Delegación inscriben como siempre. El
-    Funcionario solo entra si tiene una asignación de cierre abierta: sin ella el
-    rechazo es el mismo 403 de antes, también por URL directa.
+    Funcionario entra por su asignación de cierre abierta o, con el flujo por
+    cobertura encendido, por el beneficio que hoy lo habilita; sin ninguna de las
+    dos el rechazo es el mismo 403 de antes, también por URL directa.
     """
     actor = actor_vigente(request.user)
-    if actor.rol == Rol.FUNCIONARIO and not cierres.asignaciones_abiertas(
-            actor).exists():
-        raise PermissionDenied(cierres.MENSAJE_SIN_ASIGNACION)
+    flujo = consultas.flujo_delegacion_activo()
+    if actor.rol == Rol.FUNCIONARIO:
+        if flujo:
+            if not CoberturaDelegacion.habilitadas_para(actor).exists():
+                raise PermissionDenied(SIN_HABILITACION)
+        elif not cierres.asignaciones_abiertas(actor).exists():
+            raise PermissionDenied(cierres.MENSAJE_SIN_ASIGNACION)
     if request.method == 'POST':
         if (actor.rol in (Rol.DELEGADO, Rol.FUNCIONARIO)
                 and 'delegacion' in request.POST
@@ -134,16 +162,30 @@ def listado(request):
         'puede_crear': _puede_crear(actor),
         'puede_ver_reporte': actor.rol in ROLES_QUE_VEN_REPORTE,
         'puede_ver_cierres': actor.rol in (Rol.DELEGADO, Rol.FUNCIONARIO),
+        # La habilitación de la inscripción es del Delegado, y solo existe con
+        # el flujo de cobertura encendido (S2).
+        'puede_habilitar': (consultas.flujo_delegacion_activo()
+                            and actor.rol == Rol.DELEGADO),
+        # El cierre por cobertura es del Delegado y solo existe con el flujo
+        # encendido (S4): apagado, el listado conserva su enlace histórico.
+        'puede_cerrar_cobertura': (consultas.flujo_delegacion_activo()
+                                   and actor.rol == Rol.DELEGADO),
     }
     contexto.update(consultas.opciones(actor))
     return render(request, 'beneficios/inscripcion_listado.html', contexto)
 
 
 def _puede_crear(actor):
-    """Alta disponible: dirección y coordinación siempre; el Funcionario con cierre."""
+    """Alta disponible: dirección y coordinación siempre; el Funcionario con cierre.
+
+    Con el flujo por cobertura el Funcionario no depende de una asignación de
+    cierre, sino de estar habilitado en al menos un beneficio (CA-03).
+    """
     if actor.rol in ROLES_QUE_CREAN:
         return True
     if actor.rol == Rol.FUNCIONARIO:
+        if consultas.flujo_delegacion_activo():
+            return CoberturaDelegacion.habilitadas_para(actor).exists()
         return cierres.asignaciones_abiertas(actor).exists()
     return False
 
@@ -204,18 +246,20 @@ def inscripciones_visibles(actor):
     """Alcance de lectura del detalle: el de la delegación o el propio (REQ-13).
 
     El Funcionario ve lo que tiene asignado y también lo que registró bajo su
-    asignación de cierre: son los menores que él cargó, no datos de otra cuenta.
+    asignación de cierre o en una cobertura: son los menores que él cargó, no
+    datos de otra cuenta.
     """
     consulta = Inscripcion.objects.select_related(
         'persona', 'festividad', 'delegacion', 'rango_edad', 'tramo_rsh',
         'agrupacion', 'creado_por', 'funcionario_asignado', 'asignado_por',
-        'asignacion_cierre')
+        'asignacion_cierre', 'cobertura')
     if actor.rol in (Rol.ADMINISTRADOR, Rol.COORDINADOR):
         return consulta
     if actor.rol == Rol.DELEGADO:
         return consulta.filter(delegacion_id=actor.delegacion_id)
     return consulta.filter(Q(funcionario_asignado_id=actor.pk)
-                           | Q(asignacion_cierre__funcionario_id=actor.pk))
+                           | Q(asignacion_cierre__funcionario_id=actor.pk)
+                           | Q(creado_por_id=actor.pk))
 
 
 def obtener_inscripcion(actor, pk):
@@ -334,7 +378,9 @@ def asignar(request, pk):
     actor = actor_vigente(request.user)
     inscripcion = obtener_inscripcion(actor, pk)
     if not inscripcion.permite_asignar():
-        messages.error(request, MENSAJE_SIN_ASIGNACION)
+        messages.error(request, (
+            MENSAJE_ASIGNACION_FUERA_DEL_FLUJO if inscripcion.tiene_cobertura()
+            else MENSAJE_SIN_ASIGNACION))
         return redirect('beneficios:inscripcion_detalle', pk=inscripcion.pk)
     form = FormularioAsignacion(request.POST, inscripcion=inscripcion)
     if form.is_valid():
@@ -412,6 +458,158 @@ def desanular(request, pk):
         'Inscripción {codigo} vuelve a «{estado}».')
 
 
+@exigir_roles(*ROLES_QUE_CREAN)
+@require_http_methods(['GET', 'POST'])
+def alta_festividad(request):
+    """Alta de la festividad que define el beneficio y su alcance (REQ-02, S1).
+
+    Administración, Coordinación y Delegación crean la festividad; el
+    Funcionario no alcanza ni por URL directa. Las reglas de ventana, evento,
+    cupo y nombre único por año las aplica el modelo. Con el flujo de cobertura
+    encendido el alta pide además el alcance y lo escribe en la misma
+    transacción; el Delegado sigue a la habilitación de su nueva cobertura.
+    """
+    actor = actor_vigente(request.user)
+    flujo = consultas.flujo_delegacion_activo()
+    if request.method == 'POST':
+        form = FormularioFestividad(request.POST, actor=actor, con_alcance=flujo)
+        if form.is_valid():
+            if not flujo:
+                form.save()
+                return redirect('beneficios:inscripcion_crear')
+            try:
+                festividad = coberturas.crear_festividad(
+                    actor=actor, alcance=form.alcance_efectivo(),
+                    **form.datos_del_alta())
+            except ValidationError as error:
+                form.add_error(None, ' '.join(error.messages))
+            else:
+                cobertura = _cobertura_propia(festividad, actor)
+                if cobertura is not None:
+                    messages.success(request, (
+                        f'Beneficio {festividad} creado: habilite quién puede '
+                        'inscribir en su delegación.'))
+                    return redirect(f'{reverse("beneficios:habilitaciones")}'
+                                    f'?cobertura={cobertura.pk}')
+                return redirect('beneficios:inscripcion_crear')
+    else:
+        form = FormularioFestividad(actor=actor, con_alcance=flujo)
+    return render(request, 'beneficios/festividad_form.html', {
+        'actor': actor, 'form': form,
+    })
+
+
+def _cobertura_propia(festividad, actor):
+    """Cobertura que el Delegado acaba de crear para su delegación, si la hay."""
+    if actor.rol != Rol.DELEGADO:
+        return None
+    return festividad.coberturas.filter(
+        delegacion_id=actor.delegacion_id).first()
+
+
+@exigir_roles(Rol.DELEGADO)
+@require_http_methods(['GET', 'POST'])
+def habilitaciones(request):
+    """Habilitación de la inscripción por cargo y/o Funcionario (S2).
+
+    Solo el Delegado, y solo en las coberturas de su delegación: la ruta no
+    ofrece otra y el servicio lo vuelve a comprobar. El GET muestra lo ya
+    habilitado y el POST suma fuentes antes de redirigir, así que recargar la
+    página no repite la escritura. Sin el flujo de cobertura encendido no hay
+    coberturas que habilitar y la pantalla no existe.
+    """
+    if not consultas.flujo_delegacion_activo():
+        raise Http404('La habilitación de inscripción no está disponible.')
+    actor = actor_vigente(request.user)
+    disponibles = consultas.coberturas_visibles(actor)
+    pedida = _cobertura_pedida(request)
+    seleccionada = (obtener_cobertura(actor, pedida) if pedida is not None
+                    else _unica_cobertura(disponibles))
+    inicial = {'cobertura': seleccionada.pk} if seleccionada is not None else None
+    if request.method == 'POST':
+        form = FormularioHabilitacion(request.POST, actor=actor,
+                                      coberturas=disponibles, initial=inicial)
+        if form.is_valid():
+            try:
+                coberturas.agregar_habilitaciones(
+                    form.cleaned_data['cobertura'], actor=actor,
+                    cargos=form.cleaned_data['cargos'],
+                    funcionarios=form.cleaned_data['funcionarios'])
+            except ValidationError as error:
+                form.add_error(None, ' '.join(error.messages))
+            else:
+                messages.success(request, _mensaje_habilitacion(form.cleaned_data))
+                return redirect(f'{reverse("beneficios:habilitaciones")}'
+                                f'?cobertura={form.cleaned_data["cobertura"].pk}')
+            seleccionada = form.cleaned_data.get('cobertura') or seleccionada
+    else:
+        form = FormularioHabilitacion(actor=actor, coberturas=disponibles,
+                                      initial=inicial)
+    return render(request, 'beneficios/habilitaciones.html', {
+        'actor': actor,
+        'form': form,
+        'coberturas': disponibles,
+        'seleccionada': seleccionada,
+        'habilitaciones_cargo': _habilitaciones_cargo(seleccionada),
+        'habilitaciones_funcionario': _habilitaciones_funcionario(seleccionada),
+        'funcionarios_autorizados': (coberturas.funcionarios_habilitados(seleccionada)
+                                     if seleccionada is not None else []),
+    })
+
+
+def obtener_cobertura(actor, pk):
+    """404 si la cobertura no existe; 403 si es de otra delegación (S2)."""
+    cobertura = consultas.coberturas_visibles(actor).filter(pk=pk).first()
+    if cobertura is None:
+        if CoberturaDelegacion.objects.filter(pk=pk).exists():
+            raise PermissionDenied(COBERTURA_AJENA)
+        raise Http404(COBERTURA_NO_EXISTE)
+    return cobertura
+
+
+def _cobertura_pedida(request):
+    """Identificador de cobertura de la ruta; ``None`` si falta o no es numérico."""
+    valor = (request.POST.get('cobertura') if request.method == 'POST'
+             else request.GET.get('cobertura')) or ''
+    valor = valor.strip()
+    return int(valor) if valor.isdigit() else None
+
+
+def _unica_cobertura(disponibles):
+    """La única cobertura del alcance, si hay exactamente una; si no, ninguna."""
+    return disponibles.first() if disponibles.count() == 1 else None
+
+
+def _habilitaciones_cargo(cobertura):
+    """Cargos habilitados en la cobertura ya elegida, en orden de nombre."""
+    if cobertura is None:
+        return []
+    return (cobertura.habilitaciones_cargo.select_related('cargo')
+            .order_by('cargo__nombre', 'pk'))
+
+
+def _habilitaciones_funcionario(cobertura):
+    """Funcionarios habilitados uno a uno en la cobertura elegida."""
+    if cobertura is None:
+        return []
+    return (cobertura.habilitaciones_funcionario.select_related('funcionario')
+            .order_by('funcionario__first_name', 'funcionario__last_name', 'pk'))
+
+
+def _mensaje_habilitacion(datos):
+    """Resumen del alta: cuántas fuentes de autorización se sumaron (S2)."""
+    cargos = _cantidad(len(datos['cargos']), 'cargo', 'cargos')
+    funcionarios = _cantidad(len(datos['funcionarios']), 'Funcionario',
+                             'Funcionarios')
+    return (f'Habilitación registrada en {datos["cobertura"]}: '
+            f'{cargos} y {funcionarios}.')
+
+
+def _cantidad(total, singular, plural):
+    """Texto de una cantidad con su sustantivo en singular o plural."""
+    return f'{total} {singular if total == 1 else plural}'
+
+
 @exigir_roles(*ROLES_QUE_VEN_REPORTE)
 @require_http_methods(['GET'])
 def reporte(request):
@@ -425,11 +623,11 @@ def reporte(request):
     """
     actor = actor_vigente(request.user)
     delegacion_id = _delegacion_del_reporte(request, actor)
-    festividad = reportes.festividad_seleccionada(request.GET.get('festividad'))
+    festividad = _festividad_del_reporte(request, actor)
     contexto = {
         'actor': actor,
-        'festividades': Festividad.objects.order_by('-anio', 'nombre'),
-        'delegaciones': Delegacion.objects.order_by('nombre'),
+        'festividades': reportes.festividades_del_filtro(actor),
+        'delegaciones': reportes.delegaciones_del_filtro(actor),
         'delegacion_seleccionada': (Delegacion.objects.filter(pk=delegacion_id).first()
                                     if delegacion_id is not None else None),
         'puede_filtrar_delegacion': actor.rol in (Rol.ADMINISTRADOR, Rol.COORDINADOR),
@@ -451,6 +649,23 @@ def _delegacion_del_reporte(request, actor):
             raise PermissionDenied('El reporte está acotado a su delegación.')
         return actor.delegacion_id
     return int(pedida) if pedida.isdigit() else None
+
+
+def _festividad_del_reporte(request, actor):
+    """Festividad del reporte, acotada a las que cubren el alcance del actor.
+
+    Con el flujo de cobertura encendida, pedir por URL una festividad que existe
+    pero no cubre el alcance del actor es 403, igual que pedir otra delegación:
+    el reporte no expone cifras de un beneficio ajeno. Un identificador
+    inexistente conserva su respuesta histórica: la pantalla queda sin cifras.
+    """
+    valor = (request.GET.get('festividad') or '').strip()
+    festividad = reportes.festividad_seleccionada(valor, actor=actor)
+    if (festividad is None and valor.isdigit()
+            and Festividad.objects.filter(pk=int(valor)).exists()):
+        raise PermissionDenied(
+            'El reporte está acotado a las festividades de su alcance.')
+    return festividad
 
 
 # ------------------------------------------------------------ cierre por asignación
@@ -536,3 +751,74 @@ def cerrar_cierre(request, pk):
             'Cierre registrado: la actividad '
             f'{actividad.codigo} quedó pendiente de revisión.'))
     return redirect('beneficios:cierre_listado')
+
+
+# ------------------------------------------------------------- cierre por cobertura
+
+@exigir_roles(Rol.DELEGADO)
+@require_http_methods(['GET', 'POST'])
+def cierre_cobertura(request):
+    """Cierre de una cobertura con un ítem por cargo participante (S4, S6).
+
+    Solo el Delegado y solo con el flujo encendido: apagado, la pantalla no
+    existe y las rutas históricas conservan su comportamiento. El GET muestra
+    las coberturas de su delegación, los autores reales y un ítem por cargo; el
+    POST confirma el cierre y redirige a la misma cobertura, ya cerrada. El
+    servicio comprueba de nuevo alcance, selección y autores, así que la vista
+    no duplica reglas.
+    """
+    if not consultas.flujo_delegacion_activo():
+        raise Http404('El cierre por cobertura no está disponible.')
+    actor = actor_vigente(request.user)
+    disponibles = consultas.coberturas_visibles(actor)
+    pedida = _cobertura_pedida(request)
+    seleccionada = (obtener_cobertura(actor, pedida) if pedida is not None
+                    else _unica_cobertura(disponibles))
+    form = None
+    if request.method == 'POST':
+        if seleccionada is None:
+            messages.error(request, 'Seleccione el beneficio a cerrar.')
+            return redirect('beneficios:cierre_cobertura')
+        form = FormularioCierreCobertura(
+            request.POST, cobertura=seleccionada)
+        if form.is_valid():
+            try:
+                cierre = servicio_cierre_cobertura.cerrar(
+                    seleccionada, actor=actor, items=form.items_efectivos())
+            except ValidationError as error:
+                form.add_error(None, ' '.join(error.messages))
+            else:
+                messages.success(request, _mensaje_cierre_cobertura(cierre))
+                return redirect(
+                    f'{reverse("beneficios:cierre_cobertura")}'
+                    f'?cobertura={seleccionada.pk}')
+    elif seleccionada is not None:
+        form = FormularioCierreCobertura(cobertura=seleccionada)
+    contexto = {
+        'actor': actor,
+        'coberturas': disponibles,
+        'seleccionada': seleccionada,
+        'cierre': (servicio_cierre_cobertura.cierre_de(seleccionada)
+                   if seleccionada is not None else None),
+        'participantes': (servicio_cierre_cobertura.autores(seleccionada)
+                          if seleccionada is not None else []),
+        'cargos': (servicio_cierre_cobertura.cargos_participantes(seleccionada)
+                   if seleccionada is not None else []),
+        'inscripciones': (servicio_cierre_cobertura.inscripciones_de(seleccionada)
+                          .count() if seleccionada is not None else 0),
+        'form': form,
+    }
+    if contexto['cierre'] is not None:
+        contexto['actividades_cierre'] = (
+            contexto['cierre'].funcionarios
+            .select_related('funcionario', 'item', 'actividad')
+            .order_by('funcionario__first_name', 'funcionario__last_name', 'pk'))
+    return render(request, 'beneficios/cierre_cobertura.html', contexto)
+
+
+def _mensaje_cierre_cobertura(cierre):
+    """Aviso del cierre con lo que realmente se creó (CA-05, CA-06)."""
+    actividades = cierre.funcionarios.count()
+    return (f'Cierre registrado en {cierre.cobertura}: '
+            f'{_cantidad(actividades, "actividad", "actividades")} con '
+            'constancia pendiente de revisión en Actividades.')

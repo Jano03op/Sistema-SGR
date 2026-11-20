@@ -31,8 +31,10 @@
   {% if form.non_field_errors %}<div class="banner bad" role="alert">{{ form.non_field_errors }}</div>{% endif %}
   <section class="beneficios-bloque" aria-labelledby="inscripcion-bloque-1">
     <h4 class="beneficios-bloque-titulo" id="inscripcion-bloque-1"><span class="beneficios-bloque-numero" aria-hidden="true">1</span>Festividad y origen</h4>
-    {% if actor.rol == 'Funcionario' %}
+    {% if form.cierre %}
     <p class="note">Registra a los menores bajo su asignación de cierre abierta: la festividad y la delegación salen de esa asignación. La ventana de la festividad, el cupo y el RUT único por festividad se aplican igual que en el alta directa.</p>
+    {% elif actor.rol == 'Funcionario' %}
+    <p class="note">Inscribe en un beneficio vigente para el que está habilitado por su cargo o por persona: la delegación sale del beneficio y el registro queda vinculado a su cobertura. La ventana, el cupo y el RUT único por festividad se aplican igual que en el alta directa.</p>
     {% endif %}
     <div class="beneficios-bloque-grilla beneficios-bloque-grilla--3">
       {% if form.cierre %}{% include 'beneficios/_campo_inscripcion.html' with campo=form.cierre %}{% endif %}

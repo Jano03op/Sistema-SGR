@@ -66,6 +66,29 @@ def cambios_auditados(inscripcion):
             for registro in auditorias(inscripcion)]
 
 
+class TextosDelDetalleTests(BaseBeneficios):
+    def test_listado_y_detalle_omiten_los_textos_redundantes(self):
+        inscripcion = self.crear_inscripcion()
+        entregas.anular(inscripcion, actor=self.delegado)
+        self.client.force_login(self.delegado)
+        listado = self.client.get(reverse('beneficios:inscripcion_listado'))
+        self.assertNotContains(listado, 'RUT enmascarado en el listado:')
+        for cabecera in ({}, CABECERA_PANEL):
+            with self.subTest(cabecera=cabecera):
+                detalle = self.client.get(url_detalle(inscripcion), **cabecera)
+                self.assertContains(detalle, 'Inscripción anulada.')
+                self.assertContains(detalle, TEXTO_ACCION)
+                for texto in (
+                    'Quitar la anulación es la opción recomendada',
+                    'Validar y registrar la entrega están disponibles',
+                    'El cambio a Anulada queda en la auditoría',
+                    'los hitos siguientes no se cumplieron',
+                    'Cada cambio de estado queda registrado',
+                ):
+                    with self.subTest(texto=texto):
+                        self.assertNotContains(detalle, texto)
+
+
 class BaseDesanulacion(BaseBeneficios):
     """Beneficios con ítem y período: el cierre de la asignación puede registrarse."""
 
@@ -406,7 +429,7 @@ class AccionEnLaFichaCompartidaTests(BaseDesanulacion):
         self.assertIn(url_desanular(inscripcion), contenido)
         self.assertIn(TEXTO_ACCION, contenido)
         self.assertIn('csrfmiddlewaretoken', contenido)
-        self.assertIn('recomendada', contenido)
+        self.assertIn('Inscrita → Anulada', contenido)
 
     def test_la_accion_no_se_ofrece_en_los_otros_estados(self):
         inscrita = self.crear_inscripcion()

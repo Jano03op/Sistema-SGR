@@ -19,6 +19,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 # Solo el valor "1" activa el modo de desarrollo; no cargar archivos .env.
 DEBUG = os.environ.get('DJANGO_DEBUG', '1') == '1'
+BENEFICIOS_FLUJO_DELEGACION = os.environ.get('BENEFICIOS_FLUJO_DELEGACION', '0') == '1'
 SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', '').strip()
 if not SECRET_KEY:
     if not DEBUG:

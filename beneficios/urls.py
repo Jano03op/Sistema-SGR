@@ -14,6 +14,11 @@ urlpatterns = [
     path('inscripciones/<int:pk>/anular/', vistas.anular, name='inscripcion_anular'),
     path('inscripciones/<int:pk>/desanular/', vistas.desanular,
          name='inscripcion_desanular'),
+    path('festividades/nueva/', vistas.alta_festividad,
+         name='festividad_crear'),
+    path('habilitaciones/', vistas.habilitaciones, name='habilitaciones'),
     path('cierres/', vistas.asignaciones_cierre, name='cierre_listado'),
     path('cierres/<int:pk>/cerrar/', vistas.cerrar_cierre, name='cierre_cerrar'),
+    path('cierres/cobertura/', vistas.cierre_cobertura,
+         name='cierre_cobertura'),
 ]

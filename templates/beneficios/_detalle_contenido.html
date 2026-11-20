@@ -43,9 +43,12 @@
       <div><dt>Evento</dt><dd>{{ inscripcion.festividad.fecha_evento|date:'d/m/Y' }}</dd></div>
       <div><dt>Delegación</dt><dd>{{ inscripcion.delegacion }}</dd></div>
     </dl>
+    {% if inscripcion.cobertura_id %}
+    <p class="beneficios-detalle-aviso" role="note"><strong>Registrada por cobertura.</strong> Validar y entregar el beneficio son tareas del Funcionario fuera del SGR: esta inscripción queda como registro del beneficio.</p>
+    {% endif %}
     {% if inscripcion.estado == 'anulada' %}
-    <p class="beneficios-detalle-aviso" role="note"><strong>Inscripción anulada.</strong> El proceso se detuvo antes de la entrega: los hitos siguientes no se cumplieron y no hay un avance que mostrar.</p>
-    <p class="beneficios-ayuda">Registrada por {{ inscripcion.creado_por.get_full_name }} el {{ inscripcion.creado_en|date:'d/m/Y H:i' }}. El cambio a Anulada queda en la auditoría con su responsable y su fecha.</p>
+    <p class="beneficios-detalle-aviso" role="note"><strong>Inscripción anulada.</strong> El proceso se detuvo antes de la entrega.</p>
+    <p class="beneficios-ayuda">Registrada por {{ inscripcion.creado_por.get_full_name }} el {{ inscripcion.creado_en|date:'d/m/Y H:i' }}.</p>
     {% else %}
     <ol class="beneficios-pasos" aria-label="Avance del proceso">
       {% for paso in pasos %}
@@ -65,10 +68,6 @@
   {% if puede_validar or puede_entregar or puede_anular or puede_desanular %}
   <div class="card">
     <h3>Acciones sobre el estado</h3>
-    {% if puede_desanular %}
-    <p class="note">Quitar la anulación es la opción recomendada: la inscripción vuelve a Inscrita o Validada según la auditoría, sin liberar cupo y sin tocar el cierre ni el punto del beneficio. Solo el Delegado de la delegación puede hacerlo, y deja de estar disponible cuando la asignación de cierre ya se registró o la retención ya eliminó los datos del menor.</p>
-    {% endif %}
-    <p class="note">Validar y registrar la entrega están disponibles para el Delegado de la delegación y para el Funcionario asignado. Anular solo lo puede hacer el Delegado y únicamente mientras no haya entrega. La entrega se registra con marca, fecha y responsable: no se adjuntan archivos, fotos ni firmas.</p>
     <div class="acts">
       {% if puede_validar %}
       <form method="post" action="{% url 'beneficios:inscripcion_validar' inscripcion.pk %}">
@@ -100,6 +99,9 @@
 
   <div class="card">
     <h3>Asignación</h3>
+    {% if inscripcion.cobertura_id %}
+    <p class="note">La inscripción se registró por cobertura: no se asigna a un Funcionario en la ficha. El cierre del Delegado acredita a quien efectivamente inscribió, y validar o entregar ocurren fuera del SGR.</p>
+    {% else %}
     {% if inscripcion.funcionario_asignado %}
     <p>Funcionario asignado: {{ inscripcion.funcionario_asignado.get_full_name }}</p>
     {% if inscripcion.asignado_por %}<p>Asignó: {{ inscripcion.asignado_por.get_full_name }}{% if inscripcion.asignado_en %} el {{ inscripcion.asignado_en|date:'d/m/Y H:i' }}{% endif %}</p>{% endif %}
@@ -127,25 +129,11 @@
     {% if inscripcion.asignacion_cierre_id %}
     <p class="note">Registrada bajo la asignación de cierre de {{ inscripcion.asignacion_cierre.funcionario.get_full_name }} para {{ inscripcion.asignacion_cierre.festividad }}.</p>
     {% endif %}
+    {% endif %}
   </div>
-
-  {% if inscripcion.tiene_punto_confirmado %}
-  <div class="card">
-    <h3>Puntaje del beneficio</h3>
-    <p>Ítem confirmado: {{ inscripcion.actividad_derivada.item.nombre }}</p>
-    <p>Confirmó: {{ inscripcion.punto_confirmado_por.get_full_name }} el {{ inscripcion.punto_confirmado_en|date:'d/m/Y H:i' }}</p>
-    <p class="note">El punto quedó registrado con el flujo anterior y la actividad {{ inscripcion.actividad_derivada.codigo }} se conserva como historial: no se confirma otra vez.</p>
-  </div>
-  {% elif inscripcion.tiene_entrega %}
-  <div class="card">
-    <h3>Puntaje del beneficio</h3>
-    <p class="note">El punto del beneficio se decide al cerrar la asignación de inscripciones, no por cada menor entregado: el cierre lo registra el Delegado y la actividad queda pendiente de su revisión.</p>
-  </div>
-  {% endif %}
 
   <div class="card">
     <h3>Auditoría</h3>
-    <p class="note">Cada cambio de estado queda registrado con su responsable, fecha y hora.</p>
     <div class="tw">
       <table>
         <thead><tr><th>Fecha</th><th>Responsable</th><th>Cambio</th></tr></thead>

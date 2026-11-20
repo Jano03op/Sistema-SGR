@@ -21,11 +21,33 @@ actividades (:mod:`beneficios.cierres`). Los campos ``actividad_derivada``,
 ``punto_confirmado_por`` y ``punto_confirmado_en`` de la inscripción se
 conservan solo como historial: ya no se escriben, pero lo confirmado sigue
 leyéndose y aportando igual que antes.
+
+T1 del flujo objetivo de la Evaluación 3 deja el esquema **aditivo** de la
+cobertura Festividad×Delegación (:class:`CoberturaDelegacion`) y las dos
+habilitaciones separadas para inscribir, por cargo (:class:`HabilitacionCargo`)
+y por persona (:class:`HabilitacionFuncionario`). Son tablas nuevas: no
+reclasifican registros históricos ni activan el flujo nuevo, y el cupo por
+delegación (RN-11) conserva su límite propio.
+
+T3 del mismo flujo agrega ``Inscripcion.cobertura`` como vínculo **explícito** y
+opcional con la cobertura del beneficio (S3, CA-03): una fila histórica queda con
+``cobertura`` nula, así que ninguna se reclasifica ni se infiere. El alta nueva
+se revalida al guardar —cobertura, membresía del autor y cupo— dentro de la
+transacción que ya bloquea la festividad (:func:`verificar_cupo`), y la fila
+permanece como registro: validar y entregar son tareas del Funcionario fuera del
+T4 del mismo flujo agrega el cierre por cobertura (:class:`CierreCobertura`) y
+una actividad por Funcionario autor (:class:`CierreCoberturaFuncionario`). El
+cierre pertenece al par beneficio×delegación —es único por cobertura— y cada
+fila vincula a un autor con la actividad que el sistema subió y con el ítem que
+el Delegado eligió para su cargo (S4, S6). Las altas directas de Administración,
+Coordinación y Delegación no tienen fila porque no derivan actividad (CA-05), y
+una cobertura sin Funcionarios autores se cierra sin actividades. El servicio
+vive en :mod:`beneficios.cierre_cobertura`.
 """
 
 from django.conf import settings
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
-from django.db import models, transaction
+from django.db import connection, models, transaction
 from django.utils import timezone
 
 from cuentas.validadores import Rol, normalizar_nombre
@@ -135,6 +157,198 @@ class CupoDelegacion(models.Model):
 
     def __str__(self):
         return f'{self.festividad} / {self.delegacion} ({self.limite})'
+
+
+class CoberturaDelegacion(models.Model):
+    """Delegación alcanzada por una festividad (BEN-01, BEN-02, CA-01).
+
+    La cobertura es la lista explícita de delegaciones a las que aplica el
+    beneficio: «todas» son una fila por delegación y no un indicador que cada
+    consulta tenga que interpretar. Es una tabla nueva, así que ninguna
+    festividad queda cubierta hasta que se registre su fila: lo histórico no se
+    infiere. El cupo por delegación conserva su límite en su propia tabla.
+
+    Igual que :class:`CupoDelegacion`, solo admite delegaciones activas al crear
+    o cambiar la delegación; una cobertura histórica cuya delegación se
+    desactiva después se conserva.
+    """
+
+    festividad = models.ForeignKey(
+        Festividad, on_delete=models.PROTECT, related_name='coberturas',
+        verbose_name='festividad')
+    delegacion = models.ForeignKey(
+        Delegacion, on_delete=models.PROTECT,
+        related_name='coberturas_beneficios', verbose_name='delegación')
+
+    class Meta:
+        verbose_name = 'cobertura por delegación'
+        verbose_name_plural = 'coberturas por delegación'
+        ordering = ('festividad', 'delegacion')
+        constraints = [
+            models.UniqueConstraint(
+                fields=['festividad', 'delegacion'],
+                name='cobertura_delegacion_unica_por_festividad',
+                violation_error_message=(
+                    'La festividad ya cubre esa delegación.'),
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.delegacion_id is None:
+            return
+        if not self._state.adding:
+            anterior = (type(self)._base_manager.filter(pk=self.pk)
+                        .values_list('delegacion_id', flat=True).first())
+            if anterior == self.delegacion_id:
+                return
+        if not self.delegacion.activa:
+            raise ValidationError(
+                {'delegacion': 'No se puede cubrir una delegación inactiva.'})
+
+    @classmethod
+    def habilitadas_para(cls, usuario):
+        """Coberturas en las que ese Funcionario puede inscribir hoy (BEN-04).
+
+        Reutiliza :func:`beneficios.coberturas.funcionarios_habilitados` —la
+        unión de «Funcionarios activos del cargo habilitado» y «Funcionarios
+        habilitados uno a uno»— en vez de repetir la regla: una cobertura entra
+        si el servicio devuelve esa cuenta. Así la pantalla de habilitación y el
+        alta no pueden discrepar, y una cuenta inactiva, de otra delegación o sin
+        habilitación no aparece.
+        """
+        if (usuario is None or usuario.pk is None or not usuario.is_active
+                or usuario.rol != Rol.FUNCIONARIO
+                or usuario.delegacion_id is None):
+            return cls.objects.none()
+        candidatas = cls.objects.filter(
+            delegacion_id=usuario.delegacion_id, delegacion__activa=True)
+        autorizadas = [
+            cobertura.pk for cobertura in candidatas
+            if _funcionarios_habilitados(cobertura).filter(pk=usuario.pk).exists()]
+        return (cls.objects.filter(pk__in=autorizadas)
+                .select_related('festividad', 'delegacion')
+                .order_by('-festividad__anio', 'festividad__nombre', 'pk'))
+
+    def habilita_a(self, usuario):
+        """True si esa cuenta puede inscribir hoy en esta cobertura (BEN-04)."""
+        return _funcionarios_habilitados(self).filter(
+            pk=getattr(usuario, 'pk', None)).exists()
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f'{self.festividad} / {self.delegacion}'
+
+
+def _funcionarios_habilitados(cobertura):
+    """Unión de cargo y persona habilitados, leída del servicio de coberturas.
+
+    Se importa dentro de la función para no atar el modelo al servicio en tiempo
+    de importación; la regla de la unión vive solo en
+    :mod:`beneficios.coberturas`.
+    """
+    from .coberturas import funcionarios_habilitados
+
+    return funcionarios_habilitados(cobertura)
+
+
+class HabilitacionCargo(models.Model):
+    """Cargo cuyos Funcionarios pueden inscribir en una cobertura (BEN-03).
+
+    Habilitar el cargo alcanza a sus Funcionarios activos de esa delegación; es
+    una autorización independiente de :class:`HabilitacionFuncionario`, de modo
+    que coincidir por ambas vías no es un registro duplicado sino dos fuentes
+    distintas. El cargo se exige activo al crear la habilitación y desactivarlo
+    después no invalida la fila histórica.
+    """
+
+    cobertura = models.ForeignKey(
+        CoberturaDelegacion, on_delete=models.PROTECT,
+        related_name='habilitaciones_cargo', verbose_name='cobertura')
+    cargo = models.ForeignKey(
+        'organizacion.Cargo', on_delete=models.PROTECT,
+        related_name='habilitaciones_beneficios', verbose_name='cargo')
+
+    class Meta:
+        verbose_name = 'habilitación por cargo'
+        verbose_name_plural = 'habilitaciones por cargo'
+        ordering = ('cobertura', 'cargo')
+        constraints = [
+            models.UniqueConstraint(
+                fields=['cobertura', 'cargo'],
+                name='habilitacion_cargo_unica_por_cobertura',
+                violation_error_message=(
+                    'El cargo ya está habilitado en esa cobertura.'),
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        if not self._state.adding or self.cargo_id is None:
+            return
+        if not self.cargo.activo:
+            raise ValidationError({'cargo': 'El cargo está inactivo.'})
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f'{self.cobertura} · {self.cargo}'
+
+
+class HabilitacionFuncionario(models.Model):
+    """Funcionario habilitado individualmente en una cobertura (BEN-03).
+
+    Autoriza a una persona concreta sin pasar por el cargo. Al crear se exige
+    una cuenta activa con rol Funcionario y de la delegación de la cobertura; si
+    la cuenta se desactiva después, la habilitación histórica se conserva y no
+    se reinterpreta.
+    """
+
+    cobertura = models.ForeignKey(
+        CoberturaDelegacion, on_delete=models.PROTECT,
+        related_name='habilitaciones_funcionario', verbose_name='cobertura')
+    funcionario = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name='habilitaciones_beneficios',
+        verbose_name='funcionario habilitado')
+
+    class Meta:
+        verbose_name = 'habilitación por funcionario'
+        verbose_name_plural = 'habilitaciones por funcionario'
+        ordering = ('cobertura', 'funcionario')
+        constraints = [
+            models.UniqueConstraint(
+                fields=['cobertura', 'funcionario'],
+                name='habilitacion_funcionario_unica_por_cobertura',
+                violation_error_message=(
+                    'El Funcionario ya está habilitado en esa cobertura.'),
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        if not self._state.adding or self.funcionario_id is None:
+            return
+        funcionario = self.funcionario
+        if not funcionario.is_active or funcionario.rol != Rol.FUNCIONARIO:
+            raise ValidationError(
+                {'funcionario': 'Debe habilitarse a un Funcionario activo.'})
+        if (self.cobertura_id is not None
+                and funcionario.delegacion_id != self.cobertura.delegacion_id):
+            raise ValidationError({'funcionario': (
+                'El Funcionario debe pertenecer a la delegación de la cobertura.')})
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f'{self.cobertura} · {self.funcionario}'
 
 
 class AsignacionCierre(models.Model):
@@ -264,6 +478,120 @@ class AsignacionCierre(models.Model):
                 f'{self.funcionario.get_full_name() if self.funcionario_id else ""}')
 
 
+class CierreCobertura(models.Model):
+    """Cierre manual de las inscripciones de una cobertura (S4, BEN-05).
+
+    El Delegado cierra **su** cobertura una sola vez: el cierre pertenece al par
+    beneficio×delegación y es ``OneToOne``, así que repetirlo no duplica
+    actividades (CA-05). No guarda un resumen propio: la constancia de cada
+    Funcionario es la evidencia de su actividad y el agregado se calcula al
+    cerrar. La fila existe aunque no haya Funcionarios autores —un cierre sin
+    actividades— porque lo que se registra es la decisión de cerrar la carga.
+    """
+
+    cobertura = models.OneToOneField(
+        CoberturaDelegacion, on_delete=models.PROTECT,
+        related_name='cierre_cobertura', verbose_name='cobertura cerrada')
+    cerrado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name='cierres_cobertura_beneficios_realizados',
+        verbose_name='cerrado por')
+    cerrado_en = models.DateTimeField(
+        'fecha y hora del cierre', default=timezone.now)
+
+    class Meta:
+        verbose_name = 'cierre por cobertura'
+        verbose_name_plural = 'cierres por cobertura'
+        ordering = ('-cerrado_en', '-pk')
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f'Cierre de {self.cobertura}'
+
+
+class CierreCoberturaFuncionario(models.Model):
+    """Actividad de cierre de un Funcionario autor de la cobertura (S4, S6).
+
+    Una fila por autor Funcionario del cierre: la actividad es suya, el ítem es
+    el que el Delegado eligió al cerrar para el cargo del autor y el vínculo
+    queda explícito para que la revisión de Actividades y el adaptador de
+    puntaje lo encuentren sin reinterpretar la actividad. La unicidad
+    ``(cierre, funcionario)`` es la garantía de una sola actividad por autor; la
+    actividad es ``OneToOne`` porque una constancia no se comparte entre autores.
+
+    ``clean()`` revalida el vínculo aunque la escritura no pase por el servicio:
+    el ítem debe ser del cargo del autor y de la delegación de la cobertura, y la
+    actividad debe ser del mismo autor, del mismo ítem y de origen beneficio. Así
+    no puede quedar un puntaje atribuido a otra persona por una fila incoherente.
+    """
+
+    cierre = models.ForeignKey(
+        CierreCobertura, on_delete=models.PROTECT,
+        related_name='funcionarios', verbose_name='cierre')
+    funcionario = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name='cierres_cobertura_beneficios',
+        verbose_name='funcionario autor')
+    item = models.ForeignKey(
+        'indicadores.Item', on_delete=models.PROTECT,
+        related_name='cierres_cobertura_beneficios',
+        verbose_name='ítem del cierre')
+    actividad = models.OneToOneField(
+        'actividades.Actividad', on_delete=models.PROTECT,
+        related_name='cierre_cobertura_funcionario', editable=False,
+        verbose_name='actividad del cierre')
+    creado_en = models.DateTimeField('fecha y hora', auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'actividad de cierre por cobertura'
+        verbose_name_plural = 'actividades de cierre por cobertura'
+        ordering = ('cierre', 'pk')
+        constraints = [
+            models.UniqueConstraint(
+                fields=['cierre', 'funcionario'],
+                name='cierre_cobertura_funcionario_unico',
+                violation_error_message=(
+                    'El Funcionario ya tiene una actividad en este cierre.'),
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        errores = {}
+        funcionario = self.funcionario if self.funcionario_id else None
+        item = self.item if self.item_id else None
+        if funcionario is not None and item is not None:
+            if not item.activo:
+                errores['item'] = 'El ítem está inactivo.'
+            elif item.cargo_id != funcionario.cargo_id:
+                errores['item'] = 'El ítem debe ser del cargo del Funcionario.'
+            elif (self.cierre_id is not None
+                  and item.delegacion_id != self.cierre.cobertura.delegacion_id):
+                errores['item'] = (
+                    'El ítem debe ser de la delegación de la cobertura.')
+        if self.actividad_id is not None:
+            actividad = self.actividad
+            if (actividad.funcionario_id != self.funcionario_id
+                    or actividad.item_id != self.item_id):
+                errores['actividad'] = (
+                    'La actividad debe ser del mismo Funcionario y del ítem del cierre.')
+            elif actividad.origen != 'beneficio':
+                errores['actividad'] = (
+                    'La actividad del cierre debe ser una constancia de beneficio.')
+        if errores:
+            raise ValidationError(errores)
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f'{self.cierre} · {self.funcionario}'
+
+
 class CatalogoBeneficio(models.Model):
     """Catálogo cerrado de valores administrables, sin texto libre (REQ-03).
 
@@ -311,6 +639,32 @@ class TramoRSH(CatalogoBeneficio):
         ordering = ('valor', 'nombre')
 
 
+#: Rechazos del alta bajo cobertura (S3, CA-03, S5). Se usan en el modelo, en el
+#: formulario y en las vistas, para que el mismo hecho se explique igual.
+COBERTURA_NO_CORRESPONDE = 'El beneficio no cubre la delegación de la inscripción.'
+AUTOR_FUERA_DE_LA_COBERTURA = (
+    'Su cuenta no puede inscribir en la cobertura de este beneficio.')
+SIN_HABILITACION = (
+    'No está habilitado para inscribir en ningún beneficio de su delegación: el '
+    'Delegado debe habilitarlo por cargo o por persona.')
+#: S5: validar y entregar son tareas del Funcionario fuera del SGR, así que una
+#: inscripción por cobertura no avanza a esos estados.
+VALIDAR_FUERA_DEL_FLUJO = (
+    'Validar la inscripción es una tarea del Funcionario fuera del SGR: la '
+    'inscripción registrada por cobertura no se valida aquí.')
+ENTREGAR_FUERA_DEL_FLUJO = (
+    'Registrar la entrega es una tarea del Funcionario fuera del SGR: la '
+    'inscripción registrada por cobertura no registra entregas en el SGR.')
+ESTADO_FUERA_DEL_FLUJO = (
+    'La inscripción registrada por cobertura no se valida ni se entrega en el '
+    'SGR: son tareas del Funcionario fuera del sistema.')
+#: T4: una cobertura cerrada detiene las altas nuevas de su delegación. Es el
+#: rechazo que el alta por cobertura encuentra al guardar, con la festividad ya
+#: bloqueada por el mismo mecanismo que el cierre.
+COBERTURA_CERRADA = (
+    'El beneficio ya fue cerrado en su delegación: no admite más inscripciones.')
+
+
 class Inscripcion(models.Model):
     """Inscripción de un menor a una festividad (S1-S3, S5, S10).
 
@@ -330,6 +684,18 @@ class Inscripcion(models.Model):
     ``asignacion_cierre`` es la asignación bajo la cual el Funcionario registró
     al menor; si es nula, el alta fue directa de Administración, Coordinación o
     Delegación, como antes.
+    ``cobertura`` es el vínculo explícito con la cobertura del beneficio en el
+    flujo de la Evaluación 3 (S3, CA-03): se escribe solo en el alta nueva y
+    queda nula en todo lo histórico, sin backfill. Una inscripción con cobertura
+    es la constancia del registro: validar y entregar el beneficio son tareas del
+    Funcionario fuera del SGR (S5) y la asignación de fila del flujo anterior no
+    se aplica.
+
+    ``autor_rol`` guarda el rol **vigente al registrar** (S4): el cierre por
+    cobertura decide con él si el alta deriva actividad, así que un cambio de rol
+    posterior no convierte una alta administrativa en crédito de Funcionario ni
+    al revés. Las filas históricas quedan con el campo vacío y el cierre usa su
+    rol actual, que es la única lectura posible de lo ya registrado.
 
     El estado avanza en un solo sentido (``inscrita`` → ``validada`` →
     ``entregada``) y ``anulada`` se alcanza desde ``inscrita`` o ``validada``.
@@ -383,6 +749,9 @@ class Inscripcion(models.Model):
     creado_por = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
         related_name='inscripciones_beneficios_creadas', verbose_name='registrada por')
+    autor_rol = models.CharField(
+        'rol de quien registró', max_length=13, choices=Rol.choices, blank=True,
+        default='', editable=False)
     creado_en = models.DateTimeField('fecha y hora', auto_now_add=True)
     funcionario_asignado = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
@@ -410,6 +779,10 @@ class Inscripcion(models.Model):
         'AsignacionCierre', null=True, blank=True, on_delete=models.PROTECT,
         related_name='inscripciones', editable=False,
         verbose_name='asignación de cierre')
+    cobertura = models.ForeignKey(
+        CoberturaDelegacion, null=True, blank=True, on_delete=models.PROTECT,
+        related_name='inscripciones', editable=False,
+        verbose_name='cobertura del beneficio')
     punto_confirmado_por = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
         related_name='inscripciones_beneficios_confirmadas',
@@ -518,6 +891,7 @@ class Inscripcion(models.Model):
                     or funcionario.delegacion_id != self.delegacion_id):
                 errores['funcionario_asignado'] = (
                     'Debe asignarse a un Funcionario activo de la misma delegación.')
+        errores.update(self._errores_de_cobertura())
         errores.update(self._errores_de_entrega())
         errores.update(self._errores_de_asignacion_cierre(guardado))
         if errores:
@@ -563,6 +937,26 @@ class Inscripcion(models.Model):
         return (guardado is None
                 or guardado[f'{campo}_id'] != getattr(self, f'{campo}_id'))
 
+    def _errores_de_cobertura(self):
+        """Cobertura explícita coherente y sin validación ni entrega (S3, S5).
+
+        El vínculo no se elige en la pantalla: sale del par festividad×delegación
+        del alta, así que aquí se exige que ambos coincidan con la fila. Además,
+        una inscripción registrada por cobertura no avanza a ``validada`` ni a
+        ``entregada``, porque esas dos acciones son del Funcionario fuera del SGR
+        (S5); la base lo exige aunque la escritura no pase por el servicio.
+        """
+        if self.cobertura_id is None:
+            return {}
+        errores = {}
+        cobertura = self.cobertura
+        if (cobertura.festividad_id != self.festividad_id
+                or cobertura.delegacion_id != self.delegacion_id):
+            errores['cobertura'] = COBERTURA_NO_CORRESPONDE
+        if self.estado in (self.Estado.VALIDADA, self.Estado.ENTREGADA):
+            errores['estado'] = ESTADO_FUERA_DEL_FLUJO
+        return errores
+
     def _errores_de_entrega(self):
         """La marca de entregado, su fecha y su responsable van juntos (RN-23)."""
         if self.estado == self.Estado.ENTREGADA:
@@ -585,13 +979,19 @@ class Inscripcion(models.Model):
         """
         return self.actividad_derivada_id is not None
 
+    def tiene_cobertura(self):
+        """True si el alta quedó vinculada a una cobertura del flujo nuevo (S3)."""
+        return self.cobertura_id is not None
+
     def permite_asignar(self):
         """La asignación se cambia mientras la inscripción siga vigente (RN-18).
 
-        Una entrega registrada la cierra, y una inscripción anulada ya no
-        admite cambios.
+        Una entrega registrada la cierra, una inscripción anulada ya no admite
+        cambios y una registrada por cobertura no se asigna a una fila: la
+        asignación de fila es del flujo anterior (S5).
         """
-        return self.estado in (self.Estado.INSCRITA, self.Estado.VALIDADA)
+        return (self.estado in (self.Estado.INSCRITA, self.Estado.VALIDADA)
+                and not self.tiene_cobertura())
 
     def estado_visible(self):
         """Etiqueta del estado para el detalle."""
@@ -607,9 +1007,15 @@ class Inscripcion(models.Model):
                 self.full_clean()
                 return super().save(*args, **kwargs)
             self.full_clean()
+            # El rol se guarda desde la fila vigente de la cuenta y una sola vez:
+            # es la constancia de cómo inscribió, no de su rol futuro (S4).
+            self.autor_rol = _rol_de(self.creado_por_id)
             # El cupo se cuenta bajo el bloqueo de la festividad y dentro de esta
             # misma transacción: rechazar deshace también el alta de la persona.
             verificar_cupo(self)
+            # Con la festividad ya bloqueada por el cupo se revalidan la
+            # cobertura y la membresía del autor del alta nueva (S3, CA-03).
+            asegurar_cobertura_registrable(self)
             # La asignación de cierre se bloquea después de la festividad, en el
             # mismo orden que el cierre: si el Delegado ya cerró, el alta se
             # rechaza sin dejar la inscripción ligada a un cierre registrado.
@@ -622,6 +1028,68 @@ class Inscripcion(models.Model):
 
     def __str__(self):
         return f'{self.codigo} · {self.persona}'
+
+
+def _rol_de(usuario_id):
+    """Rol vigente de la cuenta en la base, para la constancia del alta (S4)."""
+    from cuentas.models import Usuario
+
+    return (Usuario.objects.filter(pk=usuario_id)
+            .values_list('rol', flat=True).first()) or ''
+
+
+def asegurar_cobertura_registrable(inscripcion):
+    """Revalida cobertura y membresía del alta nueva (S3, CA-03, S5).
+
+    Se llama dentro de la transacción del alta, **después** de que
+    :func:`beneficios.cupos.verificar_cupo` bloqueó la festividad: el bloqueo es
+    el mismo que pedirá el cierre por cobertura de T4 con
+    ``bloquear_festividad``, así que el alta y el cierre compiten en el mismo
+    orden —primero la festividad— y ninguno observa un estado intermedio del
+    otro. El cupo conserva su medición y su mensaje: aquí no se vuelve a contar.
+
+    Una inscripción histórica —sin ``cobertura``— no se revisa: el flujo nuevo no
+    reclasifica lo ya registrado. El autor se relee de ``creado_por`` y su rol
+    vigente decide el alcance: Administración y Coordinación alcanzan cualquier
+    delegación cubierta, el Delegado solo la suya y el Funcionario solo la
+    cobertura en la que hoy está habilitado por cargo o por persona.
+
+    **Punto de extensión de T4 (cierre por cobertura):** la cobertura cerrada se
+    rechaza aquí, con la festividad ya bloqueada: el cierre por cobertura pide el
+    mismo ``bloquear_festividad`` antes de leer autores y escribir su fila, así
+    que el alta y el cierre compiten en el mismo orden y ninguno observa un
+    estado intermedio del otro.
+    """
+    if not inscripcion.tiene_cobertura():
+        return None
+    cobertura = (CoberturaDelegacion.objects.select_related('delegacion')
+                 .filter(pk=inscripcion.cobertura_id).first())
+    if (cobertura is None
+            or cobertura.festividad_id != inscripcion.festividad_id
+            or cobertura.delegacion_id != inscripcion.delegacion_id):
+        raise ValidationError(COBERTURA_NO_CORRESPONDE)
+    # T4: la cobertura cerrada detiene las altas nuevas. El cierre se escribe con
+    # esta misma festividad ya bloqueada, así que esta lectura serializada ve el
+    # cierre confirmado y no puede colarse una inscripción en medio.
+    cierres_de_cobertura = CierreCobertura.objects.filter(cobertura_id=cobertura.pk)
+    if connection.vendor != 'sqlite':
+        cierres_de_cobertura = cierres_de_cobertura.select_for_update()
+    if cierres_de_cobertura.exists():
+        raise ValidationError(COBERTURA_CERRADA)
+    autor = inscripcion.creado_por
+    if autor is None or not autor.is_active:
+        raise ValidationError(AUTOR_FUERA_DE_LA_COBERTURA)
+    if autor.rol in (Rol.ADMINISTRADOR, Rol.COORDINADOR):
+        return cobertura
+    if autor.rol == Rol.DELEGADO:
+        if autor.delegacion_id == cobertura.delegacion_id:
+            return cobertura
+        raise ValidationError(AUTOR_FUERA_DE_LA_COBERTURA)
+    if (autor.rol == Rol.FUNCIONARIO
+            and autor.delegacion_id == cobertura.delegacion_id
+            and cobertura.habilita_a(autor)):
+        return cobertura
+    raise ValidationError(AUTOR_FUERA_DE_LA_COBERTURA)
 
 
 class IntentoDuplicado(models.Model):

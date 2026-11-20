@@ -19,6 +19,13 @@ La entrega se registra solo con la marca de entregado, la fecha y el
 responsable (S9, RN-23): no se adjuntan archivos, fotos ni firmas, y no se puede
 duplicar porque ``entregada`` no admite más transiciones.
 
+Con el flujo por cobertura (Evaluación 3) validar y entregar el beneficio son
+tareas del Funcionario **fuera** del SGR (S5): una inscripción con ``cobertura``
+no avanza a esos estados. El servicio lo rechaza con su propio mensaje y
+:func:`destinos_disponibles` deja de ofrecerlos, así que la ficha no muestra
+botones que el servidor no aceptaría. Anular sigue siendo del Delegado y lo
+histórico —sin cobertura— conserva el recorrido de siempre.
+
 Auditoría (RN-12): se reutiliza la constancia que ya existe en
 ``organizacion.RegistroAuditoria`` a través de ``registrar_auditoria``. Sirve
 tal cual —actor, fecha y hora, detalle y supervivencia a la baja de la cuenta—
@@ -39,7 +46,8 @@ from cuentas.models import Usuario
 from cuentas.validadores import Rol
 from organizacion.models import RegistroAuditoria, registrar_auditoria
 
-from .models import AsignacionCierre, Inscripcion
+from .models import (ENTREGAR_FUERA_DEL_FLUJO, VALIDAR_FUERA_DEL_FLUJO,
+                     AsignacionCierre, Inscripcion)
 from .retencion import YA_ANONIMIZADA
 
 Estado = Inscripcion.Estado
@@ -61,6 +69,12 @@ MODELO_AUDITADO = Inscripcion._meta.model_name
 ORIGEN_TRANSICION = 'beneficios.transicion'
 #: Estados a los que puede volver una inscripción anulada (L2).
 ESTADOS_RESTAURABLES = (Estado.INSCRITA, Estado.VALIDADA)
+#: Destinos que el flujo por cobertura no aplica (S5): validar y entregar son
+#: tareas del Funcionario fuera del SGR, así que la fila solo se lee o se anula.
+DESTINOS_FUERA_DEL_FLUJO = {
+    Estado.VALIDADA: VALIDAR_FUERA_DEL_FLUJO,
+    Estado.ENTREGADA: ENTREGAR_FUERA_DEL_FLUJO,
+}
 
 #: Rechazos del regreso al estado anterior. Mismo tono que el resto del módulo.
 DESANULAR_NO_ANULADA = (
@@ -110,10 +124,18 @@ def _es_delegado_de_la_inscripcion(vigente, inscripcion):
 
 
 def destinos_disponibles(inscripcion, actor):
-    """Destinos que el actor puede aplicar ahora; no escribe ni lanza errores."""
+    """Destinos que el actor puede aplicar ahora; no escribe ni lanza errores.
+
+    Una inscripción registrada por cobertura no ofrece validar ni entregar (S5):
+    esos dos pasos son del Funcionario fuera del SGR. Anular conserva su
+    disponibilidad para el Delegado de la delegación.
+    """
     vigente = _vigente(actor)
+    destinos = TRANSICIONES.get(inscripcion.estado, frozenset())
+    if inscripcion.tiene_cobertura():
+        destinos = destinos - set(DESTINOS_FUERA_DEL_FLUJO)
     return frozenset(
-        destino for destino in TRANSICIONES.get(inscripcion.estado, frozenset())
+        destino for destino in destinos
         if _alcance(vigente, inscripcion, destino))
 
 
@@ -153,6 +175,10 @@ def transicionar(inscripcion, *, destino, actor):
         vigente = _vigente(actor)
         if not _alcance(vigente, guardada, destino):
             raise PermissionDenied('La inscripción no está a su alcance.')
+        if guardada.tiene_cobertura() and destino in DESTINOS_FUERA_DEL_FLUJO:
+            # S5: validar y entregar ocurren fuera del SGR, también por URL
+            # directa; el mensaje dice cuál de los dos se rechazó.
+            raise ValidationError(DESTINOS_FUERA_DEL_FLUJO[destino])
         valida_transicion(guardada.estado, destino)
         anterior = guardada.estado
         guardada.estado = destino

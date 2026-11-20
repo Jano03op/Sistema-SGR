@@ -142,6 +142,45 @@
   color: var(--ink);
 }
 
+/* Controles: altura cómoda, foco visible y estado inválido consistente.
+   El color del texto queda estable al abrir el select en tema oscuro. */
+.beneficios-campo input,
+.beneficios-campo select {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+}
+
+.beneficios-campo input::placeholder {
+  color: var(--muted);
+}
+
+.beneficios-campo select:invalid,
+.beneficios-campo select option[value=""] {
+  color: var(--muted);
+}
+
+.beneficios-campo select option {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.beneficios-campo :is(input, select):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.beneficios-campo input:user-invalid,
+.beneficios-campo select:user-invalid {
+  border-color: var(--bad);
+}
+
 .beneficios-campo-obligatorio {
   margin-left: 4px;
   color: var(--accent);

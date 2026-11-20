@@ -10,6 +10,10 @@ Este documento describe el **flujo aprobado para diseñar**, no el estado de la 
 
 El módulo **Beneficios** es una parte del sistema; la **épica** es la unidad de planificación que agrupa estas siete historias de usuario. Se puede organizar en dos bloques: configuración e inscripción (HU-01 a HU-04) y cierre, evidencia y puntaje (HU-05 a HU-07).
 
+## Activación en un entorno de pruebas
+
+El flujo queda desactivado por defecto. Para ensayarlo, usá una base y un almacenamiento aislados, aplicá las migraciones nuevas (`beneficios` 0008–0010 y `actividades` 0011) y ejecutá con `BENEFICIOS_FLUJO_DELEGACION=1`. No habilites el flujo en una base sin migrar. Las migraciones no asignan cobertura, no cierran asignaciones antiguas y no recalculan puntajes históricos.
+
 ## Requerimientos, historias y casos de uso
 
 | Requisito | Historia de usuario | Caso de uso |
@@ -18,7 +22,7 @@ El módulo **Beneficios** es una parte del sistema; la **épica** es la unidad d
 | **BEN-02** | **HU-02.** Como Delegado, quiero crear un beneficio para mi delegación, para organizar sus inscripciones. | **CU-01** Crear beneficio |
 | **BEN-03** | **HU-03.** Como Delegado, quiero habilitar por cargo, por funcionario o por ambos, para definir quién puede inscribir en mi delegación. | **CU-02** Habilitar inscripción |
 | **BEN-04** | **HU-04.** Como Funcionario, quiero seleccionar un beneficio vigente para el que estoy habilitado e inscribir directamente, sin elegir una asignación de cierre. Como Administrador, Coordinador o Delegado, quiero mantener el alta directa dentro de mi alcance, para inscribir sin depender de la habilitación. | **CU-03** Inscribir menor |
-| **BEN-05** | **HU-05.** Como Delegado, quiero cerrar las inscripciones de mi delegación para detener las altas y generar las actividades de los Funcionarios que inscribieron. | **CU-04** Cerrar inscripciones |
+| **BEN-05** | **HU-05.** Como Delegado, quiero cerrar las inscripciones de mi delegación para detener las altas y generar las actividades de los Funcionarios que inscribieron, eligiendo un ítem compatible por cargo participante. | **CU-04** Cerrar inscripciones |
 | **BEN-06** | **HU-06.** Como Funcionario, quiero que mi actividad tenga una constancia automática y poder adjuntar evidencia adicional si hace falta. | **CU-04** Cerrar inscripciones (genera la constancia) y **CU-05** Adjuntar evidencia |
 | **BEN-07** | **HU-07.** Como Delegado, quiero revisar la actividad y decidir si puntúa para acreditar el trabajo en la meta individual correspondiente. | **CU-06** Revisar actividad y decidir puntaje |
 
@@ -92,7 +96,7 @@ sequenceDiagram
     participant B as Beneficios
     participant A as Actividades
     actor F as Funcionario
-    D->>B: Confirmar cierre de inscripciones de su delegación
+    D->>B: Confirmar cierre y elegir un ítem por cargo participante
     B->>B: Verificar alcance y cerrar altas para esa delegación
     loop Por cada Funcionario autor de al menos una inscripción
         B->>A: Generar una actividad con constancia agregada

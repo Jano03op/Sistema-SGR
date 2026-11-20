@@ -47,7 +47,7 @@
 
 /* Cabecera: pastilla de contexto, título y acciones sobre el degradado del
    sistema. La altura queda entre 110 y 130 px en escritorio. */
-.beneficios-pantalla .beneficios-hero {
+:is(.beneficios-pantalla, .beneficios-reporte) .beneficios-hero {
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -61,7 +61,7 @@
   color: var(--accent-fg);
 }
 
-.beneficios-pantalla .beneficios-hero-fila {
+:is(.beneficios-pantalla, .beneficios-reporte) .beneficios-hero-fila {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -69,7 +69,7 @@
   gap: 10px 16px;
 }
 
-.beneficios-pantalla .beneficios-contexto {
+:is(.beneficios-pantalla, .beneficios-reporte) .beneficios-contexto {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
@@ -91,23 +91,23 @@
   min-width: 0;
 }
 
-.beneficios-pantalla .beneficios-contexto > span {
+:is(.beneficios-pantalla, .beneficios-reporte) .beneficios-contexto > span {
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.beneficios-pantalla .beneficios-contexto-modulo {
+:is(.beneficios-pantalla, .beneficios-reporte) .beneficios-contexto-modulo {
   font-size: 11px;
   font-weight: 700;
   letter-spacing: .08em;
   text-transform: uppercase;
 }
 
-.beneficios-pantalla .beneficios-contexto-sep {
+:is(.beneficios-pantalla, .beneficios-reporte) .beneficios-contexto-sep {
   opacity: .55;
 }
 
-.beneficios-pantalla .beneficios-hero h2 {
+:is(.beneficios-pantalla, .beneficios-reporte) .beneficios-hero h2 {
   margin: 0;
   color: var(--accent-fg);
   font-family: var(--f-display);
@@ -116,13 +116,13 @@
   line-height: 1.1;
 }
 
-.beneficios-pantalla .beneficios-hero-acciones {
+:is(.beneficios-pantalla, .beneficios-reporte) .beneficios-hero-acciones {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
 
-.beneficios-pantalla .beneficios-hero-acciones .btn {
+:is(.beneficios-pantalla, .beneficios-reporte) .beneficios-hero-acciones .btn {
   min-height: 36px;
   padding: 6px 14px;
   border-radius: 8px;
@@ -130,14 +130,14 @@
   transition: background .15s ease, color .15s ease, border-color .15s ease;
 }
 
-.beneficios-pantalla .beneficios-boton-hero {
+:is(.beneficios-pantalla, .beneficios-reporte) .beneficios-boton-hero {
   border: 1px solid var(--nav-2);
   border-color: color-mix(in srgb, var(--accent-fg) 42%, transparent);
   background: transparent;
   color: var(--accent-fg);
 }
 
-.beneficios-pantalla .beneficios-boton-hero:hover {
+:is(.beneficios-pantalla, .beneficios-reporte) .beneficios-boton-hero:hover {
   background: var(--accent-fg);
   color: var(--nav-2);
 }
@@ -213,7 +213,7 @@
 }
 
 /* Pestañas compactas del proceso; el alcance de los datos queda a la derecha. */
-.beneficios-pantalla .beneficios-barra {
+:is(.beneficios-pantalla, .beneficios-reporte) .beneficios-barra {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -221,14 +221,14 @@
   gap: 8px 16px;
 }
 
-.beneficios-pantalla .beneficios-tabs {
+:is(.beneficios-pantalla, .beneficios-reporte) .beneficios-tabs {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   min-width: 0;
 }
 
-.beneficios-pantalla .beneficios-tab {
+:is(.beneficios-pantalla, .beneficios-reporte) .beneficios-tab {
   display: inline-flex;
   align-items: center;
   min-height: 38px;
@@ -243,25 +243,25 @@
   transition: color .15s ease, border-color .15s ease, background .15s ease;
 }
 
-.beneficios-pantalla .beneficios-tab:hover {
+:is(.beneficios-pantalla, .beneficios-reporte) .beneficios-tab:hover {
   border-color: var(--accent);
   color: var(--accent);
 }
 
-.beneficios-pantalla .beneficios-tab[aria-current="page"] {
+:is(.beneficios-pantalla, .beneficios-reporte) .beneficios-tab[aria-current="page"] {
   border-color: var(--accent);
   background: var(--soft);
   color: var(--accent);
   font-weight: 700;
 }
 
-.beneficios-pantalla .beneficios-barra-alcance {
+:is(.beneficios-pantalla, .beneficios-reporte) .beneficios-barra-alcance {
   margin: 0;
   color: var(--muted);
   font-size: 12px;
 }
 
-.beneficios-pantalla .beneficios-barra-alcance strong {
+:is(.beneficios-pantalla, .beneficios-reporte) .beneficios-barra-alcance strong {
   color: var(--ink);
   font-weight: 600;
 }
@@ -369,51 +369,91 @@
   font-size: 15px;
 }
 
-.beneficios-pantalla .beneficios-nota-privacidad {
-  max-width: 52ch;
-  margin: 0;
-  color: var(--muted);
-  font-size: 11.5px;
-}
-
-.beneficios-pantalla .beneficios-tabla {
+:is(.beneficios-pantalla, .beneficios-reporte) .beneficios-tabla {
   font-size: 12.5px;
 }
 
-.beneficios-pantalla .beneficios-tabla th {
+:is(.beneficios-pantalla, .beneficios-reporte) .beneficios-tabla th {
   padding: 6px 8px;
   font-size: 10px;
 }
 
-.beneficios-pantalla .beneficios-tabla td {
+:is(.beneficios-pantalla, .beneficios-reporte) .beneficios-tabla td {
   padding: 7px 8px;
 }
 
 /* La tabla se desplaza dentro de su tarjeta y nunca arrastra el documento: el
    ancho de la pantalla no crece ni con el panel abierto ni en 390 px. */
-.beneficios-pantalla .tw {
+.beneficios-pantalla .beneficios-tabla-scroll {
   min-width: 0;
   max-width: 100%;
   overflow-x: auto;
   overscroll-behavior-x: contain;
+  border-radius: 6px;
+}
+
+.beneficios-pantalla .beneficios-tabla-scroll:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+@media (min-width: 1081px) {
+  /* Si la barra lateral deja poco espacio, la ficha baja antes de comprimir
+     la tabla. Se decide por el ancho disponible, no por el de la ventana. */
+  .beneficios-pantalla .beneficios-panel[data-panel-abierto="true"] {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .beneficios-pantalla [data-panel-abierto="true"] .beneficios-listado {
+    flex: 55 1 34rem;
+  }
+
+  .beneficios-pantalla [data-panel-abierto="true"] .beneficios-detalle-panel {
+    flex: 45 1 20rem;
+  }
+
+  /* Las columnas de texto ceden ancho; código y RUT quedan en una línea. */
+  .beneficios-pantalla [data-panel-abierto="true"] .beneficios-tabla :is(th, td) {
+    padding-inline: 5px;
+    overflow-wrap: anywhere;
+  }
+}
+
+.beneficios-pantalla .beneficios-icono-detalle {
+  display: inline-grid;
+  place-items: center;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 4px;
+}
+
+.beneficios-pantalla .beneficios-icono-detalle:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.beneficios-pantalla .beneficios-icono-lupa {
+  width: 19px;
+  height: 19px;
 }
 
 /* La fila completa abre la ficha y, pulsada otra vez, la cierra; el cursor lo
    anuncia y el realce no compite con la marca de la fila abierta. */
-.beneficios-pantalla .beneficios-tabla tbody tr[data-beneficios-fila] {
+:is(.beneficios-pantalla, .beneficios-reporte) .beneficios-tabla tbody tr[data-beneficios-fila] {
   cursor: pointer;
 }
 
-.beneficios-pantalla .beneficios-tabla tbody tr[data-beneficios-fila]:not(.beneficios-fila-activa):hover td {
+:is(.beneficios-pantalla, .beneficios-reporte) .beneficios-tabla tbody tr[data-beneficios-fila]:not(.beneficios-fila-activa):hover td {
   background: color-mix(in srgb, var(--accent) 7%, transparent);
 }
 
 /* Los controles de la fila conservan su propia zona de clic. */
-.beneficios-pantalla .beneficios-tabla tbody tr[data-beneficios-fila] :is(a, button, label) {
+:is(.beneficios-pantalla, .beneficios-reporte) .beneficios-tabla tbody tr[data-beneficios-fila] :is(a, button, label) {
   cursor: pointer;
 }
 
-.beneficios-pantalla .beneficios-tabla tbody tr[data-beneficios-fila] :is(input, select, textarea) {
+:is(.beneficios-pantalla, .beneficios-reporte) .beneficios-tabla tbody tr[data-beneficios-fila] :is(input, select, textarea) {
   cursor: auto;
 }
 
@@ -435,11 +475,11 @@
   line-height: 1.3;
 }
 
-.beneficios-pantalla .beneficios-tabla tr.beneficios-fila-activa td {
+:is(.beneficios-pantalla, .beneficios-reporte) .beneficios-tabla tr.beneficios-fila-activa td {
   background: var(--soft);
 }
 
-.beneficios-pantalla .beneficios-tabla tr.beneficios-fila-activa td:first-child {
+:is(.beneficios-pantalla, .beneficios-reporte) .beneficios-tabla tr.beneficios-fila-activa td:first-child {
   box-shadow: inset 3px 0 0 var(--accent);
 }
 
@@ -719,7 +759,7 @@
     grid-column: auto;
   }
 
-  .beneficios-pantalla .beneficios-hero {
+  :is(.beneficios-pantalla, .beneficios-reporte) .beneficios-hero {
     padding: 14px 16px;
   }
 
@@ -734,8 +774,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .beneficios-pantalla .beneficios-tab,
-  .beneficios-pantalla .beneficios-hero-acciones .btn,
+  :is(.beneficios-pantalla, .beneficios-reporte) .beneficios-tab,
+  :is(.beneficios-pantalla, .beneficios-reporte) .beneficios-hero-acciones .btn,
   .beneficios-detalle .beneficios-detalle-cabecera .btn {
     transition: none;
   }

@@ -2,7 +2,7 @@
 {% load static %}
 {% load paginacion beneficios_privacidad %}
 {% block extra_head %}
-<link rel="stylesheet" href="{% static 'beneficios/beneficios.css' %}?v=beneficios-panel-3">
+<link rel="stylesheet" href="{% static 'beneficios/beneficios.css' %}?v=beneficios-tabla-5">
 {% endblock %}
 {% block title %}Inscripciones de beneficios · SGR{% endblock %}
 {% block content %}
@@ -19,10 +19,13 @@
     </p>
     <div class="beneficios-hero-fila">
       <h2 id="beneficios-titulo">Inscripciones y Entrega por Festividad</h2>
-      {% if puede_crear or puede_ver_reporte or puede_ver_cierres %}
+      {% if puede_crear or puede_ver_reporte or puede_ver_cierres or puede_habilitar or puede_cerrar_cobertura %}
       <div class="beneficios-hero-acciones">
+        {% if puede_crear %}<a class="btn lt" href="{% url 'beneficios:festividad_crear' %}">+ Nueva festividad</a>{% endif %}
         {% if puede_crear %}<a class="btn lt" href="{% url 'beneficios:inscripcion_crear' %}">+ Nueva inscripción</a>{% endif %}
-        {% if puede_ver_cierres %}<a class="btn lt" href="{% url 'beneficios:cierre_listado' %}">Cierre de inscripciones</a>{% endif %}
+        {% if puede_habilitar %}<a class="btn lt" href="{% url 'beneficios:habilitaciones' %}">Habilitar inscripción</a>{% endif %}
+        {% if puede_cerrar_cobertura %}<a class="btn lt" href="{% url 'beneficios:cierre_cobertura' %}">Cierre de inscripciones</a>
+        {% elif puede_ver_cierres %}<a class="btn lt" href="{% url 'beneficios:cierre_listado' %}">Cierre de inscripciones</a>{% endif %}
         {% if puede_ver_reporte %}<a class="btn beneficios-boton-hero" href="{% url 'beneficios:reporte' %}">Ver reporte</a>{% endif %}
       </div>
       {% endif %}
@@ -125,9 +128,8 @@
     <section class="beneficios-listado" aria-labelledby="beneficios-listado-titulo" data-beneficios-listado>
       <div class="beneficios-listado-cabecera">
         <h3 id="beneficios-listado-titulo">Nómina de menores inscritos</h3>
-        <p class="beneficios-nota-privacidad">RUT enmascarado en el listado: el RUT completo y el folio RSH quedan solo en la ficha y en el detalle autorizado.</p>
       </div>
-      <div class="tw" tabindex="0" role="region" aria-label="Tabla de inscripciones de beneficios">
+      <div class="tw beneficios-tabla-scroll" tabindex="0" role="region" aria-label="Tabla de inscripciones de beneficios">
         <table class="beneficios-tabla">
           <caption class="beneficios-solo-lectores">Cada fila abre su ficha en el panel lateral; el enlace «Ver detalle» sigue funcionando sin JavaScript.</caption>
           <thead><tr>
@@ -159,7 +161,11 @@
                 {% elif inscripcion.estado == 'validada' %}<span class="st wa">{{ inscripcion.estado_visible }}</span>
                 {% else %}<span class="st">{{ inscripcion.estado_visible }}</span>{% endif %}
               </td>
-              <td data-label="Acciones"><a class="btn sm" href="{% url 'beneficios:inscripcion_detalle' inscripcion.pk %}" data-beneficios-enlace>Ver detalle</a></td>
+              <td data-label="Acciones">
+                <a class="btn sm beneficios-icono-detalle" href="{% url 'beneficios:inscripcion_detalle' inscripcion.pk %}" data-beneficios-enlace aria-label="Ver detalle" title="Ver detalle">
+                  <svg class="beneficios-icono-lupa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg>
+                </a>
+              </td>
             </tr>
           {% empty %}
             <tr><td colspan="7" class="vacio">{% if hay_filtros %}Ningún registro coincide con los filtros aplicados. Los filtros siguen en el formulario para ajustarlos.{% else %}Todavía no hay inscripciones registradas.{% endif %}</td></tr>
