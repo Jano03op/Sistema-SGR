@@ -30,14 +30,17 @@ def guardar_usuario(actor, ambito, datos, pk=None, estado_original=None):
             if not clave:
                 raise ValidationError("La contraseña es obligatoria.")
             return Usuario.objects.create_user(password=clave, rol=AMBITOS[ambito][1],
-                                               is_active=True, **valores)
+                                               is_active=True, contrasena_temporal=True, **valores)
         for campo, valor in valores.items():
             setattr(usuario, campo, valor)
         usuario.normalizar_identidad()
+        campos_actualizar = list(valores)
         if clave:
             validate_password(clave, usuario)
             usuario.set_password(clave)
-        usuario.save(update_fields=tuple(valores) + (("password",) if clave else ()))
+            usuario.contrasena_temporal = True
+            campos_actualizar.extend(["password", "contrasena_temporal"])
+        usuario.save(update_fields=campos_actualizar)
         return usuario
 
 

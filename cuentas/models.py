@@ -19,6 +19,7 @@ class Usuario(AbstractUser):
     last_name = models.CharField("apellidos", max_length=150)
     rol = models.CharField("rol", max_length=13, choices=Rol.choices)
     version_sesion = models.PositiveBigIntegerField(default=0, editable=False)
+    contrasena_temporal = models.BooleanField("contraseña temporal", default=False)
     delegacion = models.ForeignKey(
         "organizacion.Delegacion", on_delete=models.PROTECT,
         null=True, blank=True, related_name="usuarios",
