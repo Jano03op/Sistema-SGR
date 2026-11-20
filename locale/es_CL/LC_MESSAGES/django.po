@@ -1,0 +1,23 @@
+# Los textos de Django ganan a los de DRF: la web conserva sus mensajes de siempre.
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: es_CL\n"
+
+msgid "This field is required."
+msgstr "Este campo es obligatorio."
+
+msgid "No file was submitted."
+msgstr "No se ha enviado ningún fichero"
+
+msgid "The submitted file is empty."
+msgstr "El fichero enviado está vacío."
+
+msgid "Upload a valid image. The file you uploaded was either not an image or a corrupted image."
+msgstr "Envíe una imagen válida. El fichero que ha enviado no era una imagen o se trataba de una imagen corrupta."
+
+msgid "Value must be valid JSON."
+msgstr "El valor debe ser un objeto JSON válido."
+
+msgid "user"
+msgstr "usuario"

@@ -53,6 +53,7 @@ INSTALLED_APPS = [
     'organizacion',
     'rest_framework',
     'rest_framework_simplejwt',
+    'rest_framework_simplejwt.token_blacklist',
     'drf_spectacular',
     'api',
 ]
@@ -149,6 +150,11 @@ TIME_ZONE = 'America/Santiago'
 
 USE_I18N = True
 
+# DRF trae sus propias traducciones y algunas pisan las de Django (por ejemplo,
+# "Este campo es requerido." en vez de "Este campo es obligatorio."). Esta carpeta
+# tiene prioridad y devuelve a la web sus mensajes de siempre.
+LOCALE_PATHS = [BASE_DIR / 'locale']
+
 USE_TZ = True
 
 
@@ -197,8 +203,11 @@ REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
         'rest_framework_simplejwt.authentication.JWTAuthentication',
     ],
+    # 1) con token, 2) cuenta activa con rol válido, 3) capacidad del perfil (api/permisos.py).
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticated',
+        'api.permisos.PerfilVigente',
+        'api.permisos.CapacidadPerfil',
     ],
     'DEFAULT_RENDERER_CLASSES': [
         'rest_framework.renderers.JSONRenderer',
@@ -207,9 +216,25 @@ REST_FRAMEWORK = {
     'EXCEPTION_HANDLER': 'api.excepciones.manejar_errores',
     'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
     'PAGE_SIZE': 20,
+    # Búsqueda con ?search=texto y orden con ?ordering=campo.
+    'DEFAULT_FILTER_BACKENDS': [
+        'rest_framework.filters.SearchFilter',
+        'rest_framework.filters.OrderingFilter',
+    ],
+    # Límite de peticiones: frena la fuerza bruta sobre el token y el abuso de la API.
+    'DEFAULT_THROTTLE_CLASSES': [
+        'rest_framework.throttling.AnonRateThrottle',
+        'rest_framework.throttling.UserRateThrottle',
+    ],
+    'DEFAULT_THROTTLE_RATES': {
+        'anon': '60/minute',
+        'user': '600/minute',
+        'token': '10/minute',
+    },
 }
 
-# Token de acceso corto y de refresco más largo; el refresco se rota y el viejo queda inválido.
+# Token de acceso corto y de refresco más largo. Cada refresco entrega uno nuevo y
+# el usado queda en lista negra; cambiar la contraseña invalida los tokens anteriores.
 # https://django-rest-framework-simplejwt.readthedocs.io/en/latest/settings.html
 from datetime import timedelta  # noqa: E402
 
@@ -217,7 +242,8 @@ SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(minutes=15),
     'REFRESH_TOKEN_LIFETIME': timedelta(days=1),
     'ROTATE_REFRESH_TOKENS': True,
-    'BLACKLIST_AFTER_ROTATION': False,
+    'BLACKLIST_AFTER_ROTATION': True,
+    'CHECK_REVOKE_TOKEN': True,
     'AUTH_HEADER_TYPES': ('Bearer',),
     'UPDATE_LAST_LOGIN': True,
 }
@@ -230,4 +256,9 @@ SPECTACULAR_SETTINGS = {
     'SERVE_INCLUDE_SCHEMA': False,
     'SERVE_PERMISSIONS': ['rest_framework.permissions.AllowAny'],
     'COMPONENT_SPLIT_REQUEST': True,
+    # Nombres claros para las opciones repetidas en actividades, solicitudes y evidencias.
+    'ENUM_NAME_OVERRIDES': {
+        'TipoGestionEnum': [('ejecucion', 'Ejecución'), ('preparacion', 'Preparación')],
+        'BeneficiarioEnum': [('otro', 'Otra persona'), ('delegado', 'Delegado')],
+    },
 }

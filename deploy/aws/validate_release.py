@@ -7,7 +7,7 @@ import tarfile
 
 ROOTS = {'manage.py', 'requirements.txt', 'requirements-deploy.txt', '.dockerignore',
          'config', 'cuentas', 'actividades', 'agenda', 'indicadores', 'organizacion',
-         'templates', 'deploy'}
+         'api', 'locale', 'templates', 'deploy'}
 REQUIRED = {'manage.py', 'requirements.txt', 'requirements-deploy.txt',
             'deploy/aws/Dockerfile', 'deploy/aws/nginx.conf.example', 'config/settings_ec2.py'}
 DEPLOY = {'deploy', 'deploy/aws', 'deploy/aws/Dockerfile', 'deploy/aws/nginx.conf.example'}

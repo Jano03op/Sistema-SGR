@@ -32,7 +32,7 @@ import sys, tarfile
 from pathlib import PurePosixPath
 roots = {'manage.py', 'requirements.txt', 'requirements-deploy.txt', '.dockerignore',
          'config', 'cuentas', 'actividades', 'agenda', 'indicadores', 'organizacion',
-         'templates', 'deploy'}
+         'api', 'locale', 'templates', 'deploy'}
 required = {'manage.py', 'requirements.txt', 'requirements-deploy.txt',
             'deploy/aws/Dockerfile', 'deploy/aws/nginx.conf.example', 'config/settings_ec2.py'}
 try:

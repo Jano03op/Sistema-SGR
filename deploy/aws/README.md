@@ -32,7 +32,7 @@ El padre/operador ejecuta remotamente; no ejecutar argumentos válidos en el PC.
 
 El tar permite solo `manage.py`, `requirements.txt`, `requirements-deploy.txt`,
 `.dockerignore`, los árboles `config`, `cuentas`, `actividades`, `agenda`,
-`indicadores`, `organizacion`, `templates`, y **solo** `deploy/aws/Dockerfile` y
+`indicadores`, `organizacion`, `api`, `locale`, `templates`, y **solo** `deploy/aws/Dockerfile` y
 `deploy/aws/nginx.conf.example` dentro de deploy (más sus directorios).
 Debe contener los dos archivos de requisitos, manage.py, Dockerfile, plantilla
 Nginx y `config/settings_ec2.py`. No enlaces, dispositivos, rutas absolutas,

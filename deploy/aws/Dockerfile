@@ -17,6 +17,8 @@ COPY actividades/ ./actividades/
 COPY agenda/ ./agenda/
 COPY indicadores/ ./indicadores/
 COPY organizacion/ ./organizacion/
+COPY api/ ./api/
+COPY locale/ ./locale/
 COPY templates/ ./templates/
 RUN mkdir /app/media /app/staticfiles && chown sgr:sgr /app/media /app/staticfiles
 USER 10001:10001
