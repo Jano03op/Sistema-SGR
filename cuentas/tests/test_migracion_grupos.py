@@ -38,7 +38,9 @@ class BackfillGruposTests(TransactionTestCase):
             apps = ejecutor.loader.project_state(hojas).apps
             Usuario = apps.get_model("cuentas", "Usuario")
             restaurado = Usuario.objects.get(pk=usuario.pk)
-            self.assertEqual(Usuario.objects.values().get(pk=usuario.pk), antes)
+            despues = Usuario.objects.values().get(pk=usuario.pk)
+            self.assertEqual({campo: despues[campo] for campo in antes}, antes)
+            self.assertFalse(despues["contrasena_temporal"])
             self.assertEqual(set(restaurado.groups.values_list("name", flat=True)), {"Grupo histórico", "Perfil: Coordinador"})
             from importlib import import_module
             from types import SimpleNamespace

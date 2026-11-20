@@ -1,6 +1,9 @@
 """Pruebas del flujo de contraseña temporal y cambio obligatorio en primer ingreso."""
 
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
+from django.db import OperationalError
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
@@ -140,6 +143,61 @@ class ContrasenaTemporalTests(TestCase):
         # Ahora puede navegar normalmente
         resp_inicio = self.client.get(reverse("cuentas:inicio"))
         self.assertEqual(resp_inicio.status_code, 200)
+
+    def test_cambio_obligatorio_exige_clave_distinta_de_la_temporal(self):
+        usuario = Usuario.objects.create_user(
+            email="misma.clave@example.com", password=self.clave_inicial,
+            first_name="Misma", last_name="Clave", rol=Rol.FUNCIONARIO,
+            delegacion=self.delegacion, cargo=self.cargo,
+            contrasena_temporal=True,
+        )
+        self.client.login(username=usuario.email, password=self.clave_inicial)
+
+        respuesta = self.client.post(reverse("cuentas:cambiar_contrasena_temporal"), {
+            "old_password": self.clave_inicial,
+            "new_password1": self.clave_inicial,
+            "new_password2": self.clave_inicial,
+        })
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertTrue(respuesta.context["form"].non_field_errors())
+        usuario.refresh_from_db()
+        self.assertTrue(usuario.contrasena_temporal)
+        self.assertTrue(usuario.check_password(self.clave_inicial))
+        self.assertRedirects(
+            self.client.get(reverse("cuentas:inicio")),
+            reverse("cuentas:cambiar_contrasena_temporal"),
+        )
+
+    def test_cambio_obligatorio_escribe_clave_y_bandera_en_una_sola_operacion(self):
+        usuario = Usuario.objects.create_user(
+            email="atomico@example.com", password=self.clave_inicial,
+            first_name="Atomico", last_name="Prueba", rol=Rol.FUNCIONARIO,
+            delegacion=self.delegacion, cargo=self.cargo,
+            contrasena_temporal=True,
+        )
+        self.client.login(username=usuario.email, password=self.clave_inicial)
+        guardar = Usuario.save
+
+        def fallo(instancia, **kwargs):
+            campos = kwargs.get("update_fields") or []
+            if "contrasena_temporal" in campos:
+                guardar(instancia, **kwargs)
+                raise OperationalError("database is locked")
+            guardar(instancia, **kwargs)
+
+        with patch.object(Usuario, "save", fallo):
+            respuesta = self.client.post(reverse("cuentas:cambiar_contrasena_temporal"), {
+                "old_password": self.clave_inicial,
+                "new_password1": self.nueva_clave,
+                "new_password2": self.nueva_clave,
+            })
+
+        self.assertEqual(respuesta.status_code, 409)
+        usuario.refresh_from_db()
+        self.assertTrue(usuario.contrasena_temporal)
+        self.assertTrue(usuario.check_password(self.clave_inicial))
+        self.assertFalse(usuario.check_password(self.nueva_clave))
 
     def test_usuario_sin_clave_temporal_no_puede_entrar_a_vista_de_cambio_temporal(self):
         usuario = Usuario.objects.create_user(

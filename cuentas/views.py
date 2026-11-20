@@ -313,9 +313,8 @@ def cambiar_contrasena_temporal(request):
                     request.user, request.session.get(HASH_SESSION_KEY),
                     formulario.cleaned_data["old_password"],
                     formulario.cleaned_data["new_password1"],
+                    cambio_obligatorio=True,
                 )
-                actualizado.contrasena_temporal = False
-                actualizado.save(update_fields=["contrasena_temporal"])
             except ERRORES_ESCRITURA as error:
                 _, estado = error_de_escritura(error, formulario)
             else:
