@@ -222,6 +222,10 @@ def metas(request):
     else:
         actor_activo(request.user, Rol.DELEGADO)
     datos = request.POST if request.method == 'POST' else request.GET
+    accion = datos.get('accion', 'guardar')
+    vista = ('plantilla' if (request.method == 'POST' and accion in ('', 'guardar'))
+             or (request.method == 'GET' and datos.get('vista') == 'plantilla') else 'funcionario')
+    busqueda = (datos.get('q') or request.GET.get('q', '')).strip()[:120]
     delegaciones = list(Delegacion.objects.filter(activa=True).order_by('nombre')) if es_admin else []
     if es_admin:
         delegacion = next((d for d in delegaciones if str(d.pk) == datos.get('delegacion', '')),
@@ -286,7 +290,8 @@ def metas(request):
                 guardar_metas(request.user, cargo, periodo, formulario.valores, delegacion)
                 messages.success(request, f'Metas de «{cargo.nombre}» guardadas correctamente.')
                 destino = f'{reverse("indicadores:metas")}?cargo={cargo.pk}&periodo={periodo.pk}'
-                return redirect(destino + (f'&delegacion={delegacion.pk}' if es_admin else ''))
+                return redirect(destino + (f'&delegacion={delegacion.pk}' if es_admin else '')
+                                + (f'&funcionario={funcionario.pk}' if funcionario else '') + '&vista=plantilla')
             except ValidationError as exc:
                 error = ' '.join(exc.messages)
             except DatabaseError:
@@ -315,6 +320,8 @@ def metas(request):
     filas, total_peso, total = armar_filas(delegacion, cargo, periodo, formulario) if hay else ([], 0, 0)
     # Sección individual: personas del cargo con sus asignaciones del período (solo lectura aquí).
     personas_ind, filas_ind, funcionario_ind, total_ind, actualizado = [], [], None, 0, None
+    cumplimiento = None
+    resultados = 0
     if hay and periodo:
         from django.db.models import Count, Max, Sum
         from .models import AsignacionMetaFuncionario
@@ -327,6 +334,12 @@ def metas(request):
         funcionario_ind = elegido
         cargo_fichas = (elegido.cargo_id or cargo.pk) if elegido else cargo.pk
         personas_ind = [p for p in autorizadas if p.cargo_id == cargo_fichas]
+        if busqueda:
+            from organizacion.personas import normalizar_busqueda
+            palabras = normalizar_busqueda(busqueda).split()
+            personas_ind = [p for p in personas_ind
+                            if all(t in normalizar_busqueda(p.get_full_name()) for t in palabras)]
+        resultados = len(personas_ind)
         if elegido and elegido not in personas_ind:
             personas_ind = [elegido] + personas_ind   # la persona elegida siempre se muestra
         resumen = {fila['funcionario_id']: fila for fila in AsignacionMetaFuncionario.objects
@@ -341,6 +354,12 @@ def metas(request):
         def _campo(fila, nombre, defecto=None):
             return fila.get(nombre, defecto) if isinstance(fila, dict) else getattr(fila, nombre, defecto)
         if elegido:
+            from agenda.reconocimientos_selectores import ajuste_de_conteos
+            conteos = {clave: fila['cantidad'] for clave, fila in
+                       zip(('felicitaciones', 'reclamos'), referencias, strict=True)}
+            cumplimiento = ajuste_de_conteos(_total_filas(propias.get(elegido.pk, [])), conteos)
+            cumplimiento['nivel'] = _nivel(cumplimiento['puntaje'])
+            cumplimiento['total'] = _redondear(cumplimiento['puntaje'])
             base = {_campo(fila, 'item').pk: fila for fila in filas if _campo(fila, 'meta')}
             asignadas = {a.item_id: a for a in leer_asignaciones(
                 request.user, elegido, periodo, delegacion=delegacion if es_admin else None)}
@@ -372,7 +391,7 @@ def metas(request):
                             raise ValidationError('La pauta del cargo no tiene valores para restablecer.')
                         guardar_asignaciones(request.user, elegido, periodo, valores,
                                              delegacion=delegacion if es_admin else None)
-                        messages.success(request, f'Asignaciones de {elegido.get_full_name} '
+                        messages.success(request, f'Asignaciones de {elegido.get_full_name()} '
                                                   'restablecidas desde la pauta del cargo.')
                     else:
                         # El formulario real arma el conjunto y el servicio suma los pesos fijos.
@@ -381,7 +400,7 @@ def metas(request):
                             raise ValidationError([m for errores in formulario_ind.errors.values() for m in errores])
                         guardar_asignaciones(request.user, elegido, periodo, formulario_ind.valores,
                                              delegacion=delegacion if es_admin else None)
-                        messages.success(request, f'Asignaciones de {elegido.get_full_name} guardadas correctamente.')
+                        messages.success(request, f'Asignaciones de {elegido.get_full_name()} guardadas correctamente.')
                     return redirect(f'{reverse("indicadores:metas")}?cargo={cargo.pk}&periodo={periodo.pk}'
                                     f'&funcionario={elegido.pk}' + (f'&delegacion={delegacion.pk}' if es_admin else '')
                                     + '#ind-tabla')
@@ -404,6 +423,7 @@ def metas(request):
         'total': total, 'total_pct': redondear(total), 'total_nivel': nivel(total), 'error': error,
         'delegacion': delegacion, 'delegaciones': delegaciones, 'es_admin': es_admin,
         'personas_ind': personas_ind, 'filas_ind': filas_ind, 'funcionario_ind': funcionario_ind,
+        'vista': vista, 'busqueda': busqueda, 'resultados': resultados, 'cumplimiento': cumplimiento,
         'referencias': referencias, 'error_referencias': error_referencias,
         'total_ind': total_ind, 'editable_ind': bool(funcionario_ind and periodo and periodo.abierto), 'actualizado': actualizado, 'logro_ind': _redondear(_total_filas(propias.get(funcionario_ind.pk, []))) if funcionario_ind else 0},
         status=400 if error or error_referencias else 200)

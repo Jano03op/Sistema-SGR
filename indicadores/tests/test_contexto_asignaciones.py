@@ -38,7 +38,7 @@ class ContextoAsignacionesTests(BaseAsignaciones):
 
     def test_sin_persona_no_se_elige_a_nadie_por_ella(self):
         html = self.abrir({'periodo': self.periodo.pk})
-        fichas = html.split('ind-fichas')[1].split('</nav>')[0]
+        fichas = html.split('metas-personas')[1].split('</nav>')[0]
         self.assertNotIn('aria-current', fichas, 'una ficha quedó marcada sin persona pedida')
         self.assertIn('Elige una persona', html)
         self.assertFalse(AsignacionMetaFuncionario.objects.exists())
@@ -72,10 +72,9 @@ class ContextoAsignacionesTests(BaseAsignaciones):
         self.guardar(self.funcionario, {self.item.pk: (60, 10), self.segundo_item.pk: (40, 5)})
         html = self.abrir({'funcionario': self.funcionario.pk, 'periodo': self.periodo.pk})
         # La tabla tocó la meta del ítem para calcular avance y aporte.
-        self.assertIn('aporta', html)
         self.assertIn('0 / 10', html)
-        self.assertIn('de logro', html)
-        self.assertIn('Desempeño acumulado', html)
+        self.assertIn('<strong>0%</strong>', html)
+        self.assertIn('Cumplimiento total', html)
 
     def test_restablecer_devuelve_los_valores_de_la_pauta_del_cargo(self):
         """La acción explícita deja la asignación igual a la plantilla del cargo."""
@@ -95,6 +94,10 @@ class ContextoAsignacionesTests(BaseAsignaciones):
             'accion': 'restablecer', 'funcionario': self.funcionario.pk,
             'cargo': self.cargo.pk, 'periodo': self.periodo.pk})
         self.assertEqual(respuesta.status_code, 302)
+        pagina = self.client.get(respuesta['Location'])
+        self.assertContains(pagina, f'Asignaciones de {self.funcionario.get_full_name()} '
+                                   'restablecidas desde la pauta del cargo.')
+        self.assertNotContains(pagina, 'bound method')
         despues = self.filas(self.funcionario)
         for item_id, valores in plantilla.items():
             if item_id in despues:
@@ -147,23 +150,14 @@ class ContextoAsignacionesTests(BaseAsignaciones):
         # Sólo campos ocultos: los botones de acción también llevan name y value.
         return dict(re.findall(r'<input type="hidden" name="([^"]+)" value="([^"]*)"', bloque))
 
-    def formulario_copia(self, html):
-        """Los campos reales del formulario de copia masiva, tal como se renderizó."""
-        marca = html.index('value="copiar_faltantes"')
-        inicio = html.rindex('<form', 0, marca)
-        bloque = html[inicio:html.index('</form>', marca)]
-        return dict(re.findall(r'name="([^"]+)" value="([^"]*)"', bloque))
-
     def test_copiar_conserva_la_persona_elegida_y_sigue_siendo_global(self):
         """B1: el POST real de la copia no pierde la persona elegida ni el alcance."""
         self.guardar(self.funcionario, {self.item.pk: (70, 12), self.segundo_item.pk: (30, 5)})
         html = self.abrir({'funcionario': self.funcionario_2.pk, 'cargo': self.cargo.pk,
                            'periodo': self.periodo.pk})
-        campos = self.formulario_copia(html)
-        self.assertEqual(campos.get('accion'), 'copiar_faltantes')
-        self.assertNotIn('funcionario', campos, 'la copia dejó de ser toda la delegación')
-        campos['funcionario'] = str(self.funcionario_2.pk)
-        self.assertEqual(campos.get('periodo'), str(self.periodo.pk))
+        self.assertNotIn('value="copiar_faltantes"', html)
+        campos = {'accion': 'copiar_faltantes', 'funcionario': self.funcionario_2.pk,
+                  'cargo': self.cargo.pk, 'periodo': self.periodo.pk}
         self.client.force_login(self.delegado)
         respuesta = self.client.post(reverse(URL), campos)
         self.assertEqual(respuesta.status_code, 302)
@@ -180,7 +174,7 @@ class ContextoAsignacionesTests(BaseAsignaciones):
     def test_plantilla_y_asignacion_conservan_la_persona_explicita(self):
         """B3: la ida y vuelta por la plantilla no pierde la persona elegida."""
         html = self.abrir({'funcionario': self.funcionario_2.pk, 'periodo': self.periodo.pk})
-        ida = href_de(html, 'Ver plantilla del cargo')
+        ida = href_de(html, 'Plantilla del cargo')
         self.assertIsNotNone(ida)
         self.assertEqual(parametros(ida).get('funcionario'), str(self.funcionario_2.pk))
         self.assertEqual(parametros(ida).get('cargo'), str(self.funcionario_2.cargo_id))
@@ -228,7 +222,7 @@ class ContextoAsignacionesTests(BaseAsignaciones):
         html = self.abrir({'funcionario': self.funcionario_2.pk, 'periodo': propio.pk})
         self.assertIn('10-02-2027', html)
         self.assertIn('17-05-2027', html)
-        plantilla = href_de(html, 'Ver plantilla del cargo')
+        plantilla = href_de(html, 'Plantilla del cargo')
         self.assertIsNotNone(plantilla)
         self.assertEqual(parametros(plantilla).get('periodo'), str(propio.pk))
         self.assertEqual(parametros(plantilla).get('funcionario'), str(self.funcionario_2.pk))
@@ -240,7 +234,7 @@ class ContextoAsignacionesTests(BaseAsignaciones):
         self.assertIn(f'funcionario={self.funcionario_2.pk}', ida_html)
         self.assertIn(f'name="periodo" value="{propio.pk}"', ida_html)
         resultado = href_de(self.abrir({'funcionario': self.funcionario_2.pk,
-                                        'periodo': propio.pk}), 'Ver resultado completo')
+                                        'periodo': propio.pk}), 'Detalle del funcionario')
         self.assertIsNotNone(resultado)
         self.assertEqual(parametros(resultado).get('periodo'), str(propio.pk))
 
@@ -268,11 +262,9 @@ class ContextoAsignacionesTests(BaseAsignaciones):
         self.assertEqual(self.client.get(guardado['Location']).status_code, 200)
         self.assertEqual(self.filas(self.funcionario_2)[self.item.pk], (70, 11))
 
-        # Copiar desde los campos ocultos reales del formulario renderizado.
-        html = self.client.get(reverse(URL), base).content.decode()
-        copia = self.campos(html, 'copiar_faltantes')
-        self.assertEqual(copia.get('delegacion'), str(self.delegacion.pk))
-        self.assertNotIn('funcionario', copia, 'la copia es de toda la delegación')
+        # La vista ya no ofrece la operación; el POST existente conserva el alcance.
+        copia = {'accion': 'copiar_faltantes', 'delegacion': self.delegacion.pk,
+                 'cargo': self.cargo.pk, 'periodo': self.periodo.pk}
         copiado = self.client.post(reverse(URL), copia)
         self.assertEqual(copiado.status_code, 302)
         params = parametros(copiado['Location'].split('#')[0])

@@ -103,6 +103,9 @@ class PantallaAsignacionesTests(BaseAsignaciones):
         respuesta = self.client.post(reverse(URL), self.formulario(
             self.funcionario, peso='70', objetivo='12', peso2='30', objetivo2='5'))
         self.assertEqual(respuesta.status_code, 302)
+        pagina = self.client.get(respuesta['Location'])
+        self.assertContains(pagina, f'Asignaciones de {self.funcionario.get_full_name()} guardadas correctamente.')
+        self.assertNotContains(pagina, 'bound method')
         self.assertEqual(self.filas(self.funcionario),
                          {self.item.pk: (70, 12), self.segundo_item.pk: (30, 5)})
         self.assertEqual(self.filas(self.funcionario_2),

@@ -208,13 +208,12 @@ Las dos pantallas se alcanzan entre sí con el contexto válido y sin ampliar pe
   (delegación, período, persona) conservan el cargo, así que cambiar de control no pierde
   el filtro en silencio.
 
-La copia masiva ya no está dentro de la ficha personal: vive en una tarjeta propia,
-«Delegación completa», con la etiqueta «Completar asignaciones faltantes de esta
-delegación» y una nota de alcance visible. Su confirmación cuenta **funcionarios** que
-recibieron asignaciones faltantes, no filas de metas: `copiar_asignaciones_iniciales`
-sigue devolviendo las filas creadas y la vista cuenta funcionarios distintos sobre esa
-misma lista. La copia es aditiva e idempotente: no pisa ajustes propios, salta a quien ya
-tiene filas vigentes y no escribe en períodos cerrados.
+**Metas por funcionario** no muestra una acción de copia masiva. **Restablecer plantilla**,
+junto a **Guardar metas individuales**, aplica la plantilla al funcionario seleccionado.
+
+La operación interna de copia masiva se conserva: `copiar_asignaciones_iniciales`
+completa solo las asignaciones faltantes en la delegación autorizada, no sobrescribe
+ajustes propios y no escribe en períodos cerrados.
 
 ## Contexto, resultado y regreso
 

@@ -175,7 +175,7 @@ class MetasPorCargoTests(BaseActividades):
                 destino = f'{reverse("indicadores:metas")}?cargo={self.cargo.pk}&periodo={self.periodo.pk}'
                 if usuario == self.administrador:
                     destino += f'&delegacion={self.delegacion.pk}'
-                self.assertRedirects(respuesta, destino, fetch_redirect_response=False)
+                self.assertRedirects(respuesta, destino + "&vista=plantilla", fetch_redirect_response=False)
                 pagina = self.client.get(destino)
                 self.assertContains(pagina, 'Metas de «Cargo demo» guardadas correctamente.')
                 self.assertContains(pagina, self.item2.nombre)
@@ -251,7 +251,7 @@ class MetasPorCargoTests(BaseActividades):
 
     def test_muestra_pestanas_de_cargos_y_los_items_de_su_delegacion(self):
         r = self.abrir(self.delegado, {'cargo': self.cargo.pk})
-        self.assertContains(r, 'Pauta General Base · Cargo demo')
+        self.assertContains(r, 'Plantilla del cargo · Cargo demo')
         self.assertContains(r, self.cargo.nombre)
         self.assertContains(r, self.otro_cargo.nombre)           # pestaña de otro cargo
         self.assertContains(r, self.item.nombre)
@@ -319,8 +319,8 @@ class MetasPorCargoTests(BaseActividades):
         confirmar_puntaje(evidencia.actividad, self.delegado)
         self.crear_evidencia(self.crear_actividad())             # pendiente: no cuenta
         r = self.abrir(self.delegado, {'cargo': self.cargo.pk})
-        self.assertContains(r, '<b>25%</b> · 1/4', html=False)
-        self.assertContains(r, '<td class="r">25%</td>', html=False)  # aporte ponderado: 100 % x 25 %
+        fila = next(fila for fila in r.context['filas'] if fila['item'].pk == self.item.pk)
+        self.assertEqual((fila['avance'], fila['pct'], fila['ponderado']), (1, 25, 25))
 
     def test_sin_periodo_abierto(self):
         Periodo.objects.update(abierto=False)

@@ -69,7 +69,7 @@ class ReconocimientosDesdeAsignacionesTests(BaseAsignaciones):
                                               'funcionario': self.funcionario_2.pk,
                                               'periodo': self.periodo.pk},
                                usuario=self.administrador)
-        resultado = unescape(href_de(contenido, 'Ver resultado completo'))
+        resultado = unescape(href_de(contenido, 'Detalle de la delegación'))
         self.assertIsNotNone(resultado, 'la asignación no ofrece el resumen de resultados')
         self.assertIn(reverse(RESUMEN, args=[self.delegacion.pk]), resultado)
         self.assertNotIn(reverse('agenda:funcionario_detalle', args=[self.funcionario_2.pk]),
