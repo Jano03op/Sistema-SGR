@@ -16,7 +16,7 @@ from indicadores.tests.asignaciones_fixtures import BaseAsignaciones
 ASIGNACIONES = 'indicadores:metas'
 PLANTILLAS = 'indicadores:metas'
 ETIQUETA_ASIGNACIONES = 'Ver asignaciones de este cargo'
-ETIQUETA_PLANTILLA = 'Ver plantilla del cargo'
+ETIQUETA_PLANTILLA = 'Plantilla del cargo'
 ETIQUETA_COPIA = 'Completar asignaciones faltantes de esta delegación'
 
 
@@ -83,7 +83,8 @@ class IntegracionPlantillasTests(BaseAsignaciones):
                                         'periodo': self.periodo.pk})
         href = href_de(html, ETIQUETA_PLANTILLA)
         self.assertIsNotNone(href, 'la asignación no ofrece volver a su plantilla')
-        self.assertTrue(href.startswith(reverse(PLANTILLAS)))
+        self.assertEqual(parametros(href).get('vista'), 'plantilla')
+        self.assertEqual(parametros(href).get('funcionario'), str(self.funcionario.pk))
         # El cargo se deriva del funcionario, no de un parámetro suelto.
         self.assertEqual(parametros(href).get('cargo'), str(self.funcionario.cargo_id))
         self.assertEqual(parametros(href).get('periodo'), str(self.periodo.pk))
@@ -102,7 +103,7 @@ class IntegracionPlantillasTests(BaseAsignaciones):
     def test_la_copia_delegacion_completa_se_ofrece_fuera_de_la_ficha_personal(self):
         # Sin funcionario elegido no hay ficha personal, y la copia masiva debe seguir ahí.
         html = self.abrir(ASIGNACIONES, {'periodo': self.periodo.pk})
-        self.assertIn(ETIQUETA_COPIA, html)
+        self.assertNotIn(ETIQUETA_COPIA, html)
 
     def test_copiar_cuenta_funcionarios_y_no_filas_de_metas(self):
         self.client.force_login(self.delegado)
@@ -115,14 +116,10 @@ class IntegracionPlantillasTests(BaseAsignaciones):
         self.assertContains(respuesta, 'asignaciones faltantes de 2 funcionario(s)')
         self.assertNotContains(respuesta, 'asignaciones faltantes de 6 funcionario(s)')
 
-    def test_la_nota_de_la_copia_declara_el_alcance_real(self):
-        """La nota no puede negar lo que la copia hace: cubre todos los cargos de la delegación."""
-        html = self.abrir(ASIGNACIONES, {'periodo': self.periodo.pk})
-        self.assertIn(ETIQUETA_COPIA, html)
-        self.assertIn('todos los cargos de esta delegación', html)
-        self.assertIn('No sobrescribe asignaciones existentes', html)
-        self.assertIn('no toca otras delegaciones', html)
-        self.assertNotIn('ni toca otros cargos o delegaciones', html)
+    def test_la_copia_masiva_no_se_ofrece_en_metas(self):
+        html = self.abrir(PLANTILLAS, usuario=self.delegado)
+        self.assertNotIn(ETIQUETA_COPIA, html)
+        self.assertNotIn('value="copiar_faltantes"', html)
 
     def test_la_copia_completa_personas_de_otros_cargos_de_esta_delegacion(self):
         # Segundo cargo de la misma delegación, con plantilla propia en el período abierto.

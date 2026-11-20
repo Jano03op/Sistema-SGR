@@ -17,7 +17,7 @@ from actividades.tests.base import crear_usuario
 from cuentas.validadores import Rol
 from indicadores.models import Periodo
 from indicadores.tests.test_integracion_plantillas import absoluto, enlaces, href_de
-from organizacion.models import Cargo, Delegacion, FelicitacionReclamo, MetaFelicitacionReclamo
+from organizacion.models import Cargo, Delegacion, FelicitacionReclamo
 
 LISTA = 'organizacion:felicitacion_reclamo_list'
 
@@ -186,11 +186,11 @@ class FiltroReconocimientosTests(TestCase):
         self.assertIn(f'periodo={propio.pk}', volver)
         self.assertEqual(self.client.get(volver).status_code, 200)
 
-    def test_metas_de_referencia_son_una_sola_y_trimestral(self):
-        """B3: una sola referencia, declarada como trimestre calendario."""
+    def test_el_listado_no_ofrece_pantallas_de_metas_trimestrales(self):
+        """S3: la pantalla trimestral se retiró y el listado ya no la enlaza."""
         html = self.abrir()
-        self.assertEqual(html.count('felicitaciones-reclamos/metas/'), 1)
-        self.assertIn('trimestre calendario', html)
+        self.assertNotIn('felicitaciones-reclamos/metas/', html)
+        self.assertNotIn('Metas de referencia', html)
 
     def hrefs_personales(self, contenido, persona):
         """Enlaces reales que llevan el filtro de esa persona, sin reemplazos a mano."""
@@ -227,41 +227,19 @@ class FiltroReconocimientosTests(TestCase):
         self.assertEqual(regreso.status_code, 200)
         self.assertIn(f'name="periodo" value="{propio.pk}"', regreso.content.decode())
 
-    def test_la_referencia_trimestral_conserva_el_recorrido_y_su_trimestre(self):
-        """B3: la referencia conserva persona, búsqueda, página y período; su trimestre
-        sigue siendo el calendario de cada meta, nunca el del período de evaluación."""
+    def test_paginacion_sin_pantalla_de_metas_conserva_el_recorrido(self):
+        """B3: sin la pantalla trimestral, el recorrido personal sigue completo."""
         propio = Periodo.objects.create(nombre='Corte especial', fecha_inicio=date(2027, 2, 10),
                                         fecha_fin=date(2027, 5, 17))
-        MetaFelicitacionReclamo.objects.create(
-            funcionario=self.funcionario, anio=2026, trimestre=4, meta_felicitaciones=2,
-            maximo_reclamos=1, actualizado_por=self.delegado)
         for indice in range(26):
             self.registro(self.funcionario, f'Hacia uno {indice}')
         listado = self.abrir({'funcionario': self.funcionario.pk, 'periodo': propio.pk,
                               'q': 'Hacia uno', 'page': 2})
-        referencia = unescape(href_de(listado, 'Metas de referencia (trimestre calendario)'))
-        self.assertIsNotNone(referencia, 'el listado no ofrece las metas de referencia')
-        consulta = parametros(referencia)
-        self.assertEqual(consulta.get('funcionario'), str(self.funcionario.pk))
-        self.assertEqual(consulta.get('periodo'), str(propio.pk))
-        self.assertEqual(consulta.get('q'), 'Hacia uno')
-        self.assertEqual(consulta.get('page'), '2')
-        pagina = self.client.get(referencia)
-        self.assertEqual(pagina.status_code, 200)
-        contenido = pagina.content.decode()
-        self.assertIn('10-02-2027', contenido)      # el período de evaluación se muestra aparte
-        self.assertIn('17-05-2027', contenido)
-        self.assertIn('Cuarto trimestre', contenido)  # la meta sigue en su trimestre calendario
-        volver = unescape(href_de(contenido, 'Volver a felicitaciones y reclamos'))
-        self.assertIsNotNone(volver, 'la referencia no ofrece volver al recorrido')
-        regreso = parametros(volver)
-        self.assertEqual(regreso.get('funcionario'), str(self.funcionario.pk))
-        self.assertEqual(regreso.get('periodo'), str(propio.pk))
-        self.assertEqual(regreso.get('q'), 'Hacia uno')
-        self.assertEqual(regreso.get('page'), '2')
-        vuelta = self.client.get(volver)
-        self.assertEqual(vuelta.status_code, 200)
-        self.assertIn(f'name="periodo" value="{propio.pk}"', vuelta.content.decode())
+        self.assertIn('10-02-2027', listado)      # el período de evaluación se muestra aparte
+        self.assertIn('17-05-2027', listado)
+        self.assertNotIn('Metas de referencia', listado)
+        self.assertIn(f'funcionario={self.funcionario.pk}', listado)
+        self.assertIn('page=2', listado)
 
     def test_la_paginacion_conserva_persona_busqueda_y_periodo(self):
         """S5: buscar y paginar no pierde el filtro personal ni el período del recorrido."""

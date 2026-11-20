@@ -13,7 +13,7 @@ from indicadores.tests.test_integracion_plantillas import enlaces, href_de, para
 ASIGNACIONES = 'indicadores:metas'
 DETALLE_PERSONAL = 'agenda:funcionario_detalle'
 RESUMEN_NOMINAL = 'agenda:delegacion_detalle'
-ETIQUETA_RESULTADO = 'Ver resultado completo'
+ETIQUETA_RESULTADO = 'Detalle del funcionario'
 ETIQUETA_ASIGNACION = 'Asignaciones'
 ETIQUETA_METAS = 'Metas'
 
@@ -56,7 +56,7 @@ class ContextoResultadoTests(BaseAsignaciones):
         html = self.client.get(reverse(ASIGNACIONES), {
             'delegacion': self.delegacion.pk, 'funcionario': self.funcionario.pk,
             'periodo': self.periodo.pk}).content.decode()
-        href = href_de(html, ETIQUETA_RESULTADO)
+        href = href_de(html, 'Detalle de la delegación')
         self.assertIsNotNone(href, 'la asignación no ofrece volver al resultado')
         self.assertTrue(href.startswith(reverse(RESUMEN_NOMINAL, args=[self.delegacion.pk])))
         self.assertNotIn(reverse(DETALLE_PERSONAL, args=[self.funcionario.pk]), href)
@@ -77,6 +77,6 @@ class ContextoResultadoTests(BaseAsignaciones):
         self.assertEqual(params.get('periodo'), str(self.periodo.pk))
         plantilla = self.client.get(absoluto(reverse('indicadores:metas'), href))
         self.assertEqual(plantilla.status_code, 200)
-        vuelta = href_de(plantilla.content.decode(), 'Ver plantilla del cargo')
+        vuelta = href_de(plantilla.content.decode(), 'Metas por funcionario')
         self.assertIsNotNone(vuelta, 'la plantilla no ofreció volver a las asignaciones')
         self.assertEqual(parametros(vuelta).get('funcionario'), str(self.funcionario.pk))

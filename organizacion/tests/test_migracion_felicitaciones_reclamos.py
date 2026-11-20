@@ -50,8 +50,9 @@ class MigracionFelicitacionesTests(TransactionTestCase):
             self.assertEqual(grupo.permissions.filter(codename='perfil_felicitaciones_creacion').exists(), rol == 'Delegado')
 
 
-class MigracionAsignacionYMetasTests(TransactionTestCase):
-    """S9: la migración conserva los registros previos sin funcionario ni respaldo inventados."""
+class MigracionAsignacionSinMetasTests(TransactionTestCase):
+    """S9 y S3: la migración conserva los registros previos sin funcionario ni respaldo
+    inventados y el retiro posterior elimina solo la configuración trimestral."""
 
     anteriores = [('organizacion', '0006_felicitacion_reclamo')]
 
@@ -73,12 +74,12 @@ class MigracionAsignacionYMetasTests(TransactionTestCase):
             MigrationExecutor(connection).migrate(hojas)
             from django.apps import apps as apps_actuales
             FelicitacionReclamo = apps_actuales.get_model('organizacion', 'FelicitacionReclamo')
-            MetaFelicitacionReclamo = apps_actuales.get_model('organizacion', 'MetaFelicitacionReclamo')
             actual = FelicitacionReclamo.objects.get(pk=registro.pk)
             self.assertIsNone(actual.funcionario_id)
             self.assertEqual(actual.respaldo.name, '')
             self.assertEqual((actual.tipo, actual.asunto, actual.fecha, actual.delegacion_id),
                              ('felicitacion', 'Histórico', date(2026, 1, 5), delegacion.pk))
-            self.assertEqual(MetaFelicitacionReclamo.objects.count(), 0)
+            with self.assertRaises(LookupError):
+                apps_actuales.get_model('organizacion', 'MetaFelicitacionReclamo')
         finally:
             MigrationExecutor(connection).migrate(hojas)

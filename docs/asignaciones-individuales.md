@@ -208,13 +208,12 @@ Las dos pantallas se alcanzan entre sí con el contexto válido y sin ampliar pe
   (delegación, período, persona) conservan el cargo, así que cambiar de control no pierde
   el filtro en silencio.
 
-La copia masiva ya no está dentro de la ficha personal: vive en una tarjeta propia,
-«Delegación completa», con la etiqueta «Completar asignaciones faltantes de esta
-delegación» y una nota de alcance visible. Su confirmación cuenta **funcionarios** que
-recibieron asignaciones faltantes, no filas de metas: `copiar_asignaciones_iniciales`
-sigue devolviendo las filas creadas y la vista cuenta funcionarios distintos sobre esa
-misma lista. La copia es aditiva e idempotente: no pisa ajustes propios, salta a quien ya
-tiene filas vigentes y no escribe en períodos cerrados.
+**Metas por funcionario** no muestra una acción de copia masiva. **Restablecer plantilla**,
+junto a **Guardar metas individuales**, aplica la plantilla al funcionario seleccionado.
+
+La operación interna de copia masiva se conserva: `copiar_asignaciones_iniciales`
+completa solo las asignaciones faltantes en la delegación autorizada, no sobrescribe
+ajustes propios y no escribe en períodos cerrados.
 
 ## Contexto, resultado y regreso
 
@@ -261,8 +260,9 @@ La pantalla de felicitaciones y reclamos suma un filtro **opcional por funcionar
 
 El período de evaluación viaja solo como **contexto de navegación** (`periodo`) y se
 etiqueta con sus fechas reales: no filtra reconocimientos ni se convierte en trimestre
-calendario. Las metas y alertas de reconocimientos siguen usando su trimestre calendario,
-con su propio selector; la pantalla muestra ambas cosas diferenciadas. El GET del filtro
+calendario. En Metas → Asignaciones individuales, cada funcionario tiene los ítems
+Felicitaciones y Reclamos, sin ponderación. Sus objetivos y conteos usan el período
+seleccionado. Solo las alertas siguen usando el trimestre calendario. El GET del filtro
 no modifica puntajes, contadores ni registros, y se conservan +10/−30, el tope 0–120, los
 respaldos privados y los permisos vigentes. La asignación y el detalle personal enlazan a
 los registros de esa persona llevando persona y período.

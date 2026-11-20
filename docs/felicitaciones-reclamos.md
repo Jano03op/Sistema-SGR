@@ -11,13 +11,18 @@ El registro no modifica actividades, evidencias, solicitudes ni cupos. El puntaj
 
 El respaldo se entrega solo por la vista autorizada `organizacion:felicitacion_reclamo_respaldo`, que exige sesión y aplica el mismo alcance de consulta del registro. Nunca se publica una URL de `MEDIA` ni se imprime la ruta almacenada en las páginas.
 
-## Metas trimestrales de referencia
+## Ítems fijos de felicitaciones y reclamos por período
 
-El Delegado fija, para cada funcionario de su delegación activa y para cada trimestre calendario (año y trimestre 1–4), una **meta de felicitaciones** y un **máximo de reclamos deseados**. Ambas son cantidades no negativas; `0` es un valor válido. Volver a fijar la meta del mismo funcionario y trimestre actualiza la misma fila: no se crea un duplicado ni se elimina nada.
+Las dos metas son **ítems fijos por funcionario** —uno de felicitaciones y otro de reclamos— que usan el **mismo período** del sistema (`indicadores.Periodo`) que el resto de los ítems. Se fijan en la página `Ítems y Metas` para el funcionario y el período elegidos, en `indicadores.MetaReconocimientos`:
 
-Son metas de **cantidad**, no de puntaje: sirven de referencia informativa y la regla de puntaje se aplica por registro con independencia de si la meta se alcanza. La página `Metas trimestrales` (enlace desde el listado de felicitaciones y reclamos) muestra la meta vigente junto con las felicitaciones y reclamos registrados del trimestre y la comparación explícita («1 de 0 (excedido)», «0 de 2 (pendiente)»), y el formulario de alta solo permite elegir funcionarios de la delegación activa del Delegado. Un máximo deseado de `0` se muestra y se compara: con cero reclamos figura «dentro del máximo».
+- **mínimo de felicitaciones** (1 o más, opcional);
+- **máximo de reclamos deseados** (`0` es un valor válido, opcional).
 
-Los conteos de esa página cuentan solo registros asignados que además cumplen la regla del puntaje: las felicitaciones exigen respaldo formal y los reclamos se cuentan tal como se registran. También se acotan a la **delegación vigente** del funcionario; tras un traslado, la meta sigue al funcionario pero no se muestran los conteos de su delegación anterior. Los registros históricos sin funcionario no suman a ningún conteo.
+Son metas de **cantidad**, no de puntaje: **sin ponderación propia**, sirven de referencia informativa y la regla de puntaje se aplica por registro con independencia de si la meta se alcanza. Guardar de nuevo la meta del mismo funcionario y período actualiza la misma fila; dejar ambos objetivos vacíos la elimina. Las pantallas de cumplimiento muestran la comparación explícita («0 de 2 felicitaciones (bajo el mínimo)», «1 de 0 reclamos (máximo excedido)») con los registros del **período seleccionado**.
+
+Los conteos cuentan solo registros asignados que además cumplen la regla del puntaje: las felicitaciones exigen respaldo formal y los reclamos se cuentan tal como se registran. También se acotan a la **delegación vigente** del funcionario; tras un traslado, la meta sigue al funcionario pero no se muestran los conteos de su delegación anterior. Los registros históricos sin funcionario no suman a ningún conteo.
+
+Las antiguas pantallas `Metas trimestrales` y `Fijar meta trimestral` y su tabla de configuración se retiraron: la migración `organizacion.0013_retiro_metas_trimestrales` elimina **solo** esa configuración heredada, sin tocar los registros, sus respaldos, los permisos, el ajuste +10/−30 ni las alertas. Sus rutas responden 404, sin redirecciones heredadas.
 
 ## Resultado individual en las pantallas de cumplimiento
 
@@ -42,9 +47,10 @@ La alerta identifica al funcionario y el motivo e indica «Informe a RRHH». No 
 
 ## Permisos y alcance
 
-- Delegado: registra en su delegación activa y fija sus metas trimestrales.
-- Delegado y Funcionario: consultan los registros y metas de su delegación activa.
-- Administrador y Coordinador: consultan todas las delegaciones; no registran ni fijan metas.
+- Delegado: registra en su delegación activa.
+- Delegado y Funcionario: consultan los registros de su delegación activa.
+- Administrador y Coordinador: consultan todas las delegaciones; no registran.
+- Los dos ítems fijos de felicitaciones y reclamos se fijan por funcionario y período en la página `Ítems y Metas`, solo con el período abierto.
 - No hay edición ni eliminación de registros, ni envío automático de correo.
 - La lectura usa la capacidad `felicitaciones_lectura` y la escritura `felicitaciones_creacion`, además de la relectura de la identidad persistida y de la delegación activa.
 
@@ -54,7 +60,7 @@ Los registros anteriores a esta etapa se conservan tal como estaban: quedan **si
 
 ## Instalación
 
-La instalación requiere las migraciones `organizacion.0006_felicitacion_reclamo`, `organizacion.0010_felicitacion_reclamo_funcionario_metas` y `cuentas.0005_permisos_felicitaciones_reclamos`; su aplicación a una base activa requiere autorización separada.
+La instalación requiere las migraciones `organizacion.0006_felicitacion_reclamo`, `organizacion.0010_felicitacion_reclamo_funcionario_metas`, `organizacion.0013_retiro_metas_trimestrales` y `cuentas.0005_permisos_felicitaciones_reclamos`; su aplicación a una base activa requiere autorización separada. `0013` es el retiro de la configuración trimestral: elimina esa tabla —y por tanto sus valores antiguos— y no modifica ninguna otra tabla.
 
 Esta rama incorpora además la línea de personas, vigencias y RUT de la rama principal (`organizacion.0010_persona_asignaciondirectiva_registroauditoria` y `organizacion.0011_persona_rut_unico_mysql`). Las dos líneas salían de `organizacion.0009_personas_directiva`, así que el historial queda con una sola hoja gracias al nodo vacío `organizacion.0012_merge_persona_felicitaciones`, que solo declara ambas dependencias: no cambia el esquema ni los datos. Una base que ya migró cualquiera de las dos hojas aplica la otra y este nodo sin perder personas, asignaciones, RUT, registros R7, respaldos ni metas (comprobado por ambas rutas en `organizacion.tests.test_integracion_r7_main`).
 
@@ -64,7 +70,9 @@ Con `PYTHONUTF8=1`, `PYTHONIOENCODING=utf-8`, `PYTHONDONTWRITEBYTECODE=1`, `DJAN
 
 - `python manage.py test agenda.tests.test_reconocimientos_integracion`: resultado individual en Perfil, tablero y detalle, límites 0 y 120, compañero intacto, registros históricos y sin respaldo, alcance por período y delegación, traslado de funcionario y metas de referencia; también la alerta de reclamos en el listado R7.
 - `python manage.py test cuentas.tests.test_alertas_reconocimientos`: campana del Delegado con concentración, recurrencia, Q4 → Q1, trimestres no consecutivos, alcance por delegación, otros roles y convivencia con los avisos de plazo.
-- `python manage.py test organizacion.tests.test_felicitaciones_reclamos`: registros, respaldo, metas y su comparación de cantidades.
-- `python manage.py test organizacion.tests.test_integracion_r7_main`: una sola hoja de migraciones, actualización desde la hoja de personas/RUT y desde la hoja R7 sin pérdida de datos, y convivencia de las rutas de directiva con las rutas privadas de R7.
+- `python manage.py test organizacion.tests.test_felicitaciones_reclamos`: registros y respaldo formal privado, con su alcance por delegación.
+- `python manage.py test organizacion.tests.test_integracion_r7_main`: una sola hoja de migraciones, actualización desde la hoja de personas/RUT y desde la hoja R7 sin pérdida de registros ni respaldos, retiro de la configuración trimestral y convivencia de las rutas de directiva con las rutas privadas de R7.
+- `python manage.py test organizacion.tests.test_retiro_metas_trimestrales`: rutas trimestrales retiradas (404), modelo eliminado y migración que conserva registros, respaldos y permisos.
+- `python manage.py test organizacion.tests.test_integracion_reconocimientos`: el listado ya no ofrece la pantalla trimestral y el recorrido personal conserva persona, búsqueda, página y período.
 
 Las reglas puras y sus ejemplos están en [reglas de reconocimientos](reglas-reconocimientos.md).
