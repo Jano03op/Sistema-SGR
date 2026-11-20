@@ -15,10 +15,9 @@ from agenda.reconocimientos_selectores import alertas_reclamos
 
 from indicadores.models import Periodo
 
-from .felicitaciones_reclamos import (CAMPOS, CAMPOS_META, actor_vigente, crear, filas_metas,
-                                      fijar_meta, funcionario_asignable, personas_filtrables,
-                                      registros_visibles)
-from .formularios_felicitaciones_reclamos import FelicitacionReclamoForm, MetaFelicitacionReclamoForm
+from .felicitaciones_reclamos import (CAMPOS, actor_vigente, crear, funcionario_asignable,
+                                      personas_filtrables, registros_visibles)
+from .formularios_felicitaciones_reclamos import FelicitacionReclamoForm
 
 
 @login_required
@@ -135,51 +134,3 @@ def formulario(request):
     volver = reverse('organizacion:felicitacion_reclamo_list') + (f'?{vuelta}' if vuelta else '')
     return render(request, 'organizacion/felicitacion_reclamo_form.html',
                   {'form': form, 'volver': volver})
-
-
-@login_required
-@require_safe
-def metas(request):
-    actor = actor_vigente(request.user)
-    # Contexto de navegación validado: persona visible para el actor, período existente y
-    # búsqueda/página reenviadas tal cual. La referencia no convierte el período en trimestre.
-    personas = personas_filtrables(actor)
-    pedido = request.GET.get('funcionario', '').strip()
-    elegida = None
-    if pedido.isdecimal():
-        elegida = next((persona for persona in personas if persona.pk == int(pedido)), None)
-        if elegida is None:
-            raise Http404('La persona pedida no está en el alcance autorizado.')
-    anotado = request.GET.get('periodo', '').strip()
-    periodo = Periodo.objects.filter(pk=int(anotado)).first() if anotado.isdecimal() else None
-    q = request.GET.get('q', '').strip()
-    pagina = request.GET.get('page', '').strip()
-    vuelta = urlencode({clave: valor for clave, valor in (
-        ('funcionario', elegida.pk if elegida else ''),
-        ('periodo', periodo.pk if periodo else ''),
-        ('q', q), ('page', pagina if pagina.isdecimal() else '')) if valor})
-    volver = reverse('organizacion:felicitacion_reclamo_list') + (f'?{vuelta}' if vuelta else '')
-    return render(request, 'organizacion/felicitacion_reclamo_metas.html',
-                  {'actor': actor, 'filas': filas_metas(actor), 'elegida': elegida,
-                   'periodo': periodo, 'volver': volver})
-
-
-@login_required
-@require_http_methods(['GET', 'POST'])
-def metas_formulario(request):
-    vigente = actor_vigente(request.user, escritura=True)
-    form = MetaFelicitacionReclamoForm(vigente, request.POST if request.method == 'POST' else None)
-    if request.method == 'POST':
-        if set(request.POST) - CAMPOS_META - {'csrfmiddlewaretoken'}:
-            form.is_valid()
-            form.add_error(None, 'Se enviaron campos no permitidos.')
-        elif form.is_valid():
-            try:
-                fijar_meta(request.user, form.cleaned_data)
-            except ValidationError as error:
-                form.add_error(None, error)
-            else:
-                messages.success(request, 'Meta trimestral guardada correctamente.')
-                return redirect('organizacion:meta_felicitacion_reclamo_list')
-    return render(request, 'organizacion/felicitacion_reclamo_meta_form.html',
-                  {'form': form, 'filas': filas_metas(vigente)})

@@ -618,58 +618,6 @@ class FelicitacionReclamo(models.Model):
         return self.asunto
 
 
-class MetaFelicitacionReclamo(models.Model):
-    """Meta trimestral de referencia por funcionario: cantidades, no puntaje (S7)."""
-
-    class Trimestre(models.IntegerChoices):
-        PRIMERO = 1, 'Primer trimestre'
-        SEGUNDO = 2, 'Segundo trimestre'
-        TERCERO = 3, 'Tercer trimestre'
-        CUARTO = 4, 'Cuarto trimestre'
-
-    funcionario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
-                                    related_name='metas_felicitaciones_reclamos', verbose_name='funcionario')
-    anio = models.PositiveIntegerField('año')
-    trimestre = models.PositiveSmallIntegerField('trimestre', choices=Trimestre.choices)
-    meta_felicitaciones = models.IntegerField('meta de felicitaciones', default=0)
-    maximo_reclamos = models.IntegerField('máximo de reclamos deseados', default=0)
-    actualizado_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
-                                        related_name='metas_felicitaciones_reclamos_actualizadas')
-    actualizado_en = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        verbose_name = 'meta trimestral de felicitaciones y reclamos'
-        verbose_name_plural = 'metas trimestrales de felicitaciones y reclamos'
-        ordering = ('-anio', '-trimestre', 'funcionario__pk')
-        constraints = [
-            models.UniqueConstraint(fields=['funcionario', 'anio', 'trimestre'],
-                                    name='meta_felicitacion_reclamo_unica'),
-            models.CheckConstraint(condition=models.Q(trimestre__gte=1, trimestre__lte=4),
-                                   name='meta_felicitacion_reclamo_trimestre_valido'),
-            models.CheckConstraint(condition=models.Q(meta_felicitaciones__gte=0),
-                                   name='meta_felicitacion_reclamo_felicitaciones_no_negativa'),
-            models.CheckConstraint(condition=models.Q(maximo_reclamos__gte=0),
-                                   name='meta_felicitacion_reclamo_reclamos_no_negativo'),
-        ]
-
-    def clean(self):
-        super().clean()
-        errores = {}
-        if self.meta_felicitaciones is not None and self.meta_felicitaciones < 0:
-            errores['meta_felicitaciones'] = 'La meta de felicitaciones no puede ser negativa.'
-        if self.maximo_reclamos is not None and self.maximo_reclamos < 0:
-            errores['maximo_reclamos'] = 'El máximo de reclamos no puede ser negativo.'
-        if errores:
-            raise ValidationError(errores)
-
-    def save(self, *args, **kwargs):
-        self.full_clean()
-        return super().save(*args, **kwargs)
-
-    def __str__(self):
-        return f'{self.funcionario} {self.anio}-T{self.trimestre}'
-
-
 class Cargo(CatalogoIdentidad):
     descripcion = models.TextField(blank=True)
     activo = models.BooleanField(default=True)

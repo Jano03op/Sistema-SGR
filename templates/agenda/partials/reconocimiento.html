@@ -11,7 +11,7 @@
   </dl>
   <p class="mini">El resultado individual usa los registros asignados con fecha dentro del período de reporte. La base propia del funcionario no se modifica.</p>
   {% if recon.recortado %}<p class="mini">El límite de 0 a 120 cambió el resultado: sin tope serían {{ recon.sin_tope|meta }}%.</p>{% endif %}
-  {% if recon.meta_felicitaciones is not None and recon.maximo_reclamos is not None %}
-  <p class="mini">Meta de referencia {{ recon.trimestre.etiqueta }} (trimestre calendario): {{ recon.felicitaciones_trimestre }} de {{ recon.meta_felicitaciones|meta }} felicitaciones ({% if recon.ref_felicitaciones.alcanzada %}mínimo alcanzado{% else %}bajo el mínimo{% endif %}) · {{ recon.reclamos_trimestre }} de {{ recon.maximo_reclamos|meta }} reclamos ({% if recon.ref_reclamos.excedida %}máximo excedido{% else %}dentro del máximo{% endif %}). Las metas comparan cantidades y no cambian el puntaje.</p>
+  {% if recon.minimo_felicitaciones is not None or recon.maximo_reclamos is not None %}
+  <p class="mini">Ítems de felicitaciones y reclamos{% if recon.periodo %} del período {{ recon.periodo.nombre }}{% endif %}: {% if recon.minimo_felicitaciones is not None %}{{ recon.felicitaciones }} de {{ recon.minimo_felicitaciones }} felicitaciones ({% if recon.ref_felicitaciones.alcanzada %}mínimo alcanzado{% else %}bajo el mínimo{% endif %}){% endif %}{% if recon.minimo_felicitaciones is not None and recon.maximo_reclamos is not None %} · {% endif %}{% if recon.maximo_reclamos is not None %}{{ recon.reclamos }} de {{ recon.maximo_reclamos }} reclamos ({% if recon.ref_reclamos.excedida %}máximo excedido{% else %}dentro del máximo{% endif %}){% endif %}. Las metas comparan cantidades y no cambian el puntaje.</p>
   {% endif %}
 </div>

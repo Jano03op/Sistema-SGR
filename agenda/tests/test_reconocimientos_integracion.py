@@ -1,8 +1,8 @@
 """S1-S10: resultado individual por funcionario y alertas de reclamos en la interfaz.
 
 Todo se comprueba por la interfaz pública (HTTP): perfil, tablero del Delegado, detalle
-de funcionario, listado R7 y página de metas. El resultado es el propio de cada
-funcionario y el ajuste de reconocimientos se aplica sobre esa base personal.
+de funcionario, listado R7 y los ítems fijos del período. El resultado es el propio de
+cada funcionario y el ajuste de reconocimientos se aplica sobre esa base personal.
 """
 from datetime import date
 from unittest.mock import patch
@@ -14,9 +14,9 @@ from actividades.tests.base import BaseActividades, HOY, crear_asignacion, crear
 from agenda.tests.test_portal import confirmar_puntaje
 from cuentas.models import Usuario
 from cuentas.validadores import Rol
-from indicadores.models import MetaItem
+from indicadores.models import MetaItem, MetaReconocimientos, Periodo
 from organizacion.felicitaciones_reclamos import crear
-from organizacion.models import FelicitacionReclamo, MetaFelicitacionReclamo
+from organizacion.models import FelicitacionReclamo
 
 
 @override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
@@ -147,35 +147,44 @@ class ResultadoIndividualTests(BaseActividades):
         self.assertContains(self.abrir('agenda:dashboard', self.delegado_ajeno),
                             'Base de su resultado 0% · ajuste personal 0 puntos · 0 felicitaciones y 0 reclamos del período')
 
-    def test_meta_no_cambia_la_formula_y_maximo_cero_compara(self):
+    def test_meta_del_periodo_no_cambia_la_formula_y_el_maximo_cero_compara(self):
         self.base_cargo(8)
         self.reclamo()
         self.assert_individual(self.abrir('agenda:perfil'), 80, 0, 1, 50)
-        MetaFelicitacionReclamo.objects.create(funcionario=self.funcionario, anio=2026, trimestre=4,
-            meta_felicitaciones=2, maximo_reclamos=0, actualizado_por=self.delegado)
+        MetaReconocimientos.objects.create(funcionario=self.funcionario, periodo=self.periodo,
+                                          minimo_felicitaciones=2, maximo_reclamos=0)
         respuesta = self.abrir('agenda:perfil')
         self.assert_individual(respuesta, 80, 0, 1, 50)
-        self.assertContains(respuesta, 'Meta de referencia Q4 2026 (trimestre calendario): '
+        self.assertContains(respuesta, 'Ítems de felicitaciones y reclamos del período Trimestre demo: '
                                        '0 de 2 felicitaciones (bajo el mínimo) · '
-                                       '1 de 0 reclamos (máximo excedido).')
+                                       '1 de 0 reclamos (máximo excedido). '
+                                       'Las metas comparan cantidades y no cambian el puntaje.')
 
-    def test_maximo_cero_sin_reclamos_se_cumple(self):
+    def test_maximo_cero_sin_reclamos_se_cumple_y_el_minimo_es_opcional(self):
         self.base_cargo(8)
-        MetaFelicitacionReclamo.objects.create(funcionario=self.funcionario, anio=2026, trimestre=4,
-            meta_felicitaciones=0, maximo_reclamos=0, actualizado_por=self.delegado)
+        MetaReconocimientos.objects.create(funcionario=self.funcionario, periodo=self.periodo,
+                                          maximo_reclamos=0)
         respuesta = self.abrir('agenda:perfil')
-        self.assertContains(respuesta, '0 de 0 reclamos (dentro del máximo).')
-        self.assertContains(respuesta, '0 de 0 felicitaciones (mínimo alcanzado)')
+        self.assertContains(respuesta, '0 de 0 reclamos (dentro del máximo). '
+                                       'Las metas comparan cantidades y no cambian el puntaje.')
+        self.assertNotContains(respuesta, 'felicitaciones (')
         self.assert_individual(respuesta, 80, 0, 0, 80)
+        MetaReconocimientos.objects.filter(funcionario=self.funcionario,
+                                          periodo=self.periodo).update(minimo_felicitaciones=1)
+        respuesta = self.abrir('agenda:perfil')
+        self.assertContains(respuesta, '0 de 1 felicitaciones (bajo el mínimo) · '
+                                       '0 de 0 reclamos (dentro del máximo). '
+                                       'Las metas comparan cantidades y no cambian el puntaje.')
 
-    def test_pagina_de_metas_compara_conteos_con_minimo_y_maximo(self):
+    def test_la_meta_de_otro_periodo_no_se_compara(self):
         self.base_cargo(8)
-        MetaFelicitacionReclamo.objects.create(funcionario=self.funcionario, anio=2026, trimestre=4,
-            meta_felicitaciones=2, maximo_reclamos=0, actualizado_por=self.delegado)
-        self.reclamo()
-        metas = self.abrir('organizacion:meta_felicitacion_reclamo_list', self.delegado)
-        self.assertContains(metas, '1 de 0 (excedido)')
-        self.assertContains(metas, '0 de 2 (pendiente)')
+        otro = Periodo.objects.create(nombre='Otro período', fecha_inicio=date(2027, 1, 1),
+                                      fecha_fin=date(2027, 3, 31))
+        MetaReconocimientos.objects.create(funcionario=self.funcionario, periodo=otro,
+                                          minimo_felicitaciones=9, maximo_reclamos=9)
+        respuesta = self.abrir('agenda:perfil')
+        self.assertNotContains(respuesta, 'de 9 felicitaciones')
+        self.assertNotContains(respuesta, 'Ítems de felicitaciones y reclamos')
 
 
 @override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])

@@ -261,8 +261,9 @@ La pantalla de felicitaciones y reclamos suma un filtro **opcional por funcionar
 
 El período de evaluación viaja solo como **contexto de navegación** (`periodo`) y se
 etiqueta con sus fechas reales: no filtra reconocimientos ni se convierte en trimestre
-calendario. Las metas y alertas de reconocimientos siguen usando su trimestre calendario,
-con su propio selector; la pantalla muestra ambas cosas diferenciadas. El GET del filtro
+calendario. En Metas → Asignaciones individuales, cada funcionario tiene los ítems
+Felicitaciones y Reclamos, sin ponderación. Sus objetivos y conteos usan el período
+seleccionado. Solo las alertas siguen usando el trimestre calendario. El GET del filtro
 no modifica puntajes, contadores ni registros, y se conservan +10/−30, el tope 0–120, los
 respaldos privados y los permisos vigentes. La asignación y el detalle personal enlazan a
 los registros de esa persona llevando persona y período.

@@ -54,7 +54,7 @@ La alerta es para que el **Delegado informe a RRHH**. El módulo no envía corre
 
 ## Metas de referencia
 
-La meta trimestral de un funcionario es una **cantidad de referencia**: felicitaciones esperadas como mínimo y reclamos deseados como máximo. `referencia_meta(cantidad, referencia)` solo compara (`alcanzada`, `excedida`) y devuelve `None` cuando no hay meta, es decir, cuando la referencia es `None`. Una referencia de `0` es válida y no significa ausencia: un máximo deseado de 0 reclamos se cumple con 0 reclamos (`excedida` es `False`). Las metas **nunca** dividen, multiplican, recortan ni habilitan puntos, y tampoco generan alertas propias: no se inventan umbrales a partir de ellas.
+Cada funcionario tiene dos **ítems fijos**, uno de felicitaciones y otro de reclamos, que usan el **mismo período** del sistema y **sin ponderación propia**. La meta es una **cantidad de referencia** guardada en `indicadores.MetaReconocimientos`: felicitaciones esperadas como mínimo y reclamos deseados como máximo, ambos opcionales. `referencia_meta(cantidad, referencia)` solo compara (`alcanzada`, `excedida`) y devuelve `None` cuando no hay meta, es decir, cuando la referencia es `None`. Una referencia de `0` es válida y no significa ausencia: un máximo deseado de 0 reclamos se cumple con 0 reclamos (`excedida` es `False`). Las metas **nunca** dividen, multiplican, recortan ni habilitan puntos, y tampoco generan alertas propias: no se inventan umbrales a partir de ellas.
 
 ## Responsabilidades del llamador
 
@@ -67,16 +67,16 @@ El módulo recibe conteos ya filtrados y no mezcla personas:
 
 ## Integración en la interfaz
 
-`organizacion/felicitaciones_reclamos.py::registros_puntuables(periodo)` es la lectura canónica de registros que cuentan: excluye los registros históricos sin funcionario, exige respaldo formal en las felicitaciones y acota por las fechas del período de reporte seleccionado. La usan el puntaje individual y los conteos de la página de metas, de modo que ambas pantallas cuentan lo mismo.
+`organizacion/felicitaciones_reclamos.py::registros_puntuables(periodo)` es la lectura canónica de registros que cuentan: excluye los registros históricos sin funcionario, exige respaldo formal en las felicitaciones y acota por las fechas del período de reporte seleccionado. La usan el puntaje individual y la comparación de los ítems fijos del período, de modo que ambas pantallas cuentan lo mismo.
 
 `agenda/reconocimientos_selectores.py` es el llamador de producción. Solo lee:
 
 - `conteos_por_grupo(pares, periodo)` agrupa en **una** consulta agregada por lote de `(funcionario, delegación)`; la delegación del registro debe coincidir con la informada, de modo que un funcionario trasladado no arrastra los registros de su delegación anterior;
 - `ajuste_de_conteos(base, conteos)` aplica la fórmula única del ajuste a conteos ya filtrados de una persona;
-- `ajuste_de_funcionario(...)` devuelve base, felicitaciones, reclamos, delta, resultado acotado y, para una persona, la comparación con su meta trimestral; en las vistas de equipo se omite la meta (`incluir_meta=False`) para no agregar consultas por persona;
+- `ajuste_de_funcionario(...)` devuelve base, felicitaciones, reclamos, delta, resultado acotado y, para una persona, la comparación con sus ítems fijos del período (`MetaReconocimientos`); en las vistas de equipo se omite la meta (`incluir_meta=False`) para no agregar consultas por persona;
 - `alertas_reclamos(actor, hoy=None)` devuelve las alertas del trimestre calendario actual solo para el Delegado y solo en su delegación activa, con el conteo del trimestre anterior para la recurrencia.
 
-Los conteos de la página de metas usan la misma regla de registros y se acotan a la **delegación vigente** del funcionario: tras un traslado, la meta sigue al funcionario pero no se muestran los conteos de la delegación anterior. Volver a fijar la meta no borra ni duplica filas y un máximo de `0` sigue siendo una referencia válida.
+La comparación de metas se acota al **período seleccionado** y a la **delegación vigente** del funcionario: la meta se lee de `MetaReconocimientos` para ese funcionario y ese período, y los conteos usan la misma regla de registros que el puntaje. Tras un traslado, la meta sigue al funcionario pero no se muestran los conteos de la delegación anterior, y un máximo de `0` sigue siendo una referencia válida. Las pantallas trimestrales de metas y su tabla de configuración se retiraron (`organizacion.0013_retiro_metas_trimestrales`): los registros, sus respaldos y las reglas de puntaje y de alertas permanecen intactos.
 
 La base personal se calcula en `agenda/cumplimiento.py` con las filas de `indicadores.asignaciones` y los avances propios de cada persona; `agenda/selectores.py` aplica el ajuste individual sobre ese total y el total del equipo es el promedio de los totales individuales, nunca el avance de un compañero. `agenda/resumenes.py` aplica la misma base personal a la fila nominal del resumen de delegación, con las filas y los avances propios combinados en lote y el lote agregado de `conteos_por_grupo` (sin consultas por persona); las tarjetas de cargo y de delegación son promedios de esos resultados individuales. Las plantillas muestran «Base propia del funcionario», «Ajuste individual» y «Resultado individual (límite 0–120)» en Mi cumplimiento, en el detalle de funcionario, en el tablero del equipo y en la tabla de funcionarios del resumen de delegación, donde «Cumplimiento del cargo» también es el resultado propio de esa persona; la página de metas sigue mostrando la plantilla del cargo.
 
@@ -105,7 +105,8 @@ meta = referencia_meta(cantidad=3, referencia=None)                 # alcanzada=
 Con `PYTHONUTF8=1`, `PYTHONIOENCODING=utf-8`, `PYTHONDONTWRITEBYTECODE=1`, `DJANGO_DB_NAME=:memory:`, `DJANGO_DEBUG=1` y `DJANGO_MAIL_MODE=console`:
 
 - `python manage.py test agenda.tests.test_reconocimientos --verbosity 1`: 28 pruebas de `SimpleTestCase` sobre las funciones públicas, sin base de datos.
-- `python manage.py test agenda.tests.test_reconocimientos_integracion --verbosity 1`: integración por HTTP del resultado individual y de la alerta del listado R7.
+- `python manage.py test agenda.tests.test_reconocimientos_integracion --verbosity 1`: integración por HTTP del resultado individual y de la comparación con los ítems fijos del período, y de la alerta del listado R7.
+- `python manage.py test organizacion.tests.test_retiro_metas_trimestrales --verbosity 1`: rutas trimestrales retiradas y migración que conserva registros y respaldos.
 - `python manage.py test agenda.tests.test_resumenes --verbosity 1`: fila nominal global y tarjetas de cargo y delegación con el resultado individual y la base propia de cada funcionario, además de las consultas constantes.
 - `python manage.py test cuentas.tests.test_alertas_reconocimientos --verbosity 1`: alertas de la campana del Delegado.
 - `python manage.py test agenda.tests.test_tope_cumplimiento --verbosity 1`: el resultado individual convive con el tope de 120 % del cargo.

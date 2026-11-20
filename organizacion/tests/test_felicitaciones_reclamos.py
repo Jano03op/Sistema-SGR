@@ -17,9 +17,8 @@ from actividades.models import Actividad, CupoDiario, Solicitud
 from actividades.tests.base import BaseActividades, crear_asignacion, crear_usuario, imagen_png
 from cuentas.models import Usuario
 from cuentas.validadores import Rol
-from organizacion.felicitaciones_reclamos import (conteos_trimestre, crear, resumen_trimestral,
-                                                  trimestre_calendario)
-from organizacion.models import (Cargo, Delegacion, FelicitacionReclamo, MetaFelicitacionReclamo,
+from organizacion.felicitaciones_reclamos import crear
+from organizacion.models import (Cargo, Delegacion, FelicitacionReclamo,
                                  validar_archivo_respaldo)
 
 
@@ -375,13 +374,11 @@ def imagen_png_bytes():
 
 
 @override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
-class AsignacionRespaldoYMetasTests(TestCase):
-    """S1, S2, S4, S9 y S10: funcionario asignado, respaldo formal privado y metas por trimestre."""
+class AsignacionRespaldoTests(TestCase):
+    """S1, S2, S4, S9 y S10: funcionario asignado y respaldo formal privado."""
 
     lista = '/organizacion/felicitaciones-reclamos/'
     nueva = lista + 'nueva/'
-    metas = lista + 'metas/'
-    meta_nueva = metas + 'nueva/'
     mensaje_funcionario = 'El funcionario debe estar activo y pertenecer a su delegación.'
 
     @classmethod
@@ -427,7 +424,6 @@ class AsignacionRespaldoYMetasTests(TestCase):
 
     def foto(self):
         return (list(FelicitacionReclamo.objects.order_by('pk').values()),
-                list(MetaFelicitacionReclamo.objects.order_by('pk').values()),
                 self.archivos())
 
     def ruta_respaldo(self, registro):
@@ -525,7 +521,7 @@ class AsignacionRespaldoYMetasTests(TestCase):
         self.assertEqual((registro.tipo, registro.funcionario_id, registro.respaldo.name, registro.delegacion_id),
                          ('reclamo', self.funcionario.pk, '', self.norte.pk))
         self.assertEqual(registro.fecha, date(2026, 11, 13))
-        self.assertEqual(self.archivos(), antes[2])
+        self.assertEqual(self.archivos(), antes[1])
         self.assertEqual(actividades, (Actividad.objects.count(), Solicitud.objects.count(),
                                        list(CupoDiario.objects.values())))
         self.assertContains(self.client.get(respuesta['Location']), 'Mala atención del funcionario')
@@ -601,114 +597,3 @@ class AsignacionRespaldoYMetasTests(TestCase):
             with self.assertRaisesRegex(RuntimeError, 'Fallo posterior al almacenamiento'):
                 self.client.post(self.nueva, {**self.datos, 'respaldo': self.respaldo()})
         self.assertEqual(self.foto(), antes)
-
-    def test_metas_trimestrales_alcance_creacion_y_actualizacion(self):
-        base = {'funcionario': str(self.funcionario.pk), 'anio': '2026', 'trimestre': '4',
-                'meta_felicitaciones': '3', 'maximo_reclamos': '0'}
-        self.client.force_login(self.delegado)
-        listado = self.client.get(self.lista)
-        self.assertContains(listado, reverse('organizacion:meta_felicitacion_reclamo_list'))
-        metas = self.client.get(self.metas)
-        self.assertEqual(metas.status_code, 200)
-        self.assertContains(metas, 'Sin metas registradas')
-        respuesta = self.client.post(self.meta_nueva, base)
-        self.assertEqual(respuesta.status_code, 302)
-        meta = MetaFelicitacionReclamo.objects.get()
-        self.assertEqual((meta.funcionario_id, meta.anio, meta.trimestre,
-                          meta.meta_felicitaciones, meta.maximo_reclamos),
-                         (self.funcionario.pk, 2026, 4, 3, 0))
-        self.assertEqual(meta.actualizado_por_id, self.delegado.pk)
-        self.assertContains(self.client.get(self.metas), self.funcionario.get_full_name())
-        respuesta = self.client.post(self.meta_nueva, {**base, 'meta_felicitaciones': '5', 'maximo_reclamos': '2'})
-        self.assertEqual(respuesta.status_code, 302)
-        self.assertEqual(MetaFelicitacionReclamo.objects.count(), 1)
-        meta.refresh_from_db()
-        self.assertEqual((meta.meta_felicitaciones, meta.maximo_reclamos), (5, 2))
-        self.client.force_login(self.otro)
-        self.assertNotContains(self.client.get(self.metas), self.funcionario.get_full_name())
-        for actor in (self.admin, self.coordinador, self.funcionario):
-            self.client.force_login(actor)
-            self.assertContains(self.client.get(self.metas), self.funcionario.get_full_name())
-        for actor in (self.admin, self.coordinador, self.funcionario):
-            with self.subTest(actor=actor.email):
-                self.client.force_login(actor)
-                antes = self.foto()
-                self.assertEqual(self.client.get(self.meta_nueva).status_code, 403)
-                self.assertEqual(self.client.post(self.meta_nueva, {**base, 'anio': '2030'}).status_code, 403)
-                self.assertEqual(self.foto(), antes)
-
-    def test_metas_rechazan_valores_invalidos_sin_cambios(self):
-        base = {'funcionario': str(self.funcionario.pk), 'anio': '2026', 'trimestre': '4',
-                'meta_felicitaciones': '3', 'maximo_reclamos': '0'}
-        self.client.force_login(self.delegado)
-        self.assertEqual(self.client.post(self.meta_nueva, base).status_code, 302)
-        antes = self.foto()
-        casos = [
-            ({'maximo_reclamos': '-1'}, 'El máximo de reclamos no puede ser negativo.'),
-            ({'meta_felicitaciones': '-2'}, 'La meta de felicitaciones no puede ser negativa.'),
-            ({'trimestre': '5'}, 'Escoja una opción válida.'),
-            ({'anio': ''}, 'Este campo es obligatorio.'),
-            ({'funcionario': str(self.ajeno.pk)}, self.mensaje_funcionario),
-            ({'delegacion': str(self.norte.pk)}, 'Se enviaron campos no permitidos.'),
-        ]
-        for cambio, error in casos:
-            with self.subTest(cambio=cambio):
-                respuesta = self.client.post(self.meta_nueva, {**base, **cambio})
-                self.assertEqual(respuesta.status_code, 200)
-                self.assertContains(respuesta, error)
-                self.assertEqual(self.foto(), antes)
-        with self.assertRaisesRegex(ValidationError, 'negativa'):
-            MetaFelicitacionReclamo(funcionario=self.funcionario, anio=2026, trimestre=4,
-                                    meta_felicitaciones=-1, maximo_reclamos=0).full_clean()
-
-    def test_resumen_trimestral_expone_conteos_y_metas(self):
-        def registro(tipo, fecha, funcionario=None, respaldo=False):
-            datos = dict(tipo=tipo, fecha=fecha, asunto='Caso', descripcion='Detalle',
-                         procedencia='Vecino', delegacion=self.norte, creado_por=self.delegado,
-                         funcionario=funcionario)
-            if respaldo:
-                datos['respaldo'] = self.respaldo()
-            return FelicitacionReclamo.objects.create(**datos)
-
-        self.assertEqual([trimestre_calendario(date(2026, mes, 1)) for mes in (1, 4, 7, 10)], [1, 2, 3, 4])
-        registro('felicitacion', date(2026, 10, 1), self.funcionario, respaldo=True)
-        # Una felicitación sin respaldo formal no cuenta, igual que en el puntaje.
-        registro('felicitacion', date(2026, 10, 2), self.funcionario)
-        registro('reclamo', date(2026, 12, 31), self.funcionario)
-        registro('felicitacion', date(2026, 9, 30), self.funcionario, respaldo=True)
-        registro('reclamo', date(2027, 1, 1), self.funcionario)
-        # Registro histórico sin funcionario: nunca suma a nadie.
-        registro('reclamo', date(2026, 10, 5))
-        self.assertEqual(conteos_trimestre(self.funcionario, 2026, 4), {'felicitaciones': 1, 'reclamos': 1})
-        self.assertEqual(conteos_trimestre(self.funcionario, 2026, 3), {'felicitaciones': 1, 'reclamos': 0})
-        self.assertEqual(conteos_trimestre(self.funcionario, 2027, 1), {'felicitaciones': 0, 'reclamos': 1})
-        MetaFelicitacionReclamo.objects.create(funcionario=self.funcionario, anio=2026, trimestre=4,
-            meta_felicitaciones=2, maximo_reclamos=0, actualizado_por=self.delegado)
-        self.assertEqual(resumen_trimestral(self.funcionario, 2026, 4),
-                         {'felicitaciones': 1, 'reclamos': 1, 'meta_felicitaciones': 2, 'maximo_reclamos': 0})
-        self.assertEqual(resumen_trimestral(self.funcionario, 2026, 2),
-                         {'felicitaciones': 0, 'reclamos': 0, 'meta_felicitaciones': None, 'maximo_reclamos': None})
-
-    def test_metas_no_cuentan_registros_de_la_delegacion_anterior(self):
-        """S1 y S10: la meta sigue al funcionario, pero los conteos son de su delegación actual."""
-        self.assertEqual(self.alta(archivo=self.respaldo()).status_code, 302)
-        self.assertEqual(self.alta(tipo='reclamo', asunto='Mala atención').status_code, 302)
-        base = {'funcionario': str(self.funcionario.pk), 'anio': '2026', 'trimestre': '4',
-                'meta_felicitaciones': '3', 'maximo_reclamos': '0'}
-        self.client.force_login(self.delegado)
-        self.assertEqual(self.client.post(self.meta_nueva, base).status_code, 302)
-        metas = self.client.get(self.metas)
-        self.assertContains(metas, '1 de 3 (pendiente)')
-        self.assertContains(metas, '1 de 0 (excedido)')
-        # Traslado a otra delegación: no se muestran los conteos de la delegación anterior.
-        Usuario.objects.filter(pk=self.funcionario.pk).update(delegacion=self.sur)
-        self.client.force_login(self.otro)
-        metas = self.client.get(self.metas)
-        self.assertContains(metas, self.funcionario.get_full_name())
-        self.assertContains(metas, '0 de 3 (pendiente)')
-        self.assertContains(metas, '0 de 0 (dentro del máximo)')
-        self.assertNotContains(metas, '1 de 3')
-        self.assertNotContains(metas, '1 de 0')
-        # El Delegado de la delegación anterior ya no ve la meta de un funcionario trasladado.
-        self.client.force_login(self.delegado)
-        self.assertNotContains(self.client.get(self.metas), self.funcionario.get_full_name())

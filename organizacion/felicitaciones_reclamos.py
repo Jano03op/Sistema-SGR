@@ -1,20 +1,16 @@
-"""Autorización, escritura y metas de felicitaciones y reclamos."""
+"""Autorización y escritura de felicitaciones y reclamos."""
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.storage import default_storage
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Q
 
 from cuentas.grupos import tiene_capacidad
 from cuentas.models import Usuario
 from cuentas.servicios import _identidad_serializada
 from cuentas.validadores import Rol
-from agenda.reconocimientos import referencia_meta
-from .models import (Delegacion, FelicitacionReclamo, MetaFelicitacionReclamo,
-                     validar_archivo_respaldo)
+from .models import Delegacion, FelicitacionReclamo, validar_archivo_respaldo
 
 CAMPOS = frozenset(('tipo', 'fecha', 'asunto', 'descripcion', 'procedencia', 'funcionario'))
-CAMPOS_META = frozenset(('funcionario', 'anio', 'trimestre', 'meta_felicitaciones', 'maximo_reclamos'))
-MESES_TRIMESTRE = {1: (1, 2, 3), 2: (4, 5, 6), 3: (7, 8, 9), 4: (10, 11, 12)}
 
 MENSAJE_FUNCIONARIO = 'El funcionario debe estar activo y pertenecer a su delegación.'
 MENSAJE_RESPALDO_OBLIGATORIO = 'Adjunte el respaldo formal en PDF, JPG o PNG.'
@@ -108,23 +104,6 @@ def crear(actor, datos, respaldo=None):
             raise
 
 
-def metas_visibles(actor):
-    consulta = MetaFelicitacionReclamo.objects.select_related('funcionario', 'actualizado_por')
-    if actor.rol in (Rol.DELEGADO, Rol.FUNCIONARIO):
-        consulta = consulta.filter(funcionario__delegacion_id=actor.delegacion_id)
-    return consulta
-
-
-def meta_trimestral(funcionario, anio, trimestre):
-    return MetaFelicitacionReclamo.objects.filter(funcionario=funcionario, anio=anio,
-                                                  trimestre=trimestre).first()
-
-
-def trimestre_calendario(fecha):
-    """Trimestre calendario de la fecha del registro (Q4 y Q1 son adyacentes por año)."""
-    return (fecha.month - 1) // 3 + 1
-
-
 def registros_puntuables(periodo=None):
     """Registros asignados que cuentan: reclamos y felicitaciones con respaldo formal.
 
@@ -137,65 +116,3 @@ def registros_puntuables(periodo=None):
     if periodo is not None:
         consulta = consulta.filter(fecha__gte=periodo.fecha_inicio, fecha__lte=periodo.fecha_fin)
     return consulta
-
-
-def conteos_trimestre(funcionario, anio, trimestre):
-    """Registros del funcionario, acotados a su delegación actual y al trimestre calendario.
-
-    La delegación del registro debe coincidir con la delegación vigente del funcionario:
-    un traslado no arrastra los conteos de la delegación anterior.
-    """
-    if trimestre not in MESES_TRIMESTRE:
-        raise ValidationError('El trimestre debe estar entre 1 y 4.')
-    conteos = registros_puntuables().filter(
-        funcionario=funcionario, delegacion_id=funcionario.delegacion_id,
-        fecha__year=anio, fecha__month__in=MESES_TRIMESTRE[trimestre],
-    ).aggregate(
-        felicitaciones=Count('pk', filter=Q(tipo=FelicitacionReclamo.Tipo.FELICITACION)),
-        reclamos=Count('pk', filter=Q(tipo=FelicitacionReclamo.Tipo.RECLAMO)),
-    )
-    return {'felicitaciones': conteos['felicitaciones'] or 0, 'reclamos': conteos['reclamos'] or 0}
-
-
-def resumen_trimestral(funcionario, anio, trimestre):
-    """Conteos del trimestre y meta vigente; insumo de la integración de puntaje."""
-    meta = meta_trimestral(funcionario, anio, trimestre)
-    return {**conteos_trimestre(funcionario, anio, trimestre),
-            'meta_felicitaciones': meta.meta_felicitaciones if meta else None,
-            'maximo_reclamos': meta.maximo_reclamos if meta else None}
-
-
-def filas_metas(actor):
-    """Metas visibles con sus conteos y la comparación de cantidades (no de puntaje)."""
-    filas = []
-    for meta in metas_visibles(actor):
-        resumen = resumen_trimestral(meta.funcionario, meta.anio, meta.trimestre)
-        filas.append({
-            'meta': meta,
-            'resumen': resumen,
-            'comparacion': {
-                'felicitaciones': referencia_meta(resumen['felicitaciones'],
-                                                  meta.meta_felicitaciones),
-                'reclamos': referencia_meta(resumen['reclamos'], meta.maximo_reclamos),
-            },
-        })
-    return filas
-
-
-def fijar_meta(actor, datos):
-    """Fijar la meta de referencia de un trimestre; solo el Delegado de la delegación activa."""
-    if set(datos) != CAMPOS_META:
-        raise ValidationError('Se enviaron campos no permitidos.')
-    with _identidad_serializada(actor) as vigente:
-        vigente = actor_vigente(vigente, escritura=True, bloqueo=True)
-        funcionario = funcionario_asignable(vigente, datos['funcionario'])
-        meta = MetaFelicitacionReclamo.objects.select_for_update().filter(
-            funcionario=funcionario, anio=datos['anio'], trimestre=datos['trimestre']).first()
-        if meta is None:
-            meta = MetaFelicitacionReclamo(funcionario=funcionario, anio=datos['anio'],
-                                           trimestre=datos['trimestre'])
-        meta.meta_felicitaciones = datos['meta_felicitaciones']
-        meta.maximo_reclamos = datos['maximo_reclamos']
-        meta.actualizado_por = vigente
-        meta.save()
-        return meta

@@ -12,7 +12,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from cuentas.validadores import Rol
-from organizacion.felicitaciones_reclamos import registros_puntuables, resumen_trimestral
+from indicadores.models import MetaReconocimientos
+from organizacion.felicitaciones_reclamos import registros_puntuables
 from organizacion.models import FelicitacionReclamo
 
 from .reconocimientos import (MOTIVO_CONCENTRACION, MOTIVO_RECURRENCIA, ajuste_individual,
@@ -44,20 +45,28 @@ def conteos_por_grupo(pares, periodo=None):
     return {par: encontrados.get(par, {'felicitaciones': 0, 'reclamos': 0}) for par in pares}
 
 
-def referencias_meta(funcionario, periodo=None, hoy=None):
-    """Meta de referencia del trimestre calendario del período; nunca da puntos."""
-    dia = periodo.fecha_inicio if periodo is not None else (hoy or timezone.localdate())
-    trimestre = trimestre_de(dia)
-    resumen = resumen_trimestral(funcionario, trimestre.anio, trimestre.numero)
+def referencias_meta(funcionario, periodo=None, conteos=None):
+    """Ítems fijos de felicitaciones y reclamos del período; nunca dan puntos.
+
+    La meta es la de `indicadores.MetaReconocimientos` para el funcionario en el
+    período seleccionado, el mismo que usa el sistema para sus ítems fijos: sin
+    período no hay meta que comparar. Los conteos son los registros que cuentan del
+    período, de modo que la comparación y el ajuste miran exactamente lo mismo.
+    """
+    meta = None
+    if periodo is not None:
+        meta = MetaReconocimientos.objects.filter(funcionario=funcionario, periodo=periodo).first()
+    if conteos is None:
+        conteos = conteos_por_grupo([(funcionario.pk, funcionario.delegacion_id)], periodo)[
+            (funcionario.pk, funcionario.delegacion_id)]
+    minimo = meta.minimo_felicitaciones if meta else None
+    maximo = meta.maximo_reclamos if meta else None
     return {
-        'trimestre': trimestre,
-        'felicitaciones_trimestre': resumen['felicitaciones'],
-        'reclamos_trimestre': resumen['reclamos'],
-        'meta_felicitaciones': resumen['meta_felicitaciones'],
-        'maximo_reclamos': resumen['maximo_reclamos'],
-        'ref_felicitaciones': referencia_meta(resumen['felicitaciones'],
-                                              resumen['meta_felicitaciones']),
-        'ref_reclamos': referencia_meta(resumen['reclamos'], resumen['maximo_reclamos']),
+        'periodo': periodo,
+        'minimo_felicitaciones': minimo,
+        'maximo_reclamos': maximo,
+        'ref_felicitaciones': referencia_meta(conteos['felicitaciones'], minimo),
+        'ref_reclamos': referencia_meta(conteos['reclamos'], maximo),
     }
 
 
@@ -88,7 +97,7 @@ def ajuste_de_funcionario(funcionario, base, periodo=None, delegacion_id=None, c
             (funcionario.pk, delegacion_id)]
     datos = ajuste_de_conteos(base, conteos)
     if incluir_meta:
-        datos.update(referencias_meta(funcionario, periodo))
+        datos.update(referencias_meta(funcionario, periodo, conteos))
     return datos
 
 

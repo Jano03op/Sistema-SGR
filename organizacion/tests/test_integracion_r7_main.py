@@ -6,8 +6,9 @@ y ``organizacion.0011_persona_rut_unico_mysql``. Ambas líneas salen de
 ``0009_personas_directiva``, así que el historial queda con dos hojas. Estas
 pruebas comprueban que la unión de ambos historiales deja una sola hoja y que
 las dos rutas de actualización previas conservan sus datos: las personas,
-asignaciones y RUT ya migrados, y los registros R7 asignados, con respaldo y
-metas. Ninguna prueba lee el historial de Git ni toca una base activa.
+asignaciones y RUT ya migrados, y los registros R7 asignados, con respaldo. La
+configuración trimestral de metas se retira en ``0013`` sin tocar esos registros.
+Ninguna prueba lee el historial de Git ni toca una base activa.
 """
 
 import hashlib
@@ -26,7 +27,6 @@ from organizacion.models import (
     CategoriaOrganizacion,
     Delegacion,
     FelicitacionReclamo,
-    MetaFelicitacionReclamo,
     OrganizacionComunitaria,
     Persona,
     PersonaDirectiva,
@@ -35,6 +35,7 @@ from organizacion.models import (
 HOJA_ANTERIOR_R7 = ('organizacion', '0010_felicitacion_reclamo_funcionario_metas')
 HOJA_ANTERIOR_MAIN = ('organizacion', '0011_persona_rut_unico_mysql')
 HOJA_MERGE = ('organizacion', '0012_merge_persona_felicitaciones')
+HOJA_RETIRO = ('organizacion', '0013_retiro_metas_trimestrales')
 BASE_COMUN = [('organizacion', '0009_personas_directiva')]
 CLAVE = 'Clave!Prueba873'
 
@@ -60,15 +61,16 @@ class GrafoDeMigracionesTests(TransactionTestCase):
         graph = MigrationExecutor(connection).loader.graph
         self.assertIn(HOJA_MERGE, graph.nodes,
                       'la integración requiere la migración de unión de ambos historiales')
-        self.assertEqual([nodo for nodo in graph.leaf_nodes() if nodo[0] == 'organizacion'], [HOJA_MERGE])
+        self.assertEqual([nodo for nodo in graph.leaf_nodes() if nodo[0] == 'organizacion'], [HOJA_RETIRO])
         nodo = graph.nodes[HOJA_MERGE]
         self.assertEqual(nodo.operations, [],
                          'la migración de unión no debe cambiar el esquema ni los datos')
         self.assertEqual(set(nodo.dependencies), {HOJA_ANTERIOR_R7, HOJA_ANTERIOR_MAIN})
-        plan = graph.forwards_plan(HOJA_MERGE)
-        for anterior in (HOJA_ANTERIOR_R7, HOJA_ANTERIOR_MAIN, ('organizacion', '0009_personas_directiva')):
+        plan = graph.forwards_plan(HOJA_RETIRO)
+        for anterior in (HOJA_ANTERIOR_R7, HOJA_ANTERIOR_MAIN,
+                         ('organizacion', '0009_personas_directiva'), HOJA_MERGE):
             self.assertIn(anterior, plan)
-            self.assertLess(plan.index(anterior), plan.index(HOJA_MERGE))
+            self.assertLess(plan.index(anterior), plan.index(HOJA_RETIRO))
 
 
 class RutaMainHaciaR7Tests(TransactionTestCase):
@@ -122,7 +124,9 @@ class RutaMainHaciaR7Tests(TransactionTestCase):
             self.assertEqual(actual.respaldo.name, '', 'el registro histórico no recibe respaldo inventado')
             self.assertEqual((actual.tipo, actual.asunto, actual.fecha, actual.procedencia, actual.delegacion_id),
                              ('felicitacion', 'Histórico', date(2026, 1, 5), 'Vecino', norte.pk))
-            self.assertEqual(MetaFelicitacionReclamo.objects.count(), 0)
+            from django.apps import apps as apps_actuales
+            with self.assertRaises(LookupError):
+                apps_actuales.get_model('organizacion', 'MetaFelicitacionReclamo')
             self.assertEqual(Persona.objects.filter(rut__isnull=True).count(), 1)
             self.assertEqual(Persona.objects.get(pk=sin_rut.pk).rut, None)
         finally:
@@ -132,7 +136,7 @@ class RutaMainHaciaR7Tests(TransactionTestCase):
 class RutaR7HaciaMainTests(TransactionTestCase):
     """S11: una base que ya migró R7 recibe personas, asignaciones y RUT sin pérdida."""
 
-    def test_conserva_registros_asignados_respaldo_y_metas(self):
+    def test_conserva_registros_asignados_y_respaldo_y_retira_las_metas(self):
         esquema_completo = MigrationExecutor(connection).loader.graph.leaf_nodes()
         destino_r7 = [HOJA_ANTERIOR_R7] + hojas_de_cuentas()
         try:
@@ -173,27 +177,29 @@ class RutaR7HaciaMainTests(TransactionTestCase):
                 tipo='felicitacion', fecha=date(2026, 1, 5), asunto='Histórico',
                 descripcion='Sin asignar', procedencia='Vecino', delegacion_id=norte.pk,
                 creado_por_id=delegado.pk, respaldo='')
-            meta = Meta_.objects.create(
+            Meta_.objects.create(
                 funcionario_id=funcionario.pk, anio=2026, trimestre=4,
                 meta_felicitaciones=3, maximo_reclamos=0, actualizado_por_id=delegado.pk)
             registros_previos = list(Registro_.objects.order_by('pk').values_list(
                 'pk', 'tipo', 'fecha', 'asunto', 'funcionario_id', 'respaldo', 'delegacion_id'))
-            metas_previas = list(Meta_.objects.order_by('pk').values_list(
-                'pk', 'funcionario_id', 'anio', 'trimestre', 'meta_felicitaciones', 'maximo_reclamos'))
+            self.assertEqual(Meta_.objects.count(), 1)
 
             migrar(esquema_completo)
 
             self.assertEqual(list(FelicitacionReclamo.objects.order_by('pk').values_list(
                 'pk', 'tipo', 'fecha', 'asunto', 'funcionario_id', 'respaldo', 'delegacion_id')),
                 registros_previos, 'los registros R7 conservan asignación, respaldo y estado')
-            self.assertEqual(list(MetaFelicitacionReclamo.objects.order_by('pk').values_list(
-                'pk', 'funcionario_id', 'anio', 'trimestre', 'meta_felicitaciones', 'maximo_reclamos')),
-                metas_previas, 'las metas trimestrales se conservan con sus valores')
             self.assertIsNone(FelicitacionReclamo.objects.get(pk=historico.pk).funcionario_id)
             self.assertEqual(FelicitacionReclamo.objects.get(pk=asignado.pk).respaldo.name,
                              'felicitaciones/respaldo.png')
             self.assertEqual(FelicitacionReclamo.objects.get(pk=reclamo.pk).funcionario_id, funcionario.pk)
-            self.assertEqual(MetaFelicitacionReclamo.objects.get(pk=meta.pk).maximo_reclamos, 0)
+            # La configuración trimestral es lo único que el retiro elimina.
+            from django.apps import apps as apps_actuales
+            self.assertNotIn('organizacion_metafelicitacionreclamo',
+                             connection.introspection.table_names(),
+                             'la tabla de metas trimestrales se elimina con sus valores')
+            with self.assertRaises(LookupError):
+                apps_actuales.get_model('organizacion', 'MetaFelicitacionReclamo')
             # La rama de personas sí se aplica después: preserva la directiva anterior.
             self.assertEqual(Persona.objects.count(), 1)
             persona = Persona.objects.get()
@@ -255,7 +261,11 @@ class RutasCombinadasTests(TestCase):
         with self.assertRaises(NoReverseMatch):
             reverse('organizacion:comunitaria_directiva_delete', args=[self.junta.pk, self.persona.pk])
 
-        self.assertEqual(self.client.get(reverse('organizacion:meta_felicitacion_reclamo_list')).status_code, 200)
+        self.assertEqual(self.client.get(reverse('organizacion:felicitacion_reclamo_list')).status_code, 200)
+        for nombre in ('organizacion:meta_felicitacion_reclamo_list',
+                       'organizacion:meta_felicitacion_reclamo_create'):
+            with self.assertRaises(NoReverseMatch):
+                reverse(nombre)
         privada = reverse('organizacion:felicitacion_reclamo_respaldo', args=[self.ajena.pk])
         self.assertEqual(self.client.get(privada).status_code, 404,
                          'el respaldo privado no se entrega fuera del alcance autorizado')
