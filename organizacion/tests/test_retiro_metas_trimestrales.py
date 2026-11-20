@@ -8,9 +8,15 @@ permisos de lectura y escritura, la regla de puntaje (+10/−30) y las alertas d
 reclamos se conservan intactos.
 """
 from datetime import date
+from io import BytesIO
+from tempfile import TemporaryDirectory
+
+from PIL import Image
 
 from django.apps import apps as apps_actuales
 from django.contrib.auth.models import Group
+from django.core.files.base import ContentFile
+from django.core.files.storage import default_storage
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TestCase, TransactionTestCase, override_settings
@@ -111,6 +117,14 @@ class MigracionRetiroMetasTests(TransactionTestCase):
     """S3: la migración elimina la configuración trimestral y conserva los registros."""
 
     def test_conserva_registros_y_respaldos_y_retira_solo_la_configuracion(self):
+        with TemporaryDirectory() as media, override_settings(MEDIA_ROOT=media):
+            self.comprobar_retiro()
+
+    def comprobar_retiro(self):
+        imagen = BytesIO()
+        Image.new('RGB', (2, 2), '#336699').save(imagen, format='PNG')
+        contenido = imagen.getvalue()
+        archivo = default_storage.save('felicitaciones/respaldo.png', ContentFile(contenido))
         hojas = MigrationExecutor(connection).loader.graph.leaf_nodes()
         destino_anterior = [HOJA_MERGE] + hojas_de_cuentas()
         try:
@@ -126,11 +140,11 @@ class MigracionRetiroMetasTests(TransactionTestCase):
             funcionario = Usuario.objects.create_user(
                 email='funcionario@ejemplo.cl', password=CLAVE, first_name='Rosa', last_name='Prueba',
                 rol=Rol.FUNCIONARIO, delegacion_id=norte.pk, cargo_id=cargo.pk)
-            Registro_.objects.create(
+            felicitacion = Registro_.objects.create(
                 tipo='felicitacion', fecha=date(2026, 10, 1), asunto='Conservada',
                 descripcion='Detalle', procedencia='Vecino', delegacion_id=norte.pk,
                 creado_por_id=delegado.pk, funcionario_id=funcionario.pk,
-                respaldo='felicitaciones/respaldo.png')
+                respaldo=archivo)
             Registro_.objects.create(
                 tipo='reclamo', fecha=date(2026, 10, 2), asunto='Reclamo conservado',
                 descripcion='Detalle', procedencia='Vecino', delegacion_id=norte.pk,
@@ -143,16 +157,13 @@ class MigracionRetiroMetasTests(TransactionTestCase):
             Meta_.objects.create(funcionario_id=funcionario.pk, anio=2026, trimestre=4,
                                  meta_felicitaciones=3, maximo_reclamos=0,
                                  actualizado_por_id=delegado.pk)
-            registros_previos = list(Registro_.objects.order_by('pk').values_list(
-                'pk', 'tipo', 'fecha', 'asunto', 'funcionario_id', 'respaldo', 'delegacion_id'))
+            registros_previos = list(Registro_.objects.order_by('pk').values())
 
             migrar(hojas)
 
-            self.assertEqual(
-                list(FelicitacionReclamo.objects.order_by('pk').values_list(
-                    'pk', 'tipo', 'fecha', 'asunto', 'funcionario_id', 'respaldo', 'delegacion_id')),
-                registros_previos,
-                'el retiro de las metas trimestrales no toca registros, responsables ni respaldos')
+            self.assertEqual(list(FelicitacionReclamo.objects.order_by('pk').values()), registros_previos)
+            with FelicitacionReclamo.objects.get(pk=felicitacion.pk).respaldo.open('rb') as respaldo:
+                self.assertEqual(respaldo.read(), contenido)
             self.assertIn('organizacion_felicitacionreclamo', connection.introspection.table_names())
             self.assertNotIn('organizacion_metafelicitacionreclamo',
                              connection.introspection.table_names(),
