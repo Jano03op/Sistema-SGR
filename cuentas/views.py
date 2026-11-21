@@ -294,3 +294,36 @@ def usuario_eliminar(request, pk):
         request, "cuentas/usuario_confirmar_eliminacion.html",
         {"objetivo": usuario, "error": mensaje}, status=estado,
     )
+
+
+@limpiar_sesion_invalida
+@login_required(login_url="cuentas:login")
+@require_http_methods(["GET", "POST"])
+def cambiar_contrasena_temporal(request):
+    """Obligar y procesar el cambio de contraseña para usuarios con contraseña provisional."""
+    if not request.user.contrasena_temporal:
+        return redirect("cuentas:inicio")
+    with translation.override("es"):
+        formulario = FormularioCambiarContrasena(
+            user=request.user,
+            data=request.POST if request.method == "POST" else None,
+        )
+        estado = 200
+        if request.method == "POST" and formulario.is_valid():
+            try:
+                actualizado = cambiar_contrasena_propia(
+                    request.user, request.session.get(HASH_SESSION_KEY),
+                    formulario.cleaned_data["old_password"],
+                    formulario.cleaned_data["new_password1"],
+                    cambio_obligatorio=True,
+                )
+            except ERRORES_ESCRITURA as error:
+                _, estado = error_de_escritura(error, formulario)
+            else:
+                update_session_auth_hash(request, actualizado)
+                messages.success(request, "Contraseña actualizada correctamente. Ya puedes usar el sistema.")
+                return redirect("cuentas:inicio")
+        return render(
+            request, "cuentas/cambiar_contrasena_temporal.html",
+            {"form": formulario}, status=estado,
+        )

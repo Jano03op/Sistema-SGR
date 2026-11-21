@@ -12,9 +12,14 @@
   <details class="revision-criterios"{% if form.errors or form.tipo.value != 'ejecucion' and form.tipo.value != 'preparacion' or form.beneficiario.value != 'otro' and form.beneficiario.value != 'delegado' %} open{% endif %}>
     <summary>Criterios de la gestión</summary>
     <p>Declaración: {{ actividad.get_tipo_declarado_display }} · {{ actividad.get_beneficiario_declarado_display }}</p>
+    {% if actividad.es_constancia_de_cierre %}
+    <p>Esta constancia de cierre no requiere nombre ni teléfono de contacto. Solo aporta a una meta individual compatible si decidís puntuarla; la preparación y la atención a un delegado siguen excluidas.</p>
+    {% else %}
     <p>La preparación, la atención a un delegado o la falta de nombre o teléfono excluyen el puntaje.</p>
+    {% endif %}
     <div class="revision-campo ui-field">{{ form.tipo.label_tag }} {{ form.tipo }}<p>Indicá si la gestión fue ejecución o preparación.</p>{{ form.tipo.errors }}</div>
     <div class="revision-campo ui-field">{{ form.beneficiario.label_tag }} {{ form.beneficiario }}<p>Indicá si se atendió a un delegado o a otra persona.</p>{{ form.beneficiario.errors }}</div>
   </details>
   <button class="ui-button ui-button--primary" type="submit">Guardar decisión</button>
 </form>
+{% if evidencia_complementaria_habilitada %}{% include "actividades/_evidencia_complementaria.html" %}{% endif %}

@@ -53,6 +53,7 @@ En cumplimiento estricto de los requerimientos de la pauta:
    - 4.3 Dashboards Diferenciados por Perfil
    - 4.4 Los 8 Mantenedores CRUD Implementados
    - 4.5 Las 4 Transacciones Operacionales Funcionales
+   - [4.6 Beneficios por delegación: validación local](#46-beneficios-por-delegación-validación-local)
 5. [Evidencia de Infraestructura y Despliegue en AWS EC2](#5-evidencia-de-infraestructura-y-despliegue-en-aws-ec2)
    - 5.1 Arquitectura en la Nube y Topología de Servidor
    - 5.2 Configuración Docker, MySQL 8.4 y Volúmenes Persistentes
@@ -377,6 +378,19 @@ La navegación y el panel de inicio se adaptan dinámicamente según el rol del 
 | **T4** | **Registro Territorial de Felicitaciones y Reclamos** | `FelicitacionReclamo`, `Delegacion`, `Funcionario`, `Ciudadano` | Flujo con dos tipologías de atención comunitaria por delegación, registro de folio y detalle, manteniendo la trazabilidad del servicio municipal sin alterar el puntaje de metas. |
 
 ---
+
+### 4.6 Beneficios por delegación: validación local
+
+El flujo de [Beneficios por delegación](beneficios-flujo-objetivo.md) se comprobó en Ego Lite con datos ficticios y almacenamiento aislado. Esta evidencia corresponde a la rama de integración, **no al despliegue de AWS descrito más adelante**.
+
+| Prueba | Resultado observado |
+|---|---|
+| Alta y habilitación | El Delegado creó un beneficio desde el formulario para su propia delegación. El sistema abrió Habilitaciones con el nuevo beneficio seleccionado. En el recorrido integral, una habilitación por cargo permitió al Funcionario inscribir sin seleccionar una asignación de cierre. |
+| Cierre y puntaje | El Delegado eligió un ítem por cargo y cerró las inscripciones de su delegación. Se generó una actividad con constancia pendiente. Tras aprobar la constancia y guardar la decisión «Puntúa», la meta ficticia del Funcionario mostró 1 de 1. |
+| Evidencia complementaria | El Funcionario subió un PNG ficticio. El titular y el Delegado de su delegación descargaron el mismo archivo; el Delegado de otra delegación recibió HTTP 404. |
+| Reporte | Se observó una inscripción, una constancia y la delegación cerrada, sin columnas de entrega. |
+
+El ensayo aditivo en SQLite conservó el historial tras migrar y revertir. En MySQL 8.4 desechable pasaron tres pruebas: el cierre incluye el alta confirmada antes del bloqueo, rechaza altas posteriores al cierre y respeta el último cupo global. La revisión independiente ejecutable no se completó porque el preparador no admite este worktree. El flujo permanece desactivado por defecto y no se migró la base real.
 
 ## 5. Evidencia de Infraestructura y Despliegue en AWS EC2
 

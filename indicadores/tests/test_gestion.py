@@ -8,7 +8,7 @@ from actividades.models import Actividad, Evidencia, Validacion
 from cuentas.models import Usuario
 from cuentas.validadores import Rol
 from organizacion.models import Cargo, Delegacion
-from indicadores.models import Item, MetaItem, Periodo
+from indicadores.models import AsignacionMetaFuncionario, Item, MetaItem, Periodo
 
 
 class GestionTests(TestCase):
@@ -80,6 +80,9 @@ class GestionTests(TestCase):
         meta_ajena = MetaItem.objects.create(item=ajeno, periodo=self.p, peso=100, objetivo=7)
         funcionario = Usuario.objects.create_user(email='funcionario@example.com', password='Clave123!',
             first_name='Juan', last_name='Perez', rol=Rol.FUNCIONARIO, delegacion=self.d, cargo=self.c)
+        # Desde T2a una actividad aporta solo si su autor tiene la asignación propia del ítem.
+        AsignacionMetaFuncionario.objects.create(funcionario=funcionario, item=item, periodo=self.p,
+                                                 objetivo=4, peso=100)
         actividad = Actividad.objects.create(item=item, funcionario=funcionario,
             fecha=date(2026, 2, 1), descripcion='Trabajo registrado', contacto='Vecino',
             telefono='+56912345678', tipo_declarado='ejecucion', beneficiario_declarado='otro')

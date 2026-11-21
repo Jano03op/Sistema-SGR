@@ -10,7 +10,7 @@
     <ul class="campana-lista">
       {% for aviso in campana.avisos %}
       <li><a href="{{ aviso.url }}"><strong>{{ aviso.nombre }}</strong>
-        {% if campana.globales %}<span>{{ aviso.cantidad }} solicitudes</span>{% else %}<span>{{ aviso.mensaje }}</span><time datetime="{{ aviso.fecha_limite|date:'Y-m-d' }}">{{ aviso.fecha_limite|date:'d-m-Y' }}</time>{% endif %}
+        {% if campana.globales %}<span>{{ aviso.cantidad }} solicitudes</span>{% elif aviso.detalle %}<span>{{ aviso.detalle }}</span>{% else %}<span>{{ aviso.mensaje }}</span><time datetime="{{ aviso.fecha_limite|date:'Y-m-d' }}">{{ aviso.fecha_limite|date:'d-m-Y' }}</time>{% endif %}
         <span>Prioridad: {{ aviso.prioridad }}</span></a></li>
       {% endfor %}
     </ul>

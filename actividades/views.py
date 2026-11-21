@@ -1,8 +1,9 @@
 """Vistas de Actividades."""
 
+from django.conf import settings
 from django.contrib import messages
 from django.core.paginator import Paginator
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 import sqlite3
 
 from django.db import IntegrityError, OperationalError, connection
@@ -18,8 +19,50 @@ from .formularios import FormularioCorregir
 from .formularios_ingreso import FormularioIngreso
 from .ingreso import guardar_ingreso
 from .filtros_historial import FiltrosHistorialValidaciones
-from .models import Actividad, Evidencia, Validacion
+from .models import (
+    EVIDENCIA_COMPLEMENTARIA_SIN_DUENO, Actividad, Evidencia,
+    EvidenciaComplementaria, Validacion)
 from .permisos import exigir_roles
+
+
+def _evidencia_complementaria_habilitada(actividad):
+    """S4/T5: solo con el flujo nuevo y una constancia de cierre auténtica.
+
+    ``es_constancia_de_cierre`` comprueba el vínculo real con un cierre
+    registrado —la asignación cerrada o el cierre por cobertura—: una actividad
+    común o una histórica marcada como beneficio no habilita el adjunto. El
+    interruptor deja la ruta inerte en las instalaciones que todavía no activan
+    el flujo por delegación.
+    """
+    return (bool(getattr(settings, 'BENEFICIOS_FLUJO_DELEGACION', False))
+            and actividad.es_constancia_de_cierre())
+
+
+def _contexto_evidencia_complementaria(actividad):
+    """Contexto para la pantalla del dueño y para la revisión del Delegado."""
+    habilitada = _evidencia_complementaria_habilitada(actividad)
+    return {
+        'evidencia_complementaria_habilitada': habilitada,
+        'evidencias_complementarias': (
+            actividad.evidencias_complementarias.select_related('subida_por')
+            if habilitada else ()),
+    }
+
+
+def _actividad_con_evidencia_complementaria(request, pk):
+    """La constancia habilitada que este usuario puede consultar; si no, 404."""
+    actividad = get_object_or_404(
+        Actividad.objects.select_related('funcionario', 'evidencia'), pk=pk)
+    if not _evidencia_complementaria_habilitada(actividad):
+        raise Http404
+    if request.user.rol == Rol.FUNCIONARIO:
+        permitido = actividad.funcionario_id == request.user.pk
+    else:
+        permitido = (actividad.funcionario.delegacion_id
+                     == request.user.delegacion_id)
+    if not permitido:
+        raise Http404
+    return actividad
 
 
 @exigir_roles(Rol.DELEGADO)
@@ -202,18 +245,28 @@ def reenviar_correccion(request, pk):
 
 @exigir_roles(Rol.FUNCIONARIO)
 def mis_actividades(request):
+    flujo = bool(getattr(settings, 'BENEFICIOS_FLUJO_DELEGACION', False))
     actividades = (
         Actividad.objects.filter(funcionario=request.user)
         .select_related("item", "evidencia").prefetch_related('correcciones')
         .order_by("-fecha", "-pk")
     )
+    if flujo:
+        # La constancia de un cierre real habilita su adjunto privado (T5). El
+        # enlace usa la misma condición que la revisión y el puntaje, y queda
+        # inerte mientras el flujo por delegación siga apagado.
+        actividades = Actividad.con_vinculo_cierre(actividades)
     codigo = request.GET.get("codigo", "").strip().upper()
     if codigo:
         actividades = actividades.filter(codigo__icontains=codigo)
     pagina = _pagina(request, actividades)
+    constancias = (
+        {actividad.pk for actividad in pagina
+         if actividad._cierre_vinculado} if flujo else set())
     return render(
         request, "actividades/mis_actividades.html",
-        {"actividades": pagina, "pagina": pagina, "codigo": codigo})
+        {"actividades": pagina, "pagina": pagina, "codigo": codigo,
+         "constancias": constancias})
 
 
 @exigir_roles(Rol.FUNCIONARIO)
@@ -297,6 +350,61 @@ def corregir(request, pk):
 
 
 
+# --------------------------------------- Evidencia complementaria del cierre
+
+@_denegar_sesion_invalida
+@exigir_roles(Rol.FUNCIONARIO, Rol.DELEGADO)
+@require_http_methods(['GET', 'POST'])
+def evidencia_complementaria(request, pk):
+    """Adjunto privado y opcional de la constancia de un cierre (T5, S4).
+
+    El dueño Funcionario lo sube; el Delegado de su delegación lo consulta en la
+    revisión normal. No reemplaza la evidencia principal: no la crea, no la
+    aprueba ni cambia el puntaje, así que el contrato de las actividades comunes
+    queda intacto. Un POST de quien no es el dueño no escribe nada.
+    """
+    from .forms import FormularioEvidenciaComplementaria
+
+    actividad = _actividad_con_evidencia_complementaria(request, pk)
+    dueno = (request.user.rol == Rol.FUNCIONARIO
+             and request.user.pk == actividad.funcionario_id)
+    if request.method == 'POST' and not dueno:
+        raise PermissionDenied(EVIDENCIA_COMPLEMENTARIA_SIN_DUENO)
+    contexto = {'actividad': actividad, 'es_dueno': dueno,
+                'form': FormularioEvidenciaComplementaria()}
+    contexto.update(_contexto_evidencia_complementaria(actividad))
+    if request.method == 'POST':
+        form = FormularioEvidenciaComplementaria(request.POST, request.FILES)
+        contexto['form'] = form
+        if form.is_valid():
+            try:
+                EvidenciaComplementaria.registrar(
+                    request.user, actividad, form.cleaned_data['archivo'],
+                    form.cleaned_data['descripcion'])
+            except ValidationError as error:
+                form.add_error(None, ' '.join(error.messages))
+            else:
+                messages.success(request, 'Adjunto agregado a la constancia del cierre.')
+                return redirect(
+                    'actividades:evidencia_complementaria', pk=actividad.pk)
+    return render(
+        request, 'actividades/evidencia_complementaria.html', contexto)
+
+
+@exigir_roles(Rol.FUNCIONARIO, Rol.DELEGADO)
+@require_http_methods(['GET'])
+def archivo_evidencia_complementaria(request, pk):
+    """Entrega el adjunto solo a su dueño o al Delegado de la misma delegación."""
+    extra = get_object_or_404(
+        EvidenciaComplementaria.objects.select_related('actividad__funcionario'),
+        pk=pk)
+    if not _evidencia_complementaria_habilitada(extra.actividad):
+        raise Http404
+    if not extra.puede_ver(request.user):
+        raise Http404
+    return FileResponse(extra.archivo.open('rb'))
+
+
 # ------------------------------------------------------------------- Delegado
 
 def _evidencias_de_mi_delegacion(request):
@@ -321,6 +429,7 @@ def cola_validacion(request):
     form = None
     correccion = None
     abierto = False
+    complementaria = {}
     if seleccion is not None:
         if not seleccion.isascii() or not seleccion.isdecimal() or len(seleccion) > 18:
             raise Http404
@@ -329,12 +438,14 @@ def cola_validacion(request):
         correccion = actividad.correccion_activa
         abierto = Periodo.objects.filter(abierto=True, fecha_inicio__lte=actividad.fecha, fecha_fin__gte=actividad.fecha).exists()
         evidencia = getattr(actividad, 'evidencia', None)
+        complementaria = _contexto_evidencia_complementaria(actividad)
         if abierto and evidencia and evidencia.estado == Evidencia.Estado.APROBADA and actividad.puntuar is None and not (correccion and correccion.estado in ('solicitada', 'enviada')):
             form = RevisionPuntaje(initial={'revision': actividad.revision_puntaje, 'tipo': actividad.tipo_declarado, 'beneficiario': actividad.beneficiario_declarado})
     return render(request, "actividades/cola_validacion.html", {
         "pagina": pagina, "estado": estado, "estados_revision": ESTADOS_REVISION,
         "actividad": actividad, "correccion": correccion, "abierto": abierto, "form": form,
         "registros_historial": actividad.cambios.select_related('usuario') if actividad else (),
+        **complementaria,
     })
 
 
@@ -353,6 +464,8 @@ def revisar_puntaje(request, pk):
 
     form = RevisionPuntaje(request.POST or None, initial={'revision': actividad.revision_puntaje,
         'tipo': actividad.tipo_declarado, 'beneficiario': actividad.beneficiario_declarado})
+    contexto = {'actividad': actividad, 'modo': 'puntaje',
+                **_contexto_evidencia_complementaria(actividad)}
     if request.method == 'POST' and form.is_valid():
         try:
             actividad.revisar_puntaje(request.user, revision=form.cleaned_data['revision'],
@@ -364,15 +477,15 @@ def revisar_puntaje(request, pk):
             if connection.vendor != 'sqlite' or codigo is None or (codigo & 0xff) not in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
                 raise
             form.add_error(None, 'La decisión cambió. Recargue antes de reintentar.')
-            return render(request, 'actividades/revision_individual.html', {'form': form, 'actividad': actividad, 'modo': 'puntaje'}, status=409)
+            return render(request, 'actividades/revision_individual.html', {'form': form, **contexto}, status=409)
         except ValidationError as error:
             form.add_error(None, error)
-            return render(request, 'actividades/revision_individual.html', {'form': form, 'actividad': actividad, 'modo': 'puntaje'}, status=409)
+            return render(request, 'actividades/revision_individual.html', {'form': form, **contexto}, status=409)
         messages.success(request, 'Decisión de puntaje registrada.')
         if request.POST.get('mesa') == '1':
             return redirect(f"{reverse('actividades:cola_validacion')}?actividad={actividad.pk}")
         return redirect('actividades:cola_validacion')
-    return render(request, 'actividades/revision_individual.html', {'form': form, 'actividad': actividad, 'modo': 'puntaje'})
+    return render(request, 'actividades/revision_individual.html', {'form': form, **contexto})
 
 
 @exigir_roles(Rol.DELEGADO)

@@ -5,7 +5,7 @@ from django.test import TestCase, override_settings
 
 from cuentas.models import Usuario
 from cuentas.validadores import Rol
-from organizacion.models import Cargo, Delegacion
+from organizacion.models import Cargo, CategoriaOrganizacion, Delegacion
 
 
 class CatalogoHTML(HTMLParser):
@@ -28,6 +28,7 @@ class ComunitariasMovilTests(TestCase):
         norte = Delegacion.objects.create(nombre='Norte')
         sur = Delegacion.objects.create(nombre='Sur')
         cargo = Cargo.objects.create(nombre='Gestor')
+        cultural = CategoriaOrganizacion.objects.get_or_create(nombre='Cultural')[0]
         admin = Usuario.objects.create_user(email='admin@ejemplo.cl', password='Clave!Prueba873',
                                             first_name='Ana', last_name='Prueba', rol=Rol.ADMINISTRADOR)
         funcionario = Usuario.objects.create_user(email='func@ejemplo.cl', password='Clave!Prueba873',
@@ -37,15 +38,18 @@ class ComunitariasMovilTests(TestCase):
         crear = '/organizacion/comunitarias/nueva/'
         for nombre, delegacion in [('Propia', norte), ('Ajena', sur)]:
             self.assertEqual(self.client.post(crear, {'nombre': nombre, 'delegacion': delegacion.pk,
-                                                     'tipo': 'cultural', 'numero_registro_pj': '001A'}).status_code, 302)
+                                                     'categoria': cultural.pk, 'numero_registro_pj': '001A'}).status_code, 302)
         self.client.force_login(funcionario)
         respuesta = self.client.get('/organizacion/comunitarias/')
         self.assertEqual(respuesta.status_code, 200)
         self.assertContains(respuesta, 'organizacion/comunitarias.css')
         self.assertContains(respuesta, 'data-label="Delegación responsable"', count=2)
         self.assertContains(respuesta, 'data-label="Estado"', count=2)
-        self.assertContains(respuesta, '001A', count=2)
-        self.assertContains(respuesta, 'Cultural', count=2)
+        self.assertContains(respuesta, 'Ver ficha', count=2)
+        self.assertContains(respuesta, '001A', count=0)
+        for pk in (1, 2):
+            self.assertContains(self.client.get(f'/organizacion/comunitarias/{pk}/'), '001A')
+        self.assertContains(respuesta, 'Cultural', count=3)  # dos filas + la opción del filtro de tipo
         self.assertContains(respuesta, '/organizacion/comunitarias/1/editar/', count=1)
         self.assertNotContains(respuesta, '/organizacion/comunitarias/2/editar/')
         self.assertContains(respuesta, 'id="conf-1"', count=1)

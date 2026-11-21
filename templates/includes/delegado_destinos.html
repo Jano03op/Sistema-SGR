@@ -29,11 +29,17 @@
     </span>
     <span class="delegado-label">Asignar actividad</span>
   </a>
+  <a href="{% url 'beneficios:inscripcion_listado' %}" class="sidebar-item" title="Beneficios"{% if route and 'beneficios:' in route %} aria-current="page"{% endif %}>
+    <span class="delegado-icon" aria-hidden="true">
+      <svg class="nav-icon" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="13" rx="1"/><path d="M3 12h18M12 8v13"/><path d="M12 8S9.5 3 7.5 3a2.5 2.5 0 0 0 0 5M12 8s2.5-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg>
+    </span>
+    <span class="delegado-label">Beneficios</span>
+  </a>
 </div>
 
 <div class="sidebar-group">
   <span class="sidebar-heading">EQUIPO & METAS</span>
-  <a href="{% url 'organizacion:comunitaria_list' %}" class="sidebar-item" title="Organizaciones comunitarias">
+  <a href="{% url 'organizacion:comunitaria_list' %}" class="sidebar-item" title="Organizaciones comunitarias"{% if route and 'organizacion:comunitaria_' in route %} aria-current="page"{% endif %}>
     <span class="delegado-icon" aria-hidden="true">
       <svg class="nav-icon" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7M5 9v12h14V9M9 21v-6h6v6"/><path d="M9 10h6"/></svg>
     </span>
@@ -50,6 +56,16 @@
       <svg class="nav-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
     </span>
     <span class="delegado-label">Ítems y Metas</span>
+  </a>
+</div>
+
+<div class="sidebar-group">
+  <span class="sidebar-heading">RECONOCIMIENTOS</span>
+  <a href="{% url 'organizacion:felicitacion_reclamo_list' %}" class="sidebar-item" title="Felicitaciones y reclamos"{% if 'organizacion:felicitacion_reclamo_' in route %} aria-current="page"{% endif %}>
+    <span class="delegado-icon" aria-hidden="true">
+      <svg class="nav-icon" viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6.1.8-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.3 9.4l6.1-.8Z"/></svg>
+    </span>
+    <span class="delegado-label">Felicitaciones y reclamos</span>
   </a>
 </div>
 

@@ -16,7 +16,9 @@ class MigracionGruposTests(TestCase):
 class BackfillGruposTests(TransactionTestCase):
     def test_migracion_preserva_cuentas_y_grupos_ajenos(self):
         hojas = MigrationExecutor(connection).loader.graph.leaf_nodes()
-        anteriores = [hoja for hoja in hojas if hoja[0] != "cuentas"] + [("cuentas", "0003_renombrar_superadmin_administrador")]
+        # Retroceder solo Cuentas y las migraciones que dependan de ella.
+        # Pedir también las hojas de otras apps puede mezclar avances y retrocesos.
+        anteriores = [("cuentas", "0003_renombrar_superadmin_administrador")]
         try:
             ejecutor = MigrationExecutor(connection)
             ejecutor.migrate(anteriores)
@@ -38,7 +40,9 @@ class BackfillGruposTests(TransactionTestCase):
             apps = ejecutor.loader.project_state(hojas).apps
             Usuario = apps.get_model("cuentas", "Usuario")
             restaurado = Usuario.objects.get(pk=usuario.pk)
-            self.assertEqual(Usuario.objects.values().get(pk=usuario.pk), antes)
+            despues = Usuario.objects.values().get(pk=usuario.pk)
+            self.assertEqual({campo: despues[campo] for campo in antes}, antes)
+            self.assertFalse(despues["contrasena_temporal"])
             self.assertEqual(set(restaurado.groups.values_list("name", flat=True)), {"Grupo histórico", "Perfil: Coordinador"})
             from importlib import import_module
             from types import SimpleNamespace

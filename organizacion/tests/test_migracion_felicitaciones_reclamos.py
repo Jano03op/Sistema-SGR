@@ -1,3 +1,4 @@
+from datetime import date
 from importlib import import_module
 from types import SimpleNamespace
 
@@ -47,3 +48,38 @@ class MigracionFelicitacionesTests(TransactionTestCase):
             grupo = Group.objects.get(name='Perfil: '+rol)
             self.assertTrue(grupo.permissions.filter(codename='perfil_felicitaciones_lectura').exists())
             self.assertEqual(grupo.permissions.filter(codename='perfil_felicitaciones_creacion').exists(), rol == 'Delegado')
+
+
+class MigracionAsignacionSinMetasTests(TransactionTestCase):
+    """S9 y S3: la migración conserva los registros previos sin funcionario ni respaldo
+    inventados y el retiro posterior elimina solo la configuración trimestral."""
+
+    anteriores = [('organizacion', '0006_felicitacion_reclamo')]
+
+    def test_conserva_registros_historicos_sin_funcionario_ni_respaldo(self):
+        hojas = MigrationExecutor(connection).loader.graph.leaf_nodes()
+        anteriores = self.anteriores + [nodo for nodo in hojas if nodo[0] == 'cuentas']
+        try:
+            MigrationExecutor(connection).migrate(anteriores)
+            apps = MigrationExecutor(connection).loader.project_state(anteriores).apps
+            Delegacion = apps.get_model('organizacion', 'Delegacion')
+            Usuario = apps.get_model('cuentas', 'Usuario')
+            Registro = apps.get_model('organizacion', 'FelicitacionReclamo')
+            delegacion = Delegacion.objects.create(nombre='Histórica')
+            usuario = Usuario.objects.create(email='historico@ejemplo.cl', password='historica',
+                first_name='Histórico', last_name='Prueba', rol='Delegado', delegacion=delegacion)
+            registro = Registro.objects.create(tipo='felicitacion', fecha=date(2026, 1, 5),
+                asunto='Histórico', descripcion='Detalle', procedencia='Vecino',
+                delegacion=delegacion, creado_por=usuario)
+            MigrationExecutor(connection).migrate(hojas)
+            from django.apps import apps as apps_actuales
+            FelicitacionReclamo = apps_actuales.get_model('organizacion', 'FelicitacionReclamo')
+            actual = FelicitacionReclamo.objects.get(pk=registro.pk)
+            self.assertIsNone(actual.funcionario_id)
+            self.assertEqual(actual.respaldo.name, '')
+            self.assertEqual((actual.tipo, actual.asunto, actual.fecha, actual.delegacion_id),
+                             ('felicitacion', 'Histórico', date(2026, 1, 5), delegacion.pk))
+            with self.assertRaises(LookupError):
+                apps_actuales.get_model('organizacion', 'MetaFelicitacionReclamo')
+        finally:
+            MigrationExecutor(connection).migrate(hojas)

@@ -38,6 +38,56 @@ class GrupoMetas(BaseFormSet):
 FilasMetas = formset_factory(FilaMeta, formset=GrupoMetas, extra=1, max_num=100, validate_max=True)
 
 
+class FormularioAsignaciones(forms.Form):
+    """Un par de campos por ítem activo: cantidad exigida y ponderación individual.
+
+    Los ítems inactivos no se envían: el servicio suma su ponderación guardada como fija y
+    exige que el conjunto completo sume exactamente 100 %. Esa suma la valida el servicio,
+    que también revierte todo el conjunto si falla, así que la pantalla no duplica la regla.
+    """
+
+    def __init__(self, items, asignaciones, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.items = list(items)
+        self.asignaciones = asignaciones
+        for item in self.items:
+            asignacion = asignaciones.get(item.pk)
+            self.fields[f'peso_{item.pk}'] = forms.IntegerField(
+                required=False, min_value=1, max_value=100, label='Ponderación individual',
+                initial=asignacion.peso if asignacion else None,
+                widget=forms.NumberInput(attrs={
+                    'class': 'num', 'placeholder': '%',
+                    'aria-label': f'Ponderación individual de {item.nombre}'}))
+            self.fields[f'objetivo_{item.pk}'] = forms.IntegerField(
+                required=False, min_value=1, max_value=2147483647,
+                label='Cantidad exigida',
+                initial=asignacion.objetivo if asignacion else None,
+                widget=forms.NumberInput(attrs={
+                    'class': 'num', 'placeholder': 'cantidad',
+                    'aria-label': f'Cantidad exigida de {item.nombre}'}))
+
+    def clean(self):
+        datos = super().clean()
+        if self.errors:
+            return datos
+        valores = {}
+        for item in self.items:
+            peso, cantidad = datos.get(f'peso_{item.pk}'), datos.get(f'objetivo_{item.pk}')
+            if peso is None and cantidad is None:
+                if item.pk in self.asignaciones:
+                    raise forms.ValidationError(
+                        f'«{item.nombre}» ya tiene asignación en este período: no se puede dejar vacía.')
+                continue
+            if peso is None or cantidad is None:
+                raise forms.ValidationError(
+                    f'Complete la ponderación y la cantidad de «{item.nombre}».')
+            valores[item.pk] = (peso, cantidad)
+        if not valores:
+            raise forms.ValidationError('Complete al menos un ítem.')
+        self.valores = valores
+        return datos
+
+
 class PeriodoNombreFormulario(forms.Form):
     nombre = forms.CharField(label='Nombre del período', max_length=60)
 

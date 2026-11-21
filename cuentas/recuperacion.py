@@ -74,7 +74,8 @@ class ConfirmarRecuperacion(IdiomaRecuperacion, PasswordResetConfirmView):
                     return self.form_invalid(form)
                 validate_password(form.cleaned_data["new_password1"], vigente)
                 vigente.set_password(form.cleaned_data["new_password1"])
-                vigente.save(update_fields=["password"])
+                vigente.contrasena_temporal = False
+                vigente.save(update_fields=["password", "contrasena_temporal"])
         except ValidationError:
             form.add_error(None, "La cuenta cambió. Solicite un enlace nuevo.")
             return self.render_to_response(self.get_context_data(form=form), status=409)

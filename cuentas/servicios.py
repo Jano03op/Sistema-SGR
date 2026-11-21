@@ -58,8 +58,13 @@ def validar_datos(datos):
         raise ValidationError("Las contraseñas deben coincidir.")
 
 
-def cambiar_contrasena_propia(actor, hash_sesion, actual, nueva):
-    """Recheck the persisted identity under a writer lock; save only password."""
+def cambiar_contrasena_propia(actor, hash_sesion, actual, nueva, *, cambio_obligatorio=False):
+    """Recheck the persisted identity under a writer lock and save the password.
+
+    The forced first-login flow (``cambio_obligatorio``) refuses to reuse the
+    temporary password and clears ``contrasena_temporal`` in the same atomic
+    write; the regular change keeps saving only the password.
+    """
     if not actor.is_authenticated or not actor.pk:
         raise PermissionDenied("La cuenta no está autorizada.")
     with transaction.atomic():
@@ -78,9 +83,15 @@ def cambiar_contrasena_propia(actor, hash_sesion, actual, nueva):
             raise ConflictoUsuario("La cuenta cambió. Recargue antes de reintentar.")
         if not vigente.check_password(actual):
             raise ValidationError("La contraseña actual no es correcta.")
+        if cambio_obligatorio and nueva == actual:
+            raise ValidationError("La nueva contraseña debe ser distinta de la temporal.")
         validate_password(nueva, vigente)
         vigente.set_password(nueva)
-        vigente.save(update_fields=["password"])
+        campos = ["password"]
+        if cambio_obligatorio:
+            vigente.contrasena_temporal = False
+            campos.append("contrasena_temporal")
+        vigente.save(update_fields=campos)
         return vigente
 
 
@@ -99,8 +110,10 @@ def crear_usuario(actor, datos):
         clave = datos.get("contrasena1")
         if not clave:
             raise ValidationError("La contraseña es obligatoria.")
+        es_temporal = (datos.get("rol") != Rol.ADMINISTRADOR)
         return Usuario.objects.create_user(
-            password=clave, **{campo: datos[campo] for campo in CAMPOS_USUARIO},
+            password=clave, contrasena_temporal=es_temporal,
+            **{campo: datos[campo] for campo in CAMPOS_USUARIO},
         )
 
 
@@ -114,11 +127,15 @@ def editar_usuario(actor, usuario_id, datos, estado_original):
         for campo in CAMPOS_USUARIO:
             setattr(usuario, campo, datos[campo])
         usuario.normalizar_identidad()
+        campos = list(CAMPOS_USUARIO)
         clave = datos.get("contrasena1")
         if clave:
             validate_password(clave, usuario)
             usuario.set_password(clave)
-        campos = CAMPOS_USUARIO + (("password",) if clave else ())
+            campos.append("password")
+            if datos.get("rol") != Rol.ADMINISTRADOR:
+                usuario.contrasena_temporal = True
+                campos.append("contrasena_temporal")
         usuario.save(update_fields=campos)
         return usuario
 

@@ -6,6 +6,7 @@ from django.utils import timezone
 from actividades.alertas import aviso_plazo, cargar_configuracion, condiciones_plazo
 from actividades.models import Solicitud
 from agenda.lectura_tubo import alcance_tubo
+from agenda.reconocimientos_selectores import alertas_reclamos
 from cuentas.models import Usuario
 from cuentas.validadores import Rol
 
@@ -48,4 +49,9 @@ def seleccionar_alertas(usuario, configuracion=None):
             aviso = aviso_plazo(fila['fecha_limite'], fila['estado'], configuracion=configuracion, hoy=hoy)
             aviso['url'] = reverse('actividades:solicitud_detalle', args=[fila['pk']])
             avisos.append(aviso)
+    if actor.rol == Rol.DELEGADO:
+        # Alerta de reclamos del trimestre calendario; convive con los avisos de plazo.
+        reclamos = alertas_reclamos(actor, hoy=hoy)
+        avisos.extend(reclamos)
+        total += len(reclamos)
     return {'total': total, 'avisos': avisos, 'configuracion': configuracion, 'globales': globales}

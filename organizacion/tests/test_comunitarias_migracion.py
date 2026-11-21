@@ -48,9 +48,9 @@ class MigracionPerfilTests(TransactionTestCase):
             self.assertEqual((filas['Junta Norte'].clave_nombre, filas['Junta Norte'].delegacion_id, filas['Junta Norte'].activa), (clave, norte.pk, True))
             self.assertEqual((filas['Club Sur'].delegacion_id, filas['Club Sur'].activa), (sur.pk, False))
             for o in filas.values():
-                self.assertEqual((o.tipo, o.domicilio_legal, o.socios_activos, o.fecha_constitucion,
+                self.assertEqual((o.categoria_id, o.domicilio_legal, o.socios_activos, o.fecha_constitucion,
                                   o.numero_registro_pj, o.fecha_inscripcion, o.registro_directorio),
-                                 ('', '', None, None, '', None, ''))
+                                 (None, '', None, None, '', None, ''))
             duplicado = self.client.post('/organizacion/comunitarias/nueva/', {'nombre': ' JUNTA NORTE ', 'delegacion': sur.pk})
             self.assertContains(duplicado, 'Ya existe una organización con ese nombre.')
             self.assertEqual(len(self.client.get('/organizacion/comunitarias/').context['organizaciones']), 2)

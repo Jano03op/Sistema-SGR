@@ -6,9 +6,9 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from cuentas.validadores import Rol
-from indicadores.models import MetaItem, Periodo
+from indicadores.models import Periodo
 
-from .base import HOY, BaseActividades, crear_usuario
+from .base import HOY, BaseActividades, crear_asignacion, crear_usuario
 
 
 class CrearActividad(BaseActividades):
@@ -115,7 +115,7 @@ class AvanceDesdeActividades(BaseActividades):
     """Contrato con indicadores: solo cuenta lo aprobado, una vez por actividad."""
 
     def setUp(self):
-        MetaItem.objects.create(item=self.item, periodo=self.periodo, objetivo=1, peso=100)
+        crear_asignacion(self.funcionario, self.item, objetivo=1, peso=100)
 
     def decidir(self, evidencia):
         actividad = evidencia.actividad

@@ -4,7 +4,7 @@ from django.db import IntegrityError, transaction
 from django.test import Client, TestCase, override_settings
 from cuentas.models import Usuario
 from cuentas.validadores import Rol
-from organizacion.models import Cargo, Delegacion
+from organizacion.models import CategoriaOrganizacion, Cargo, Delegacion
 
 
 @override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
@@ -15,6 +15,7 @@ class ComunitariasTests(TestCase):
     def setUp(self):
         self.norte = Delegacion.objects.create(nombre='Norte')
         self.sur = Delegacion.objects.create(nombre='Sur')
+        self.categoria = CategoriaOrganizacion.objects.get_or_create(nombre='Cultural')[0]
         self.cargo = Cargo.objects.create(nombre='Gestor')
         self.admin = self.usuario('admin', Rol.ADMINISTRADOR)
         self.delegado = self.usuario('delegado', Rol.DELEGADO, self.norte)
@@ -31,7 +32,8 @@ class ComunitariasTests(TestCase):
         self.client.force_login(usuario)
 
     def alta(self, nombre='Junta Norte', delegacion=None):
-        return self.client.post(self.crear, {'nombre': nombre, 'delegacion': str(delegacion or self.norte.pk)})
+        return self.client.post(self.crear, {'nombre': nombre, 'categoria': self.categoria.pk,
+                                             'delegacion': str(delegacion or self.norte.pk)})
 
     def test_administrador_crea_busca_edita_y_conserva_estado(self):
         self.entrar(self.admin)
@@ -226,7 +228,7 @@ class ComunitariasTests(TestCase):
             self.entrar(actor)
             self.norte.desactivar()
             self.assertEqual(self.client.get(self.lista).status_code, 403)
-            self.assertEqual(self.client.post(self.crear, {'nombre': 'Ataque'}).status_code, 403)
+            self.assertEqual(self.client.post(self.crear, {'categoria': self.categoria.pk, 'nombre': 'Ataque'}).status_code, 403)
             self.assertEqual(self.foto(), antes)
             self.norte.activar()
 
@@ -338,7 +340,7 @@ class ComunitariasTests(TestCase):
             with self.subTest(actor=nombre):
                 self.entrar(actor)
                 antes = self.foto()
-                respuesta = self.client.post(self.crear, {'nombre': nombre, 'delegacion': self.norte.pk, 'activa': 'false', 'active': 'false'})
+                respuesta = self.client.post(self.crear, {'categoria': self.categoria.pk, 'nombre': nombre, 'delegacion': self.norte.pk, 'activa': 'false', 'active': 'false'})
                 self.assertEqual(respuesta.status_code, 302)
                 despues = self.foto()
                 nuevas = [f for f in despues[1] if f not in antes[1]]

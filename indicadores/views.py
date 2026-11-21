@@ -5,16 +5,23 @@ from django.contrib.messages.views import SuccessMessageMixin
 from django.http import HttpResponseRedirect, JsonResponse
 from django.urls import reverse, reverse_lazy
 from django.views.generic import CreateView, DeleteView, ListView, UpdateView
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import DatabaseError
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
+from types import SimpleNamespace
+
+from actividades.selectores import funcionarios_asignables, items_asignables
 from cuentas.validadores import Rol
 from organizacion.models import Cargo
-from .formularios import FilasMetas, ItemFormulario, PeriodoFormulario, PeriodoNombreFormulario, SeleccionPauta
+from .formularios import FormularioAsignaciones, FilasMetas, ItemFormulario, PeriodoFormulario, PeriodoNombreFormulario, SeleccionPauta
 from .models import Item, Periodo
 from organizacion.models import Delegacion
 from .ponderaciones import FormularioMetas, actor_de_metas, armar_filas, guardar_metas, items_del_grupo, metas_del_periodo
+from .asignaciones import (MENSAJE_FUNCIONARIO, _alcance, leer_asignaciones,
+                           guardar_asignaciones, copiar_asignaciones_iniciales)
+from agenda.cumplimiento import total_filas as _total_filas, nivel as _nivel, redondear as _redondear, porcentaje_item as _porcentaje_item
+from agenda.selectores import filas_propias
 from .permisos import actor_activo
 from .selectores import metas_del_grupo
 from .servicios import gestionar_periodo, guardar_pauta
@@ -215,27 +222,66 @@ def metas(request):
     else:
         actor_activo(request.user, Rol.DELEGADO)
     datos = request.POST if request.method == 'POST' else request.GET
+    accion = datos.get('accion', 'guardar')
+    vista = ('plantilla' if (request.method == 'POST' and accion in ('', 'guardar'))
+             or (request.method == 'GET' and datos.get('vista') == 'plantilla') else 'funcionario')
+    busqueda = (datos.get('q') or request.GET.get('q', '')).strip()[:120]
     delegaciones = list(Delegacion.objects.filter(activa=True).order_by('nombre')) if es_admin else []
     if es_admin:
         delegacion = next((d for d in delegaciones if str(d.pk) == datos.get('delegacion', '')),
                           delegaciones[0] if delegaciones else None)
     else:
         delegacion = request.user.delegacion       # el Delegado trabaja siempre en la suya
+    persona_id = datos.get('funcionario', '')
+    funcionario = None
+    if persona_id.isdecimal() and delegacion:
+        autorizadas = list(funcionarios_asignables(
+            SimpleNamespace(delegacion_id=delegacion.pk)))
+        funcionario = next((p for p in autorizadas if str(p.pk) == persona_id), None)
+        if funcionario is None:
+            raise PermissionDenied(MENSAJE_FUNCIONARIO)   # persona ajena o inactiva
     cargos = list(Cargo.objects.filter(activo=True).order_by('nombre'))
     cargo = next((c for c in cargos if str(c.pk) == datos.get('cargo', '')), cargos[0] if cargos else None)
+    if funcionario is not None:
+        # El cargo se deriva de la persona validada, no de un parámetro suelto.
+        cargo = next((c for c in cargos if c.pk == funcionario.cargo_id), None)
     seleccion = datos.get('periodo', '')
     abiertos = list(Periodo.objects.filter(abierto=True)[:2])
     periodo = (Periodo.objects.filter(pk=int(seleccion)).first() if seleccion.isdecimal()
                else (abiertos[0] if len(abiertos) == 1 else None))
     editable = bool(delegacion and cargo and periodo and periodo.abierto)
     formulario = error = None
+    referencias, error_referencias = [], None
+    if funcionario and periodo:
+        from .metas_reconocimientos import (filas_reconocimientos, formulario_reconocimientos,
+                                            guardar_reconocimientos)
+        guardar = request.method == 'POST' and datos.get('accion') == 'guardar_reconocimientos'
+        form_ref = formulario_reconocimientos(funcionario, periodo, datos if guardar else None)
+        if guardar:
+            try:
+                if not periodo.abierto:
+                    raise ValidationError('El período está cerrado: solo lectura.')
+                if not form_ref.is_valid():
+                    raise ValidationError([m for errores in form_ref.errors.values() for m in errores])
+                guardar_reconocimientos(funcionario, delegacion, periodo, form_ref.cleaned_data)
+                messages.success(request, 'Metas de felicitaciones y reclamos guardadas.')
+                return redirect(f'{reverse("indicadores:metas")}?periodo={periodo.pk}'
+                                f'&funcionario={funcionario.pk}'
+                                + (f'&delegacion={delegacion.pk}' if es_admin else '')
+                                + '#metas-reconocimientos')
+            except ValidationError as exc:
+                error_referencias = ' '.join(exc.messages)
+            except DatabaseError:
+                error_referencias = 'Conflicto al guardar; recargue y vuelva a intentar.'
+        referencias = filas_reconocimientos(funcionario, periodo, form_ref)
     if delegacion and cargo and periodo:
         items = list(items_del_grupo(delegacion.pk, cargo))
         items_activos = [i for i in items if i.activo]
         if editable:
             formulario = FormularioMetas(items_activos, metas_del_periodo(items, periodo),
                                          request.POST if request.method == 'POST' else None)
-        if request.method == 'POST':
+        # Sólo la pauta guarda la plantilla: las acciones individuales no la sobrescriben.
+        if request.method == 'POST' and request.POST.get('accion', 'guardar') in ('', 'guardar'):
             try:
                 if not editable:
                     raise ValidationError('Solo se pueden editar las metas de un período abierto.')
@@ -244,18 +290,140 @@ def metas(request):
                 guardar_metas(request.user, cargo, periodo, formulario.valores, delegacion)
                 messages.success(request, f'Metas de «{cargo.nombre}» guardadas correctamente.')
                 destino = f'{reverse("indicadores:metas")}?cargo={cargo.pk}&periodo={periodo.pk}'
-                return redirect(destino + (f'&delegacion={delegacion.pk}' if es_admin else ''))
+                return redirect(destino + (f'&delegacion={delegacion.pk}' if es_admin else '')
+                                + (f'&funcionario={funcionario.pk}' if funcionario else '') + '&vista=plantilla')
             except ValidationError as exc:
                 error = ' '.join(exc.messages)
             except DatabaseError:
                 error = 'Conflicto al guardar; recargue y vuelva a intentar.'
     hay = bool(delegacion and cargo)
+    # La copia masiva vive aquí desde que la vista de asignaciones se retiró.
+    if (request.method == 'POST' and request.POST.get('accion') == 'copiar_faltantes' and hay and periodo):
+        try:
+            if not periodo.abierto:
+                raise ValidationError('El período está cerrado: solo lectura.')
+            creadas = copiar_asignaciones_iniciales(
+                request.user, periodo, delegacion=delegacion if es_admin else None)
+            completados = len({fila.funcionario_id for fila in creadas})
+            messages.success(request, (
+                f'Se completaron las asignaciones faltantes de {completados} funcionario(s) '
+                'de esta delegación.' if completados
+                else 'No hubo cambios: todos los funcionarios ya tenían asignaciones.'))
+            persona_post = (request.POST.get('funcionario') or '').strip()
+            return redirect(f'{reverse("indicadores:metas")}?cargo={cargo.pk}&periodo={periodo.pk}'
+                            + (f'&funcionario={persona_post}' if persona_post.isdecimal() else '')
+                            + (f'&delegacion={delegacion.pk}' if es_admin else '') + '#ind-tabla')
+        except ValidationError as exc:
+            error = ' '.join(exc.messages)
+        except DatabaseError:
+            error = 'Conflicto al guardar; recargue y vuelva a intentar.'
     filas, total_peso, total = armar_filas(delegacion, cargo, periodo, formulario) if hay else ([], 0, 0)
+    # Sección individual: personas del cargo con sus asignaciones del período (solo lectura aquí).
+    personas_ind, filas_ind, funcionario_ind, total_ind, actualizado = [], [], None, 0, None
+    cumplimiento = None
+    resultados = 0
+    if hay and periodo:
+        from django.db.models import Count, Max, Sum
+        from .models import AsignacionMetaFuncionario
+        autorizadas = list(funcionarios_asignables(_alcance(delegacion)))
+        pedido = request.POST.get('funcionario') or request.GET.get('funcionario', '')
+        # La persona explícita manda sobre un cargo viejo: su cargo se deriva de ella.
+        elegido = next((p for p in autorizadas if str(p.pk) == pedido), None)
+        if pedido.isdecimal() and elegido is None:
+            raise PermissionDenied(MENSAJE_FUNCIONARIO)   # persona fuera de alcance
+        funcionario_ind = elegido
+        cargo_fichas = (elegido.cargo_id or cargo.pk) if elegido else cargo.pk
+        personas_ind = [p for p in autorizadas if p.cargo_id == cargo_fichas]
+        if busqueda:
+            from organizacion.personas import normalizar_busqueda
+            palabras = normalizar_busqueda(busqueda).split()
+            personas_ind = [p for p in personas_ind
+                            if all(t in normalizar_busqueda(p.get_full_name()) for t in palabras)]
+        resultados = len(personas_ind)
+        if elegido and elegido not in personas_ind:
+            personas_ind = [elegido] + personas_ind   # la persona elegida siempre se muestra
+        resumen = {fila['funcionario_id']: fila for fila in AsignacionMetaFuncionario.objects
+                   .filter(periodo=periodo, funcionario__in=personas_ind)
+                   .values('funcionario_id').annotate(n=Count('id'), peso=Sum('peso'))}
+        propias = filas_propias(list(personas_ind), periodo) if personas_ind else {}
+        personas_ind = [SimpleNamespace(
+            persona=p, metas=resumen.get(p.pk, {}).get('n', 0),
+            peso=resumen.get(p.pk, {}).get('peso', 0) or 0,
+            logro=_redondear(_total_filas(propias.get(p.pk, []))),
+            nivel=_nivel(_redondear(_total_filas(propias.get(p.pk, []))))) for p in personas_ind]
+        def _campo(fila, nombre, defecto=None):
+            return fila.get(nombre, defecto) if isinstance(fila, dict) else getattr(fila, nombre, defecto)
+        if elegido:
+            from agenda.reconocimientos_selectores import ajuste_de_conteos
+            conteos = {clave: fila['cantidad'] for clave, fila in
+                       zip(('felicitaciones', 'reclamos'), referencias, strict=True)}
+            cumplimiento = ajuste_de_conteos(_total_filas(propias.get(elegido.pk, [])), conteos)
+            cumplimiento['nivel'] = _nivel(cumplimiento['puntaje'])
+            cumplimiento['total'] = _redondear(cumplimiento['puntaje'])
+            base = {_campo(fila, 'item').pk: fila for fila in filas if _campo(fila, 'meta')}
+            asignadas = {a.item_id: a for a in leer_asignaciones(
+                request.user, elegido, periodo, delegacion=delegacion if es_admin else None)}
+            items_ind = list(items_asignables(_alcance(delegacion)).filter(cargo_id=cargo_fichas))
+            cumplidas = {fila.item.pk: fila for fila in propias.get(elegido.pk, [])}
+            for item_id, fila_base in base.items():
+                a = asignadas.get(item_id)
+                meta_base = _campo(fila_base, 'meta')
+                c = cumplidas.get(item_id)
+                pct = int(_porcentaje_item(c.avance, c.meta)) if c else 0
+                filas_ind.append(SimpleNamespace(
+                    item=_campo(fila_base, 'item'), objetivo=(a.objetivo if a else None), peso=(a.peso if a else None),
+                    base_objetivo=meta_base.objetivo, base_peso=meta_base.peso,
+                    ajustada=bool(a and (a.objetivo != meta_base.objetivo or a.peso != meta_base.peso)),
+                    avance=(c.avance if c else 0), objetivo_ejecutado=(int(c.meta) if c else None),
+                    pct=pct, ponderado=(float(c.ponderado) if c else 0), nivel=_nivel(pct),
+                    estado=('Completada' if pct >= 100 else ('En progreso' if pct else 'Sin avance')),
+                    fija=not _campo(fila_base, 'item').activo))
+            total_ind = sum(f.peso or 0 for f in filas_ind)
+            if request.method == 'POST' and request.POST.get('accion') in ('guardar_individual', 'restablecer'):
+                try:
+                    if not periodo.abierto:
+                        raise ValidationError('El período está cerrado: solo lectura.')
+                    if request.POST.get('accion') == 'restablecer':
+                        # Vuelve a la pauta del cargo: sólo ítems activos con valores en la plantilla.
+                        valores = {f.item.pk: (f.base_peso, f.base_objetivo) for f in filas_ind
+                                   if f.item.activo and f.base_objetivo and f.base_peso}
+                        if not valores:
+                            raise ValidationError('La pauta del cargo no tiene valores para restablecer.')
+                        guardar_asignaciones(request.user, elegido, periodo, valores,
+                                             delegacion=delegacion if es_admin else None)
+                        messages.success(request, f'Asignaciones de {elegido.get_full_name()} '
+                                                  'restablecidas desde la pauta del cargo.')
+                    else:
+                        # El formulario real arma el conjunto y el servicio suma los pesos fijos.
+                        formulario_ind = FormularioAsignaciones(items_ind, asignadas, request.POST)
+                        if not formulario_ind.is_valid():
+                            raise ValidationError([m for errores in formulario_ind.errors.values() for m in errores])
+                        guardar_asignaciones(request.user, elegido, periodo, formulario_ind.valores,
+                                             delegacion=delegacion if es_admin else None)
+                        messages.success(request, f'Asignaciones de {elegido.get_full_name()} guardadas correctamente.')
+                    return redirect(f'{reverse("indicadores:metas")}?cargo={cargo.pk}&periodo={periodo.pk}'
+                                    f'&funcionario={elegido.pk}' + (f'&delegacion={delegacion.pk}' if es_admin else '')
+                                    + '#ind-tabla')
+                except ValidationError as exc:
+                    error = ' '.join(exc.messages)
+                except DatabaseError:
+                    error = 'Conflicto al guardar; recargue y vuelva a intentar.'
+            ultima = AsignacionMetaFuncionario.objects.filter(periodo=periodo, funcionario=elegido).aggregate(
+                cuando=Max('actualizado_en'))
+            if ultima['cuando']:
+                quien = AsignacionMetaFuncionario.objects.filter(periodo=periodo, funcionario=elegido)                     .select_related('actualizado_por').order_by('-actualizado_en').first()
+                actualizado = SimpleNamespace(cuando=ultima['cuando'],
+                                              quien=(quien.actualizado_por.get_full_name() if quien and quien.actualizado_por else None))
     from agenda.cumplimiento import nivel, redondear
     plantilla = 'indicadores/_metas_contenido.html' if request.headers.get('X-Metas-Panel') == '1' and request.method == 'GET' else 'indicadores/metas_cargo.html'
     return render(request, plantilla, {
-        'cargos': cargos, 'cargo': cargo, 'periodo': periodo, 'periodos': Periodo.objects.order_by('-fecha_inicio'),
+        'cargos': cargos, 'cargo': cargo, 'funcionario': funcionario, 'periodo': periodo,
+        'periodos': Periodo.objects.order_by('-fecha_inicio'),
         'editable': editable, 'formulario': formulario, 'filas': filas, 'total_peso': total_peso,
         'total': total, 'total_pct': redondear(total), 'total_nivel': nivel(total), 'error': error,
-        'delegacion': delegacion, 'delegaciones': delegaciones, 'es_admin': es_admin},
-        status=400 if error else 200)
+        'delegacion': delegacion, 'delegaciones': delegaciones, 'es_admin': es_admin,
+        'personas_ind': personas_ind, 'filas_ind': filas_ind, 'funcionario_ind': funcionario_ind,
+        'vista': vista, 'busqueda': busqueda, 'resultados': resultados, 'cumplimiento': cumplimiento,
+        'referencias': referencias, 'error_referencias': error_referencias,
+        'total_ind': total_ind, 'editable_ind': bool(funcionario_ind and periodo and periodo.abierto), 'actualizado': actualizado, 'logro_ind': _redondear(_total_filas(propias.get(funcionario_ind.pk, []))) if funcionario_ind else 0},
+        status=400 if error or error_referencias else 200)

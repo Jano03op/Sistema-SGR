@@ -162,7 +162,12 @@ class TemaCssTests(SimpleTestCase):
                 with self.subTest(selector=selector):
                     self.assertEqual(selectores.count(selector), 1)
             self.assertEqual(selectores.count('.grid.g-4-1'), 2)
-            self.assertEqual(len(re.findall(r'@media\s*\(max-width:900px\)', css)), 1)
+            # `agenda.css` define el breakpoint canónico del layout una sola vez.
+            # `base.css` suma el suyo para el encabezado global, que también se sirve
+            # fuera de la agenda, así que no se cuenta en el total compartido.
+            agenda_css = Path(finders.find('agenda/agenda.css')).read_text(encoding='utf-8')
+            self.assertEqual(len(re.findall(r'@media\s*\(max-width:900px\)', agenda_css)), 1)
+            self.assertLessEqual(len(re.findall(r'@media\s*\(max-width:900px\)', css)), 2)
             self.assertIn('.periodo-filtro{align-items:flex-end}', css)
             self.assertIn('.perfil-actividades .btn:hover{box-shadow:0 0 0 1px var(--accent)}', css)
         finally:

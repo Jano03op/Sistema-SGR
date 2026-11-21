@@ -19,6 +19,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 # Solo el valor "1" activa el modo de desarrollo; no cargar archivos .env.
 DEBUG = os.environ.get('DJANGO_DEBUG', '1') == '1'
+BENEFICIOS_FLUJO_DELEGACION = os.environ.get('BENEFICIOS_FLUJO_DELEGACION', '0') == '1'
 SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', '').strip()
 if not SECRET_KEY:
     if not DEBUG:
@@ -51,6 +52,7 @@ INSTALLED_APPS = [
     'agenda',
     'indicadores',
     'organizacion',
+    'beneficios',
 ]
 
 MIDDLEWARE = [
@@ -59,6 +61,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'cuentas.middleware.ContrasenaTemporalMiddleware',
     'cuentas.middleware.CapacidadPerfilMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
@@ -154,6 +157,17 @@ USE_TZ = True
 STATIC_URL = 'static/'
 
 MEDIA_ROOT = BASE_DIR / 'media'
+
+
+# Retención de los datos identificatorios de Beneficios (RN-16, REQ-17).
+# Meses que se conservan el folio RSH, el teléfono y el correo después del cierre
+# de inscripción de la festividad. El valor lo consume `beneficios.retencion`.
+try:
+    BENEFICIOS_RETENCION_MESES = int(os.environ.get('BENEFICIOS_RETENCION_MESES', '12'))
+except ValueError as exc:
+    raise ImproperlyConfigured(
+        'BENEFICIOS_RETENCION_MESES debe ser un número entero de meses.'
+    ) from exc
 
 
 # Consola por defecto; activar SMTP explícitamente con credenciales externas.

@@ -40,6 +40,7 @@
             {% endif %}{% if not a.evidencia %}
               <a href="{% url 'actividades:entregar' a.pk %}">Entregar evidencia</a>{% endif %}
             <br><a href="{% url 'actividades:historial_actividad' a.pk %}">Historial</a>
+            {% if a.pk in constancias %}<br><a href="{% url 'actividades:evidencia_complementaria' a.pk %}">Evidencia complementaria</a>{% endif %}
           </td>
         </tr>
         {% empty %}

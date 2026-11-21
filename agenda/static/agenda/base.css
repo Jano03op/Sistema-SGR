@@ -105,3 +105,21 @@ button,.btn,input:not([type=hidden]),select,textarea,.out,.perfil{min-height:44p
 button,.btn,.out,.perfil{min-width:44px}
 .page>*{min-width:0}img,svg{max-width:100%}
 @media(max-width:480px){h1{font-size:28px}.nav .me{width:100%}.hero{padding:16px}.page{overflow-wrap:anywhere}}
+
+/* Menú colapsable en pantallas angostas: control accesible y cierre con Escape. */
+.nav-toggle{display:none;align-items:center;justify-content:center;min-height:44px;min-width:44px;background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:6px;padding:8px 14px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;margin-left:auto}
+.nav-toggle:hover{background:#fff;color:var(--nav-2)}
+@media(max-width:900px){
+  .nav{padding:0 12px}
+  .nav-toggle{display:inline-flex;margin-left:auto}
+  .nav>.l{display:none;width:100%}
+  .nav.nav-abierta>.l{display:block;padding:12px 4px;border-bottom:1px solid rgba(255,255,255,.18)}
+  .nav>.sp{display:none}
+  .nav .me{display:none}
+  .nav.nav-abierta .me{display:flex;flex-wrap:wrap;width:100%;margin-top:8px;padding-bottom:12px}
+}
+
+/* Objetivos táctiles: base.css declara 44px para controles en la línea ~104, pero reglas
+   posteriores de la barra y la navegación lo dejaban en 36 y 40. Se reconcilia aquí. */
+.nav .me a.perfil,.out{min-height:44px;min-width:44px}
+.sidebar-item{min-height:44px}

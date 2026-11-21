@@ -4,7 +4,7 @@ import re
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 
-from .base import imagen_png
+from .base import crear_asignacion, imagen_png
 from .test_solicitudes import SolicitudesTests
 
 
@@ -31,6 +31,7 @@ class EvidenciaSolicitudTests(SolicitudesTests):
     def test_conversion_unica_y_fecha_de_aprobacion(self):
         from indicadores.models import MetaItem
         MetaItem.objects.create(item=self.item, periodo=self.periodo, peso=100, objetivo=2)
+        crear_asignacion(self.funcionario, self.item, objetivo=2)
         url = self.nueva()
         self.enviar(url)
         self.assertContains(self.client.get(url), "Por verificar")
@@ -38,14 +39,16 @@ class EvidenciaSolicitudTests(SolicitudesTests):
                             "Sin registros todavía.")
         self.client.force_login(self.delegado)
         revision = self.revision(url)
-        metas_url = reverse("indicadores:metas") + f"?cargo={self.cargo.pk}&periodo={self.periodo.pk}"
-        self.assertContains(self.client.get(metas_url), "0/2")
+        metas_url = (reverse("indicadores:metas") +
+                      f"?cargo={self.cargo.pk}&periodo={self.periodo.pk}"
+                      f"&funcionario={self.funcionario.pk}")
+        self.assertContains(self.client.get(metas_url), "0 / 2 ·")
         self.assertEqual(self.resolver(url).status_code, 302)
         from actividades.models import Solicitud
         actividad = Solicitud.objects.get(descripcion="Construir cruce peatonal").actividad
         actividad.revisar_puntaje(self.delegado, revision=actividad.revision_puntaje,
                                   tipo="ejecucion", beneficiario="otro", puntuar=True)
-        self.assertContains(self.client.get(metas_url), "1/2")
+        self.assertContains(self.client.get(metas_url), "1 / 2 ·")
         detalle = self.client.get(url)
         self.assertContains(detalle, "Realizado · Ya suma a las metas")
         self.assertNotContains(detalle, "/media/")
@@ -54,7 +57,7 @@ class EvidenciaSolicitudTests(SolicitudesTests):
             "revision": revision, "accion": "aprobar"})
         self.assertContains(respuesta, "La solicitud cambió.", status_code=409)
         self.assertPaginaIgual(url, antes)
-        self.assertContains(self.client.get(metas_url), "1/2")
+        self.assertContains(self.client.get(metas_url), "1 / 2 ·")
         historial = self.client.get(reverse("actividades:historial_validaciones"))
         self.assertContains(historial, "ACT-2026-", count=1)
         self.client.force_login(self.funcionario)
