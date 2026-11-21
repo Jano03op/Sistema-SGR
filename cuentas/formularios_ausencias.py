@@ -58,11 +58,3 @@ class AusenciaForm(forms.ModelForm):
         if not dias or dias < 1:
             raise ValidationError('El número de días debe ser al menos 1.')
         return dias
-
-    def clean(self):
-        cleaned_data = super().clean()
-        motivo = cleaned_data.get('motivo')
-        observaciones = cleaned_data.get('observaciones', '')
-        if motivo == Ausencia.Motivo.OTRO and not (observaciones or '').strip():
-            self.add_error('observaciones', 'Debe ingresar una descripción u observaciones obligatoriamente cuando el motivo es "Otro...".')
-        return cleaned_data

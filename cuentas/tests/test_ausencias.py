@@ -15,32 +15,32 @@ class AusenciasTestCase(TestCase):
         self.cargo = Cargo.objects.create(nombre="Gestor Social", activo=True)
 
         self.delegado = Usuario.objects.create_user(
-            email="delegado.norte@example.com", password="password123",
+            email="delegado.norte@example.com", password="Ensayo-Ausen_8046!",
             first_name="Carlos", last_name="Delegado",
             rol=Rol.DELEGADO, delegacion=self.delegacion_a,
         )
         self.delegado_sur = Usuario.objects.create_user(
-            email="delegado.sur@example.com", password="password123",
+            email="delegado.sur@example.com", password="Ensayo-Ausen_8046!",
             first_name="Diana", last_name="Sur",
             rol=Rol.DELEGADO, delegacion=self.delegacion_b,
         )
         self.funcionario = Usuario.objects.create_user(
-            email="funcionario.norte@example.com", password="password123",
+            email="funcionario.norte@example.com", password="Ensayo-Ausen_8046!",
             first_name="Ana", last_name="Funcionaria",
             rol=Rol.FUNCIONARIO, delegacion=self.delegacion_a, cargo=self.cargo,
         )
         self.funcionario_sur = Usuario.objects.create_user(
-            email="funcionario.sur@example.com", password="password123",
+            email="funcionario.sur@example.com", password="Ensayo-Ausen_8046!",
             first_name="Beto", last_name="Sur",
             rol=Rol.FUNCIONARIO, delegacion=self.delegacion_b, cargo=self.cargo,
         )
         self.coordinador = Usuario.objects.create_user(
-            email="coordinador@example.com", password="password123",
+            email="coordinador@example.com", password="Ensayo-Ausen_8046!",
             first_name="Coord", last_name="General",
             rol=Rol.COORDINADOR,
         )
-        self.admin = Usuario.objects.create_user(
-            email="admin@example.com", password="password123",
+        self.admin = Usuario.objects.create_superuser(
+            email="admin@example.com", password="Ensayo-Ausen_8046!",
             first_name="Admin", last_name="Sistema",
             rol=Rol.ADMINISTRADOR, is_staff=True, is_superuser=True,
         )
@@ -59,14 +59,14 @@ class AusenciasTestCase(TestCase):
         self.assertIn("Ana Funcionaria", str(ausencia))
 
     def test_delegado_ve_boton_ausencias_en_funcionarios(self):
-        self.client.login(email="delegado.norte@example.com", password="password123")
+        self.client.login(email="delegado.norte@example.com", password="Ensayo-Ausen_8046!")
         respuesta = self.client.get(reverse("cuentas:funcionarios_list"))
         self.assertEqual(respuesta.status_code, 200)
         self.assertContains(respuesta, reverse("cuentas:ausencias_list"))
         self.assertContains(respuesta, "Ausencias")
 
     def test_delegado_registra_ausencia_exitosamente(self):
-        self.client.login(email="delegado.norte@example.com", password="password123")
+        self.client.login(email="delegado.norte@example.com", password="Ensayo-Ausen_8046!")
         url = reverse("cuentas:ausencia_crear")
         datos = {
             "funcionario": self.funcionario.pk,
@@ -80,7 +80,7 @@ class AusenciasTestCase(TestCase):
         self.assertTrue(Ausencia.objects.filter(funcionario=self.funcionario, motivo="licencia_medica").exists())
 
     def test_delegado_no_puede_registrar_funcionario_de_otra_delegacion(self):
-        self.client.login(email="delegado.norte@example.com", password="password123")
+        self.client.login(email="delegado.norte@example.com", password="Ensayo-Ausen_8046!")
         url = reverse("cuentas:ausencia_crear")
         datos = {
             "funcionario": self.funcionario_sur.pk,
@@ -91,7 +91,10 @@ class AusenciasTestCase(TestCase):
         respuesta = self.client.post(url, datos)
         self.assertEqual(respuesta.status_code, 200)
         self.assertFalse(Ausencia.objects.filter(funcionario=self.funcionario_sur).exists())
-        self.assertFormError(respuesta.context["form"], "funcionario", "Solo puede registrar ausencias para funcionarios de su delegación.")
+        self.assertEqual(
+            [error.code for error in respuesta.context["form"].errors.as_data()["funcionario"]],
+            ["invalid_choice"],
+        )
 
     def test_coordinador_y_administrador_pueden_ver_todas_las_ausencias(self):
         Ausencia.objects.create(
@@ -104,13 +107,13 @@ class AusenciasTestCase(TestCase):
         )
 
         # Coordinador
-        self.client.login(email="coordinador@example.com", password="password123")
+        self.client.login(email="coordinador@example.com", password="Ensayo-Ausen_8046!")
         resp = self.client.get(reverse("cuentas:ausencias_list"))
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.context["total_ausencias"], 2)
 
         # Delegado solo ve la suya
-        self.client.login(email="delegado.norte@example.com", password="password123")
+        self.client.login(email="delegado.norte@example.com", password="Ensayo-Ausen_8046!")
         resp_del = self.client.get(reverse("cuentas:ausencias_list"))
         self.assertEqual(resp_del.status_code, 200)
         self.assertEqual(resp_del.context["total_ausencias"], 1)
@@ -122,7 +125,7 @@ class AusenciasTestCase(TestCase):
         )
 
         for correo in ("admin@example.com", "coordinador@example.com"):
-            self.client.login(email=correo, password="password123")
+            self.client.login(email=correo, password="Ensayo-Ausen_8046!")
             # No pueden entrar a crear
             resp_crear = self.client.get(reverse("cuentas:ausencia_crear"))
             self.assertEqual(resp_crear.status_code, 403)
@@ -131,7 +134,7 @@ class AusenciasTestCase(TestCase):
             self.assertEqual(resp_elim.status_code, 403)
 
     def test_motivo_otro_requiere_observaciones(self):
-        self.client.login(email="delegado.norte@example.com", password="password123")
+        self.client.login(email="delegado.norte@example.com", password="Ensayo-Ausen_8046!")
         url = reverse("cuentas:ausencia_crear")
         # Sin observaciones con motivo otro -> falla
         datos_sin_obs = {
@@ -157,7 +160,7 @@ class AusenciasTestCase(TestCase):
             fecha_inicio=date(2026, 11, 10), dias=5, registrado_por=self.delegado,
         )  # Rango: 10 al 14 de noviembre
 
-        self.client.login(email="delegado.norte@example.com", password="password123")
+        self.client.login(email="delegado.norte@example.com", password="Ensayo-Ausen_8046!")
         url = reverse("cuentas:ausencia_crear")
 
         # Intento de solapamiento: del 12 al 16 (cruza 12, 13, 14)
@@ -176,7 +179,7 @@ class AusenciasTestCase(TestCase):
             funcionario=self.funcionario, motivo=Ausencia.Motivo.DIA_ADMINISTRATIVO,
             fecha_inicio=date(2026, 11, 25), dias=1, registrado_por=self.delegado,
         )
-        self.client.login(email="delegado.norte@example.com", password="password123")
+        self.client.login(email="delegado.norte@example.com", password="Ensayo-Ausen_8046!")
         url = reverse("cuentas:ausencia_editar", args=[ausencia.pk])
         resp_get = self.client.get(url)
         self.assertEqual(resp_get.status_code, 200)
@@ -204,7 +207,7 @@ class AusenciasTestCase(TestCase):
             fecha_inicio=hoy, dias=3, registrado_por=self.delegado,
         )
 
-        self.client.login(email="funcionario.norte@example.com", password="password123")
+        self.client.login(email="funcionario.norte@example.com", password="Ensayo-Ausen_8046!")
         # En el inicio aparece el banner de aviso
         resp_home = self.client.get(reverse("cuentas:inicio"))
         self.assertEqual(resp_home.status_code, 200)
