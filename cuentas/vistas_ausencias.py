@@ -4,9 +4,11 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db.models import Q
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
+from indicadores.models import Periodo
 from organizacion.models import Delegacion
 from .formularios_ausencias import AusenciaForm
 from .models import Ausencia
@@ -65,6 +67,25 @@ def ausencias_list(request):
     if delegacion_id.isdecimal() and usuario.rol in (Rol.ADMINISTRADOR, Rol.COORDINADOR):
         ausencias = ausencias.filter(funcionario__delegacion_id=int(delegacion_id))
 
+    funcionario_id = request.GET.get('funcionario', '').strip()
+    periodo_id = request.GET.get('periodo', '').strip()
+    for valor in (funcionario_id, periodo_id):
+        if valor and (not valor.isdecimal() or len(valor) > 19 or int(valor) >= 2**63):
+            raise Http404('Filtro de ausencias inválido.')
+    if funcionario_id:
+        ausencias = ausencias.filter(funcionario_id=int(funcionario_id))
+    periodo = None
+    if periodo_id:
+        periodo = get_object_or_404(Periodo, pk=int(periodo_id))
+        ausencias = ausencias.filter(fecha_inicio__lte=periodo.fecha_fin)
+        # Para las que comenzaron antes, el último día es inicio + días - 1.
+        anteriores = ausencias.filter(fecha_inicio__lt=periodo.fecha_inicio)
+        ids_solapados = [
+            pk for pk, inicio, dias in anteriores.values_list('pk', 'fecha_inicio', 'dias').iterator()
+            if dias > (periodo.fecha_inicio - inicio).days
+        ]
+        ausencias = ausencias.filter(Q(fecha_inicio__gte=periodo.fecha_inicio) | Q(pk__in=ids_solapados))
+
     total_ausencias = ausencias.count()
     pagina = Paginator(ausencias, 20).get_page(request.GET.get('page'))
 
@@ -80,6 +101,8 @@ def ausencias_list(request):
         'motivo_filtro': motivo,
         'motivos': Ausencia.Motivo.choices,
         'delegacion_id': delegacion_id,
+        'funcionario_id': funcionario_id,
+        'periodo': periodo,
         'delegaciones': delegaciones,
         'total_ausencias': total_ausencias,
         'puede_registrar': puede_registrar,

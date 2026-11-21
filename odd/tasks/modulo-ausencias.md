@@ -11,8 +11,8 @@ Rama: `feature/modulo-ausencias`. Referencia: PI-15 (#15).
 ## Tasks
 - T1 | S1 | Compatibilizar el registro de ausencias con `main` y preservar migraciones | fusión local cerrada en `9acf6c7`; regresión preexistente de Organización separada
 - T2 | S4 | Implementar autorización explícita con alcance de delegación | descartado: se reutiliza el registro del delegado sin aprobación adicional
-- T3 | S2–S3 | Aplicar prorrateo individual al semáforo y verificar los criterios de PI-15 | cálculo y pruebas verificados en SQLite
-- T5 | S2, S4 | Habilitar Registro de ausencias en la vista individual manteniendo persona y trimestre | pendiente
+- T3 | S2–S3 | Aplicar prorrateo individual al semáforo y verificar los criterios de PI-15 | `3521658`, verificado en SQLite
+- T5 | S2, S4 | Habilitar Registro de ausencias en la vista individual manteniendo persona y trimestre | verificado; corte local de navegación, filtros y pruebas
 - T4 | S1 | Corregir y verificar la validación de ausencias existente | completado en `df0874c`
 
 ## Log
@@ -34,3 +34,4 @@ Rama: `feature/modulo-ausencias`. Referencia: PI-15 (#15).
   ajustar las metas del semáforo.
   Mantengamos el sistema sismple evitemos la sobreingenieria». Sustituye la decisión anterior de aprobación explícita. Usar los registros del delegado directamente, sin estados adicionales ni migración de autorización. Mantener la fórmula S3 y la meta base.
 - L16. «sigue con la implementacion». T3 comparte cálculo entre perfil y agregados, limita el rango al trimestre y conserva la base. Job-28: dos pruebas nuevas fallaron en el árbol anterior por ausencia de ajuste; 49 pruebas aprobadas con el cambio. Verificación independiente reprodujo ajuste solo en la persona afectada y preservación de la plantilla y las metas almacenadas.
+- L17. Corte del prorrateo: `9acf6c7..3521658`. T5 añade el enlace y filtros sin cambiar permisos, con revisión estructural independiente sin bloqueantes. Job-29 observó tres fallos esperados en la línea base y 22 pruebas aprobadas con el candidato (SQLite aislada). Los cambios previos del diálogo y su prueba quedan fuera de este corte.

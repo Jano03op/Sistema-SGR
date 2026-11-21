@@ -80,6 +80,11 @@
   </div>
 
   <form method="get" class="gestion-busqueda">
+    {% if funcionario_id %}<input type="hidden" name="funcionario" value="{{ funcionario_id }}">{% endif %}
+    {% if periodo %}
+      <input type="hidden" name="periodo" value="{{ periodo.pk }}">
+      <p class="note">Período: {{ periodo.nombre }} ({{ periodo.fecha_inicio|date:'d/m/Y' }}–{{ periodo.fecha_fin|date:'d/m/Y' }})</p>
+    {% endif %}
     <div class="filtros-ausencias">
       <div style="flex: 1; min-width: 220px;">
         <label for="id_q">Buscar funcionario u observaciones</label>
@@ -108,7 +113,7 @@
     </div>
     <div class="gestion-filtros">
       <button class="btn" type="submit">Filtrar</button>
-      {% if q or motivo_filtro or delegacion_id %}
+      {% if q or motivo_filtro or delegacion_id or funcionario_id or periodo %}
         <a class="btn sec" href="{% url 'cuentas:ausencias_list' %}">Limpiar</a>
       {% endif %}
     </div>
@@ -180,11 +185,11 @@
   {% if page_obj.paginator.num_pages > 1 %}
     <nav class="gestion-paginacion" aria-label="Páginas de ausencias">
       {% if page_obj.has_previous %}
-        <a class="btn sec sm" href="?q={{ q|urlencode }}&amp;motivo={{ motivo_filtro|urlencode }}&amp;delegacion={{ delegacion_id|urlencode }}&amp;page={{ page_obj.previous_page_number }}">Anterior</a>
+        <a class="btn sec sm" href="{% querystring page=page_obj.previous_page_number %}">Anterior</a>
       {% endif %}
       <span aria-current="page">Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span>
       {% if page_obj.has_next %}
-        <a class="btn sec sm" href="?q={{ q|urlencode }}&amp;motivo={{ motivo_filtro|urlencode }}&amp;delegacion={{ delegacion_id|urlencode }}&amp;page={{ page_obj.next_page_number }}">Siguiente</a>
+        <a class="btn sec sm" href="{% querystring page=page_obj.next_page_number %}">Siguiente</a>
       {% endif %}
     </nav>
   {% endif %}
