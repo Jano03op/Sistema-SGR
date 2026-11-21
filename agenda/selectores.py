@@ -7,6 +7,7 @@ avances propios de cada funcionario; el cargo y la delegación promedian esos re
 individuales, nunca el avance compartido de un compañero.
 """
 from collections import Counter, defaultdict
+from datetime import date
 
 from django.core.exceptions import BadRequest
 from django.db.models import Count
@@ -14,7 +15,7 @@ from django.shortcuts import get_object_or_404
 
 from actividades.models import Actividad, Evidencia
 from actividades.selectores_revision import bandeja_revision
-from cuentas.models import Usuario
+from cuentas.models import Ausencia, Usuario
 from cuentas.validadores import Rol
 from indicadores.asignaciones import asignaciones_de
 from indicadores.models import MetaItem, Periodo
@@ -129,8 +130,7 @@ def perfil(funcionario, periodo):
     anteriores: ``asignaciones_de`` solo devuelve las filas del alcance vigente.
     """
     actividades = Actividad.objects.filter(funcionario=funcionario)
-    avances = avances_propios([funcionario], periodo).get(funcionario.pk, {})
-    filas = calcular_filas(asignaciones_de(funcionario, periodo), avances)
+    filas = filas_propias([funcionario], periodo)[funcionario.pk]
     total = total_filas(filas)
     return {'persona': funcionario, 'filas': filas, 'total': total,
             'reconocimiento': ajuste_de_funcionario(funcionario, total, periodo),
@@ -159,6 +159,28 @@ def equipo_delegacion(delegacion_id, periodo):
     return {'equipo': equipo, 'total': promedio(e['total'] for e in equipo)}
 
 
+def disponibilidad_por_funcionario(funcionarios, periodo):
+    """Proporción disponible solo para personas del alcance con ausencias hábiles."""
+    if not funcionarios or periodo is None:
+        return {}
+    inicio, fin = periodo.fecha_inicio.toordinal(), periodo.fecha_fin.toordinal()
+    habiles = {dia for dia in range(inicio, fin + 1) if date.fromordinal(dia).weekday() < 5}
+    if not habiles:
+        return {}
+
+    ausencias = Ausencia.objects.filter(
+        funcionario_id__in=funcionarios, fecha_inicio__lte=periodo.fecha_fin,
+    ).order_by().values_list('funcionario_id', 'fecha_inicio', 'dias')
+    descontados = defaultdict(set)
+    for funcionario_id, fecha_inicio, dias in ausencias:
+        desde = fecha_inicio.toordinal()
+        # «dias» cuenta días calendario, incluido el de inicio.
+        coincidencias = habiles.intersection(range(max(inicio, desde), min(fin + 1, desde + dias)))
+        if coincidencias:
+            descontados[funcionario_id].update(coincidencias)
+    return {pk: (len(habiles) - len(dias), len(habiles)) for pk, dias in descontados.items()}
+
+
 def filas_propias(funcionarios, periodo):
     """Filas de cumplimiento de cada persona con su propio avance, en lote.
 
@@ -175,7 +197,9 @@ def filas_propias(funcionarios, periodo):
     asignaciones = defaultdict(list)
     for asignacion in ([] if consulta is None else consulta):
         asignaciones[asignacion.funcionario_id].append(asignacion)
-    return {persona.pk: calcular_filas(asignaciones.get(persona.pk, []), avances.get(persona.pk, {}))
+    disponibilidad = disponibilidad_por_funcionario(asignaciones, periodo)
+    return {persona.pk: calcular_filas(asignaciones.get(persona.pk, []), avances.get(persona.pk, {}),
+                                      disponibilidad=disponibilidad.get(persona.pk))
             for persona in personas}
 
 
