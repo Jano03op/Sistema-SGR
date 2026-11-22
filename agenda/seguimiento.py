@@ -6,7 +6,7 @@ from django.utils import timezone
 
 from .lectura_tubo import listado_tubo, seleccion_cargo
 from actividades.models import Solicitud
-from actividades.alertas import cargar_configuracion, condiciones_plazo
+from actividades.alertas import cargar_configuracion, cierre_fuera_de_plazo, condiciones_plazo
 from cuentas.validadores import Rol
 
 URGENCIAS = (('vencida', 'Vencida'), ('por_vencer', 'Por vencer · hoy a 7 días'),
@@ -69,7 +69,10 @@ def contexto(usuario, parametros):
                                for clave, condicion in condiciones.items()})
     realizadas = avisos['realizado']
     if busqueda:
-        coincidencias = Q(descripcion__icontains=busqueda) | Q(contacto__icontains=busqueda)
+        # La búsqueda completa con la instantánea de la organización: es un dato
+        # por registro y el alcance ya está aplicado sobre ``base``.
+        coincidencias = (Q(descripcion__icontains=busqueda) | Q(contacto__icontains=busqueda)
+                         | Q(organizacion_nombre__icontains=busqueda))
         codigo = busqueda.upper().removeprefix('SOL-')
         if codigo.isascii() and codigo.isdecimal() and len(codigo) <= 18:
             coincidencias |= Q(pk=int(codigo))
@@ -113,7 +116,13 @@ def contexto(usuario, parametros):
         base = base.annotate(
             ultimo_avance=Subquery(movimientos.values('detalle')[:1]),
             ultimo_avance_fecha=Subquery(movimientos.values('creada_en')[:1]))
-        resultado['pagina'] = Paginator(base.select_related('funcionario', 'item__cargo').order_by('fecha_limite', 'pk'), 20).get_page(int(pagina))
+        filas = base.select_related('funcionario', 'item__cargo', 'actividad').order_by('fecha_limite', 'pk')
+        resultado['pagina'] = Paginator(filas, 20).get_page(int(pagina))
         for solicitud in resultado['pagina']:
             solicitud.configuracion_alertas = configuracion
+            # Misma visibilidad que el acceso al detalle, no la consulta de equipo.
+            solicitud.cierre_fuera_de_plazo = (
+                (usuario.rol == Rol.DELEGADO or solicitud.funcionario_id == usuario.pk)
+                and cierre_fuera_de_plazo(solicitud)
+            )
     return resultado

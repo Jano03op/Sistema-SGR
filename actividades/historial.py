@@ -69,7 +69,12 @@ class CambioActividad(models.Model):
         if self.accion == self.Accion.SOLICITUD_CORRECCION:
             return f"Solicitó corrección: {d.get('motivo', '')}"
         if self.accion == self.Accion.PUNTAJE:
-            return f"Decidió puntaje: {'sí' if d.get('puntuar') else 'no'} · {d.get('tipo')} · {d.get('beneficiario')}"
+            texto = f"Decidió puntaje: {'sí' if d.get('puntuar') else 'no'}"
+            # Las decisiones anteriores registraban los criterios revisados:
+            # se muestran solo cuando el detalle histórico los trae.
+            if d.get('tipo') or d.get('beneficiario'):
+                texto += f" · {d.get('tipo')} · {d.get('beneficiario')}"
+            return texto
         motivo = d.get("observacion")
         return f"Rechazó la evidencia: {motivo}" if motivo else "Rechazó la evidencia"
 

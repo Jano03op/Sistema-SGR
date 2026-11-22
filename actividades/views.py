@@ -7,7 +7,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 import sqlite3
 
 from django.db import IntegrityError, OperationalError, connection
-from django.http import FileResponse, Http404, HttpResponseBadRequest
+from django.http import FileResponse, Http404, HttpRequest, HttpResponse, HttpResponseBadRequest
 from django.core.files.storage import default_storage
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -15,9 +15,10 @@ from django.views.decorators.http import require_http_methods
 
 from cuentas.validadores import Rol
 
+from .cupos import resumen_cupo_diario
 from .formularios import FormularioCorregir
-from .formularios_ingreso import FormularioIngreso
-from .ingreso import guardar_ingreso
+from .formularios_ingreso import FormularioActividadRealizada, FormularioIngreso
+from .ingreso import registrar_actividad, registrar_compromiso
 from .filtros_historial import FiltrosHistorialValidaciones
 from .models import (
     EVIDENCIA_COMPLEMENTARIA_SIN_DUENO, Actividad, Evidencia,
@@ -47,6 +48,13 @@ def _contexto_evidencia_complementaria(actividad):
             actividad.evidencias_complementarias.select_related('subida_por')
             if habilitada else ()),
     }
+
+
+def _vinculo_presentable(actividad):
+    """Nombres del vínculo guardado para re-mostrar la elección en pantalla (T2)."""
+    return {"nombre_organizacion": actividad.organizacion_nombre or "",
+            "nombre_contacto": (actividad.contacto_persona.nombre
+                                if actividad.contacto_persona_id else "")}
 
 
 def _actividad_con_evidencia_complementaria(request, pk):
@@ -98,8 +106,8 @@ def entregar(request, pk):
     if request.method == "POST" and form.is_valid():
         try:
             entregar_evidencia(request.user, actividad, form.cleaned_data["foto"],
-                tipo_declarado=form.cleaned_data['tipo_declarado'],
-                beneficiario_declarado=form.cleaned_data['beneficiario_declarado'])
+                organizacion_id=form.cleaned_data['organizacion_id'],
+                contacto_persona_id=form.cleaned_data['contacto_persona_id'])
         except (IntegrityError, OperationalError) as error:
             if isinstance(error, OperationalError) and not any(
                     marca in str(error).lower()
@@ -107,17 +115,20 @@ def entregar(request, pk):
                 raise
             form.add_error(None, "La entrega cambió. Recargue antes de reintentar.")
             return render(request, "actividades/entregar.html", {
-                "form": form, "actividad": actividad}, status=409)
+                "form": form, "actividad": actividad, **_vinculo_presentable(actividad)}, status=409)
         except ValidationError as error:
-            form.add_error(None, " ".join(error.messages))
+            entradas = (error.message_dict.items() if hasattr(error, "error_dict")
+                        else ((None, error.messages),))
+            for campo, mensajes in entradas:
+                form.add_error(campo if campo in form.fields else None, mensajes)
             if Evidencia.objects.filter(actividad=actividad).exists():
                 return render(request, "actividades/entregar.html", {
-                    "form": form, "actividad": actividad}, status=409)
+                    "form": form, "actividad": actividad, **_vinculo_presentable(actividad)}, status=409)
         else:
             messages.success(request, "Evidencia enviada para revisión.")
             return redirect("actividades:mis_actividades")
     return render(request, "actividades/entregar.html", {
-        "form": form, "actividad": actividad})
+        "form": form, "actividad": actividad, **_vinculo_presentable(actividad)})
 
 
 def _pagina(request, consulta, parametro="pagina", por_pagina=20):
@@ -206,7 +217,7 @@ def reenviar_correccion(request, pk):
         return HttpResponseBadRequest('No se pueden modificar fecha, ítem, responsable ni código.')
     form = FormularioCorreccionSolicitada(request.POST if request.method == 'POST' else None,
         request.FILES or None, instance=actividad, initial={'revision': actividad.revision_puntaje})
-    contexto = {'form': form, 'actividad': actividad}
+    contexto = {'form': form, 'actividad': actividad, **_vinculo_presentable(actividad)}
     if request.method == 'POST':
         from indicadores.models import Periodo
         if not Periodo.objects.filter(abierto=True, fecha_inicio__lte=actividad.fecha, fecha_fin__gte=actividad.fecha).exists():
@@ -218,7 +229,10 @@ def reenviar_correccion(request, pk):
             reenviar(request.user, pk, revision=form.cleaned_data['revision'], datos=form.cleaned_data,
                      foto=form.cleaned_data.get('foto'))
         except ValidationError as error:
-            form.add_error(None, ' '.join(error.messages))
+            entradas = (error.message_dict.items() if hasattr(error, "error_dict")
+                        else ((None, error.messages),))
+            for campo, mensajes in entradas:
+                form.add_error(campo if campo in form.fields else None, mensajes)
             return render(request, 'actividades/reenviar_correccion.html', contexto, status=409)
         except OperationalError as error:
             codigo = getattr(error.__cause__, 'sqlite_errorcode', None)
@@ -238,7 +252,10 @@ def mis_actividades(request):
     flujo = bool(getattr(settings, 'BENEFICIOS_FLUJO_DELEGACION', False))
     actividades = (
         Actividad.objects.filter(funcionario=request.user)
-        .select_related("item", "evidencia").prefetch_related('correcciones')
+        # T2b: la ficha completa de cada fila muestra el vínculo comunal sin
+        # consultar la base de datos por cada renglón.
+        .select_related("item", "evidencia", "contacto_persona", "organizacion")
+        .prefetch_related('correcciones')
         .order_by("-fecha", "-pk")
     )
     if flujo:
@@ -261,24 +278,53 @@ def mis_actividades(request):
 
 @exigir_roles(Rol.FUNCIONARIO)
 @require_http_methods(["GET", "POST"])
-def registrar(request):
+def registrar(request: HttpRequest) -> HttpResponse:
+    """Mantiene el despacho histórico según la fecha ISO del POST."""
+    return _registrar_ingreso(request, FormularioIngreso)
+
+
+@exigir_roles(Rol.FUNCIONARIO)
+@require_http_methods(["GET", "POST"])
+def actividad_realizada(request: HttpRequest) -> HttpResponse:
+    """Registra solo actividades realizadas, con publicación opcional."""
+    return _registrar_ingreso(request, FormularioActividadRealizada)
+
+
+def _registrar_ingreso(request: HttpRequest, formulario: type[FormularioIngreso]) -> HttpResponse:
+    """Comparte el registro, el cupo y las redirecciones de actividad."""
     datos = request.POST.copy() if request.method == "POST" else None
-    if datos is not None and "fecha" not in datos and "fecha_limite" in datos:
+    if formulario.solo_realizada and datos is not None and "accion_guardado" in datos:
+        # T2b: la entrada separada ya no publica en El Tubo. Un POST que
+        # todavía trae el botón retirado se guarda sin el comportamiento
+        # antiguo: sin publicación y de vuelta en Mis actividades.
+        del datos["accion_guardado"]
+    if not formulario.solo_realizada and datos is not None and "fecha" not in datos and "fecha_limite" in datos:
         # Compatibilidad del POST antiguo sin redirección que pierda el cuerpo.
         datos["fecha"] = datos["fecha_limite"]
-    form = FormularioIngreso(datos, request.FILES or None, funcionario=request.user)
+    form = formulario(datos, request.FILES or None, funcionario=request.user)
     if request.method == "POST" and form.is_valid():
         try:
-            registro = guardar_ingreso(request.user, form)
+            # Los destinos no tienen campos many-to-many que guardar después.
+            destino = form.destino.save(commit=False)
+            foto = form.cleaned_data.get("foto")
+            if form.es_futura:
+                solicitud = registrar_compromiso(request.user, destino, foto)
+            else:
+                actividad = registrar_actividad(destino, foto)
         except ValidationError as error:
             form.add_error(None, " ".join(error.messages))
         else:
             if form.es_futura:
                 messages.success(request, "Solicitud ingresada en el Tubo. Todavía no suma a las metas.")
-                return redirect("actividades:solicitud_detalle", pk=registro.pk)
-            messages.success(request, f"Actividad {registro.codigo} registrada.")
+                return redirect("actividades:solicitud_detalle", pk=solicitud.pk)
+            messages.success(request, f"Actividad {actividad.codigo} registrada.")
+            if not formulario.solo_realizada and request.POST.get("accion_guardado") == "tubo":
+                # T7/S8: guardó con el botón del Tubo; que la encuentre directo en
+                # la pestaña publicada del Tubo. El resto conserva su destino.
+                return redirect(f"{reverse('agenda:tubo')}?seccion=realizadas")
             return redirect("actividades:mis_actividades")
-    return render(request, "actividades/actividad_form.html", {"form": form})
+    return render(request, "actividades/actividad_form.html",
+                  {"form": form, "cupo": resumen_cupo_diario(request.user.pk)})
 
 
 @exigir_roles(Rol.FUNCIONARIO)
@@ -399,7 +445,7 @@ def _evidencias_de_mi_delegacion(request):
 def cola_validacion(request):
     from indicadores.models import Periodo
     from .forms import RevisionPuntaje
-    from .selectores_revision import ESTADOS_REVISION, bandeja_revision
+    from .selectores_revision import ESTADOS_REVISION, bandeja_revision, decision_puntaje_pendiente
 
     estado = request.GET.get('estado', '')
     if estado not in dict(ESTADOS_REVISION):
@@ -414,14 +460,18 @@ def cola_validacion(request):
     if seleccion is not None:
         if not seleccion.isascii() or not seleccion.isdecimal() or len(seleccion) > 18:
             raise Http404
-        actividad = get_object_or_404(Actividad.objects.select_related('funcionario', 'item', 'evidencia'),
+        actividad = get_object_or_404(
+            Actividad.objects.select_related(
+                "funcionario", "item", "evidencia", "contacto_persona",
+                "organizacion", "asignada_por").annotate(
+                puntaje_pendiente=decision_puntaje_pendiente()),
             pk=int(seleccion), funcionario__delegacion_id=request.user.delegacion_id)
         correccion = actividad.correccion_activa
         abierto = Periodo.objects.filter(abierto=True, fecha_inicio__lte=actividad.fecha, fecha_fin__gte=actividad.fecha).exists()
-        evidencia = getattr(actividad, 'evidencia', None)
         complementaria = _contexto_evidencia_complementaria(actividad)
-        if abierto and evidencia and evidencia.estado == Evidencia.Estado.APROBADA and actividad.puntuar is None and not (correccion and correccion.estado in ('solicitada', 'enviada')):
-            form = RevisionPuntaje(initial={'revision': actividad.revision_puntaje, 'tipo': actividad.tipo_declarado, 'beneficiario': actividad.beneficiario_declarado})
+        if (abierto and actividad.puntaje_pendiente
+                and not (correccion and correccion.estado in ('solicitada', 'enviada'))):
+            form = RevisionPuntaje(initial={'revision': actividad.revision_puntaje})
     return render(request, "actividades/cola_validacion.html", {
         "pagina": pagina, "estado": estado, "estados_revision": ESTADOS_REVISION,
         "actividad": actividad, "correccion": correccion, "abierto": abierto, "form": form,
@@ -443,15 +493,14 @@ def revisar_puntaje(request, pk):
             return HttpResponse('La corrección está pendiente.', status=409)
         raise Http404
 
-    form = RevisionPuntaje(request.POST or None, initial={'revision': actividad.revision_puntaje,
-        'tipo': actividad.tipo_declarado, 'beneficiario': actividad.beneficiario_declarado})
+    form = RevisionPuntaje(request.POST or None, initial={'revision': actividad.revision_puntaje})
     contexto = {'actividad': actividad, 'modo': 'puntaje',
                 **_contexto_evidencia_complementaria(actividad)}
     if request.method == 'POST' and form.is_valid():
         try:
             actividad.revisar_puntaje(request.user, revision=form.cleaned_data['revision'],
-                tipo=form.cleaned_data['tipo'], beneficiario=form.cleaned_data['beneficiario'],
-                puntuar=form.cleaned_data['puntuar'] == 'si')
+                puntuar=form.cleaned_data['puntuar'] == 'si', tipo=form.cleaned_data['tipo'],
+                beneficiario=form.cleaned_data['beneficiario'])
         except OperationalError as error:
             causa = error.__cause__
             codigo = getattr(causa, 'sqlite_errorcode', None)

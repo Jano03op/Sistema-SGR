@@ -13,11 +13,17 @@ class FormularioActividad(forms.ModelForm):
 
     foto = forms.ImageField(
         label="Foto de evidencia", validators=[validar_archivo_evidencia])
+    # Ids del catálogo comunal; opcionales y validados con el alcance del T1 (T2, S1-S2).
+    # Ocultos en esta entrega: la interfaz de autocompletado visible va después.
+    organizacion_id = forms.IntegerField(required=False, min_value=1, label="Organización comunal",
+                                         widget=forms.HiddenInput)
+    contacto_persona_id = forms.IntegerField(required=False, min_value=1, label="Persona de contacto",
+                                             widget=forms.HiddenInput)
 
     class Meta:
         model = Actividad
         fields = ["fecha", "item", "descripcion", "accion",
-                  "contacto", "telefono", "tipo_declarado", "beneficiario_declarado", "ingresa_agenda"]
+                  "contacto", "telefono", "territorio", "ingresa_agenda"]
         widgets = {
             "fecha": forms.DateInput(attrs={"type": "date"}),
             "descripcion": forms.Textarea(attrs={"rows": 3}),
@@ -35,9 +41,23 @@ class FormularioActividad(forms.ModelForm):
             delegacion_id=funcionario.delegacion_id,
         )
 
+    def clean(self):
+        datos = super().clean()
+        from .vinculos_comunales import aplicar_vinculo
+        aplicar_vinculo(self, self.instance.funcionario.delegacion_id,
+                        datos.get("organizacion_id"), datos.get("contacto_persona_id"))
+        return datos
+
 
 class FormularioAsignacion(forms.ModelForm):
     """El Delegado elige destinatario; Actividad valida cargo y período."""
+
+    # Vínculo comunal opcional (T2, S1-S2): ids crudos del POST, validados con
+    # el alcance del catálogo a la delegación del destinatario.
+    organizacion_id = forms.IntegerField(required=False, min_value=1, label="Organización comunal",
+                                         widget=forms.HiddenInput)
+    contacto_persona_id = forms.IntegerField(required=False, min_value=1, label="Persona de contacto",
+                                             widget=forms.HiddenInput)
 
     class Meta:
         model = Actividad
@@ -53,23 +73,47 @@ class FormularioAsignacion(forms.ModelForm):
         self.fields["funcionario"].queryset = funcionarios_asignables(delegado)
         self.fields["item"].queryset = items_asignables(delegado)
 
+    def clean(self):
+        datos = super().clean()
+        from .vinculos_comunales import aplicar_vinculo
+        funcionario = datos.get("funcionario")
+        if funcionario:
+            aplicar_vinculo(self, funcionario.delegacion_id,
+                            datos.get("organizacion_id"), datos.get("contacto_persona_id"))
+        return datos
+
 
 class FormularioEntrega(forms.Form):
-    """Primera foto de una actividad asignada; sin campos de aprobación."""
+    """Primera foto de una actividad asignada; sin campos de aprobación.
+
+    Sin selectores de tipo ni beneficiario (S3/T3): la captura de los criterios
+    se retiró y el servicio conserva los argumentos por compatibilidad.
+    """
 
     foto = forms.ImageField(
         label="Foto de evidencia", validators=[validar_archivo_evidencia])
-    tipo_declarado = forms.ChoiceField(label='Tipo de gestión', choices=Actividad.TIPO_CHOICES, required=True)
-    beneficiario_declarado = forms.ChoiceField(label='Beneficiario', choices=Actividad.BENEFICIARIO_CHOICES, required=True)
+    # Vínculo comunal opcional (T2, S1-S2): el POST antiguo sin ids conserva
+    # el vínculo guardado, que el servicio sincroniza congelando la instantánea.
+    organizacion_id = forms.IntegerField(required=False, min_value=1, label="Organización comunal",
+                                         widget=forms.HiddenInput)
+    contacto_persona_id = forms.IntegerField(required=False, min_value=1, label="Persona de contacto",
+                                             widget=forms.HiddenInput)
 
 
 class FormularioCorreccionSolicitada(forms.ModelForm):
     revision = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
     foto = forms.ImageField(label='Nueva foto (opcional)', required=False, validators=[validar_archivo_evidencia])
+    # Vínculo comunal opcional (T2, S1-S2): el POST antiguo sin ids conserva
+    # el vínculo guardado; el servicio sincroniza los elegidos y congela la
+    # instantánea mientras la organización no cambie.
+    organizacion_id = forms.IntegerField(required=False, min_value=1, label="Organización comunal",
+                                         widget=forms.HiddenInput)
+    contacto_persona_id = forms.IntegerField(required=False, min_value=1, label="Persona de contacto",
+                                             widget=forms.HiddenInput)
 
     class Meta:
         model = Actividad
-        fields = ['descripcion', 'accion', 'contacto', 'telefono', 'tipo_declarado', 'beneficiario_declarado']
+        fields = ['descripcion', 'accion', 'contacto', 'telefono']
 
     def _update_errors(self, errors):
         from django.core.exceptions import NON_FIELD_ERRORS, ValidationError

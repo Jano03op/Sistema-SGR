@@ -5,17 +5,12 @@
   </div>
   {% if actividad.evidencia %}<span class="ui-status">Evidencia · {{ actividad.evidencia.get_estado_display }}</span>{% endif %}
 </div>
-<dl class="revision-meta">
-  <div><dt>Responsable</dt><dd>{{ actividad.funcionario.get_full_name }}</dd></div>
-  <div><dt>Ítem</dt><dd>{{ actividad.item.nombre }}</dd></div>
-  <div><dt>Fecha</dt><dd>{{ actividad.fecha|date:"d-m-Y" }}</dd></div>
-  <div><dt>Acción</dt><dd>{{ actividad.accion|default:"Sin acción" }}</dd></div>
-</dl>
+{% comment %} T2b: la ficha completa (metas de la revisión, vínculo comunal y su conciliación) vive en un solo parcial compartido con el detalle de Mis actividades; conserva el marcado ``revision-meta`` esperado. {% endcomment %}
+{% include "actividades/partials/arqueo_actividad.html" %}
 <details class="revision-contacto">
   <summary class="ui-button ui-button--text">Ver contacto</summary>
   <dl><div><dt>Nombre</dt><dd>{{ actividad.contacto|default:"Sin nombre" }}</dd></div><div><dt>Teléfono</dt><dd>{{ actividad.telefono|default:"Sin teléfono" }}</dd></div></dl>
 </details>
-{% if not form %}<p>Declaración: {{ actividad.get_tipo_declarado_display }} · {{ actividad.get_beneficiario_declarado_display }}</p>{% endif %}
 <a class="ui-button ui-button--text" href="{% url 'actividades:historial_actividad' actividad.pk %}" data-drawer-trigger="revision-historial">Ver historial</a>
 <dialog class="ui-drawer" id="revision-historial" aria-labelledby="revision-historial-titulo">
   <div class="ui-drawer__header"><h2 id="revision-historial-titulo">Historial de {{ actividad.codigo }}</h2><button class="ui-button ui-button--text" type="button" data-drawer-close autofocus>Cerrar</button></div>
@@ -33,10 +28,12 @@
 {% endif %}
 <section class="revision-seccion" aria-labelledby="revision-puntaje-titulo">
   <h3 id="revision-puntaje-titulo">Decisión de puntaje</h3>
-  {% if actividad.puntuar != None %}
+  {% if actividad.puntaje_pendiente and actividad.puntuar %}
+  <p class="revision-aviso"><strong>Revisión de puntaje pendiente.</strong> La decisión favorable histórica sigue guardada, pero le faltan confirmaciones.</p>
+  {% if form %}{% include "actividades/_revision_puntaje_form.html" with mesa=True %}{% endif %}
+  {% elif actividad.puntuar != None %}
   <div class="revision-aviso"><strong>Decisión guardada: {% if actividad.puntuar %}Puntúa{% else %}No puntúa{% endif %}</strong>
-    <p>Tipo de gestión: {{ actividad.get_tipo_confirmado_display }}</p>
-    <p>Persona atendida: {{ actividad.get_beneficiario_confirmado_display }}</p>
+    <p>Los criterios de la gestión ya no se revisan (S3); no se muestran nuevas confirmaciones.</p>
   </div>
   {% if abierto %}<a class="ui-button ui-button--text" href="{% url 'actividades:revisar_puntaje' actividad.pk %}">Revisar decisión guardada</a>{% endif %}
   {% elif form %}{% include "actividades/_revision_puntaje_form.html" with mesa=True %}{% else %}<p>Pendiente o no disponible para esta actividad.</p>{% endif %}

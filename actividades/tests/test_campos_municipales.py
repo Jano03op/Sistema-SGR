@@ -38,6 +38,19 @@ class CamposMunicipales(BaseVistas):
             self.assertEqual(respuesta.status_code, 302)
             self.assertContains(self.client.get(respuesta.url), 'Sin informar', count=3)
 
+    def test_territorio_compartido_persiste_en_actividad_realizada(self):
+        """T8, S9: el territorio acompaña a la actividad realizada; origen y área siguen sin existir."""
+        from actividades.models import Actividad
+        self.entrar(self.funcionario)
+        respuesta = self.client.post(url('registrar'), dict(
+            fecha=HOY.isoformat(), item=self.item.pk, descripcion='Actividad con territorio',
+            territorio='Sector municipal', area_persona='Área futura', origen='inventado',
+            tipo_declarado='ejecucion', beneficiario_declarado='otro'))
+        self.assertEqual(respuesta.status_code, 302)
+        actividad = Actividad.objects.get()
+        self.assertEqual(actividad.territorio, 'Sector municipal')
+        self.assertEqual(Solicitud.objects.count(), 0)
+
     def test_actividad_realizada_conserva_contrato_sin_campos_futuros(self):
         from actividades.models import Actividad
         self.entrar(self.funcionario)

@@ -53,7 +53,7 @@ class NavegacionActividadesTests(BaseActividades):
 
     def test_funcionario_accede_a_registro_y_actividades(self):
         self.comprobar_destinos(self.funcionario, {
-            "Registrar actividad": "actividades:registrar",
+            "Registrar actividad": "actividades:actividad_realizada",
             "Mis actividades": "actividades:mis_actividades",
             "Agenda colectiva": "agenda:tubo",
             "Historial de cambios": "actividades:cambios",
@@ -62,12 +62,36 @@ class NavegacionActividadesTests(BaseActividades):
 
     def test_todos_los_ingresos_del_funcionario_tienen_el_mismo_destino(self):
         self.client.force_login(self.funcionario)
-        for nombre in ("cuentas:inicio", "agenda:perfil", "actividades:mis_actividades",
-                       "agenda:tubo"):
+        destino = reverse("actividades:actividad_realizada")
+        for nombre, texto in (
+            ("cuentas:inicio", "Registrar actividad"),
+            ("agenda:perfil", "Registrar actividad"),
+            ("actividades:mis_actividades", "+ Registrar actividad"),
+            ("agenda:tubo", "Registrar actividad realizada"),
+        ):
             with self.subTest(pantalla=nombre):
                 respuesta = self.client.get(reverse(nombre), follow=True)
-                self.assertContains(respuesta, reverse("actividades:registrar"))
-                self.assertNotContains(respuesta, reverse("actividades:solicitud_nueva"))
+                self.assertContains(respuesta, f'href="{destino}">{texto}</a>')
+                self.assertNotContains(respuesta, f'href="{reverse("actividades:registrar")}"')
+                self.assertNotContains(respuesta, f'href="{reverse("actividades:solicitud_nueva")}"')
+
+    def test_ingreso_actual_y_legacy_marcan_la_navegacion(self) -> None:
+        """Ambas entradas conservan el contexto de navegación de su rol."""
+        self.client.force_login(self.funcionario)
+        destino = reverse("actividades:actividad_realizada")
+        for nombre in ("actividades:registrar", "actividades:actividad_realizada"):
+            with self.subTest(ruta=nombre):
+                self.assertContains(self.client.get(reverse(nombre)),
+                                    f'<a class="l on" href="{destino}" aria-current="page">Registrar actividad</a>',
+                                    html=True)
+        self.client.force_login(self.delegado)
+        for nombre in ("actividades:solicitud_nueva", "actividades:compromiso_nuevo"):
+            with self.subTest(ruta=nombre):
+                respuesta = self.client.get(reverse(nombre))
+                self.assertContains(respuesta, 'title="Asignar actividad" aria-current="page"')
+                if nombre == "actividades:solicitud_nueva":
+                    destino = reverse("actividades:compromiso_nuevo")
+                    self.assertContains(respuesta, f'href="{destino}" class="ui-segmented-tab is-active" aria-current="page"')
 
     def test_delegado_accede_a_validacion_e_historial(self):
         self.comprobar_destinos(self.delegado, {

@@ -3,6 +3,7 @@ from django import forms
 
 from cuentas.validadores import Rol
 from indicadores.models import Item
+from .gestion_solicitudes import MOTIVO_REPROGRAMACION_MAX
 from .selectores import funcionarios_asignables, items_asignables
 from .solicitudes import Solicitud
 from .validadores import validar_archivo_evidencia
@@ -13,9 +14,18 @@ ESTADOS_EDITABLES = [
 
 
 class FormularioSolicitud(forms.ModelForm):
+    # Vínculo comunal opcional (T2, S1-S2): ids crudos del POST, validados con
+    # el alcance del catálogo a la delegación del responsable y a la
+    # organización elegida. El POST antiguo sin ids entra igual. Ocultos en
+    # esta entrega: la interfaz de autocompletado visible va después.
+    organizacion_id = forms.IntegerField(required=False, min_value=1, label="Organización comunal",
+                                         widget=forms.HiddenInput)
+    contacto_persona_id = forms.IntegerField(required=False, min_value=1, label="Persona de contacto",
+                                             widget=forms.HiddenInput)
+
     class Meta:
         model = Solicitud
-        fields = ["funcionario", "item", "descripcion", "contacto", "telefono", "tipo_declarado", "beneficiario_declarado",
+        fields = ["funcionario", "item", "descripcion", "contacto", "telefono",
                   "junta_vecinos", "territorio", "origen", "area_persona", "fecha_limite", "dependencia"]
         widgets = {"fecha_limite": forms.DateInput(attrs={"type": "date"}),
                    "descripcion": forms.Textarea(attrs={"rows": 3}),
@@ -30,11 +40,30 @@ class FormularioSolicitud(forms.ModelForm):
             self.fields["item"].queryset = Item.objects.filter(
                 activo=True, cargo_id=usuario.cargo_id, delegacion_id=usuario.delegacion_id)
         else:
-            self.fields.pop("tipo_declarado")
-            self.fields.pop("beneficiario_declarado")
             self.fields["funcionario"].queryset = funcionarios_asignables(usuario)
             self.fields["item"].queryset = items_asignables(usuario)
-        self.fields["junta_vecinos"].help_text = "Deje vacío si no pertenece a una junta de vecinos."
+        if "junta_vecinos" in self.fields:
+            self.fields["junta_vecinos"].help_text = "Deje vacío si no pertenece a una junta de vecinos."
+
+    def clean(self):
+        datos = super().clean()
+        from .vinculos_comunales import aplicar_vinculo
+        responsable = datos.get("funcionario")
+        if responsable is None and self.instance.funcionario_id is not None:
+            responsable = self.instance.funcionario
+        aplicar_vinculo(self, getattr(responsable, "delegacion_id", None),
+                        datos.get("organizacion_id"), datos.get("contacto_persona_id"))
+        return datos
+
+
+class FormularioCompromisoPropio(FormularioSolicitud):
+    """Alta propia con foto opcional; no ofrece los datos heredados de junta."""
+
+    foto = forms.ImageField(label="Foto opcional", required=False,
+                            validators=[validar_archivo_evidencia])
+
+    class Meta(FormularioSolicitud.Meta):
+        fields = [campo for campo in FormularioSolicitud.Meta.fields if campo != "junta_vecinos"]
 
 
 class FormularioEstado(forms.Form):
@@ -47,14 +76,12 @@ class FormularioEstado(forms.Form):
 class FormularioFoto(forms.Form):
     revision = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
     foto = forms.ImageField(label="Foto del resultado", validators=[validar_archivo_evidencia])
-    tipo_declarado = forms.ChoiceField(label="Tipo de gestión", choices=Solicitud._meta.get_field('tipo_declarado').choices, required=False)
-    beneficiario_declarado = forms.ChoiceField(label="Beneficiario", choices=Solicitud._meta.get_field('beneficiario_declarado').choices, required=False)
+    # Sin selectores de tipo ni beneficiario (S3/T3): las declaraciones
+    # históricas guardadas no se muestran ni se exigen en el envío.
 
-    def __init__(self, *args, solicitud, **kwargs):
+    def __init__(self, *args, solicitud=None, **kwargs):
+        # ``solicitud`` se conserva en la firma por compatibilidad de llamadores.
         super().__init__(*args, **kwargs)
-        for campo in ('tipo_declarado', 'beneficiario_declarado'):
-            self.fields[campo].required = not bool(getattr(solicitud, campo))
-            self.initial.setdefault(campo, getattr(solicitud, campo))
 
 
 class FormularioRevision(forms.Form):
@@ -67,6 +94,17 @@ class FormularioRevision(forms.Form):
         if datos.get("accion") == "rechazar" and not datos.get("motivo", "").strip():
             self.add_error("motivo", "El motivo del rechazo es obligatorio.")
         return datos
+
+
+class FormularioReprogramacion(forms.Form):
+    """Recibe únicamente una revisión, un nuevo plazo y su justificación."""
+
+    revision = forms.IntegerField(min_value=1, widget=forms.HiddenInput(attrs={"id": "id_reprogramar_revision"}))
+    fecha_limite = forms.DateField(label="Nueva fecha límite (obligatoria)", input_formats=["%Y-%m-%d"],
+                                  widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+                                  help_text="Elija hoy o una fecha posterior, distinta de la actual.")
+    motivo = forms.CharField(label="Motivo (obligatorio)", max_length=MOTIVO_REPROGRAMACION_MAX,
+                            widget=forms.Textarea(attrs={"rows": 2}))
 
 
 class FormularioReasignacion(forms.Form):

@@ -20,9 +20,68 @@ class IngresoFuncionario(BaseVistas):
         datos.update(cambios)
         return self.client.post(url("registrar"), datos)
 
-    def test_fecha_inicial_usa_formato_del_control_nativo(self):
+    def enviar_nuevo(self, fecha=HOY, accion_guardado="guardar", **cambios):
+        """POST del flujo nuevo: calendario nativo (``fecha`` ISO) y botones de guardado.
+
+        Los botones ``accion_guardado`` son la marca del flujo visible actual;
+        los POST históricos sin ellos y la ruta antigua siguen aceptando la junta.
+        """
+        cambios["accion_guardado"] = accion_guardado
+        return self.enviar(fecha, **cambios)
+
+    def test_calendario_nativo_previo_con_minimo_semanal(self):
+        """S7: vuelve el calendario nativo de la vista con su mínimo semanal."""
         respuesta = self.client.get(url("registrar"))
-        self.assertContains(respuesta, f'<input type="date" name="fecha" value="{HOY.isoformat()}"')
+        self.assertContains(respuesta, '<input type="date" name="fecha"')
+        # Mínimo semanal en el control nativo; el servidor igualmente revalida.
+        self.assertContains(respuesta, 'min="2026-10-12"', msg_prefix="Falta el mínimo semanal del lunes: ")
+        self.assertContains(respuesta, 'value="2026-10-15"', msg_prefix="La fecha inicial no es hoy: ")
+        self.assertNotContains(respuesta, 'name="fecha_day"')
+        self.assertNotContains(respuesta, 'name="fecha_month"')
+        self.assertNotContains(respuesta, 'name="fecha_year"')
+
+    def test_flujo_nuevo_crea_actividad_en_hoy(self):
+        respuesta = self.enviar_nuevo()
+        self.assertRedirects(respuesta, url("mis_actividades"), fetch_redirect_response=False)
+        actividad = Actividad.objects.get()
+        self.assertEqual(actividad.fecha, HOY)
+
+    def test_flujo_nuevo_crea_solicitud_futura(self):
+        futura = HOY + timedelta(days=1)
+        respuesta = self.enviar_nuevo(futura, accion_guardado="tubo")
+        solicitud = Solicitud.objects.get()
+        self.assertRedirects(respuesta, url("solicitud_detalle", solicitud.pk),
+                             fetch_redirect_response=False)
+        self.assertEqual(solicitud.fecha_limite, futura)
+
+    def test_dia_imposible_error_espanol_y_datos_conservados(self):
+        archivos = set(Path(settings.MEDIA_ROOT).rglob("*"))
+        # Fecha imposible del calendario nativo, escrita a mano en la URL: el
+        # servidor la rechaza y conserva los demás campos.
+        respuesta = self.client.post(
+            url("registrar"), self.datos(fecha="2026-02-30", foto="", accion_guardado="guardar"))
+        self.assertEqual(respuesta.status_code, 200)
+        formulario = respuesta.context["form"]
+        self.assertEqual(formulario.errors["fecha"], ["Ingrese una fecha válida."])
+        self.assertContains(respuesta, "Ingrese una fecha válida.")
+        # Los demás campos conservan lo enviado para corregir solo la fecha.
+        self.assertEqual(formulario["descripcion"].value(), "Visita a un vecino (ficticio)")
+        self.assertEqual(formulario["contacto"].value(), "Vecino Demo")
+        self.assertEqual(Actividad.objects.count(), 0)
+        self.assertEqual(Solicitud.objects.count(), 0)
+        self.assertEqual(set(Path(settings.MEDIA_ROOT).rglob("*")), archivos)
+
+    def test_flujo_nuevo_no_acepta_junta_de_vecinos(self):
+        respuesta = self.enviar_nuevo(HOY + timedelta(days=1), accion_guardado="tubo",
+                                      junta_vecinos="Junta demo")
+        self.assertEqual(respuesta.status_code, 200)
+        formulario = respuesta.context["form"]
+        self.assertIn("junta_vecinos", formulario.errors)
+        self.assertContains(respuesta, "no acepta Junta de vecinos")
+        # Sin aceptar el dato, no acepta tampoco el registro; campos conservados.
+        self.assertEqual(Solicitud.objects.count(), 0)
+        self.assertEqual(Actividad.objects.count(), 0)
+        self.assertEqual(formulario["contacto"].value(), "Vecino Demo")
 
     def test_hoy_y_lunes_sin_foto_no_avanzan_metas(self):
         for fecha in (HOY, HOY - timedelta(days=HOY.weekday())):
@@ -99,7 +158,12 @@ class IngresoFuncionario(BaseVistas):
                              ("junta_vecinos", "Junta demo"),
                              ("dependencia", "Respuesta externa")):
             self.assertEqual(formulario[campo].value(), valor)
-            self.assertContains(respuesta, valor)
+            if campo != "fecha":
+                self.assertContains(respuesta, valor)
+        # POST histórico sin botones: la fecha ISO vuelve al calendario nativo.
+        self.assertEqual(respuesta.context["form"]["fecha"].value(), fecha.isoformat())
+        self.assertContains(respuesta, f'value="{fecha.isoformat()}"',
+                            msg_prefix="La fecha histórica no vuelve al calendario nativo: ")
         self.assertTrue(formulario["ingresa_agenda"].value())
         self.assertIn('checked', str(formulario["ingresa_agenda"]))
         self.assertEqual([modelo.objects.count() for modelo in modelos], conteos)

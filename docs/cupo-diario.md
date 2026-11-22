@@ -2,6 +2,8 @@
 
 Cada actividad nueva o solicitud futura consume un cupo del funcionario destinatario, incluso sin evidencia o sin puntaje. Las asignaciones del delegado usan ese mismo cupo. El día de carga se calcula en `America/Santiago`, no desde la fecha editable de la actividad. Sábado y domingo tienen cupos independientes.
 
+En **Mi ficha personal**, el funcionario ve el límite diario y cuántas cargas le quedan al abrir o recargar la página. El indicador incluye las solicitudes del Tubo y las asignaciones del delegado; consultarlo no consume cupo.
+
 ## Al ingresar
 
 - Las primeras siete cargas válidas se admiten por los servicios canónicos.

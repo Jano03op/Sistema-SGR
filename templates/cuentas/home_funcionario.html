@@ -6,7 +6,11 @@
   <div class="hero">
     <div><span class="tag">Funcionario</span><h2>Mi ficha personal</h2>
       <p>{% if periodo %}{{ periodo.nombre }} · {{ periodo.fecha_inicio|date:"d-m-Y" }} al {{ periodo.fecha_fin|date:"d-m-Y" }}{% else %}No hay un período abierto.{% endif %}</p></div>
-    <div class="acts"><a class="btn lt" href="{% url 'actividades:registrar' %}">Registrar actividad</a></div>
+    <div class="acts"><a class="btn lt" href="{% url 'actividades:actividad_realizada' %}">Registrar actividad</a></div>
+  </div>
+  <div class="card">
+    <div class="sec-h"><h3>Límite diario: {{ cupo_diario.limite }} registros</h3></div>
+    <p>{% if cupo_diario.restantes == 1 %}Te queda 1 registro hoy.{% else %}Te quedan {{ cupo_diario.restantes }} de {{ cupo_diario.limite }} registros hoy.{% endif %} Las solicitudes del Tubo también consumen cupo.</p>
   </div>
   <div class="grid g4">
     <div class="card kpi"><div class="n">{{ total|entero }}%</div><div class="l">Cumplimiento ponderado</div></div>

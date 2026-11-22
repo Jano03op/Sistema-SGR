@@ -142,8 +142,9 @@ class TuboReferenciaTests(TuboDelegacionTests):
     def test_revision_historica_solo_pendiente(self):
         self.client.force_login(self.delegado)
         url = reverse('actividades:validar', args=[self.evidencia.pk])
-        # The shared fixture is approved; a separate pending submission belongs
-        # in the validation inbox, never in the approved-only completed section.
+        # T7/S8: any published (ingresa_agenda=True) performed activity now shows
+        # regardless of evidence state, with its own label; the review access in
+        # the completed section stays pendiente-only.
         cola = reverse('actividades:cola_validacion')
         for estado in ('pendiente', 'aprobada', 'rechazada'):
             pendiente = self.crear_actividad(
@@ -157,17 +158,14 @@ class TuboReferenciaTests(TuboDelegacionTests):
             realizadas = self.abrir(seccion='realizadas')
             self.assertContains(realizadas, self.act.codigo)
             self.assertNotContains(realizadas, url)
-            self.assertNotContains(realizadas, revisar)
             bandeja = self.client.get(cola)
+            self.assertContains(realizadas, f'Revisión centinela {estado}')
             if estado == 'pendiente':
-                self.assertNotContains(realizadas, pendiente.codigo)
+                self.assertContains(realizadas, revisar)
                 self.assertContains(bandeja, f'actividad={pendiente.pk}&amp;estado=')
                 detalle = self.client.get(cola, {'actividad': pendiente.pk})
                 self.assertContains(detalle, revisar)
                 self.assertContains(self.client.get(revisar), pendiente.descripcion)
             else:
+                self.assertNotContains(realizadas, revisar)
                 self.assertNotContains(bandeja, revisar)
-                if estado == 'aprobada':
-                    self.assertContains(realizadas, pendiente.codigo)
-                else:
-                    self.assertNotContains(realizadas, pendiente.codigo)

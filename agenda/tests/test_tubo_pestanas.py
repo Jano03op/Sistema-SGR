@@ -30,25 +30,53 @@ class TuboPestanasTests(BaseActividades):
     def abrir(self, **params):
         return self.client.get(reverse('agenda:tubo'), params)
 
-    def test_realizadas_solo_aprobadas_sin_borrar_otros_registros(self):
+    def test_realizadas_publica_las_actividades_del_tubo_con_su_evidencia(self):
+        """S8/T7: la pestaña publica lo ingresado al Tubo aunque la evidencia no esté aprobada."""
+        sin_evidencia = self.crear_actividad(ingresa_agenda=True, descripcion='Publicada sin evidencia')
         before = (Actividad.objects.count(), Solicitud.objects.count())
         r = self.abrir(seccion='realizadas')
-        self.assertContains(r, self.aprobada.descripcion)
-        for texto in (self.pendiente.descripcion, self.sin_tubo.descripcion, self.ajena.descripcion):
+        self.assertContains(r, 'Actividades publicadas')
+        for texto in (self.aprobada.descripcion, self.pendiente.descripcion,
+                      sin_evidencia.descripcion, 'estado-aprobada', 'estado-pendiente'):
+            self.assertContains(r, texto)
+        for texto in (self.sin_tubo.descripcion, self.ajena.descripcion):
             self.assertNotContains(r, texto)
-        self.assertEqual(r.context['pagina'].paginator.count, 1)
+        self.assertEqual(r.context['pagina'].paginator.count, 3)
         self.assertContains(r, 'class="tubo-mesa"')
         self.assertContains(r, 'data-ficha="actividad-ficha-')
+        # La foto protegida sigue protegida y la revisión sigue solo del Delegado.
         self.assertNotContains(r, reverse('actividades:archivo_evidencia', args=[self.aprobada.evidencia.pk]))
+        self.assertContains(r, reverse('actividades:archivo_evidencia', args=[self.pendiente.evidencia.pk]))
+        self.assertNotContains(r, reverse('actividades:validar', args=[self.pendiente.evidencia.pk]))
+        filtrada = self.abrir(seccion='realizadas', estado='pendiente')
+        self.assertEqual(filtrada.context['pagina'].paginator.count, 1)
+        self.assertContains(filtrada, self.pendiente.descripcion)
+        self.assertNotContains(filtrada, self.aprobada.descripcion)
+        self.assertEqual(self.abrir(seccion='realizadas', estado='sin_evidencia').context['pagina'].paginator.count, 1)
+        # El Delegado mantiene su revisión puntual; los globales solo agregados.
+        self.client.force_login(self.delegado)
+        revision = self.abrir(seccion='realizadas')
+        self.assertContains(revision, self.pendiente.descripcion)
+        self.assertContains(revision, reverse('actividades:validar', args=[self.pendiente.evidencia.pk]))
+        for usuario in (self.coordinador, self.administrador):
+            self.client.force_login(usuario)
+            agregado = self.abrir(seccion='realizadas')
+            # Agregado global: cubre ambas delegaciones de la fixture y sin filas.
+            self.assertEqual(agregado.context['conteos']['total'], 4)
+            self.assertEqual({g['evidencia__estado'] for g in agregado.context['grupos']},
+                             {None, 'pendiente', 'aprobada'})
+            for texto in (self.pendiente.descripcion, self.aprobada.descripcion, 'Ver foto protegida'):
+                self.assertNotContains(agregado, texto)
+        # Tabla pública de solo lectura.
         self.assertEqual((Actividad.objects.count(), Solicitud.objects.count()), before)
 
     def test_mis_actividades_incluye_propias_de_cualquier_estado_y_destino(self):
         r = self.abrir(seccion='mis')
-        for texto in (self.pendiente.descripcion, self.sin_tubo.descripcion, 'Agregar actividad'):
+        for texto in (self.pendiente.descripcion, self.sin_tubo.descripcion, 'Registrar actividad realizada'):
             self.assertContains(r, texto)
         for texto in (self.aprobada.descripcion, self.ajena.descripcion):
             self.assertNotContains(r, texto)
-        self.assertContains(r, reverse('actividades:registrar'))
+        self.assertContains(r, f'href="{reverse("actividades:actividad_realizada")}">Registrar actividad realizada</a>')
         self.assertEqual(r.context['pagina'].paginator.count, 2)
 
     def test_solo_consulta_la_seccion_activa(self):

@@ -56,6 +56,7 @@ def reenviar_correccion(usuario, pk, *, revision, datos, foto=None):
     from .historial import CambioActividad
     from .models import Actividad, CorreccionActividad, VersionCorreccion
     from .senales import CAMPOS_SEGUIDOS, _legible, registrar
+    from .vinculos_comunales import sincronizar_vinculo
 
     actor = identidad(usuario)
     if actor.rol != Rol.FUNCIONARIO:
@@ -71,10 +72,17 @@ def reenviar_correccion(usuario, pk, *, revision, datos, foto=None):
             correccion = CorreccionActividad.objects.filter(actividad=actividad, estado='solicitada').first()
             if not correccion:
                 raise ValidationError('La corrección cambió. Recargue antes de reintentar.')
-            campos = ('descripcion', 'accion', 'contacto', 'telefono', 'tipo_declarado', 'beneficiario_declarado')
+            # Los campos declarados de tipo/beneficiario ya no se capturan (S3/T3);
+            # si un registro histórico los tenía, quedan intactos.
+            campos = ('descripcion', 'accion', 'contacto', 'telefono')
             antes = {campo: getattr(actividad, campo) for campo in campos}
+            nombre_vinculo_antes = actividad.organizacion_nombre
             for campo in campos:
                 setattr(actividad, campo, datos[campo])
+            # El POST antiguo sin ids conserva el vínculo guardado; los ids que
+            # viajan se validan con el alcance del catálogo y solo un cambio de
+            # organización actualiza la instantánea congelada (T2, S1-S2).
+            cambio_vinculo = sincronizar_vinculo(actividad, actor.delegacion_id, datos)
             actividad.full_clean()
             evidencia = actividad.evidencia
             if foto:
@@ -89,15 +97,23 @@ def reenviar_correccion(usuario, pk, *, revision, datos, foto=None):
                 guardado = default_storage.save(nombre, foto)
             ruta = guardado or evidencia.archivo.name
             version = VersionCorreccion.objects.create(correccion=correccion, actor=actor, foto=ruta)
-            Actividad.objects.filter(pk=pk).update(**{campo: getattr(actividad, campo) for campo in campos})
+            escritura = {campo: getattr(actividad, campo) for campo in campos}
+            if cambio_vinculo:
+                escritura.update(organizacion=actividad.organizacion,
+                                 contacto_persona=actividad.contacto_persona,
+                                 organizacion_nombre=actividad.organizacion_nombre)
+            Actividad.objects.filter(pk=pk).update(**escritura)
             Evidencia.objects.filter(pk=evidencia.pk).update(archivo=ruta, estado=Evidencia.Estado.PENDIENTE,
                 validador=None, validada_en=None, observacion='')
             correccion.estado = 'enviada'
             correccion.save(update_fields=['estado'])
             cambios = {CAMPOS_SEGUIDOS[c]: {'antes': _legible(c, antes[c]), 'despues': _legible(c, getattr(actividad, c))}
                        for c in campos if antes[c] != getattr(actividad, c)}
-            registrar(actividad, CambioActividad.Accion.EVIDENCIA_CORREGIDA, actor,
-                      {'campos': cambios, 'motivo': correccion.motivo, 'version_id': version.pk})
+            detalle = {'campos': cambios, 'motivo': correccion.motivo, 'version_id': version.pk}
+            if cambio_vinculo:
+                detalle['vinculo'] = {'antes': nombre_vinculo_antes or None,
+                                      'despues': actividad.organizacion_nombre or None}
+            registrar(actividad, CambioActividad.Accion.EVIDENCIA_CORREGIDA, actor, detalle)
     except Exception:
         if guardado:
             default_storage.delete(guardado)
@@ -131,7 +147,10 @@ def asignar_actividad(delegado, actividad):
 
 
 @transaction.atomic
-def entregar_evidencia(funcionario, actividad, archivo, *, tipo_declarado=None, beneficiario_declarado=None):
+def entregar_evidencia(funcionario, actividad, archivo, *, tipo_declarado=None, beneficiario_declarado=None,
+                       organizacion_id=None, contacto_persona_id=None):
+    from .vinculos_comunales import sincronizar_vinculo
+
     funcionario = Usuario.objects.get(pk=funcionario.pk)
     if (not funcionario.is_active or funcionario.rol != Rol.FUNCIONARIO
             or funcionario.pk != actividad.funcionario_id):
@@ -140,10 +159,17 @@ def entregar_evidencia(funcionario, actividad, archivo, *, tipo_declarado=None, 
         raise ValidationError("Esta actividad no admite una entrega inicial.")
     evidencia = Evidencia(actividad=actividad, archivo=archivo)
     evidencia._verificar_periodo_abierto()
+    # El POST antiguo sin ids conserva el vínculo guardado; los ids que viajan
+    # se validan con el alcance del catálogo a la delegación del dueño y un
+    # cambio de organización actualiza la instantánea congelada (T2, S1-S2).
+    cambio_vinculo = sincronizar_vinculo(actividad, funcionario.delegacion_id, {
+        "organizacion_id": organizacion_id, "contacto_persona_id": contacto_persona_id})
     if tipo_declarado is not None and beneficiario_declarado is not None:
         actividad.tipo_declarado = tipo_declarado
         actividad.beneficiario_declarado = beneficiario_declarado
         actividad._actor_cambio = funcionario
         actividad.save(update_fields=['tipo_declarado', 'beneficiario_declarado'])
+    if cambio_vinculo:
+        actividad.save(update_fields=['organizacion', 'contacto_persona', 'organizacion_nombre'])
     evidencia.save()  # Incluye validación canónica de imágenes; siempre pendiente.
     return evidencia

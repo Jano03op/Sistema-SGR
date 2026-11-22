@@ -248,7 +248,9 @@ def tubo(usuario, periodo, parametros):
     if seccion == 'mis':
         base = base.filter(funcionario=usuario)
     else:
-        base = base.filter(ingresa_agenda=True, evidencia__estado=Evidencia.Estado.APROBADA)
+        # T7/S8: la pestaña publica toda actividad ingresada al Tubo aunque su
+        # evidencia siga pendiente o sin entregar; el estado se muestra y filtra.
+        base = base.filter(ingresa_agenda=True)
     # Todas las opciones parten del mismo queryset que las filas, nunca del catálogo global.
     items = list(base.order_by('item__nombre', 'item_id').values('item_id', 'item__nombre').distinct())
     funcionarios = [] if globales else list(base.order_by('funcionario__first_name', 'funcionario_id').values(

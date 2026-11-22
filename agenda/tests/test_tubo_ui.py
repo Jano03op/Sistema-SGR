@@ -65,7 +65,10 @@ class TuboUITests(BaseActividades):
             r = self.abrir(usuario)
             self.assertContains(r, '<caption>Actividades por ítem y evidencia</caption>', html=True)
             self.assertContains(r, '<th scope="col" class="tubo-numero">Actividades</th>', html=True)
-            self.assertContains(r, '<td class="tubo-numero">1</td>', count=1, html=True)
+            self.assertContains(r, '<td class="tubo-numero">1</td>', count=2, html=True)
+            # El agregado refleja el listado publicado: aprobada y sin evidencia.
+            self.assertContains(r, 'estado-sin_evidencia')
+            self.assertContains(r, 'estado-aprobada')
             for texto in (self.propia.descripcion, self.propia.codigo, self.propia.contacto,
                           self.propia.telefono, self.funcionario.get_full_name(), '/archivo/',
                           'name="funcionario"', 'Ver detalles'):

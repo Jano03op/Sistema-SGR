@@ -83,11 +83,12 @@ def inicio(request):
 # Las importaciones van dentro de cada función para no crear ciclos entre aplicaciones.
 
 def resumen_funcionario(usuario):
+    from actividades.cupos import resumen_cupo_diario
     from agenda import selectores
     periodo = selectores.periodo_consulta({})
     datos = selectores.perfil(usuario, periodo)
     return {"periodo": periodo, "total": datos["total"], "filas": datos["filas"],
-            "conteos": datos["conteos"]}
+            "conteos": datos["conteos"], "cupo_diario": resumen_cupo_diario(usuario.pk)}
 
 
 def resumen_delegado(usuario):

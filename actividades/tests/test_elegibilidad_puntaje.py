@@ -51,18 +51,32 @@ class ElegibilidadTests(BaseActividades):
         self.assertEqual(avances_cargo(self.delegacion.pk, self.periodo)[(self.delegacion.pk, self.cargo.pk)][self.item.pk], 1)
         self.assertEqual(avances_por_item(self.delegacion.pk, self.cargo, self.periodo)[self.item.pk], 1)
 
-    def test_exclusiones_no_se_pueden_marcar_puntuables(self):
+    def test_criterios_y_contacto_son_obligatorios(self) -> None:
+        """Los rechazos no registran decisión ni consumen la revisión."""
         elegible = self.aprobada()
         self.revisar(elegible)
         self.assertEqual(self.cuenta(), 1)  # control: la asignación propia sí aporta
-        for cambio, revision in [({'contacto': ''}, {}), ({'telefono': ''}, {}), ({}, {'tipo': 'preparacion'}), ({}, {'beneficiario': 'delegado'})]:
-            with self.subTest(cambio=cambio, revision=revision):
+        for cambio in [{'contacto': ''}, {'telefono': ''}]:
+            with self.subTest(cambio=cambio):
                 actividad = self.aprobada(**cambio)
                 with self.assertRaises(ValidationError):
-                    self.revisar(actividad, **revision)
+                    self.revisar(actividad)
                 self.assertEqual(self.cuenta(), 1)
                 actividad.refresh_from_db()
+                self.assertEqual(actividad.revision_puntaje, 1)  # la decisión no se registró
+        for revision in [{'tipo': ''}, {'beneficiario': ''},
+                         {'tipo': 'preparacion'}, {'beneficiario': 'delegado'}]:
+            with self.subTest(revision=revision):
+                actividad = self.aprobada()
+                historial = list(actividad.cambios.values())
+                with self.assertRaisesMessage(ValidationError, 'confirme ejecución final'):
+                    self.revisar(actividad, **revision)
+                actividad.refresh_from_db()
+                self.assertIsNone(actividad.puntuar)
                 self.assertEqual(actividad.revision_puntaje, 1)
+                self.assertEqual((actividad.tipo_confirmado, actividad.beneficiario_confirmado), ('', ''))
+                self.assertEqual(list(actividad.cambios.values()), historial)
+        self.assertEqual(self.cuenta(), 1)
 
     def test_sin_asignacion_no_aporta_aun_con_decision_positiva(self):
         actividad = self.aprobada()
@@ -96,8 +110,11 @@ class ElegibilidadTests(BaseActividades):
         url = reverse('actividades:revisar_puntaje', args=[actividad.pk])
         self.assertContains(respuesta, f'actividad={actividad.pk}&amp;')
         self.assertContains(self.client.get(reverse('actividades:cola_validacion'), {'actividad': actividad.pk}), url)
-        self.assertContains(self.client.get(url), 'Sin declarar')
-        datos = {'revision': 1, 'tipo': 'ejecucion', 'beneficiario': 'otro', 'puntuar': 'si'}
+        pagina = self.client.get(url)
+        self.assertContains(pagina, 'Decisión de puntaje')
+        self.assertContains(pagina, 'name="tipo"')
+        self.assertContains(pagina, 'name="beneficiario"')
+        datos = {'revision': 1, 'puntuar': 'si', 'tipo': 'ejecucion', 'beneficiario': 'otro'}
         self.assertEqual(self.client.post(url, datos).status_code, 302)
         self.assertEqual(self.cuenta(), 1)
         self.assertEqual(self.client.post(url, datos).status_code, 409)
@@ -121,34 +138,43 @@ class ElegibilidadTests(BaseActividades):
             self.revisar(actividad)
         self.assertEqual(self.cuenta(), 0)
 
-    def test_ingreso_exige_declaracion_y_conserva_la_compatibilidad_del_item(self):
+    def test_ingreso_almacena_sin_declaraciones_y_conserva_la_compatibilidad_del_item(self):
+        from actividades.models import Actividad
+
         self.client.force_login(self.funcionario)
         with patch('django.utils.timezone.localdate', return_value=HOY):
             datos = {'fecha': HOY.isoformat(), 'item': self.item.pk, 'descripcion': 'Visita',
                      'contacto': 'Vecino', 'telefono': '+56912345678', 'accion_guardado': 'guardar'}
+            # El registro ya no captura tipo ni beneficiario (S3/T3).
             respuesta = self.client.post(reverse('actividades:registrar'), datos)
-            self.assertContains(respuesta, 'Este campo es obligatorio.')
-            datos.update(tipo_declarado='ejecucion', beneficiario_declarado='otro')
+            self.assertEqual(respuesta.status_code, 302)
+            actividad = Actividad.objects.get(funcionario=self.funcionario)
+            self.assertEqual((actividad.tipo_declarado, actividad.beneficiario_declarado), ('', ''))
             datos['item'] = self.item_otro_cargo.pk
             self.assertContains(self.client.post(reverse('actividades:registrar'), datos), 'Escoja una opción válida.')
-            datos['item'] = self.item.pk
-            self.assertEqual(self.client.post(reverse('actividades:registrar'), datos).status_code, 302)
         self.assertEqual(self.cuenta(), 0)
 
-    def test_entrega_de_actividad_asignada_permite_declarar(self):
+    def test_entrega_de_actividad_asignada_sin_declaraciones(self):
         actividad = self.crear_actividad(asignada_por=self.delegado)
         self.client.force_login(self.funcionario)
         url = reverse('actividades:entregar', args=[actividad.pk])
-        respuesta = self.client.post(url, {'foto': imagen_png(), 'tipo_declarado': 'preparacion',
-                                           'beneficiario_declarado': 'delegado'})
-        self.assertEqual(respuesta.status_code, 302)
+        # La entrega ya no declara tipo ni beneficiario (S3/T3).
+        self.assertEqual(self.client.post(url, {'foto': imagen_png()}).status_code, 302)
         actividad.refresh_from_db()
+        self.assertEqual((actividad.tipo_declarado, actividad.beneficiario_declarado), ('', ''))
         actividad.evidencia.aprobar(self.delegado)
         self.client.force_login(self.delegado)
-        respuesta = self.client.get(reverse('actividades:revisar_puntaje', args=[actividad.pk]))
-        self.assertContains(respuesta, 'Declaración: Preparación · Delegado')
+        url = reverse('actividades:revisar_puntaje', args=[actividad.pk])
+        pagina = self.client.get(url)
+        self.assertContains(pagina, 'Decisión de puntaje')
+        self.assertContains(pagina, 'name="tipo"')
+        self.assertContains(pagina, 'name="beneficiario"')
+        self.assertEqual(self.client.post(url, {'revision': 1, 'puntuar': 'si', 'tipo': 'ejecucion', 'beneficiario': 'otro'}).status_code, 302)
+        self.assertEqual(self.cuenta(), 1)
+        actividad.refresh_from_db()
+        self.assertEqual((actividad.tipo_declarado, actividad.beneficiario_declarado), ('', ''))
 
-    def test_solicitud_asignada_exige_declaracion_del_responsable_antes_de_foto(self):
+    def test_solicitud_asignada_fluye_a_revision_sin_declaraciones(self):
         from django.urls import resolve
 
         with patch('django.utils.timezone.localdate', return_value=HOY):
@@ -165,13 +191,8 @@ class ElegibilidadTests(BaseActividades):
             self.client.force_login(self.funcionario)
             antes = self.client.get(detalle)
             self.assertContains(antes, 'name="revision" value="1"')
-            with patch('django.core.files.storage.filesystem.FileSystemStorage._save') as guardar_archivo:
-                respuesta = self.client.post(foto, {'revision': 1, 'foto': imagen_png(), 'tipo_declarado': 'ejecucion'})
-                guardar_archivo.assert_not_called()
-            self.assertContains(respuesta, 'Este campo es obligatorio.', status_code=400)
-            self.assertContains(respuesta, '<option value="ejecucion" selected>', status_code=400)
-            self.assertEqual(self.client.get(foto).status_code, 404)
-            self.assertContains(self.client.get(detalle), 'name="revision" value="1"')
+            self.assertEqual(self.client.get(foto).status_code, 404)  # todavía sin foto
+            # 6 solicitudes más alcanzan el cupo del día de carga.
             self.client.force_login(self.delegado)
             otros = {'funcionario': self.funcionario.pk, 'item': self.item.pk,
                      'descripcion': 'Otra gestión', 'contacto': 'Vecino',
@@ -181,8 +202,8 @@ class ElegibilidadTests(BaseActividades):
             self.assertContains(self.client.post(reverse('actividades:solicitud_nueva'), otros),
                                 'El funcionario alcanzó el límite de 7 registros por día de carga.')
             self.client.force_login(self.funcionario)
-            respuesta = self.client.post(foto, {'revision': 1, 'foto': imagen_png(),
-                'tipo_declarado': 'ejecucion', 'beneficiario_declarado': 'otro'})
+            # La foto del responsable ya no exige declarar tipo ni beneficiario.
+            respuesta = self.client.post(foto, {'revision': 1, 'foto': imagen_png()})
             self.assertEqual(respuesta.status_code, 302)
             self.client.force_login(self.delegado)
             respuesta = self.client.post(reverse('actividades:solicitud_revisar', args=[pk]),
@@ -193,12 +214,16 @@ class ElegibilidadTests(BaseActividades):
             actividad = next(a for a in cola.context['pagina'] if a.descripcion == 'Gestión asignada')
             self.assertContains(cola, f'actividad={actividad.pk}&amp;')
             url = reverse('actividades:revisar_puntaje', args=[actividad.pk])
-            self.assertContains(self.client.get(url), 'Declaración: Ejecución · Otra persona')
-            self.assertEqual(self.client.post(url, {'revision': 1, 'tipo': 'ejecucion',
-                'beneficiario': 'otro', 'puntuar': 'si'}).status_code, 302)
+            pagina = self.client.get(url)
+            self.assertContains(pagina, 'Decisión de puntaje')
+            self.assertContains(pagina, 'name="tipo"')
+            self.assertContains(pagina, 'name="beneficiario"')
+            actividad.refresh_from_db()
+            self.assertEqual((actividad.tipo_declarado, actividad.beneficiario_declarado), ('', ''))
+            self.assertEqual(self.client.post(url, {'revision': 1, 'puntuar': 'si', 'tipo': 'ejecucion', 'beneficiario': 'otro'}).status_code, 302)
             self.assertEqual(self.cuenta(), 1)
 
-    def test_foto_de_solicitud_creada_por_funcionario_conserva_declaracion_existente(self):
+    def test_foto_de_solicitud_creada_por_funcionario_no_exige_declaracion(self):
         from django.urls import resolve
 
         self.client.force_login(self.funcionario)
@@ -206,7 +231,7 @@ class ElegibilidadTests(BaseActividades):
             respuesta = self.client.post(reverse('actividades:registrar'), {
                 'fecha': (HOY + timedelta(days=1)).isoformat(), 'item': self.item.pk,
                 'descripcion': 'Solicitud propia', 'contacto': 'Vecino', 'telefono': '+56912345678',
-                'tipo_declarado': 'preparacion', 'beneficiario_declarado': 'otro', 'accion_guardado': 'guardar'})
+                'accion_guardado': 'guardar'})
             self.assertEqual(respuesta.status_code, 302)
             pk = resolve(respuesta.url).kwargs['pk']
             respuesta = self.client.post(reverse('actividades:solicitud_foto', args=[pk]),
@@ -215,12 +240,15 @@ class ElegibilidadTests(BaseActividades):
             self.client.force_login(self.delegado)
             self.assertEqual(self.client.post(reverse('actividades:solicitud_revisar', args=[pk]),
                                                {'revision': 2, 'accion': 'aprobar'}).status_code, 302)
-            cola = self.client.get(reverse('actividades:cola_validacion'))
-            actividad = next(a for a in cola.context['pagina'] if a.descripcion == 'Solicitud propia')
-            self.assertContains(cola, f'actividad={actividad.pk}&amp;')
-            self.assertContains(self.client.get(reverse('actividades:revisar_puntaje', args=[actividad.pk])),
-                                'Declaración: Preparación · Otra persona')
-            self.assertEqual(self.cuenta(), 0)
+        from actividades.models import Solicitud
+        solicitud = Solicitud.objects.get(pk=pk)
+        self.assertEqual((solicitud.tipo_declarado, solicitud.beneficiario_declarado), ('', ''))
+        cola = self.client.get(reverse('actividades:cola_validacion'))
+        actividad = next(a for a in cola.context['pagina'] if a.descripcion == 'Solicitud propia')
+        self.assertContains(cola, f'actividad={actividad.pk}&amp;')
+        self.assertContains(self.client.get(reverse('actividades:revisar_puntaje', args=[actividad.pk])),
+                            'Decisión de puntaje')
+        self.assertEqual(self.cuenta(), 0)
 
     def test_conteos_mixtos_y_tope_de_ciento_veinte(self):
         from actividades.models import Actividad
@@ -291,7 +319,7 @@ class ElegibilidadTests(BaseActividades):
                 self.client.post(reverse('actividades:revisar_puntaje', args=[actividad.pk]),
                     {'revision': 1, 'tipo': 'ejecucion', 'beneficiario': 'otro', 'puntuar': 'si'})
 
-    def test_solicitud_futura_conserva_declaraciones_al_convertir(self):
+    def test_solicitud_futura_conserva_declaraciones_historicas_al_convertir(self):
         from actividades import gestion_solicitudes as gestion
         from actividades.models import Solicitud
         with patch('django.utils.timezone.localdate', return_value=HOY):
@@ -302,11 +330,22 @@ class ElegibilidadTests(BaseActividades):
             solicitud = gestion.enviar_foto(self.funcionario, solicitud.pk, solicitud.revision, imagen_png())
             solicitud = gestion.revisar(self.delegado, solicitud.pk, solicitud.revision, 'aprobar')
         actividad = solicitud.actividad
+        # Las declaraciones anteriores se conservan solo como historial.
         self.assertEqual((actividad.tipo_declarado, actividad.beneficiario_declarado), ('preparacion', 'delegado'))
         self.assertEqual(self.cuenta(), 0)
         self.client.force_login(self.delegado)
-        respuesta = self.client.get(reverse('actividades:revisar_puntaje', args=[actividad.pk]))
-        self.assertContains(respuesta, 'Declaración: Preparación · Delegado')
+        url = reverse('actividades:revisar_puntaje', args=[actividad.pk])
+        pagina = self.client.get(url)
+        self.assertContains(pagina, 'Decisión de puntaje')
+        self.assertNotContains(pagina, 'Declaración:')
+        self.assertEqual(self.client.post(url, {'revision': 1, 'tipo': 'preparacion',
+            'beneficiario': 'delegado', 'puntuar': 'si'}).status_code, 409)
+        self.assertEqual(self.cuenta(), 0)
+        self.assertEqual(self.client.post(url, {'revision': 1, 'tipo': 'ejecucion',
+            'beneficiario': 'otro', 'puntuar': 'si'}).status_code, 302)
+        actividad.refresh_from_db()
+        self.assertEqual((actividad.tipo_declarado, actividad.beneficiario_declarado), ('preparacion', 'delegado'))
+        self.assertEqual(self.cuenta(), 1)
 
 
 class AsignacionPropiaTests(BaseActividades):
@@ -391,11 +430,11 @@ class RevisionConcurrenteTests(TransactionTestCase):
             barrera = Barrier(2, timeout=15)
             liberado = Event()
             url = reverse('actividades:revisar_puntaje', args=[actividad.pk])
-            datos = {'revision': 1, 'tipo': 'ejecucion', 'beneficiario': 'otro', 'puntuar': 'si'}
+            datos = {'revision': 1, 'puntuar': 'si', 'tipo': 'ejecucion', 'beneficiario': 'otro'}
             def enviar(par):
                 indice, cliente = par
                 def sincronizar(execute, sql, params, many, context):
-                    if sql.startswith('UPDATE "actividades_actividad" SET "tipo_confirmado"'):
+                    if sql.startswith('UPDATE "actividades_actividad" SET "puntuar"'):
                         barrera.wait()
                         if indice == 1 and not liberado.wait(15):
                             raise AssertionError('La primera revisión no terminó')

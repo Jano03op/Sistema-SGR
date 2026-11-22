@@ -35,7 +35,7 @@ class SeguimientoTests(BaseActividades):
             self.assertEqual(respuesta.status_code, 200)
             self.assertEqual(respuesta.context['seguimiento']['pagina'].paginator.count, numero)
         respuesta = self.tubo()
-        for texto in ('Por verificar', 'Realizado', 'Vencida', 'Por vencer', 'Realizadas y aprobadas',
+        for texto in ('Por verificar', 'Realizado', 'Vencida', 'Por vencer', 'Actividades publicadas',
                       'Solo suman a las metas cuando el delegado aprueba la foto'):
             self.assertContains(respuesta, texto)
         otro = Periodo.objects.create(nombre='Futuro', fecha_inicio=HOY + timedelta(days=500),
@@ -90,10 +90,14 @@ class SeguimientoTests(BaseActividades):
         self.assertContains(self.client.get(reverse('actividades:mis_actividades')), actividad.codigo)
         for nombre in ('actividades:registrar', 'agenda:perfil'):
             respuesta_ingreso = self.client.get(reverse(nombre))
-            self.assertContains(respuesta_ingreso, reverse('actividades:registrar'))
-            self.assertNotContains(respuesta_ingreso, reverse('actividades:solicitud_nueva'))
+            self.assertContains(respuesta_ingreso, f'href="{reverse("actividades:actividad_realizada")}"')
+            self.assertNotContains(respuesta_ingreso, f'href="{reverse("actividades:solicitud_nueva")}"')
         self.client.force_login(self.delegado)
-        self.assertContains(self.client.get(reverse('actividades:asignar')), reverse('actividades:solicitud_nueva'))
+        for nombre in ('actividades:asignar', 'actividades:solicitud_nueva'):
+            with self.subTest(ruta=nombre):
+                respuesta_asignacion = self.client.get(reverse(nombre))
+                self.assertContains(respuesta_asignacion, f'href="{reverse("actividades:compromiso_nuevo")}"')
+                self.assertNotContains(respuesta_asignacion, f'href="{reverse("actividades:solicitud_nueva")}"')
 
     def test_orden_paginacion_y_parametros_independientes(self):
         for dias in range(22):
