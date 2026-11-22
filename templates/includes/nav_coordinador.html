@@ -9,6 +9,7 @@
   <a class="l{% if 'organizacion:felicitacion_reclamo_' in route %} on{% endif %}" href="{% url 'organizacion:felicitacion_reclamo_list' %}"{% if 'organizacion:felicitacion_reclamo_' in route %} aria-current="page"{% endif %}>Felicitaciones y reclamos</a>
   <a class="l{% if 'beneficios:' in route %} on{% endif %}" href="{% url 'beneficios:inscripcion_listado' %}"{% if 'beneficios:' in route %} aria-current="page"{% endif %}>Beneficios</a>
   <a class="l{% if route == 'cuentas:delegados_list' %} on{% endif %}" href="{% url 'cuentas:delegados_list' %}"{% if route == 'cuentas:delegados_list' %} aria-current="page"{% endif %}>Delegados</a>
+  <a class="l{% if route == 'cuentas:ausencias_list' %} on{% endif %}" href="{% url 'cuentas:ausencias_list' %}"{% if route == 'cuentas:ausencias_list' %} aria-current="page"{% endif %}>Ausencias</a>
   <a class="l" href="#">Informes</a>
   <a class="l" href="#">Alertas</a>
   <a class="l{% if route == 'agenda:tubo' %} on{% endif %}" href="{% url 'agenda:tubo' %}"{% if route == 'agenda:tubo' %} aria-current="page"{% endif %}>Agenda</a>

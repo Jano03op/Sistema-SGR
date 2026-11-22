@@ -56,9 +56,15 @@ class MetasDosVistasTests(BaseAsignaciones):
         self.assertNotContains(respuesta, 'Ver plantilla del cargo')
         self.assertNotContains(respuesta, 'value="copiar_faltantes"')
         self.assertContains(respuesta, 'Restablecer plantilla')
-        self.assertContains(respuesta, 'disabled aria-describedby="metas-ausencias-nota"')
         self.assertContains(respuesta, 'aria-label="Desactivar:')
         self.assertContains(respuesta, 'aria-label="Editar:')
+
+    def test_registro_de_ausencias_abre_lista_de_la_persona_y_periodo(self):
+        respuesta = self.abrir(funcionario=self.funcionario.pk)
+        enlace = href_de(respuesta.content.decode(), 'Registro de ausencias')
+        self.assertEqual(enlace, reverse('cuentas:ausencias_list') +
+                         f'?funcionario={self.funcionario.pk}&periodo={self.periodo.pk}')
+        self.assertEqual(self.client.get(enlace).status_code, 200)
 
     def test_total_y_ajuste_usan_reconocimientos_del_periodo(self):
         registro = FelicitacionReclamo.objects.create(

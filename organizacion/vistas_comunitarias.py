@@ -21,6 +21,7 @@ from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
+from cuentas.models import ausencia_activa
 from cuentas.servicios import _identidad_serializada
 from cuentas.validadores import Rol
 from .comunitarias import actor_vigente, objetivo_autorizado
@@ -84,6 +85,7 @@ def _url_ficha_con_retorno(request, organizacion_pk, url_retorno=None):
 @login_required
 def lista(request):
     actor = actor_vigente(request.user)
+    esta_ausente = bool(actor.rol == Rol.FUNCIONARIO and ausencia_activa(actor))
     organizaciones = anotar_vencimientos(
         OrganizacionComunitaria.objects.select_related('delegacion').all())
     q = request.GET.get('q', '').strip()
@@ -126,6 +128,7 @@ def lista(request):
     catalogo = reverse('organizacion:comunitaria_list')
     url_retorno = f'{catalogo}?{consulta_actual}' if consulta_actual else catalogo
     return render(request, 'organizacion/comunitaria_list.html', {
+        'esta_ausente': esta_ausente,
         'organizaciones': pagina, 'pagina': pagina, 'delegaciones': Delegacion.objects.all(),
         'categorias': categorias, 'q': q, 'estado': estado, 'delegacion': delegacion,
         'categoria': categoria, 'persona': persona, 'cargo': cargo, 'proximo': proximo,
@@ -386,6 +389,8 @@ def persona_editar(request, pk, persona):
 @login_required
 def formulario(request, pk=None):
     actor = actor_vigente(request.user, escritura=True)
+    if actor.rol == Rol.FUNCIONARIO and ausencia_activa(actor):
+        raise PermissionDenied('Usted se encuentra en período de ausencia justificada. No puede registrar ni modificar organizaciones.')
     objeto = get_object_or_404(OrganizacionComunitaria, pk=pk) if pk else None
     if objeto and actor.rol in (Rol.DELEGADO, Rol.FUNCIONARIO) and objeto.delegacion_id != actor.delegacion_id:
         raise PermissionDenied('La organización pertenece a otra delegación.')
@@ -431,6 +436,8 @@ def estado(request, pk, activa):
     url_volver = _retorno_catalogo_desde_request(request)
     with _identidad_serializada(request.user):
         actor = actor_vigente(request.user, escritura=True, bloqueo=True)
+        if actor.rol == Rol.FUNCIONARIO and ausencia_activa(actor):
+            raise PermissionDenied('Usted se encuentra en período de ausencia justificada.')
         objeto = objetivo_autorizado(actor, pk)
         objeto.activa = activa
         objeto.save(update_fields=['activa'])

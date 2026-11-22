@@ -95,6 +95,16 @@ def asignar(request):
 @exigir_roles(Rol.FUNCIONARIO)
 @require_http_methods(["GET", "POST"])
 def entregar(request, pk):
+    from cuentas.models import ausencia_activa
+    ausencia = ausencia_activa(request.user)
+    if ausencia:
+        dias_faltan = ausencia.dias_restantes
+        texto_tiempo = f"en {dias_faltan + 1} día(s)" if dias_faltan >= 0 else "mañana"
+        return render(request, "actividades/actividad_bloqueada_ausencia.html", {
+            "ausencia": ausencia,
+            "texto_tiempo": texto_tiempo,
+        })
+
     from .formularios import FormularioEntrega
     from .servicios import entregar_evidencia
 
@@ -278,6 +288,8 @@ def mis_actividades(request):
 
 @exigir_roles(Rol.FUNCIONARIO)
 @require_http_methods(["GET", "POST"])
+@exigir_roles(Rol.FUNCIONARIO)
+@require_http_methods(["GET", "POST"])
 def registrar(request: HttpRequest) -> HttpResponse:
     """Mantiene el despacho histórico según la fecha ISO del POST."""
     return _registrar_ingreso(request, FormularioIngreso)
@@ -292,6 +304,18 @@ def actividad_realizada(request: HttpRequest) -> HttpResponse:
 
 def _registrar_ingreso(request: HttpRequest, formulario: type[FormularioIngreso]) -> HttpResponse:
     """Comparte el registro, el cupo y las redirecciones de actividad."""
+    from cuentas.models import ausencia_activa
+    # Ausencias justificadas bloquean el ingreso de actividades (T7/S9);
+    # la regla cubre las dos entradas separadas del Tubo.
+    ausencia = ausencia_activa(request.user)
+    if ausencia:
+        dias_faltan = ausencia.dias_restantes
+        texto_tiempo = f"en {dias_faltan + 1} día(s)" if dias_faltan >= 0 else "mañana"
+        return render(request, "actividades/actividad_bloqueada_ausencia.html", {
+            "ausencia": ausencia,
+            "texto_tiempo": texto_tiempo,
+        })
+    datos = request.POST.copy() if request.method == "POST" else None
     datos = request.POST.copy() if request.method == "POST" else None
     if formulario.solo_realizada and datos is not None and "accion_guardado" in datos:
         # T2b: la entrada separada ya no publica en El Tubo. Un POST que

@@ -61,11 +61,15 @@ class FilaCumplimiento:
         return max(CERO, self.meta - self.avance)
 
 
-def calcular_filas(metas, avances):
-    """Recibe pautas y conteos ya acotados por el selector, nunca querysets."""
+def calcular_filas(metas, avances, *, disponibilidad=None):
+    """Calcula con la meta base o la ajusta por (días disponibles, días hábiles)."""
     filas = []
     for meta in metas:
-        objetivo = Decimal(meta.objetivo)
+        objetivo = meta.objetivo
+        if disponibilidad is not None:
+            disponibles, habiles = disponibilidad
+            objetivo = (objetivo * disponibles + habiles - 1) // habiles
+        objetivo = Decimal(objetivo)
         avance = avances.get(meta.item_id, 0)
         porcentaje, aporte = cumplimiento_item(meta.peso, objetivo, avance)
         filas.append(FilaCumplimiento(meta.item, meta.peso, objetivo, avance, porcentaje, aporte))

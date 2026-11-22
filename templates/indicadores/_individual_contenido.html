@@ -42,8 +42,7 @@
     <a class="btn sec" href="{% url 'agenda:funcionario_detalle' funcionario_ind.pk %}?periodo={{ periodo.pk }}">Detalle del funcionario</a>
     {% endif %}
     <a class="btn sec" href="{% url 'organizacion:felicitacion_reclamo_list' %}?funcionario={{ funcionario_ind.pk }}&amp;periodo={{ periodo.pk }}">Felicitaciones y reclamos</a>
-    <button class="btn sec" type="button" disabled aria-describedby="metas-ausencias-nota">Registro de ausencias</button>
-    <span class="note" id="metas-ausencias-nota">Aún no disponible</span>
+    <a class="btn sec" href="{% url 'cuentas:ausencias_list' %}?funcionario={{ funcionario_ind.pk }}&amp;periodo={{ periodo.pk }}">Registro de ausencias</a>
   </nav>
   <div class="ind-panel">
     <div class="ind-panel-cab">
