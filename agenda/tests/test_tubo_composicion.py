@@ -40,7 +40,7 @@ class TuboComposicionTests(BaseActividades):
     def test_cabecera_delegado_muestra_delegacion_y_accion(self):
         r = self.tubo()
         self.assertContains(r, f'Gestión territorial · Delegado · {self.delegacion.nombre}')
-        self.assertContains(r, f'href="{reverse("actividades:solicitud_nueva")}">Ingresar Actividad</a>')
+        self.assertContains(r, f'href="{reverse("actividades:compromiso_nuevo")}">Nuevo compromiso</a>')
 
     def test_paginacion_identifica_solicitudes_tubo(self):
         self.assertContains(self.tubo(), 'Mostrando 1–1 de 1 solicitudes Tubo')
@@ -49,7 +49,7 @@ class TuboComposicionTests(BaseActividades):
         self.client.force_login(self.funcionario)
         r = self.tubo()
         self.assertContains(r, f'Gestión territorial · Funcionario · {self.delegacion.nombre}')
-        self.assertContains(r, f'href="{reverse("actividades:registrar")}">Agregar actividad</a>')
+        self.assertContains(r, f'href="{reverse("actividades:actividad_realizada")}">Registrar actividad realizada</a>')
 
     def test_pestana_por_verificar_cuenta_la_bandeja_del_delegado(self):
         """S6: el acceso a la cola de evidencias usa el conteo real del alcance delegado."""

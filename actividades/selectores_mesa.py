@@ -9,6 +9,8 @@ from cuentas.validadores import Rol
 from indicadores.models import Periodo
 from .models import Actividad, CambioActividad, CorreccionActividad, Evidencia, Validacion, VersionCorreccion
 
+from .selectores_revision import decision_puntaje_pendiente
+
 
 def pendientes_delegado(usuario, limite=8):
     """Devuelve (revisiones, alertas, cantidad); cada entrada contiene actividad y metadatos.
@@ -26,8 +28,8 @@ def pendientes_delegado(usuario, limite=8):
     correcciones = CorreccionActividad.objects.filter(actividad_id=OuterRef('pk'), estado__in=CorreccionActividad.ESTADOS_ACTIVOS).order_by('-solicitada_en', '-pk')
     abiertos = Periodo.objects.filter(abierto=True, fecha_inicio__lte=OuterRef('fecha'), fecha_fin__gte=OuterRef('fecha'))
     qs = (Actividad.objects.filter(funcionario__delegacion_id=actor.delegacion_id)
-          .annotate(_tiene_correccion=Exists(correcciones))
-          .filter(Q(evidencia__estado=Evidencia.Estado.PENDIENTE) | Q(evidencia__estado=Evidencia.Estado.APROBADA, puntuar__isnull=True) | Q(_tiene_correccion=True) | Q(asignada_por__isnull=False, evidencia__isnull=True))
+          .annotate(_tiene_correccion=Exists(correcciones), _puntaje_pendiente=decision_puntaje_pendiente())
+          .filter(Q(evidencia__estado=Evidencia.Estado.PENDIENTE) | Q(_puntaje_pendiente=True) | Q(_tiene_correccion=True) | Q(asignada_por__isnull=False, evidencia__isnull=True))
           .select_related('funcionario', 'item', 'evidencia')
           .annotate(_abierto=Exists(abiertos), _entrega=Exists(entrega), _correccion=Subquery(correcciones.values('estado')[:1]),
                     _motivo=Subquery(correcciones.values('motivo')[:1]),
@@ -45,7 +47,7 @@ def pendientes_delegado(usuario, limite=8):
           .order_by(F('_fecha_pendiente').asc(nulls_last=True), 'pk'))
     decisiones = qs.filter(_abierto=True).filter(
         Q(evidencia__estado=Evidencia.Estado.PENDIENTE) & (Q(_correccion__isnull=True) | ~Q(_correccion='solicitada')) |
-        Q(evidencia__estado=Evidencia.Estado.APROBADA, puntuar__isnull=True) & (Q(_correccion__isnull=True) | ~Q(_correccion__in=['solicitada', 'enviada'])))
+        Q(_puntaje_pendiente=True) & (Q(_correccion__isnull=True) | ~Q(_correccion__in=['solicitada', 'enviada'])))
     cantidad = decisiones.count()
 
     def entrada(a):
@@ -53,10 +55,12 @@ def pendientes_delegado(usuario, limite=8):
         evidencia = getattr(a, 'evidencia', None)
         if estado == 'solicitada':
             etapa, accion, dueno = 'solicitada', 'Ver seguimiento', a.funcionario.get_full_name()
-        elif evidencia and evidencia.estado == Evidencia.Estado.APROBADA:
+        elif a._puntaje_pendiente and estado != 'enviada':
             etapa, accion, dueno = 'aprobada', 'Decidir puntaje', 'Delegación'
         elif evidencia and evidencia.estado == Evidencia.Estado.PENDIENTE:
             etapa, accion, dueno = ('enviada' if estado == 'enviada' else 'pendiente'), 'Revisar evidencia', 'Delegación'
+        elif evidencia and evidencia.estado == Evidencia.Estado.APROBADA:
+            etapa, accion, dueno = 'seguimiento', 'Ver seguimiento', a.funcionario.get_full_name()
         else:
             etapa, accion, dueno = 'sin_evidencia', 'Ver actividad', a.funcionario.get_full_name()
         if not a._abierto:
@@ -72,5 +76,5 @@ def pendientes_delegado(usuario, limite=8):
                 'trustworthy': a._fecha_pendiente is not None, 'closedperiod': not a._abierto,
                 'motive': a._motivo, 'activity': a, 'owner': dueno, 'action': accion}
 
-    alertas = qs.filter(Q(_correccion__in=CorreccionActividad.ESTADOS_ACTIVOS) | Q(_abierto=False) | Q(asignada_por__isnull=False, evidencia__isnull=True) | Q(evidencia__estado=Evidencia.Estado.APROBADA, puntuar__isnull=True))
+    alertas = qs.filter(Q(_correccion__in=CorreccionActividad.ESTADOS_ACTIVOS) | Q(_abierto=False) | Q(asignada_por__isnull=False, evidencia__isnull=True) | Q(_puntaje_pendiente=True))
     return [entrada(a) for a in decisiones[:limite]], [entrada(a) for a in alertas[:limite]], cantidad

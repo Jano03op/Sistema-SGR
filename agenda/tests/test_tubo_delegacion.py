@@ -191,7 +191,7 @@ class TuboDelegacionTests(BaseActividades):
                     self.assertNotIn('Dependencia privada', plantilla_par)
                     self.assertContains(r, 'Solo consulta del equipo')
                     self.assertNotContains(r, detalle_par)
-                    self.assertContains(r, 'Agregar actividad')
+                    self.assertContains(r, 'Registrar actividad realizada')
                 else:
                     self.assertContains(r, detalle_par)
                     self.assertContains(r, 'Gestionar solicitud')
@@ -249,10 +249,14 @@ class TuboDelegacionTests(BaseActividades):
         self.assertNotContains(r, 'Filtros históricos')
         self.assertContains(self.abrir(seccion='realizadas'), 'Fecha registrada')
         self.assertContains(r, reverse('actividades:solicitud_detalle', args=[propia.pk]))
-        self.assertContains(r, reverse('actividades:registrar'))
-        self.assertNotContains(r, reverse('actividades:solicitud_nueva'))
+        actividad = f'href="{reverse("actividades:actividad_realizada")}"'
+        compromiso = f'href="{reverse("actividades:compromiso_nuevo")}"'
+        self.assertContains(r, actividad)
+        self.assertContains(r, compromiso)
+        self.assertNotContains(r, f'href="{reverse("actividades:solicitud_nueva")}"')
         self.client.force_login(self.delegado)
         r = self.abrir()
         self.assertEqual(r.context['seguimiento']['total'], 3)
         self.assertContains(r, reverse('actividades:solicitud_detalle', args=[self.peer.pk]))
-        self.assertContains(r, reverse('actividades:solicitud_nueva'))
+        self.assertContains(r, compromiso)
+        self.assertNotContains(r, actividad)

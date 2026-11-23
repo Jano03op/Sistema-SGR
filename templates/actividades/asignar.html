@@ -3,6 +3,7 @@
 {% block title %}Asignar actividad · SGR{% endblock %}
 {% block extra_head %}
   <link rel="stylesheet" href="{% static 'agenda/ui-components.css' %}?v=ui-2">
+  <script src="{% static 'actividades/vinculos-comunales.js' %}" defer></script>
 {% endblock %}
 
 {% block content %}
@@ -57,6 +58,11 @@
         {% if form.descripcion.errors %}<div class="ui-field-error">{{ form.descripcion.errors }}</div>{% endif %}
       </div>
     </div>
+
+    <fieldset>
+      <legend>Vínculo comunal (opcional)</legend>
+      {% include "actividades/partials/vinculos_comunales.html" %}
+    </fieldset>
 
     <div class="acts ui-form-actions">
       <button class="ui-button ui-button--primary" type="submit">Asignar actividad</button>

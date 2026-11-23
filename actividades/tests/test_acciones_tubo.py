@@ -22,13 +22,30 @@ class AccionesTubo(BaseVistas):
         pagina = self.client.get(url("registrar"))
         self.assertContains(pagina, "Guardar actividad")
         self.assertContains(pagina, "Guardar e ingresar al Tubo")
-        for accion, visible in (("guardar", False), ("tubo", True)):
-            respuesta = self.client.post(url("registrar"), self.datos(
-                foto="", accion_guardado=accion))
-            self.assertRedirects(respuesta, url("mis_actividades"), fetch_redirect_response=False)
-            self.assertEqual(Actividad.objects.latest("pk").ingresa_agenda, visible)
+        respuesta_tubo = self.client.post(url("registrar"), self.datos(foto="", accion_guardado="tubo"))
+        self.assertTrue(Actividad.objects.latest("pk").ingresa_agenda)
+        self.assertRedirects(respuesta_tubo, reverse("agenda:tubo") + "?seccion=realizadas",
+                             fetch_redirect_response=False)
+        respuesta_guardado = self.client.post(url("registrar"), self.datos(foto="", accion_guardado="guardar"))
+        self.assertFalse(Actividad.objects.latest("pk").ingresa_agenda)
+        self.assertRedirects(respuesta_guardado, url("mis_actividades"), fetch_redirect_response=False)
         self.assertEqual(Actividad.objects.count(), 2)
         self.assertEqual(Solicitud.objects.count(), 0)
+
+    def test_guardado_con_tubo_publica_y_lleva_a_la_pestaña_publicadas(self):
+        """S8/T7: guardar con el botón del Tubo lleva pestaña publicadas y se ve sin evidencia."""
+        respuesta = self.client.post(url("registrar"), self.datos(foto="", accion_guardado="tubo"))
+        actividad = Actividad.objects.latest("pk")
+        self.assertTrue(actividad.ingresa_agenda)
+        destino = reverse("agenda:tubo") + "?seccion=realizadas"
+        self.assertRedirects(respuesta, destino, fetch_redirect_response=False)
+        registros = (Actividad.objects.count(), Solicitud.objects.count())
+        listado = self.client.get(destino)
+        self.assertContains(listado, actividad.descripcion)
+        self.assertContains(listado, actividad.codigo)
+        self.assertContains(listado, "Sin evidencia")
+        # Solo lectura del listado público: el guardado no cambia datos.
+        self.assertEqual((Actividad.objects.count(), Solicitud.objects.count()), registros)
 
     def test_checkbox_antiguo_y_futuro_conservan_flujo(self):
         self.assertEqual(self.client.post(url("registrar"), self.datos(

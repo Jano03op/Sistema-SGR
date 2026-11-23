@@ -34,6 +34,27 @@ class CupoDiarioHTTP(BaseVistas):
         from actividades.models import CupoDiario
         return list(CupoDiario.objects.order_by("funcionario_id", "dia").values_list("usados", flat=True))
 
+    def test_inicio_muestra_cupo_propio_del_dia_de_carga(self):
+        from django.urls import reverse
+
+        inicio = reverse("cuentas:inicio")
+        limite = "Límite diario: 7 registros"
+        self.assertContains(self.client.get(inicio), limite)
+        self.assertContains(self.client.get(inicio), "Te quedan 7 de 7 registros hoy.")
+        self.crear_actividad()  # registro de hoy sin contador inicializado
+        self.assertContains(self.client.get(inicio), "Te quedan 6 de 7 registros hoy.")
+        self.assertEqual(self.usados(), [])  # consultar el indicador no crea el contador
+
+        for n in range(6):
+            self.assertEqual(self.enviar(futura=bool(n % 2)).status_code, 302)
+        self.assertContains(self.client.get(inicio), "Te quedan 0 de 7 registros hoy.")
+        self.assertContains(self.enviar(), MENSAJE)
+
+        self.entrar(self.companero)
+        self.assertContains(self.client.get(inicio), "Te quedan 7 de 7 registros hoy.")
+        self.entrar(self.delegado)
+        self.assertNotContains(self.client.get(inicio), limite)
+
     def test_siete_mixtos_y_octavo_sin_archivos(self):
         for n in range(7):
             self.assertEqual(self.enviar(futura=bool(n % 2)).status_code, 302)

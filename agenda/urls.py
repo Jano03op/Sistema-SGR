@@ -12,4 +12,5 @@ urlpatterns = [
     path('delegaciones/<int:pk>/', views.delegacion_detalle, name='delegacion_detalle'),
     path('administrador/', views.panel_admin, name='panel_admin'),
     path('tubo/', views.tubo, name='tubo'),
+    path('tubo/compromiso/<int:pk>/retirar/', views.retirar_compromiso, name='retirar_compromiso'),
 ]

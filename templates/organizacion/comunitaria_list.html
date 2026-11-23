@@ -4,7 +4,7 @@
 {% block title %}Organizaciones comunitarias · SGR{% endblock %}
 {% block content %}
 <div class="hero"><div><span class="tag">Organización</span><h2>Organizaciones comunitarias</h2></div>
-{% if actor.rol == 'Administrador' or actor.rol == 'Coordinador' or actor.rol == 'Delegado' or actor.rol == 'Funcionario' %}<div class="acts"><a class="btn lt" href="{% url 'organizacion:comunitaria_create' %}{% if url_retorno != request.path %}?next={{ url_retorno|urlencode }}{% endif %}">+ Nueva organización</a></div>{% endif %}</div>
+{% if not esta_ausente %}{% if actor.rol == 'Administrador' or actor.rol == 'Coordinador' or actor.rol == 'Delegado' or actor.rol == 'Funcionario' %}<div class="acts"><a class="btn lt" href="{% url 'organizacion:comunitaria_create' %}{% if url_retorno != request.path %}?next={{ url_retorno|urlencode }}{% endif %}">+ Nueva organización</a></div>{% endif %}{% endif %}</div>
 <form method="get" class="card comunitarias-filtros" aria-label="Búsqueda y filtros del catálogo">
   <div class="comunitarias-filtros-barra">
     <label class="comunitarias-busqueda-principal">Buscar por nombre, Nº REG. P.J. o REG. DIR. Nº<input type="text" name="q" value="{{ q }}"></label>
@@ -28,11 +28,12 @@
 </form>
 <div class="card"><div class="tw"><table class="comunitarias-tabla"><thead><tr><th>Nombre</th><th>Delegación responsable</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
 {% for organizacion in organizaciones %}<tr class="comunitarias-fila"><td>{{ organizacion.nombre }}<br>{{ organizacion.categoria.nombre|default:'Sin clasificar' }}<br><a class="btn sm" href="{% url 'organizacion:comunitaria_detail' organizacion.pk %}"{% if url_retorno != request.path %} data-ficha-con-retorno data-next="{{ url_retorno }}"{% endif %}>Ver ficha</a></td><td data-label="Delegación responsable">{{ organizacion.delegacion.nombre }}</td><td data-label="Estado">{% if organizacion.activa %}Activa{% else %}Inactiva{% endif %}{% if organizacion.vencimientos_proximos %}<br><span class="estado estado-proximo estado-alerta">{{ organizacion.vencimientos_proximos }} por vencer</span>{% endif %}</td><td class="comunitarias-acciones">
+{% if not esta_ausente %}
 {% if actor.rol == 'Administrador' or actor.rol == 'Coordinador' or actor.rol == 'Delegado' and actor.delegacion_id == organizacion.delegacion_id or actor.rol == 'Funcionario' and actor.delegacion_id == organizacion.delegacion_id %}
 <a class="btn sm" href="{% url 'organizacion:comunitaria_update' organizacion.pk %}{% if url_retorno != request.path %}?next={{ url_retorno|urlencode }}{% endif %}">Editar</a>
 {% if organizacion.activa %}<button type="button" class="btn sm" popovertarget="conf-{{ organizacion.pk }}">Desactivar</button>{% url 'organizacion:comunitaria_delete' organizacion.pk as url_estado %}{% include 'includes/_confirmar_desactivar.html' with id=organizacion.pk nombre=organizacion.nombre url=url_estado accion='desactivar' clase='bad' campo1='volver' valor1='lista' campo2='next' valor2=url_retorno %}
 {% else %}<button type="button" class="btn sm ok" popovertarget="conf-{{ organizacion.pk }}">Activar</button>{% url 'organizacion:comunitaria_activar' organizacion.pk as url_estado %}{% include 'includes/_confirmar_desactivar.html' with id=organizacion.pk nombre=organizacion.nombre url=url_estado accion='activar' clase='ok' campo1='volver' valor1='lista' campo2='next' valor2=url_retorno %}{% endif %}
-{% endif %}</td></tr>
+{% endif %}{% endif %}</td></tr>
 {% empty %}<tr><td colspan="4" class="vacio">{% if hay_filtros %}Ningún registro coincide con el filtro.{% else %}Sin registros todavía.{% endif %}</td></tr>{% endfor %}
 </tbody></table></div>
 {% paginador pagina param="page" etiqueta="organizaciones" %}</div>

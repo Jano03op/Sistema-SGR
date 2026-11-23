@@ -33,7 +33,9 @@ class TuboPublicFlowTests(BaseActividades):
         for texto in (
             "Trimestre demo",
             "Gestión territorial · Delegado · " + self.delegacion.nombre,
-            "Ingresar Actividad",
+            # T2b: la entrada delegada de alta cambió a «Nuevo compromiso»; el
+            # acceso delegado a solicitudes futuras vive en Asignar.
+            "Nuevo compromiso",
             "Mostrando 1–1 de 1 solicitudes Tubo",
             solicitud.descripcion,
             "tubo-ficha-" + str(solicitud.pk),

@@ -5,7 +5,7 @@ from django.urls import path
 
 from .recuperacion import ConfirmarRecuperacion, SolicitarRecuperacion
 
-from . import views, gestion
+from . import views, gestion, vistas_ausencias
 
 app_name = 'cuentas'
 urlpatterns = [
@@ -18,10 +18,15 @@ urlpatterns = [
     path('cuentas/mi-cuenta/', views.mi_cuenta, name='mi_cuenta'),
     path('cuentas/mi-cuenta/contrasena/', views.cambiar_contrasena, name='cambiar_contrasena'),
     path('cuentas/salir/', views.VistaDeSalida.as_view(), name='salir'),
+    path('cuentas/cambiar-contrasena-temporal/', views.cambiar_contrasena_temporal, name='cambiar_contrasena_temporal'),
     path('cuentas/usuarios/', views.usuarios_list, name='usuarios_list'),
     path('cuentas/usuarios/nuevo/', views.usuario_crear, name='usuario_crear'),
     path('cuentas/usuarios/<int:pk>/editar/', views.usuario_editar, name='usuario_editar'),
     path('cuentas/usuarios/<int:pk>/eliminar/', views.usuario_eliminar, name='usuario_eliminar'),
+    path('cuentas/ausencias/', vistas_ausencias.ausencias_list, name='ausencias_list'),
+    path('cuentas/ausencias/nueva/', vistas_ausencias.ausencia_crear, name='ausencia_crear'),
+    path('cuentas/ausencias/<int:pk>/editar/', vistas_ausencias.ausencia_editar, name='ausencia_editar'),
+    path('cuentas/ausencias/<int:pk>/eliminar/', vistas_ausencias.ausencia_eliminar, name='ausencia_eliminar'),
 ]
 
 # El ámbito se fija aquí, nunca se toma del POST ni del query string.

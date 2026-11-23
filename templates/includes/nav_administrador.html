@@ -14,6 +14,7 @@
   <a class="l{% if 'organizacion:felicitacion_reclamo_' in route %} on{% endif %}" href="{% url 'organizacion:felicitacion_reclamo_list' %}"{% if 'organizacion:felicitacion_reclamo_' in route %} aria-current="page"{% endif %}>Felicitaciones y reclamos</a>
   <a class="l{% if 'beneficios:' in route %} on{% endif %}" href="{% url 'beneficios:inscripcion_listado' %}"{% if 'beneficios:' in route %} aria-current="page"{% endif %}>Beneficios</a>
   <a class="l{% if 'cuentas:usuarios_' in route %} on{% endif %}" href="{% url 'cuentas:usuarios_list' %}"{% if 'cuentas:usuarios_' in route %} aria-current="page"{% endif %}>Usuarios</a>
+  <a class="l{% if route == 'cuentas:ausencias_list' %} on{% endif %}" href="{% url 'cuentas:ausencias_list' %}"{% if route == 'cuentas:ausencias_list' %} aria-current="page"{% endif %}>Ausencias</a>
   <a class="l{% if route == 'indicadores:metas' %} on{% endif %}" href="{% url 'indicadores:metas' %}"{% if route == 'indicadores:metas' %} aria-current="page"{% endif %}>Ítems y Metas</a>
   <a class="l{% if route == 'indicadores:periodos' %} on{% endif %}" href="{% url 'indicadores:periodos' %}"{% if route == 'indicadores:periodos' %} aria-current="page"{% endif %}>Períodos</a>
   <a class="l" href="#">Auditoría</a>

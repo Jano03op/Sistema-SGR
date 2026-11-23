@@ -4,7 +4,7 @@
   --accent:#7A1B1E; --action:#7A1B1E; --accent-fg:#FFFFFF; --nav:#7A1B1E; --nav-2:#591314; --soft:#F6E9E7;
   --focus:#7A1B1E; --control-border:#897A69;
   --faro-a:#7A1B1E; --faro-b:#0E5C68; --faro-c:#1F2A33; --faro-l:#F6E9E7;
-  --ok:#166534; --warn:#92400E; --bad:#991B1B; --ok-bg:#DCFCE7; --warn-bg:#FEF3C7; --bad-bg:#FEE2E2;
+  --ok:#14532D; --warn:#854D0E; --bad:#991B1B; --ok-bg:#DCFCE7; --warn-bg:#FEF3C7; --bad-bg:#FEE2E2;
   --ok-action:#166534; --bad-action:#991B1B; --trazo:#897A69;
   --granate:var(--action); --granate-oscuro:var(--nav-2); --crema:var(--bg); --tinta:var(--ink); --tinta-suave:var(--muted); --azul-costero:var(--faro-b); --linea:var(--line);
   color-scheme:light;

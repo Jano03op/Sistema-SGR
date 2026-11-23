@@ -5,6 +5,8 @@ from unittest.mock import patch
 from django.urls import reverse
 
 from cuentas.validadores import Rol
+from actividades.models import Actividad
+from actividades.solicitudes import Solicitud
 from .base import BaseActividades, HOY, crear_usuario
 
 
@@ -58,6 +60,33 @@ class SolicitudesTests(BaseActividades):
             self.assertEqual(self.client.get(url).status_code, estado)
         self.client.force_login(otro)
         self.assertContains(self.client.get(url), "Ana Vecina")
+
+    def test_telefono_obligatorio_en_compromiso_propio(self):
+        """S23a: el compromiso propio exige teléfono de contacto."""
+        sin_telefono = self.datos(telefono="", fecha_limite="2027-02-11", junta_vecinos="")
+        respuesta = self.client.post(reverse("actividades:compromiso_nuevo"), sin_telefono)
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta.context["form"].errors["telefono"],
+                         ["Ingresa el teléfono de contacto."])
+        self.assertFalse(Solicitud.objects.exists())
+        # Con teléfono, el compromiso se registra igual que antes.
+        respuesta = self.client.post(reverse("actividades:compromiso_nuevo"),
+                                     self.datos(fecha_limite="2027-02-11", junta_vecinos=""))
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertEqual(Solicitud.objects.get().telefono, "+56912345678")
+
+    def test_actividad_mantiene_telefono_opcional(self):
+        """S23a: la exigencia es del compromiso; la actividad conserva el teléfono opcional."""
+        from actividades.models import Actividad
+
+        datos = {"fecha": HOY.isoformat(), "item": self.item.pk,
+                 "descripcion": "Visita con teléfono opcional", "accion": "Orientación",
+                 "contacto": "Vecino Demo", "telefono": "", "foto": ""}
+        respuesta = self.client.post(reverse("actividades:registrar"), datos)
+        self.assertRedirects(respuesta, reverse("actividades:mis_actividades"),
+                             fetch_redirect_response=False)
+        self.assertFalse(Solicitud.objects.exists())
+        self.assertEqual(Actividad.objects.get().telefono, "")
 
     def test_progreso_y_reasignacion_con_historial_y_revision(self):
         url = self.nueva()

@@ -5,6 +5,26 @@ from django.db.models.functions import Coalesce, Greatest
 from indicadores.models import Periodo
 from .models import Actividad, CambioActividad, CorreccionActividad, Evidencia, Validacion, VersionCorreccion
 
+from .validadores import ATENCION_NO_DELEGADA, CONTACTO_NO_VACIO, EJECUCION
+
+
+def revision_historica_pendiente() -> Q:
+    """Detecta positivos ordinarios incompletos sin una exclusión ya conocida."""
+    return (
+        Q(evidencia__estado=Evidencia.Estado.APROBADA, puntuar=True,
+          contacto__regex=CONTACTO_NO_VACIO, telefono__regex=CONTACTO_NO_VACIO)
+        & ~Q(origen=Actividad.Origen.BENEFICIO)
+        & Q(tipo_confirmado__in=('', EJECUCION))
+        & Q(beneficiario_confirmado__in=('', ATENCION_NO_DELEGADA))
+        & (Q(tipo_confirmado='') | Q(beneficiario_confirmado=''))
+    )
+
+
+def decision_puntaje_pendiente() -> Q:
+    """Incluye las decisiones nuevas y las históricas que requieren confirmación."""
+    return (Q(evidencia__estado=Evidencia.Estado.APROBADA, puntuar__isnull=True)
+            | revision_historica_pendiente())
+
 
 ESTADOS_REVISION = (
     ('', 'Todas'),
@@ -40,15 +60,14 @@ def bandeja_revision(usuario, estado=''):
                   espera_correccion=Exists(correcciones.filter(estado='solicitada')),
                   correccion_enviada=Exists(correcciones.filter(estado='enviada')))
         .filter(Q(evidencia__estado=Evidencia.Estado.PENDIENTE)
-                | Q(evidencia__estado=Evidencia.Estado.APROBADA, puntuar__isnull=True)
+                | decision_puntaje_pendiente()
                 | Q(tiene_correccion=True)
                 | Q(asignada_por__isnull=False, evidencia__isnull=True))
         .annotate(estado_revision=Case(
             When(periodo_abierto=False, then=Value('cerrado')),
             When(espera_correccion=True, then=Value('seguimiento')),
             When(evidencia__estado=Evidencia.Estado.PENDIENTE, then=Value('evidencia')),
-            When(evidencia__estado=Evidencia.Estado.APROBADA, puntuar__isnull=True,
-                 correccion_enviada=False, then=Value('puntaje')),
+            When(decision_puntaje_pendiente() & Q(correccion_enviada=False), then=Value('puntaje')),
             default=Value('seguimiento'), output_field=CharField()))
         .annotate(_entrega=Exists(entregas),
                   _cambio=Subquery(cambios.values('registrado_en')[:1]),

@@ -14,7 +14,7 @@ ASIGNACIONES = 'indicadores:metas'
 DETALLE_PERSONAL = 'agenda:funcionario_detalle'
 RESUMEN_NOMINAL = 'agenda:delegacion_detalle'
 ETIQUETA_RESULTADO = 'Detalle del funcionario'
-ETIQUETA_ASIGNACION = 'Asignaciones'
+ETIQUETA_ASIGNACION = 'Metas'  # L26b: el detalle ofrece Metas como única vista de asignaciones y metas
 ETIQUETA_METAS = 'Metas'
 
 

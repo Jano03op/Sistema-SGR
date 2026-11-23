@@ -26,6 +26,30 @@ LIMITE = "El funcionario alcanzó el límite de 7 registros por día de carga."
 CONFLICTO = "El cupo está siendo utilizado. Recargue antes de reintentar."
 
 
+def resumen_cupo_diario(funcionario_id):
+    """Consultar cupo sin inicializar ni modificar el contador de admisión."""
+    from .models import Actividad
+    from .solicitudes import Solicitud
+
+    limite = 7
+    zona = ZoneInfo("America/Santiago")
+    dia = timezone.localtime(timezone.now(), zona).date()
+    usados = CupoDiario.objects.filter(funcionario_id=funcionario_id, dia=dia).values_list(
+        "usados", flat=True
+    ).first()
+    if usados is None:
+        # Misma base que la admisión al inicializar un día con cargas previas.
+        periodo = {
+            "funcionario_id": funcionario_id,
+            "creada_en__gte": datetime.combine(dia, time.min, zona),
+            "creada_en__lt": datetime.combine(dia + timedelta(days=1), time.min, zona),
+        }
+        usados = Actividad.objects.filter(**periodo, solicitud_origen__isnull=True).exclude(
+            origen=Actividad.Origen.BENEFICIO
+        ).count() + Solicitud.objects.filter(**periodo).count()
+    return {"limite": limite, "restantes": max(0, limite - usados)}
+
+
 @contextmanager
 def admitir(funcionario_id):
     """Reclamar y crear en la misma transacción, antes de almacenar archivos.

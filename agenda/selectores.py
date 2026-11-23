@@ -7,14 +7,15 @@ avances propios de cada funcionario; el cargo y la delegación promedian esos re
 individuales, nunca el avance compartido de un compañero.
 """
 from collections import Counter, defaultdict
+from datetime import date
 
 from django.core.exceptions import BadRequest
 from django.db.models import Count
 from django.shortcuts import get_object_or_404
 
-from actividades.models import Actividad, Evidencia
+from actividades.models import Actividad, Evidencia, Solicitud
 from actividades.selectores_revision import bandeja_revision
-from cuentas.models import Usuario
+from cuentas.models import Ausencia, Usuario
 from cuentas.validadores import Rol
 from indicadores.asignaciones import asignaciones_de
 from indicadores.models import MetaItem, Periodo
@@ -129,8 +130,7 @@ def perfil(funcionario, periodo):
     anteriores: ``asignaciones_de`` solo devuelve las filas del alcance vigente.
     """
     actividades = Actividad.objects.filter(funcionario=funcionario)
-    avances = avances_propios([funcionario], periodo).get(funcionario.pk, {})
-    filas = calcular_filas(asignaciones_de(funcionario, periodo), avances)
+    filas = filas_propias([funcionario], periodo)[funcionario.pk]
     total = total_filas(filas)
     return {'persona': funcionario, 'filas': filas, 'total': total,
             'reconocimiento': ajuste_de_funcionario(funcionario, total, periodo),
@@ -159,6 +159,28 @@ def equipo_delegacion(delegacion_id, periodo):
     return {'equipo': equipo, 'total': promedio(e['total'] for e in equipo)}
 
 
+def disponibilidad_por_funcionario(funcionarios, periodo):
+    """Proporción disponible solo para personas del alcance con ausencias hábiles."""
+    if not funcionarios or periodo is None:
+        return {}
+    inicio, fin = periodo.fecha_inicio.toordinal(), periodo.fecha_fin.toordinal()
+    habiles = {dia for dia in range(inicio, fin + 1) if date.fromordinal(dia).weekday() < 5}
+    if not habiles:
+        return {}
+
+    ausencias = Ausencia.objects.filter(
+        funcionario_id__in=funcionarios, fecha_inicio__lte=periodo.fecha_fin,
+    ).order_by().values_list('funcionario_id', 'fecha_inicio', 'dias')
+    descontados = defaultdict(set)
+    for funcionario_id, fecha_inicio, dias in ausencias:
+        desde = fecha_inicio.toordinal()
+        # «dias» cuenta días calendario, incluido el de inicio.
+        coincidencias = habiles.intersection(range(max(inicio, desde), min(fin + 1, desde + dias)))
+        if coincidencias:
+            descontados[funcionario_id].update(coincidencias)
+    return {pk: (len(habiles) - len(dias), len(habiles)) for pk, dias in descontados.items()}
+
+
 def filas_propias(funcionarios, periodo):
     """Filas de cumplimiento de cada persona con su propio avance, en lote.
 
@@ -175,7 +197,9 @@ def filas_propias(funcionarios, periodo):
     asignaciones = defaultdict(list)
     for asignacion in ([] if consulta is None else consulta):
         asignaciones[asignacion.funcionario_id].append(asignacion)
-    return {persona.pk: calcular_filas(asignaciones.get(persona.pk, []), avances.get(persona.pk, {}))
+    disponibilidad = disponibilidad_por_funcionario(asignaciones, periodo)
+    return {persona.pk: calcular_filas(asignaciones.get(persona.pk, []), avances.get(persona.pk, {}),
+                                      disponibilidad=disponibilidad.get(persona.pk))
             for persona in personas}
 
 
@@ -218,15 +242,58 @@ def funcionario_delegacion(delegado, pk):
                              pk=pk, rol=Rol.FUNCIONARIO, delegacion_id=delegado.delegacion_id)
 
 
+def compromisos_de(usuario):
+    """Alcance de «Mis compromisos» (S23c): el dueño ve lo suyo; el Delegado, los
+    compromisos de los funcionarios de su delegación; Coordinador y Administrador, todos."""
+    consulta = Solicitud.objects.all()
+    if usuario.rol == Rol.FUNCIONARIO:
+        return consulta.filter(funcionario=usuario)
+    if usuario.rol == Rol.DELEGADO:
+        if usuario.delegacion_id is None:
+            return consulta.none()
+        return consulta.filter(funcionario__delegacion_id=usuario.delegacion_id)
+    return consulta
+
+
+def contexto_compromisos(usuario, parametros):
+    """Páginas estilo Tubo para la pestaña «Mis compromisos» (S23c).
+
+    Toda la pestaña comparte el alcance del rol, incluídos los retirados: el
+    retiro (S23d) solo los saca del listado público, nunca de esta pestaña."""
+    from actividades.alertas import cargar_configuracion
+    from django.core.paginator import Paginator
+
+    pagina_valor = parametros.get('compromiso_pagina', '1')
+    if (not pagina_valor.isascii() or not pagina_valor.isdecimal()
+            or len(pagina_valor) > 9 or int(pagina_valor) < 1):
+        raise BadRequest('Página de compromisos inválida.')
+    filas = compromisos_de(usuario).select_related('funcionario', 'item__cargo')
+    # L26b: el acceso desde el detalle del funcionario llega prefiltrado; el
+    # filtro respeta el alcance del rol (identificador no amplía acceso).
+    persona = identificador(parametros.get('funcionario', ''))
+    if persona:
+        filas = filas.filter(funcionario_id=persona)
+    filas = filas.order_by('fecha_limite', 'pk')
+    configuracion = cargar_configuracion()
+    pagina = Paginator(filas, 20).get_page(int(pagina_valor))
+    for compromiso in pagina:
+        # Misma clasificación de plazo que el seguimiento del Tubo.
+        compromiso.configuracion_alertas = configuracion
+        compromiso.retirado = compromiso.estado == Solicitud.Estado.RETIRADO
+    return {'compromisos': pagina, 'total': filas.count()}
+
+
 def tubo(usuario, periodo, parametros):
     from .lectura_tubo import listado_tubo, seleccion_cargo
     from .seguimiento import validar_filtros
     validar_filtros(usuario, parametros)
+    from django.core.paginator import Paginator
+
     cargo_id, cargos = seleccion_cargo(usuario, parametros)
     seccion = parametros.get('seccion')
     if seccion is None:
         seccion = 'realizadas' if any(parametros.get(k) for k in ('codigo', 'item', 'estado', 'funcionario', 'pagina')) else 'tubo'
-    if seccion not in ('tubo', 'realizadas', 'mis') or (seccion == 'mis' and usuario.rol != Rol.FUNCIONARIO):
+    if seccion not in ('tubo', 'realizadas', 'mis', 'compromisos') or (seccion == 'mis' and usuario.rol != Rol.FUNCIONARIO):
         raise BadRequest('Sección inválida para este alcance.')
     globales = usuario.rol in (Rol.COORDINADOR, Rol.ADMINISTRADOR)
     item = identificador(parametros.get('item', ''))
@@ -244,11 +311,16 @@ def tubo(usuario, periodo, parametros):
         from .seguimiento import contexto as contexto_seguimiento
         comun['seguimiento'] = contexto_seguimiento(usuario, parametros)
         return comun
+    if seccion == 'compromisos':
+        comun.update(contexto_compromisos(usuario, parametros))
+        return comun
     base = en_periodo(listado_tubo(usuario, Actividad, cargo_id), periodo)
     if seccion == 'mis':
         base = base.filter(funcionario=usuario)
     else:
-        base = base.filter(ingresa_agenda=True, evidencia__estado=Evidencia.Estado.APROBADA)
+        # T7/S8: la pestaña publica toda actividad ingresada al Tubo aunque su
+        # evidencia siga pendiente o sin entregar; el estado se muestra y filtra.
+        base = base.filter(ingresa_agenda=True)
     # Todas las opciones parten del mismo queryset que las filas, nunca del catálogo global.
     items = list(base.order_by('item__nombre', 'item_id').values('item_id', 'item__nombre').distinct())
     funcionarios = [] if globales else list(base.order_by('funcionario__first_name', 'funcionario_id').values(

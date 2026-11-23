@@ -6,8 +6,18 @@
 {% endblock %}
 {% block content %}
 <section class="gestion-cuentas">
-<header class="gestion-cabecera"><h1>{{ titulo }}</h1><a class="btn" href="{{ url_crear }}">Crear cuenta</a></header>
-<p class="note">Solo cuentas de su ámbito. Las cuentas inactivas se conservan para permitir su reactivación; no se eliminan.</p>
+<header class="gestion-cabecera">
+  <div class="gestion-cabecera-titulos">
+    <h1>{{ titulo }}</h1>
+    <p class="note">Solo cuentas de su ámbito. Las cuentas inactivas se conservan para permitir su reactivación; no se eliminan.</p>
+  </div>
+  <div class="gestion-cabecera-botones">
+    <a class="btn" href="{{ url_crear }}">Crear cuenta</a>
+    {% if ambito == "funcionarios" %}
+      <a class="btn sec" href="{% url 'cuentas:ausencias_list' %}" title="Consultar y registrar ausencias de funcionarios">Ausencias</a>
+    {% endif %}
+  </div>
+</header>
 <form method="get" class="gestion-busqueda">
   <div class="gestion-campo"><label for="consulta">Buscar por correo, nombres o apellidos</label>
   <input id="consulta" name="q" value="{{ q }}" maxlength="100" type="search"></div>

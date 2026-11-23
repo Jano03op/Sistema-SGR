@@ -1,14 +1,54 @@
 """Transactional request operations with fresh identity and revision checks."""
+from datetime import date
+
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import F
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 
 from cuentas.models import Usuario
 from cuentas.validadores import Rol
+from .cierres import persistir_cierre_aprobado
 from .solicitudes import Solicitud, MovimientoSolicitud
 
 CONFLICTO = "La solicitud cambió. Recargue antes de reintentar."
+MOTIVO_REPROGRAMACION_MAX = 2000
+ESTADOS_REPROGRAMABLES = (
+    Solicitud.Estado.INGRESADO, Solicitud.Estado.PENDIENTE, Solicitud.Estado.EN_PROCESO,
+)
+
+
+def admite_reprogramacion(solicitud: Solicitud) -> bool:
+    """Limita el cambio de plazo al avance editable sin foto enviada."""
+    return solicitud.estado in ESTADOS_REPROGRAMABLES and not solicitud.foto
+
+
+@transaction.atomic
+def reprogramar(usuario: Usuario, pk: int, revision: int, fecha_limite: date, motivo: str) -> Solicitud:
+    """Cambia solo el plazo y registra la decisión en la misma transacción."""
+    usuario = identidad(usuario)
+    if usuario.rol != Rol.DELEGADO or usuario.delegacion_id is None:
+        raise PermissionDenied
+    solicitud = reclamar(usuario, pk, revision)
+    if not admite_reprogramacion(solicitud):
+        raise ValidationError("Solo se puede reprogramar un compromiso abierto sin foto enviada.")
+    anterior = solicitud.fecha_limite
+    if type(fecha_limite) is not date or fecha_limite < timezone.localdate():
+        raise ValidationError("La nueva fecha límite debe ser hoy o posterior.")
+    if fecha_limite == anterior:
+        raise ValidationError("La nueva fecha límite debe ser distinta de la actual.")
+    motivo = motivo.strip()
+    if not motivo or len(motivo) > MOTIVO_REPROGRAMACION_MAX:
+        raise ValidationError(f"Ingrese un motivo de hasta {MOTIVO_REPROGRAMACION_MAX} caracteres.")
+    estado = solicitud.get_estado_display()
+    solicitud.fecha_limite = fecha_limite
+    solicitud.save(update_fields=["fecha_limite"])
+    registrar_movimiento(solicitud, usuario, (
+        f"Reprogramación · {anterior.isoformat()} → {fecha_limite.isoformat()}"
+        f" · {estado} → {estado} · Motivo: {motivo}"
+    ))
+    return solicitud
 
 
 def identidad(usuario):
@@ -59,33 +99,37 @@ def registrar(usuario, solicitud):
 
 @transaction.atomic
 def enviar_foto(usuario, pk, revision, foto, tipo_declarado='', beneficiario_declarado=''):
+    """Envía la foto de una solicitud para verificar.
+
+    ``tipo_declarado``/``beneficiario_declarado`` siguen aceptándose por
+    compatibilidad con llamadores anteriores, pero ya no se capturan ni se
+    exigen (S3/T3): si llegan valores, solo quedan como historial.
+    """
     usuario = identidad(usuario)
     if usuario.rol != Rol.FUNCIONARIO:
         raise PermissionDenied
     solicitud = reclamar(usuario, pk, revision)
     if solicitud.estado in (Solicitud.Estado.POR_VERIFICAR, Solicitud.Estado.REALIZADO):
         raise ValidationError("La foto ya fue enviada para verificar.")
-    solicitud.tipo_declarado = tipo_declarado or solicitud.tipo_declarado
-    solicitud.beneficiario_declarado = beneficiario_declarado or solicitud.beneficiario_declarado
-    if (solicitud.tipo_declarado not in ('ejecucion', 'preparacion') or
-            solicitud.beneficiario_declarado not in ('otro', 'delegado')):
-        raise ValidationError('Declare el tipo de gestión y el beneficiario antes de enviar la foto.')
+    if tipo_declarado or beneficiario_declarado:
+        solicitud.tipo_declarado = tipo_declarado or solicitud.tipo_declarado
+        solicitud.beneficiario_declarado = beneficiario_declarado or solicitud.beneficiario_declarado
     solicitud.foto = foto
     solicitud.estado = Solicitud.Estado.POR_VERIFICAR
     solicitud.full_clean()
     # Claim and validate before ImageField writes to storage.
     solicitud.save(update_fields=["foto", "estado", "tipo_declarado", "beneficiario_declarado"])
-    registrar_movimiento(solicitud, usuario, "Foto enviada · Por verificar · Tipo: " +
-                         solicitud.get_tipo_declarado_display() + " · Beneficiario: " +
-                         solicitud.get_beneficiario_declarado_display())
+    detalle = "Foto enviada · Por verificar"
+    if solicitud.tipo_declarado or solicitud.beneficiario_declarado:
+        detalle += (" · Tipo: " + solicitud.get_tipo_declarado_display()
+                    + " · Beneficiario: " + solicitud.get_beneficiario_declarado_display())
+    registrar_movimiento(solicitud, usuario, detalle)
     return solicitud
 
 
 @transaction.atomic
-def revisar(usuario, pk, revision, accion, motivo=""):
-    from django.utils import timezone
-    from .models import Actividad, Evidencia
-
+def revisar(usuario: Usuario, pk: int, revision: int, accion: str, motivo: str = "") -> Solicitud:
+    """Autoriza y reclama la revisión antes de decidir sobre la foto."""
     usuario = identidad(usuario)
     if usuario.rol != Rol.DELEGADO:
         raise PermissionDenied
@@ -101,19 +145,7 @@ def revisar(usuario, pk, revision, accion, motivo=""):
         return solicitud
     if accion != "aprobar":
         raise ValidationError("Acción desconocida.")
-    # Reuse canonical validation/code generation and the original protected file;
-    # no second storage write is needed, and a failed decision rolls back every row.
-    solicitud.full_clean()
-    actividad = Actividad.objects.create(
-        funcionario=solicitud.funcionario, item=solicitud.item,
-        fecha=timezone.localdate(), descripcion=solicitud.descripcion,
-        contacto=solicitud.contacto, telefono=solicitud.telefono,
-        tipo_declarado=solicitud.tipo_declarado, beneficiario_declarado=solicitud.beneficiario_declarado)
-    evidencia = Evidencia.objects.create(actividad=actividad, archivo=solicitud.foto.name)
-    evidencia.aprobar(usuario)
-    solicitud.actividad = actividad
-    solicitud.estado = Solicitud.Estado.REALIZADO
-    solicitud.save(update_fields=["actividad", "estado"])
+    actividad = persistir_cierre_aprobado(solicitud, usuario)
     registrar_movimiento(solicitud, usuario, "Realizado · Foto aprobada · " + actividad.codigo)
     return solicitud
 

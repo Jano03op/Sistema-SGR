@@ -9,7 +9,7 @@ from django.test import override_settings
 
 from actividades.cupos import CupoDiario
 from actividades.formularios_ingreso import FormularioIngreso
-from actividades.ingreso import guardar_ingreso
+from actividades.ingreso import registrar_actividad
 from actividades.models import Actividad, Evidencia, Solicitud, Validacion
 from actividades.servicios import asignar_actividad
 from .base import imagen_png
@@ -28,8 +28,12 @@ class CierreSemanal(BaseVistas):
     def test_lunes_feriado_admite_toda_semana_incluso_fin_de_semana(self):
         self.entrar(self.funcionario)
         with patch('django.utils.timezone.localdate', return_value=date(2026, 10, 12)):
-            respuesta = self.client.get(url('registrar'))
-            self.assertContains(respuesta, 'min="2026-10-05"')
+            # S7: calendario nativo en la vista, con revalidación del servidor.
+            self.assertContains(self.client.get(url('registrar')), 'type="date"')
+            antes = self.estado()
+            self.assertContains(self.enviar(date(2026, 10, 4)),
+                                'La semana de realización cerró el lunes siguiente inclusive.')
+            self.assertEqual(self.estado(), antes)
             for dia in range(5, 12):
                 self.assertEqual(self.enviar(date(2026, 10, dia)).status_code, 302)
             self.assertEqual(Actividad.objects.count(), 7)
@@ -53,10 +57,11 @@ class CierreSemanal(BaseVistas):
             formulario = FormularioIngreso(self.datos(fecha='2026-10-11'),
                                             {'foto': imagen_png()}, funcionario=self.funcionario)
             self.assertTrue(formulario.is_valid(), formulario.errors)
+            original = formulario.destino.save(commit=False)
         with patch('django.utils.timezone.localdate', return_value=date(2026, 10, 13)):
             antes = self.estado()
             with self.assertRaisesMessage(ValidationError, 'La semana de realización cerró'):
-                guardar_ingreso(self.funcionario, formulario)
+                registrar_actividad(original, formulario.cleaned_data['foto'])
             actividad = Actividad(funcionario=self.funcionario, item=self.item,
                                   fecha=date(2026, 10, 11), descripcion='Visita')
             with self.assertRaisesMessage(ValidationError, 'La semana de realización cerró'):

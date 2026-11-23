@@ -27,13 +27,13 @@ class TuboUITests(BaseActividades):
         for usuario in (self.funcionario, self.delegado):
             r = self.abrir(usuario, periodo=self.periodo.pk, item=self.item.pk,
                            estado='aprobada', funcionario=self.funcionario.pk, pagina=1)
-            for texto in ('agenda/tubo.css?v=tubo-composicion-4', 'class="agenda-tubo"',
+            for texto in ('agenda/tubo.css?v=tubo-alertas-claro-2', 'class="agenda-tubo"',
                           'for="tubo-item"', 'id="tubo-item"', 'for="tubo-estado"',
                           'id="tubo-estado"', 'for="tubo-funcionario"', 'id="tubo-funcionario"',
                           '<option value="aprobada" selected>Aprobada</option>',
                           f'<option value="{self.item.pk}" selected>{self.item.nombre}</option>',
                           f'<option value="{self.periodo.pk}" selected>{self.periodo.nombre}</option>',
-                          'href="?seccion=realizadas"', 'Limpiar filtros',
+                          'href="?seccion=tubo"', 'Limpiar filtros',
                           '<th scope="col">Actividad</th>', '<th scope="col">Contacto</th>',
                           '<details>', '<summary>Ver detalles</summary>',
                           self.propia.descripcion, self.propia.accion, self.propia.contacto,
@@ -65,7 +65,10 @@ class TuboUITests(BaseActividades):
             r = self.abrir(usuario)
             self.assertContains(r, '<caption>Actividades por ítem y evidencia</caption>', html=True)
             self.assertContains(r, '<th scope="col" class="tubo-numero">Actividades</th>', html=True)
-            self.assertContains(r, '<td class="tubo-numero">1</td>', count=1, html=True)
+            self.assertContains(r, '<td class="tubo-numero">1</td>', count=2, html=True)
+            # El agregado refleja el listado publicado: aprobada y sin evidencia.
+            self.assertContains(r, 'estado-sin_evidencia')
+            self.assertContains(r, 'estado-aprobada')
             for texto in (self.propia.descripcion, self.propia.codigo, self.propia.contacto,
                           self.propia.telefono, self.funcionario.get_full_name(), '/archivo/',
                           'name="funcionario"', 'Ver detalles'):
@@ -78,7 +81,10 @@ class TuboUITests(BaseActividades):
             self.assertNotContains(r, 'Limpiar filtros')
             r = self.abrir(usuario, item=self.item_otro_cargo.pk)
             self.assertContains(r, 'No hay actividades que coincidan con estos filtros.')
-            self.assertContains(r, 'href="?seccion=realizadas"')
+            # S23b: la pestaña de actividades publicadas ya no aparece; el enlace
+            # de limpieza conserva su sección.
+            self.assertNotContains(r, '>Actividades publicadas</a>')
+            self.assertContains(r, 'href="?seccion=realizadas">Limpiar filtros</a>')
         self.propia.ingresa_agenda = self.colega.ingresa_agenda = False
         self.propia.save(update_fields=['ingresa_agenda'])
         self.colega.save(update_fields=['ingresa_agenda'])

@@ -2,6 +2,7 @@
 
 import contextlib
 import os
+from typing import TYPE_CHECKING
 
 from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -13,6 +14,10 @@ from cuentas.validadores import Rol
 from indicadores.models import Periodo
 
 from .validadores import validar_archivo_evidencia, validar_telefono
+
+if TYPE_CHECKING:
+    from cuentas.models import Usuario
+
 
 #: Mensajes del adjunto privado de la constancia de un cierre (T5).
 EVIDENCIA_COMPLEMENTARIA_SIN_CONSTANCIA = (
@@ -37,6 +42,26 @@ class Actividad(models.Model):
     accion = models.TextField(blank=True)
     contacto = models.CharField(max_length=150, blank=True)
     telefono = models.CharField(max_length=20, blank=True, validators=[validar_telefono])
+    # Vínculo formal y opcional con el catálogo comunal (T2, S1-S2). El texto
+    # manual de ``contacto``/``telefono`` sigue siendo el dato del registro y no
+    # se sobrescribe con el catálogo; ``organizacion_nombre`` congela el nombre
+    # de la organización con el que se registró la actividad (instantánea
+    # histórica). El teléfono de Persona admite más caracteres (30) que estos
+    # 20: no se copia, nunca se trunca en silencio.
+    organizacion = models.ForeignKey(
+        "organizacion.OrganizacionComunitaria", null=True, blank=True,
+        on_delete=models.PROTECT, related_name="actividades_comunales",
+        verbose_name="organización comunal")
+    contacto_persona = models.ForeignKey(
+        "organizacion.Persona", null=True, blank=True, on_delete=models.PROTECT,
+        related_name="contactos_de_actividad", verbose_name="persona de contacto")
+    organizacion_nombre = models.CharField(
+        "Nombre de la organización comunal", max_length=150, blank=True, default="")
+    # Territorio opcional compartido con la solicitud futura (T8, S9): en el
+    # registro normal entra con el mismo input del ingreso unificado; con una
+    # organización del catálogo el servidor escribe el valor canónico
+    # (``delegacion.nombre``) y sin vínculo se conserva el texto manual.
+    territorio = models.CharField("Territorio", max_length=200, blank=True, default="")
     ingresa_agenda = models.BooleanField(default=False)
     # Marca de origen: una actividad normal la registra el Funcionario; la de
     # origen ``beneficio`` la sube el sistema al registrar el cierre de una
@@ -101,6 +126,11 @@ class Actividad(models.Model):
             # período queda como constancia y no aporta, porque
             # ``Actividad.puntuables`` exige una meta para la fecha (T4a).
             errores["fecha"] = "La fecha debe caer dentro de un período abierto."
+
+        # La instantánea solo se rellena si quedó vacía: la copia desde la
+        # solicitud y el nombre guardado al registrar son históricos (T2).
+        if self.organizacion_id and not (self.organizacion_nombre or "").strip():
+            self.organizacion_nombre = self.organizacion.nombre
 
         if errores:
             raise ValidationError(errores)
@@ -211,7 +241,7 @@ class Actividad(models.Model):
 
     @classmethod
     def puntuables(cls, queryset):
-        """Filtro común: decisión, exclusiones, evidencia y meta propia del período de la fecha.
+        """Filtro común: decisión, evidencia, contacto y meta propia del período de la fecha.
 
         La meta que habilita el aporte es la asignación de esa persona para el ítem de la
         actividad, con un período que cubra la fecha. La plantilla del cargo (``MetaItem``)
@@ -221,13 +251,18 @@ class Actividad(models.Model):
         vuelve a puntuar después de un traslado. Sin asignación propia no hay aporte; los
         registros, evidencias y contadores guardados no se modifican.
 
+        La decisión favorable y la evidencia aprobada no bastan sin confirmación
+        explícita de ejecución y atención no delegada (S7). El filtro no modifica
+        las decisiones anteriores ni usa los campos declarados.
+
         El contacto y el teléfono siguen siendo obligatorios, salvo para la constancia de
         un cierre de beneficios ya registrado: esa actividad no tiene datos del menor y
         no los inventa (T1). La exención exige el vínculo real, no solo el origen.
         """
         from django.db.models import Exists, F, OuterRef
-        from django.db.models.functions import Trim
         from indicadores.models import AsignacionMetaFuncionario
+
+        from .validadores import ATENCION_NO_DELEGADA, CONTACTO_NO_VACIO, EJECUCION
 
         activas = CorreccionActividad.objects.filter(actividad_id=OuterRef('pk'), estado__in=CorreccionActividad.ESTADOS_ACTIVOS)
         asignaciones = AsignacionMetaFuncionario.objects.filter(
@@ -235,15 +270,12 @@ class Actividad(models.Model):
             periodo__fecha_inicio__lte=OuterRef('fecha'), periodo__fecha_fin__gte=OuterRef('fecha'),
             item__cargo_id=F('funcionario__cargo_id'),
             item__delegacion_id=F('funcionario__delegacion_id'))
-        # Se conserva la comparación con los valores recortados: un contacto o un
-        # teléfono en blanco nunca habilita el puntaje.
-        contacto_normal = (~models.Q(_nombre_limpio='') & ~models.Q(_telefono_limpio=''))
+        contacto_normal = models.Q(contacto__regex=CONTACTO_NO_VACIO, telefono__regex=CONTACTO_NO_VACIO)
         exento_por_cierre = models.Q(origen=cls.Origen.BENEFICIO, _cierre_vinculado=True)
         return (cls.con_vinculo_cierre(queryset)
-                .annotate(_tiene_asignacion=Exists(asignaciones), _correccion_activa=Exists(activas), _nombre_limpio=Trim('contacto'),
-                          _telefono_limpio=Trim('telefono'))
+                .alias(_tiene_asignacion=Exists(asignaciones), _correccion_activa=Exists(activas))
                 .filter(_tiene_asignacion=True, _correccion_activa=False, evidencia__estado=Evidencia.Estado.APROBADA,
-                        puntuar=True, tipo_confirmado='ejecucion', beneficiario_confirmado='otro')
+                        puntuar=True, tipo_confirmado=EJECUCION, beneficiario_confirmado=ATENCION_NO_DELEGADA)
                 .filter(contacto_normal | exento_por_cierre))
 
     @classmethod
@@ -252,41 +284,15 @@ class Actividad(models.Model):
             funcionario=funcionario, item=item, fecha__gte=periodo.fecha_inicio,
             fecha__lte=periodo.fecha_fin))
 
-    @transaction.atomic
-    def revisar_puntaje(self, usuario, *, revision, tipo, beneficiario, puntuar):
-        from .gestion_solicitudes import identidad
-        from .senales import registrar
-        from .historial import CambioActividad
+    def revisar_puntaje(
+        self, usuario: "Usuario", *, revision: int, tipo: str = '',
+        beneficiario: str = '', puntuar: bool,
+    ) -> None:
+        """Delega la decisión y sus confirmaciones al servicio de revisión."""
+        from .puntajes import revisar_puntaje as decidir_puntaje
 
-        actor = identidad(usuario)
-        actual = Actividad.objects.select_related('funcionario').get(pk=self.pk)
-        if actor.rol != Rol.DELEGADO or actor.delegacion_id != actual.funcionario.delegacion_id:
-            raise PermissionDenied('Solo el Delegado activo de la delegación puede revisar.')
-        periodo = Periodo.objects.select_for_update().filter(
-            abierto=True, fecha_inicio__lte=actual.fecha, fecha_fin__gte=actual.fecha).first()
-        if not periodo:
-            raise ValidationError('El período de esta actividad está cerrado.')
-        if CorreccionActividad.objects.filter(actividad=actual, estado__in=('solicitada', 'enviada')).exists():
-            raise ValidationError('La corrección solicitada está pendiente.')
-        if not Evidencia.objects.filter(actividad=actual, estado=Evidencia.Estado.APROBADA).exists():
-            raise ValidationError('La evidencia debe estar aprobada.')
-        if tipo not in ('ejecucion', 'preparacion') or beneficiario not in ('otro', 'delegado') or not isinstance(puntuar, bool):
-            raise ValidationError('Confirme el tipo, beneficiario y decisión de puntaje.')
-        datos_de_contacto = bool(actual.contacto.strip() and actual.telefono.strip())
-        if puntuar and (tipo != 'ejecucion' or beneficiario != 'otro' or
-                        not (datos_de_contacto or actual.es_constancia_de_cierre())):
-            raise ValidationError('Esta gestión está excluida del puntaje.')
-        from django.db.models import Exists, OuterRef
-        activas = CorreccionActividad.objects.filter(actividad_id=OuterRef('pk'), estado__in=('solicitada', 'enviada'))
-        if not Actividad.objects.filter(pk=self.pk, revision_puntaje=revision, evidencia__estado=Evidencia.Estado.APROBADA).alias(
-                _correccion_activa=Exists(activas)).filter(_correccion_activa=False).update(
-                tipo_confirmado=tipo, beneficiario_confirmado=beneficiario,
-                puntuar=puntuar, revision_puntaje=models.F('revision_puntaje') + 1):
-            raise ValidationError('La decisión cambió. Recargue antes de reintentar.')
-        CorreccionActividad.objects.filter(actividad=actual, estado='aprobada').update(estado='resuelta')
-        registrar(actual, CambioActividad.Accion.PUNTAJE, actor,
-                  {'tipo': tipo, 'beneficiario': beneficiario, 'puntuar': puntuar})
-        self.refresh_from_db()
+        decidir_puntaje(self, usuario, revision=revision, puntuar=puntuar,
+                        tipo=tipo, beneficiario=beneficiario)
 
 
 def _ruta_evidencia(instance, filename):

@@ -1,5 +1,6 @@
 from django.urls import path
 from . import views, vistas_comunitarias, vistas_alertas, vistas_felicitaciones_reclamos
+from . import sugerencias_actividad
 
 app_name = 'organizacion'
 urlpatterns = [
@@ -13,6 +14,8 @@ urlpatterns = [
     path('reglas-alerta/<int:pk>/desactivar/', vistas_alertas.estado, {'activa': False}, name='regla_alerta_desactivar'),
     path('reglas-alerta/<int:pk>/activar/', vistas_alertas.estado, {'activa': True}, name='regla_alerta_activar'),
     path('comunitarias/', vistas_comunitarias.lista, name='comunitaria_list'),
+    path('comunitarias/sugerencias/', sugerencias_actividad.organizaciones, name='sugerencias_actividad'),
+    path('comunitarias/<int:pk>/contactos-sugeridos/', sugerencias_actividad.contactos, name='contactos_actividad'),
     path('comunitarias/nueva/', vistas_comunitarias.formulario, name='comunitaria_create'),
     path('comunitarias/<int:pk>/', vistas_comunitarias.detalle, name='comunitaria_detail'),
     path('comunitarias/<int:pk>/editar/', vistas_comunitarias.formulario, name='comunitaria_update'),

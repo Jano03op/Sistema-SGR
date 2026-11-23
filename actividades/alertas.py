@@ -1,11 +1,24 @@
 """Clasificación de plazos y avisos calculados a partir de una instantánea global."""
 from dataclasses import dataclass
 from datetime import timedelta
+from typing import TYPE_CHECKING
 
 from django.db.models import Q
 from django.utils import timezone
 
 from organizacion.models import ReglaAlerta
+
+if TYPE_CHECKING:
+    from .solicitudes import Solicitud
+
+
+def cierre_fuera_de_plazo(solicitud: 'Solicitud') -> bool:
+    """Compare the recorded approval date with the deadline, never with today."""
+    if solicitud.estado != solicitud.Estado.REALIZADO or solicitud.fecha_limite is None:
+        return False
+    actividad = solicitud.actividad
+    return (actividad is not None and actividad.fecha is not None
+            and actividad.fecha > solicitud.fecha_limite)
 
 
 @dataclass(frozen=True)

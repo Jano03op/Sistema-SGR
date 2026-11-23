@@ -6,7 +6,7 @@ from django.utils import timezone
 
 from .lectura_tubo import listado_tubo, seleccion_cargo
 from actividades.models import Solicitud
-from actividades.alertas import cargar_configuracion, condiciones_plazo
+from actividades.alertas import cargar_configuracion, cierre_fuera_de_plazo, condiciones_plazo
 from cuentas.validadores import Rol
 
 URGENCIAS = (('vencida', 'Vencida'), ('por_vencer', 'Por vencer · hoy a 7 días'),
@@ -46,7 +46,10 @@ def contexto(usuario, parametros):
     pagina = parametros.get('solicitud_pagina', '1')
     globales = usuario.rol in (Rol.COORDINADOR, Rol.ADMINISTRADOR)
     cargo_id, _ = seleccion_cargo(usuario, parametros)
-    base = listado_tubo(usuario, Solicitud, cargo_id)
+    # S23d: los retirados abandonan el listado público del Tubo; siguen visibles
+    # solo en «Mis compromisos», que usa otro alcance completo.
+    base = listado_tubo(usuario, Solicitud, cargo_id).exclude(
+        estado=Solicitud.Estado.RETIRADO)
     busqueda = parametros.get('solicitud_busqueda', '').strip()
     territorio = parametros.get('solicitud_territorio', '').strip()
     area = parametros.get('solicitud_area', '').strip()
@@ -69,7 +72,10 @@ def contexto(usuario, parametros):
                                for clave, condicion in condiciones.items()})
     realizadas = avisos['realizado']
     if busqueda:
-        coincidencias = Q(descripcion__icontains=busqueda) | Q(contacto__icontains=busqueda)
+        # La búsqueda completa con la instantánea de la organización: es un dato
+        # por registro y el alcance ya está aplicado sobre ``base``.
+        coincidencias = (Q(descripcion__icontains=busqueda) | Q(contacto__icontains=busqueda)
+                         | Q(organizacion_nombre__icontains=busqueda))
         codigo = busqueda.upper().removeprefix('SOL-')
         if codigo.isascii() and codigo.isdecimal() and len(codigo) <= 18:
             coincidencias |= Q(pk=int(codigo))
@@ -87,7 +93,11 @@ def contexto(usuario, parametros):
     if urgencia:
         base = base.filter(condiciones[urgencia])
     resultado = {'globales': globales, 'estado': estado, 'urgencia': urgencia,
-                 'estados': Solicitud.Estado.choices, 'urgencias': urgencias,
+                 # Retirado (S23d) queda fuera del seguimiento público: la opción
+                 # del filtro no se ofrece para que no prometa resultados vacíos.
+                 'estados': [opcion for opcion in Solicitud.Estado.choices
+                             if opcion[0] != Solicitud.Estado.RETIRADO],
+                 'urgencias': urgencias,
                  'configuracion': configuracion,
                  'avisos': avisos, 'realizadas': realizadas, 'total': base.count(),
                  'preservados': [(k, v) for k, valores in parametros.lists()
@@ -96,8 +106,10 @@ def contexto(usuario, parametros):
     if globales:
         # Only grouped scalar counts cross the global presentation boundary.
         conteos = dict(base.order_by().values_list('estado').annotate(n=Count('pk')))
+        opciones = [opcion for opcion in Solicitud.Estado.choices
+                    if opcion[0] != Solicitud.Estado.RETIRADO]
         resultado['por_estado'] = [(etiqueta, conteos.get(valor, 0))
-                                   for valor, etiqueta in Solicitud.Estado.choices]
+                                   for valor, etiqueta in opciones]
         resultado['por_plazo'] = [(etiqueta, base.filter(condiciones[valor]).count())
                                   for valor, etiqueta in urgencias]
     else:
@@ -113,7 +125,13 @@ def contexto(usuario, parametros):
         base = base.annotate(
             ultimo_avance=Subquery(movimientos.values('detalle')[:1]),
             ultimo_avance_fecha=Subquery(movimientos.values('creada_en')[:1]))
-        resultado['pagina'] = Paginator(base.select_related('funcionario', 'item__cargo').order_by('fecha_limite', 'pk'), 20).get_page(int(pagina))
+        filas = base.select_related('funcionario', 'item__cargo', 'actividad').order_by('fecha_limite', 'pk')
+        resultado['pagina'] = Paginator(filas, 20).get_page(int(pagina))
         for solicitud in resultado['pagina']:
             solicitud.configuracion_alertas = configuracion
+            # Misma visibilidad que el acceso al detalle, no la consulta de equipo.
+            solicitud.cierre_fuera_de_plazo = (
+                (usuario.rol == Rol.DELEGADO or solicitud.funcionario_id == usuario.pk)
+                and cierre_fuera_de_plazo(solicitud)
+            )
     return resultado

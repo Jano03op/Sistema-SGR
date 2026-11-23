@@ -1,4 +1,5 @@
-"""Un solo ingreso; cada destino conserva su formulario y validación canónicos."""
+"""Ingreso histórico por fecha y límite HTTP para actividades realizadas."""
+from typing import Any
 
 from django import forms
 from django.core.exceptions import ValidationError
@@ -8,8 +9,13 @@ from .calendario import fecha_minima, hoy_local, validar_carga_original
 from .formularios import FormularioActividad
 from .formularios_solicitudes import FormularioSolicitud
 
+FECHA_REQUERIDA = "Ingrese una fecha."
+FECHA_INVALIDA = "Ingrese una fecha válida."
+JUNTA_NO_ACEPTADA = "El ingreso actual no acepta Junta de vecinos: si corresponde, elija la organización comunal del catálogo."
+
 
 class FormularioIngreso(forms.Form):
+    solo_realizada = False
     def __init__(self, *args, funcionario, **kwargs):
         super().__init__(*args, **kwargs)
         self.funcionario = funcionario
@@ -17,24 +23,37 @@ class FormularioIngreso(forms.Form):
         actividad = FormularioActividad(funcionario=funcionario)
         solicitud = FormularioSolicitud(usuario=funcionario)
         self.fields = actividad.fields
-        self.fields["tipo_declarado"].required = True
-        self.fields["beneficiario_declarado"].required = True
         self.fields["foto"].required = False
+        # Calendario nativo previo (S7): el navegador elige la fecha y el
+        # mínimo semanal; el servidor sigue siendo quien decide el plazo.
         self.fields["fecha"].initial = self.hoy
         self.fields["fecha"].widget.format = "%Y-%m-%d"
         self.fields["fecha"].widget.attrs["min"] = fecha_minima(self.hoy).isoformat()
+        # Errores en español sin tocar los formularios canónicos.
+        self.fields["fecha"].error_messages.update(
+            {"required": FECHA_REQUERIDA, "invalid": FECHA_INVALIDA})
+        # Marca del flujo visible actual: los botones de guardado. Los POST
+        # históricos (``fecha`` ISO sin botones y la ruta antigua) no la llevan
+        # y conservan su contrato, incluida la junta (compatibilidad práctica).
+        self.flujo_guardado_nuevo = (self.is_bound and "accion_guardado" in self.data)
         self.fields["junta_vecinos"] = solicitud.fields["junta_vecinos"]
         self.fields["dependencia"] = solicitud.fields["dependencia"]
-        for campo in ("territorio", "origen", "area_persona"):
+        # Territorio compartido (T8, S9): el mismo input sirve para la actividad
+        # realizada y la solicitud futura; solo el resto de los datos municipales
+        # queda reservado al futuro.
+        self.fields["territorio"] = solicitud.fields["territorio"]
+        self.fields["territorio"].help_text = (
+            "Opcional. Con una organización comunal del catálogo se completa con su territorio.")
+        for campo in ("origen", "area_persona"):
             self.fields[campo] = solicitud.fields[campo]
             self.fields[campo].help_text = "Opcional. Solo para solicitudes futuras."
         # Los datos municipales no alteran el contrato previo de actividades realizadas.
         try:
-            fecha_ingresada = self.fields["fecha"].to_python(self.data.get("fecha"))
+            fecha_ingresada = self.fields["fecha"].to_python(self.data.get("fecha")) if self.is_bound else None
         except ValidationError:
             fecha_ingresada = None
         if fecha_ingresada and fecha_ingresada <= self.hoy:
-            for campo in ("territorio", "origen", "area_persona"):
+            for campo in ("origen", "area_persona"):
                 self.fields[campo].disabled = True
         self.fields["accion"].label = "Acción / avance"
         self.fields["ingresa_agenda"].label = "Mostrar la actividad realizada en agenda"
@@ -49,15 +68,24 @@ class FormularioIngreso(forms.Form):
     def grupos(self):
         for titulo, nombres in (
             ("Fecha y actividad", ("fecha", "descripcion", "accion")),
-            ("Contacto y clasificación", ("contacto", "telefono", "tipo_declarado", "beneficiario_declarado")),
+            ("Contacto", ("contacto", "telefono")),
+            ("Territorio", ("territorio",)),
             ("Ítem y agenda", ("item", "junta_vecinos", "dependencia")),
-            ("Solicitud futura", ("territorio", "origen", "area_persona")),
+            ("Solicitud futura", ("origen", "area_persona")),
             ("Evidencia", ("foto",)),
         ):
-            yield titulo, [self[nombre] for nombre in nombres]
+            campos = [self[nombre] for nombre in nombres if nombre in self.fields]
+            if campos:
+                yield titulo, campos
 
     def clean(self):
         datos = super().clean()
+        # El flujo nuevo (botones de guardado) no ofrece ni acepta la junta
+        # histórica; los POST antiguos (``fecha`` ISO sin botones y la ruta
+        # vieja) la siguen aceptando.
+        if self.flujo_guardado_nuevo and datos.get("junta_vecinos"):
+            self.add_error("junta_vecinos", JUNTA_NO_ACEPTADA)
+            return datos
         fecha = datos.get("fecha")
         if not fecha:
             return datos
@@ -67,7 +95,12 @@ class FormularioIngreso(forms.Form):
             self.add_error("fecha", error)
             return datos
         self.es_futura = fecha > self.hoy
+        if self.solo_realizada and self.es_futura:
+            self.add_error("fecha", "La actividad realizada no admite fechas futuras.")
+            return datos
         canonicos = self.data.copy()
+        # El calendario nativo ya envía ``fecha`` ISO; el destino canónico la lee.
+        canonicos["fecha"] = fecha.isoformat()
         accion_guardado = self.data.get("accion_guardado")
         if accion_guardado is not None:
             if accion_guardado not in ("guardar", "tubo"):
@@ -94,3 +127,20 @@ class FormularioIngreso(forms.Form):
             for campo, errores in self.destino.errors.items():
                 self.add_error(campo if campo in self.fields else None, errores)
         return datos
+
+
+class FormularioActividadRealizada(FormularioIngreso):
+    """Limita el formulario canónico de actividad a fechas hasta hoy."""
+
+    solo_realizada = True
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        """Configura el calendario y omite los campos exclusivos de solicitud."""
+        super().__init__(*args, **kwargs)
+        self.fields["fecha"].widget.attrs["max"] = self.hoy.isoformat()
+        self.fields["fecha"].help_text = (
+            "Semana de lunes a domingo: cargue hasta el lunes siguiente inclusive, incluso feriados.")
+        self.fields["accion"].label = "Acción realizada"
+        self.fields["contacto"].help_text = ""
+        for campo in ("junta_vecinos", "dependencia", "origen", "area_persona"):
+            self.fields.pop(campo)

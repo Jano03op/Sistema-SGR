@@ -2,7 +2,7 @@
 {% block title %}{{ operacion }} · {{ titulo }} · SGR{% endblock %}
 {% block content %}
 <h1>{{ operacion }} · {{ titulo }}</h1>
-<p class="note">El rol y el ámbito están protegidos por el servidor. Las bajas desactivan sin borrar el historial.</p>
+<p class="note">Complete los datos de la cuenta. Las bajas desactivan el usuario sin borrar su historial.</p>
 {% if error %}<div class="banner bad" role="alert">{{ error }}</div>{% endif %}
 {% if form %}<form method="post" class="card" novalidate>
   {% csrf_token %}
@@ -12,6 +12,6 @@
     {% if campo.help_text %}<p class="note">{{ campo.help_text }}</p>{% endif %}
     {% if campo.errors %}<div class="emsg" role="alert">{{ campo.errors }}</div>{% endif %}
   </div>{% endfor %}</div>
-  <div class="acts" style="margin-top:16px"><button class="btn" type="submit">Guardar cuenta</button><a href="{{ url_lista }}">Cancelar</a></div>
-</form>{% else %}<a href="{{ url_lista }}">Volver al listado</a>{% endif %}
+  <div class="acts" style="margin-top:16px"><button class="btn" type="submit">Guardar cuenta</button><a class="btn sec" href="{{ url_lista }}">Cancelar</a></div>
+</form>{% else %}<a class="btn sec" href="{{ url_lista }}">Volver al listado</a>{% endif %}
 {% endblock %}

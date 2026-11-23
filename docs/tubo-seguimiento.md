@@ -9,10 +9,13 @@ Las solicitudes mantienen contacto, junta de vecinos, fecha límite, responsable
 | Pestaña GET | Contenido |
 | --- | --- |
 | `seccion=tubo` · **Tubo** | Solicitudes y sus plazos de seguimiento. |
-| `seccion=realizadas` · **Realizadas y aprobadas** | Actividades con `ingresa_agenda` y evidencia aprobada. Es un filtro de lectura: no elimina ni modifica registros. |
+| `seccion=compromisos` · **Mis compromisos** | Los compromisos (Solicitud) del alcance del rol, con fecha límite, ítem, contacto, teléfono, organización y estado (S23c). El Funcionario ve los suyos; el Delegado los de su delegación; Coordinador y Administrador ven todos. Incluye los retirados del Tubo, que solo se ven aquí. |
+| `seccion=realizadas` · **Actividades publicadas** | Actividades con `ingresa_agenda`, con su estado de evidencia real (aprobada, pendiente, rechazada o sin evidencia) visible y filtrable; la etiqueta filtra por evidencia y el puntaje sigue exigiendo evidencia aprobada y decisión de puntaje. Es un filtro de lectura: no elimina ni modifica registros. |
 | `seccion=mis` · **Mis actividades** | Solo para Funcionario: sus actividades con o sin Tubo, sin evidencia, pendientes, rechazadas o aprobadas, dentro del período y cargo seleccionados. **Agregar actividad** abre el registro existente. |
 
-Cada enlace carga únicamente el conjunto activo, sin precargar las otras pestañas. Los filtros y paginadores GET conservan la sección; cambiar de pestaña reinicia sus filtros. Sin `seccion`, los filtros históricos antiguos abren Realizadas y aprobadas; de lo contrario se abre Tubo. Una sección desconocida o Mis actividades para otro rol responde HTTP 400. Las pestañas funcionan sin JavaScript y no amplían permisos: el Funcionario consulta su delegación, pero solo abre sus propios detalles y fotos; el Delegado conserva sus accesos y los roles globales solo reciben agregados.
+S23b: las pestañas visibles son **Tubo** y **Mis compromisos**; «Actividades publicadas» y «Mis actividades» se retiraron de la navegación, pero sus secciones siguen respondiendo por URL (`?seccion=realizadas`, `?seccion=mis`) con los mismos contratos internos, incluido el ingreso a actividad desde la cabecera de El Tubo.
+
+Cada enlace carga únicamente el conjunto activo, sin precargar las otras pestañas. Los filtros y paginadores GET conservan la sección; cambiar de pestaña reinicia sus filtros. Sin `seccion`, los filtros históricos antiguos abren Actividades publicadas; de lo contrario se abre Tubo. Una sección desconocida o Mis actividades para otro rol responde HTTP 400. Las pestañas funcionan sin JavaScript y no amplían permisos: el Funcionario consulta su delegación, pero solo abre sus propios detalles y fotos; el Delegado conserva sus accesos y los roles globales solo reciben agregados.
 
 El Delegado ve además, junto a las pestañas, el acceso «Por verificar · N» hacia la cola de revisión filtrada por evidencia pendiente (`cola_validacion?estado=evidencia`). El conteo es el real de su alcance autorizado según la bandeja de revisión, incluido el cero; no suma Solicitud ni se muestra a otros roles.
 
@@ -38,9 +41,13 @@ Vacío significa todos. Un origen o responsable inválido responde HTTP 400 sin 
 
 Los roles globales siguen recibiendo solo agregados: no reciben filas, responsables ni nuevos valores de texto. Los filtros privados no vacíos responden HTTP 400 para impedir sondeos de identidad mediante cantidades. El detalle, fotos, avances e historial mantienen sus permisos anteriores.
 
+## Retirar un compromiso del Tubo
+
+En **Mis compromisos** (fila y ficha) el dueño activo, el Delegado de su delegación y los roles globales pueden usar **Retirar del Tubo** (S23d). La acción es POST con CSRF; fuera del alcance responde 404 y el compromiso ya realizado se rechaza con mensaje, sin escrituras. El retiro marca el estado visible **Retirado**, registra en el historial al autor con fecha y el estado anterior y nuevo, y no borra datos: el registro desaparece del listado público del Tubo y sigue visible solo en **Mis compromisos**, para el dueño y los roles superiores. Repetir el POST no agrega otro cambio. El teléfono de contacto del compromiso propio es obligatorio (S23a): el formulario pide «Ingresa el teléfono de contacto.»; el de la actividad conserva su regla previa, opcional.
+
 ## Retirar una actividad del listado
 
-En **Realizadas y aprobadas** y **Mis actividades**, para las filas que aún están en el Tubo, el Funcionario responsable activo puede usar **Retirar del Tubo** solo en sus propias actividades. Ver las actividades de compañeros no permite retirarlas. La acción requiere POST autenticado y protección CSRF; no existe para solicitudes futuras.
+En **Actividades publicadas** y **Mis actividades**, para las filas que aún están en el Tubo, el Funcionario responsable activo puede usar **Retirar del Tubo** solo en sus propias actividades. Ver las actividades de compañeros no permite retirarlas. La acción requiere POST autenticado y protección CSRF; no existe para solicitudes futuras.
 
 El retiro solo oculta la actividad del listado: conserva **Mis actividades**, foto protegida, revisión, historial y puntaje. Puede retirarse incluso con evidencia aprobada o período cerrado, porque no es una edición de evidencia. No devuelve cupo diario. El historial registra al responsable que realizó el cambio; repetir el retiro no agrega otro cambio.
 
@@ -70,7 +77,7 @@ Las pruebas HTTP aisladas cubren envío, protección de archivos, rechazo y reen
 
 ## Consultar el Tubo y los plazos
 
-El Funcionario usa **Registrar actividad** desde todos sus accesos: una fecha posterior a hoy crea una solicitud con esa fecha límite. La foto es opcional; si se adjunta, queda **Por verificar**, sin sumar a las metas. La URL antigua redirige en GET y conserva los datos del POST bajo las mismas validaciones. Consulte [el ingreso único](ingreso-funcionario.md).
+El Funcionario usa **Registrar actividad** desde todos sus accesos: una fecha posterior a hoy crea una solicitud con esa fecha límite. Al guardar con **Guardar e ingresar al Tubo**, la respuesta lleva directo a la pestaña **Actividades publicadas** del Tubo para encontrar la actividad de inmediato; guardar sin ese botón conserva el destino anterior (Mis actividades) y las fechas futuras siguen llevando al detalle de la solicitud. La URL `?seccion=realizadas` no cambia. La foto es opcional; si se adjunta, queda **Por verificar**, sin sumar a las metas. La URL antigua redirige en GET y conserva los datos del POST bajo las mismas validaciones. Consulte [el ingreso único](ingreso-funcionario.md).
 
 El Delegado conserva en **El Tubo** el acceso a **Ingresar Actividad** hacia el ingreso de solicitudes (`actividades:solicitud_nueva`), y **Asignar actividad** mantiene su pestaña propia y su flujo de asignación sin cambios.
 
@@ -87,7 +94,7 @@ Las cantidades describen plazos operativos aunque se desactive una regla; «Avis
 
 Cuatro tarjetas muestran **En seguimiento** (total con todos los filtros de solicitudes), **Vencidas**, **Por vencer** y **Realizadas** (cargo y alcance autorizados antes de todos los filtros de solicitudes, incluidos búsqueda, responsable y campos municipales). No representan totales de la página. Realizadas exige evidencia aprobada, nunca evidencia pendiente. Cada tarjeta marca su alcance de forma visible: **En seguimiento** lleva la marca **Con filtros** y las otras tres **Antes de filtros**, sin cambiar consultas, cantidades ni permisos; los párrafos para lectores de pantalla conservan sus identificadores y textos. La cabecera, las tarjetas y los filtros usan una composición compacta (menor tipografía del título, márgenes y rellenos reducidos) para que las primeras filas queden visibles al cargar.
 
-La barra GET muestra únicamente los filtros de la sección activa. Tubo agrupa búsqueda, estado, plazo y responsable bajo **Seguimiento de solicitudes**; el desplegable municipal reúne territorio, origen, área y cargo. Realizadas y aprobadas y Mis actividades usan **Filtros históricos**, con período, código, ítem, evidencia y funcionario. Aplicar reinicia la página activa; los paginadores conservan los filtros y la sección. Ambas tablas conservan desplazamiento horizontal interno en pantallas estrechas. El seguimiento mantiene sus seis columnas y ancho mínimo de 890 px, como la referencia; no transforma las filas en tarjetas. La fecha de una actividad histórica se etiqueta **Fecha registrada**: no es un plazo ni genera alertas de vencimiento.
+La barra GET muestra únicamente los filtros de la sección activa. Tubo agrupa búsqueda, estado, plazo y responsable bajo **Seguimiento de solicitudes**; el desplegable municipal reúne territorio, origen, área y cargo. Actividades publicadas y Mis actividades usan **Filtros históricos**, con período, código, ítem, evidencia y funcionario. Aplicar reinicia la página activa; los paginadores conservan los filtros y la sección. Ambas tablas conservan desplazamiento horizontal interno en pantallas estrechas. El seguimiento mantiene sus seis columnas y ancho mínimo de 890 px, como la referencia; no transforma las filas en tarjetas. La fecha de una actividad histórica se etiqueta **Fecha registrada**: no es un plazo ni genera alertas de vencimiento.
 
 ### Detalle privado y accesos específicos
 
