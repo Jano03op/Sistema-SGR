@@ -5,7 +5,7 @@
 {% block content %}
 <div class="hero">
   <div>
-    <span class="tag"><span class="tag-dot">●</span> Delegado <span class="tag-sep">•</span> {{ request.user.delegacion.nombre }}{% if "datos ficticios" not in request.user.delegacion.nombre %} <span class="tag-sep">•</span> datos ficticios{% endif %}</span>
+    <span class="tag"><span class="tag-dot"></span> Delegado <span class="tag-sep">•</span> {{ request.user.delegacion.nombre }}</span>
     <h1>Resumen de la delegación</h1>
     <p><span class="hero-icon" aria-hidden="true">📅</span> {% if periodo %}Período actual: {{ periodo.nombre }} · {{ periodo.fecha_inicio|date:"d-m-Y" }} al {{ periodo.fecha_fin|date:"d-m-Y" }}{% else %}No hay un período abierto.{% endif %}</p>
   </div>

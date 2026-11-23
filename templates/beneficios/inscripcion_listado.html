@@ -68,7 +68,6 @@
         <span class="beneficios-kpi-nota">Fuera de la entrega</span>
       </li>
     </ul>
-    <p class="beneficios-kpi-alcance">Conteos sobre {{ alcance_resumen }}{% if hay_filtros %}, con los filtros aplicados{% endif %}.{% if not hay_filtro_festividad %} Sin filtro de festividad: se suman las inscripciones de todas las festividades del alcance.{% endif %}</p>
   </section>
 
   <div class="beneficios-barra">
@@ -84,7 +83,7 @@
       <div class="beneficios-campo beneficios-campo-busqueda">
         <label for="id_q">Buscar por RUT del menor o por nombre</label>
         <input type="text" name="q" id="id_q" value="{{ filtros.q }}" placeholder="RUT del menor o parte del nombre">
-        <p class="beneficios-ayuda">El RUT se compara normalizado: con puntos, sin puntos y con guion encuentran la misma inscripción.</p>
+        <p class="beneficios-ayuda">El RUT se compara normalizado.</p>
       </div>
       <div class="beneficios-campo">
         <label for="id_festividad">Festividad</label>

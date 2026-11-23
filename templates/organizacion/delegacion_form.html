@@ -14,7 +14,7 @@
         {{form.nombre.errors}}</label>
         {# LUGAR 1: la casilla Activa solo se muestra al CREAR. Al editar, el estado se cambia con los botones de abajo. #}
         {% if not object %}
-          <label>Activa{{ form.activa }}
+          <label class="campo-checkbox">{{ form.activa }} <span>Activa</span>
           {{form.activa.errors}}</label>
         {% endif %}
       </div>

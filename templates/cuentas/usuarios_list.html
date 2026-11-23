@@ -6,7 +6,7 @@
   <label for="consulta">Buscar por correo, nombres o apellidos</label>
   <input id="consulta" name="q" value="{{ q }}" maxlength="100" type="search">
   <button class="btn" type="submit">Buscar</button>
-  <a href="{% url 'cuentas:usuarios_list' %}">Limpiar búsqueda</a>
+  <a class="btn sec" href="{% url 'cuentas:usuarios_list' %}">Limpiar búsqueda</a>
 </form>
 <div class="card tw">
   <table>
@@ -18,7 +18,7 @@
         <td>{{ usuario.email }}</td><td>{{ usuario.get_full_name }}</td><td>{{ usuario.rol }}</td>
         <td>{% if usuario.is_active %}Activa{% else %}Inactiva{% endif %}</td>
         <td class="acts">
-          <a href="{% url 'cuentas:usuario_editar' usuario.pk %}" aria-label="Editar {{ usuario.email }}">Editar</a>
+          <a class="btn sm sec" href="{% url 'cuentas:usuario_editar' usuario.pk %}" aria-label="Editar {{ usuario.email }}">Editar</a>
           <button type="button" class="btn sm bad" popovertarget="conf-{{ usuario.pk }}" aria-label="Eliminar {{ usuario.email }}">Eliminar</button>
           {% url 'cuentas:usuario_eliminar' usuario.pk as url_eliminar %}
           {% include "includes/_confirmar_desactivar.html" with id=usuario.pk nombre=usuario.email url=url_eliminar accion="eliminar" clase="bad" %}

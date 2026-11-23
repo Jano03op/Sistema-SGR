@@ -12,7 +12,7 @@
         <label>Descripción{{ form.descripcion }}
         {{form.descripcion.errors}}</label>
         {% if not object %}
-          <label>Activo{{ form.activo }}
+          <label class="campo-checkbox">{{ form.activo }} <span>Activo</span>
           {{form.activo.errors}}</label>
         {% endif %}
       </div>

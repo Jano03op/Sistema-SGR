@@ -12,7 +12,7 @@
   <p>Para fechas futuras, usa <a href="{% url 'actividades:compromiso_nuevo' %}">Nuevo compromiso</a>. <a href="{% url 'agenda:tubo' %}">Seguir plazos en el Tubo</a>. Solo la evidencia aprobada suma a las metas.</p>
   <form method="get" class="card" action="{% url 'actividades:mis_actividades' %}">
     <label for="codigo">Código de la actividad</label>
-    <input id="codigo" name="codigo" value="{{ codigo }}" maxlength="20" placeholder="Código o fragmento">
+    <input id="codigo" name="codigo" value="{{ codigo }}" maxlength="20" placeholder="Código o fragmento de la actividad">
     <button class="btn" type="submit">Buscar</button>
     {% if codigo %}<a class="btn sec" href="{% url 'actividades:mis_actividades' %}">Limpiar búsqueda</a>{% endif %}
   </form>

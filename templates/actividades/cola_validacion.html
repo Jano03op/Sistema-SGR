@@ -22,6 +22,6 @@
     {% empty %}<p>No hay actividades para este filtro.</p>{% endfor %}
     {% paginador pagina param="pagina" etiqueta="actividades en revisión" %}
   </section>
-  <article class="ui-panel revision-detalle">{% if actividad %}{% include "actividades/mesa_detalle.html" %}{% else %}<h2>Seleccioná una actividad</h2><p>Elegí una actividad de la lista para consultar su contexto y realizar la acción disponible.</p>{% endif %}</article>
+  <article class="ui-panel revision-detalle">{% if actividad %}{% include "actividades/mesa_detalle.html" %}{% else %}<h2>Seleccioná una actividad</h2><p>Elige una actividad de la lista para consultar su contexto y realizar la acción disponible.</p>{% endif %}</article>
 </div>
 {% endblock %}

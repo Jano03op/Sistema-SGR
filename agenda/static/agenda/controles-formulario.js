@@ -35,4 +35,28 @@
       opcion.textContent = 'Selecciona una opción';
     }
   }
+
+  // Asteriscos de campos obligatorios en todo el sistema
+  for (const control of document.querySelectorAll('input:required, select:required, textarea:required')) {
+    if (control.type === 'hidden' || control.type === 'checkbox' || control.type === 'radio') continue;
+    let label = control.closest('label');
+    if (!label && control.id) {
+      label = document.querySelector(`label[for="${control.id}"]`);
+    }
+    if (!label) continue;
+    if (label.querySelector('.req') || label.textContent.includes('*')) continue;
+
+    const ast = document.createElement('span');
+    ast.className = 'req';
+    ast.setAttribute('aria-hidden', 'true');
+    ast.textContent = ' *';
+
+    // Insertar el asterisco junto al texto de la etiqueta
+    const texto = Array.from(label.childNodes).find(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim().length > 0);
+    if (texto) {
+      texto.after(ast);
+    } else {
+      label.insertBefore(ast, label.firstChild);
+    }
+  }
 })();
