@@ -15,7 +15,7 @@ from datetime import date, timedelta
 
 from django.utils import timezone
 
-from actividades.models import Actividad, Evidencia, Solicitud
+from actividades.models import Actividad, Evidencia, Solicitud, Validacion
 from actividades.tests.base import HOY, imagen_png, crear_usuario
 from cuentas.models import Ausencia, Usuario
 from cuentas.validadores import Rol
@@ -65,6 +65,11 @@ def preparar() -> dict:
             contacto="Rosa Pérez", telefono="51234567",
             ingresa_agenda=True, codigo="ACT-DEMO-1")
         Evidencia.objects.create(actividad=actividad, archivo=imagen_png())
+    ev_demo = Evidencia.objects.filter(actividad=actividad).first()
+    if ev_demo is not None:
+        Validacion.objects.get_or_create(
+            evidencia=ev_demo, verificador_id=delegado.pk, defaults={
+                "resultado": "aprobada", "observacion": "Validación demo"})
     if not Solicitud.objects.filter(descripcion="Compromiso feria de la comunidad").exists():
         Solicitud.objects.create(
             funcionario=companero, item=item_apoyo, creador=funcionario,

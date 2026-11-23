@@ -267,7 +267,13 @@ def contexto_compromisos(usuario, parametros):
     if (not pagina_valor.isascii() or not pagina_valor.isdecimal()
             or len(pagina_valor) > 9 or int(pagina_valor) < 1):
         raise BadRequest('Página de compromisos inválida.')
-    filas = compromisos_de(usuario).select_related('funcionario', 'item__cargo').order_by('fecha_limite', 'pk')
+    filas = compromisos_de(usuario).select_related('funcionario', 'item__cargo')
+    # L26b: el acceso desde el detalle del funcionario llega prefiltrado; el
+    # filtro respeta el alcance del rol (identificador no amplía acceso).
+    persona = identificador(parametros.get('funcionario', ''))
+    if persona:
+        filas = filas.filter(funcionario_id=persona)
+    filas = filas.order_by('fecha_limite', 'pk')
     configuracion = cargar_configuracion()
     pagina = Paginator(filas, 20).get_page(int(pagina_valor))
     for compromiso in pagina:

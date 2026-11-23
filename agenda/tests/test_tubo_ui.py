@@ -27,7 +27,7 @@ class TuboUITests(BaseActividades):
         for usuario in (self.funcionario, self.delegado):
             r = self.abrir(usuario, periodo=self.periodo.pk, item=self.item.pk,
                            estado='aprobada', funcionario=self.funcionario.pk, pagina=1)
-            for texto in ('agenda/tubo.css?v=tubo-composicion-4', 'class="agenda-tubo"',
+            for texto in ('agenda/tubo.css?v=tubo-alertas-claro-2', 'class="agenda-tubo"',
                           'for="tubo-item"', 'id="tubo-item"', 'for="tubo-estado"',
                           'id="tubo-estado"', 'for="tubo-funcionario"', 'id="tubo-funcionario"',
                           '<option value="aprobada" selected>Aprobada</option>',

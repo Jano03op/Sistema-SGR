@@ -15,7 +15,16 @@
 .agenda-tubo .tubo-marca { display:block; font-size:11px; margin-top:2px; }
 .agenda-tubo .tubo-marca-filtrado { color:var(--accent); font-weight:700; }
 .agenda-tubo .tubo-tarjeta-vencida { border-left-color:var(--bad); }
-.agenda-tubo .tubo-tarjeta-alerta { border-left-color:var(--warn); }
+.agenda-tubo .tubo-tarjeta-alerta { border-left:5px solid var(--warn); }
+/* Alertas legibles en modo claro: antes el texto interior heredaba
+   --muted (gris tenue sobre crema) y solo el borde avisaba. El texto
+   clave y la cuenta usan el color de la alerta y la marca secundaria
+   un ámbar más oscuro, con fondo tenue para separar la tarjeta. */
+:root[data-theme="claro"] .agenda-tubo .tubo-tarjeta-alerta { background:var(--warn-bg); color:var(--warn); }
+:root[data-theme="claro"] .agenda-tubo .tubo-tarjeta-alerta > span,
+:root[data-theme="claro"] .agenda-tubo .tubo-tarjeta-alerta > strong { color:var(--warn); }
+:root[data-theme="claro"] .agenda-tubo .tubo-tarjeta-alerta .tubo-marca { color:var(--warn); opacity:.85; }
+:root[data-theme="oscuro"] .agenda-tubo .tubo-tarjeta-alerta { border-left-color:var(--warn); }
 .agenda-tubo .tubo-tarjeta-realizada { border-left-color:var(--ok); }
 .agenda-tubo small,.agenda-tubo .tubo-meta { color:var(--muted); }
 .agenda-tubo .tubo-tabs { display:flex; gap:24px; border-bottom:1px solid var(--line); margin-bottom:12px; overflow-x:auto; scrollbar-width:thin; }

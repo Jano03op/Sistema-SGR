@@ -108,6 +108,21 @@ class MisCompromisosTests(BaseActividades):
                           'Compromiso de otra delegación'):
                 self.assertIn(texto, global_)
 
+    def test_compromisos_filtrados_por_funcionario_del_detalle(self):
+        """L26b: el botón Compromisos del detalle llega prefiltrado por persona.
+
+        Un delegado abre el detalle de una persona y entra a Mis compromisos
+        con el filtro del funcionario activo: solo los compromisos de esa
+        persona.
+        """
+        self.client.force_login(self.delegado)
+        respuesta = self.compromisos(funcionario=self.funcionario.pk)
+        self.assertEqual(respuesta.status_code, 200)
+        contenido = respuesta.content.decode()
+        self.assertIn('Compromiso propio del funcionario', contenido)
+        self.assertNotIn('Compromiso del compañero', contenido)
+        self.assertNotIn('Compromiso de otra delegación', contenido)
+
     def test_compromisos_invalidos_no_procesan_paginas_fuera_del_si_acceso(self):
         """La sección de compromisos rechaza paginación malformada sin escribir."""
         # Sin filtros privados ni paginación rota: una página malformada responde
