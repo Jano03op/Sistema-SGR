@@ -12,7 +12,7 @@ Aplicación Django para gestionar usuarios, delegaciones, metas, actividades y e
 ## Preparar un clon nuevo (PowerShell)
 
 Requiere Python 3.12 o superior compatible con `requirements.txt`. Para un clon nuevo sin datos, este bloque crea una base aislada explícita; no usarlo para reiniciar la base local compartida.
-
+Sgr2026.Clave!
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt

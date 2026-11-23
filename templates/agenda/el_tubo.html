@@ -5,7 +5,7 @@
 {% block agenda_content %}
 <section class="agenda-tubo">
 <header class="tubo-cabecera">
-  <div><span class="tubo-ceja">Gestión territorial · {{ request.user.get_rol_display }}{% if request.user.delegacion %} · {{ request.user.delegacion.nombre }}{% endif %}</span><h1>El Tubo de trabajo</h1><p class="pg-sub">{% if globales %}Consulta agregada, sin identidades, contactos ni imágenes.{% else %}Qué hay que resolver, quién lo lleva y para cuándo.{% endif %}</p></div>
+  <div><span class="tubo-ceja">{% if request.user.delegacion %} {{ request.user.delegacion.nombre }}{% endif %}</span><h1>El Tubo</h1><p class="pg-sub">{% if globales %}Consulta agregada, sin identidades, contactos ni imágenes.{% else %}{% endif %}</p></div>
   {% if not globales %}
   <div class="acts">
     {% if request.user.rol == 'Funcionario' %}<a class="btn" href="{% url 'actividades:actividad_realizada' %}">Registrar actividad realizada</a>{% endif %}
