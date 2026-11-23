@@ -9,8 +9,11 @@ Las solicitudes mantienen contacto, junta de vecinos, fecha límite, responsable
 | Pestaña GET | Contenido |
 | --- | --- |
 | `seccion=tubo` · **Tubo** | Solicitudes y sus plazos de seguimiento. |
+| `seccion=compromisos` · **Mis compromisos** | Los compromisos (Solicitud) del alcance del rol, con fecha límite, ítem, contacto, teléfono, organización y estado (S23c). El Funcionario ve los suyos; el Delegado los de su delegación; Coordinador y Administrador ven todos. Incluye los retirados del Tubo, que solo se ven aquí. |
 | `seccion=realizadas` · **Actividades publicadas** | Actividades con `ingresa_agenda`, con su estado de evidencia real (aprobada, pendiente, rechazada o sin evidencia) visible y filtrable; la etiqueta filtra por evidencia y el puntaje sigue exigiendo evidencia aprobada y decisión de puntaje. Es un filtro de lectura: no elimina ni modifica registros. |
 | `seccion=mis` · **Mis actividades** | Solo para Funcionario: sus actividades con o sin Tubo, sin evidencia, pendientes, rechazadas o aprobadas, dentro del período y cargo seleccionados. **Agregar actividad** abre el registro existente. |
+
+S23b: las pestañas visibles son **Tubo** y **Mis compromisos**; «Actividades publicadas» y «Mis actividades» se retiraron de la navegación, pero sus secciones siguen respondiendo por URL (`?seccion=realizadas`, `?seccion=mis`) con los mismos contratos internos, incluido el ingreso a actividad desde la cabecera de El Tubo.
 
 Cada enlace carga únicamente el conjunto activo, sin precargar las otras pestañas. Los filtros y paginadores GET conservan la sección; cambiar de pestaña reinicia sus filtros. Sin `seccion`, los filtros históricos antiguos abren Actividades publicadas; de lo contrario se abre Tubo. Una sección desconocida o Mis actividades para otro rol responde HTTP 400. Las pestañas funcionan sin JavaScript y no amplían permisos: el Funcionario consulta su delegación, pero solo abre sus propios detalles y fotos; el Delegado conserva sus accesos y los roles globales solo reciben agregados.
 
@@ -37,6 +40,10 @@ Los filtros de solicitudes son independientes del período histórico y se combi
 Vacío significa todos. Un origen o responsable inválido responde HTTP 400 sin escrituras. Los paginadores conservan estos parámetros. El contexto `seguimiento` entrega `busqueda`, `territorio`, `area`, `origen`, `funcionario`, `funcionarios` y `origenes` a los roles locales; los controles de la mesa los envían por GET al servidor, no filtran solo la página visible. Las opciones de responsables proceden del listado autorizado antes de los filtros operativos, nunca de otra delegación. `realizadas` cuenta todas las solicitudes realizadas del alcance y cargo antes de los filtros operativos, no solo la página; no cambia la exigencia de evidencia aprobada.
 
 Los roles globales siguen recibiendo solo agregados: no reciben filas, responsables ni nuevos valores de texto. Los filtros privados no vacíos responden HTTP 400 para impedir sondeos de identidad mediante cantidades. El detalle, fotos, avances e historial mantienen sus permisos anteriores.
+
+## Retirar un compromiso del Tubo
+
+En **Mis compromisos** (fila y ficha) el dueño activo, el Delegado de su delegación y los roles globales pueden usar **Retirar del Tubo** (S23d). La acción es POST con CSRF; fuera del alcance responde 404 y el compromiso ya realizado se rechaza con mensaje, sin escrituras. El retiro marca el estado visible **Retirado**, registra en el historial al autor con fecha y el estado anterior y nuevo, y no borra datos: el registro desaparece del listado público del Tubo y sigue visible solo en **Mis compromisos**, para el dueño y los roles superiores. Repetir el POST no agrega otro cambio. El teléfono de contacto del compromiso propio es obligatorio (S23a): el formulario pide «Ingresa el teléfono de contacto.»; el de la actividad conserva su regla previa, opcional.
 
 ## Retirar una actividad del listado
 

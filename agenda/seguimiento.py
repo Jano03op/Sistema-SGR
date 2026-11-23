@@ -46,7 +46,10 @@ def contexto(usuario, parametros):
     pagina = parametros.get('solicitud_pagina', '1')
     globales = usuario.rol in (Rol.COORDINADOR, Rol.ADMINISTRADOR)
     cargo_id, _ = seleccion_cargo(usuario, parametros)
-    base = listado_tubo(usuario, Solicitud, cargo_id)
+    # S23d: los retirados abandonan el listado público del Tubo; siguen visibles
+    # solo en «Mis compromisos», que usa otro alcance completo.
+    base = listado_tubo(usuario, Solicitud, cargo_id).exclude(
+        estado=Solicitud.Estado.RETIRADO)
     busqueda = parametros.get('solicitud_busqueda', '').strip()
     territorio = parametros.get('solicitud_territorio', '').strip()
     area = parametros.get('solicitud_area', '').strip()
@@ -90,7 +93,11 @@ def contexto(usuario, parametros):
     if urgencia:
         base = base.filter(condiciones[urgencia])
     resultado = {'globales': globales, 'estado': estado, 'urgencia': urgencia,
-                 'estados': Solicitud.Estado.choices, 'urgencias': urgencias,
+                 # Retirado (S23d) queda fuera del seguimiento público: la opción
+                 # del filtro no se ofrece para que no prometa resultados vacíos.
+                 'estados': [opcion for opcion in Solicitud.Estado.choices
+                             if opcion[0] != Solicitud.Estado.RETIRADO],
+                 'urgencias': urgencias,
                  'configuracion': configuracion,
                  'avisos': avisos, 'realizadas': realizadas, 'total': base.count(),
                  'preservados': [(k, v) for k, valores in parametros.lists()
@@ -99,8 +106,10 @@ def contexto(usuario, parametros):
     if globales:
         # Only grouped scalar counts cross the global presentation boundary.
         conteos = dict(base.order_by().values_list('estado').annotate(n=Count('pk')))
+        opciones = [opcion for opcion in Solicitud.Estado.choices
+                    if opcion[0] != Solicitud.Estado.RETIRADO]
         resultado['por_estado'] = [(etiqueta, conteos.get(valor, 0))
-                                   for valor, etiqueta in Solicitud.Estado.choices]
+                                   for valor, etiqueta in opciones]
         resultado['por_plazo'] = [(etiqueta, base.filter(condiciones[valor]).count())
                                   for valor, etiqueta in urgencias]
     else:

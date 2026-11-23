@@ -13,7 +13,7 @@ from django.core.exceptions import BadRequest
 from django.db.models import Count
 from django.shortcuts import get_object_or_404
 
-from actividades.models import Actividad, Evidencia
+from actividades.models import Actividad, Evidencia, Solicitud
 from actividades.selectores_revision import bandeja_revision
 from cuentas.models import Ausencia, Usuario
 from cuentas.validadores import Rol
@@ -242,15 +242,52 @@ def funcionario_delegacion(delegado, pk):
                              pk=pk, rol=Rol.FUNCIONARIO, delegacion_id=delegado.delegacion_id)
 
 
+def compromisos_de(usuario):
+    """Alcance de «Mis compromisos» (S23c): el dueño ve lo suyo; el Delegado, los
+    compromisos de los funcionarios de su delegación; Coordinador y Administrador, todos."""
+    consulta = Solicitud.objects.all()
+    if usuario.rol == Rol.FUNCIONARIO:
+        return consulta.filter(funcionario=usuario)
+    if usuario.rol == Rol.DELEGADO:
+        if usuario.delegacion_id is None:
+            return consulta.none()
+        return consulta.filter(funcionario__delegacion_id=usuario.delegacion_id)
+    return consulta
+
+
+def contexto_compromisos(usuario, parametros):
+    """Páginas estilo Tubo para la pestaña «Mis compromisos» (S23c).
+
+    Toda la pestaña comparte el alcance del rol, incluídos los retirados: el
+    retiro (S23d) solo los saca del listado público, nunca de esta pestaña."""
+    from actividades.alertas import cargar_configuracion
+    from django.core.paginator import Paginator
+
+    pagina_valor = parametros.get('compromiso_pagina', '1')
+    if (not pagina_valor.isascii() or not pagina_valor.isdecimal()
+            or len(pagina_valor) > 9 or int(pagina_valor) < 1):
+        raise BadRequest('Página de compromisos inválida.')
+    filas = compromisos_de(usuario).select_related('funcionario', 'item__cargo').order_by('fecha_limite', 'pk')
+    configuracion = cargar_configuracion()
+    pagina = Paginator(filas, 20).get_page(int(pagina_valor))
+    for compromiso in pagina:
+        # Misma clasificación de plazo que el seguimiento del Tubo.
+        compromiso.configuracion_alertas = configuracion
+        compromiso.retirado = compromiso.estado == Solicitud.Estado.RETIRADO
+    return {'compromisos': pagina, 'total': filas.count()}
+
+
 def tubo(usuario, periodo, parametros):
     from .lectura_tubo import listado_tubo, seleccion_cargo
     from .seguimiento import validar_filtros
     validar_filtros(usuario, parametros)
+    from django.core.paginator import Paginator
+
     cargo_id, cargos = seleccion_cargo(usuario, parametros)
     seccion = parametros.get('seccion')
     if seccion is None:
         seccion = 'realizadas' if any(parametros.get(k) for k in ('codigo', 'item', 'estado', 'funcionario', 'pagina')) else 'tubo'
-    if seccion not in ('tubo', 'realizadas', 'mis') or (seccion == 'mis' and usuario.rol != Rol.FUNCIONARIO):
+    if seccion not in ('tubo', 'realizadas', 'mis', 'compromisos') or (seccion == 'mis' and usuario.rol != Rol.FUNCIONARIO):
         raise BadRequest('Sección inválida para este alcance.')
     globales = usuario.rol in (Rol.COORDINADOR, Rol.ADMINISTRADOR)
     item = identificador(parametros.get('item', ''))
@@ -267,6 +304,9 @@ def tubo(usuario, periodo, parametros):
     if seccion == 'tubo':
         from .seguimiento import contexto as contexto_seguimiento
         comun['seguimiento'] = contexto_seguimiento(usuario, parametros)
+        return comun
+    if seccion == 'compromisos':
+        comun.update(contexto_compromisos(usuario, parametros))
         return comun
     base = en_periodo(listado_tubo(usuario, Actividad, cargo_id), periodo)
     if seccion == 'mis':

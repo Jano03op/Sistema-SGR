@@ -17,6 +17,9 @@ class Solicitud(models.Model):
         EN_PROCESO = "en_proceso", "En proceso"
         POR_VERIFICAR = "por_verificar", "Por verificar"
         REALIZADO = "realizado", "Realizado"
+        # S23d: retiro del listado público del Tubo. No borra el registro: el
+        # compromiso sigue visible en «Mis compromisos» para el dueño y roles superiores.
+        RETIRADO = "retirado", "Retirado"
 
     class Origen(models.TextChoices):
         INTERNA_MUNICIPAL = "interna_municipal", "Interna municipal"

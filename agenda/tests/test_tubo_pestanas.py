@@ -130,9 +130,13 @@ class TuboPestanasTests(BaseActividades):
             self.assertNotContains(r, self.aprobada.descripcion)
 
     def test_navegacion_nativa_y_cierre_disponible(self):
+        """S23b: la navegación muestra solo Tubo y Mis compromisos; las secciones
+        históricas sigue sirviendo por URL sin enlaces visibles."""
         r = self.abrir()
-        for texto in ('?seccion=tubo', '?seccion=realizadas', '?seccion=mis'):
-            self.assertContains(r, texto)
+        self.assertContains(r, '?seccion=tubo')
+        self.assertContains(r, 'href="?seccion=compromisos"')
+        self.assertNotContains(r, '?seccion=realizadas')
+        self.assertNotContains(r, '?seccion=mis')
         self.assertNotContains(r, 'Actividades registradas')
         r = self.abrir(seccion='realizadas')
         self.assertContains(r, 'id="tubo-ficha-cerrar"')

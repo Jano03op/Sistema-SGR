@@ -32,15 +32,14 @@ class TuboReferenciaTests(TuboDelegacionTests):
             for texto in ('Realizadas', 'N.º / ingreso', 'Actividad / solicitud / problema',
                           'Solicitante / territorio', 'Compromiso / plazo', 'Estado / evidencia',
                           'href="?seccion=tubo" aria-current="page"',
-                          'href="?seccion=realizadas"', 'Sin informar',
+                          'href="?seccion=compromisos"', 'Sin informar',
                           'name="solicitud_busqueda"', 'name="solicitud_funcionario"',
                           'name="solicitud_territorio"', 'name="solicitud_origen"',
                           'name="solicitud_area"'):
                 self.assertContains(r, texto)
-            if usuario == self.funcionario:
-                self.assertContains(r, 'href="?seccion=mis"')
-            else:
-                self.assertNotContains(r, 'href="?seccion=mis"')
+            # S23b: los pestañas históricas ya no aparecen para ningún rol.
+            self.assertNotContains(r, 'href="?seccion=realizadas"')
+            self.assertNotContains(r, 'href="?seccion=mis"')
             self.assertNotContains(r, 'Contacto histórico colega')
             self.assertContains(r, '<aside id="tubo-ficha" class="tubo-ficha" aria-labelledby="tubo-ficha-titulo" hidden>')
             self.assertContains(r, 'id="tubo-ficha-cerrar"')

@@ -35,7 +35,7 @@ class SeguimientoTests(BaseActividades):
             self.assertEqual(respuesta.status_code, 200)
             self.assertEqual(respuesta.context['seguimiento']['pagina'].paginator.count, numero)
         respuesta = self.tubo()
-        for texto in ('Por verificar', 'Realizado', 'Vencida', 'Por vencer', 'Actividades publicadas',
+        for texto in ('Por verificar', 'Realizado', 'Vencida', 'Por vencer',
                       'Solo suman a las metas cuando el delegado aprueba la foto'):
             self.assertContains(respuesta, texto)
         otro = Periodo.objects.create(nombre='Futuro', fecha_inicio=HOY + timedelta(days=500),

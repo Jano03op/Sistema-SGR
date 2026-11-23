@@ -6,6 +6,7 @@ la instantánea guardada y el catálogo— sin ocultar nada del estado que
 cada rol ya puede consultar. El modo lista, el alcance de delegación y los
 roles globales no cambian.
 """
+from html.parser import HTMLParser
 from unittest.mock import patch
 
 from organizacion.models import AsignacionDirectiva, OrganizacionComunitaria, Persona
@@ -40,6 +41,51 @@ class BaseDetalleCompleto(BaseVistas):
         self.enterContext(patch("django.utils.timezone.localdate", return_value=HOY))
 
 
+class FilasTubo(HTMLParser):
+    """Lee las filas ``details.mis-fila`` del listado y separa el contenido.
+
+    ``resumen`` guarda el texto del ``<summary>`` (los datos visibles de la
+    fila de inicio) y ``texto`` todo el cuerpo de la fila, para poder
+    afirmar qué se ve sin clic y qué solo aparece al expandir.
+    """
+
+    def __init__(self, contenido):
+        super().__init__()
+        self.filas = []
+        self._dentro = False
+        self._nivel = 0
+        self._en_resumen = 0
+        self.feed(contenido)
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if self._dentro:
+            self._nivel += 1
+            if tag == "summary":
+                self._en_resumen += 1
+        elif tag == "details" and "mis-fila" in (attrs.get("class") or "").split():
+            self._dentro = True
+            self._nivel = 0
+            self.filas.append({"abierta": "open" in attrs, "resumen": [], "texto": []})
+
+    def handle_data(self, data):
+        if self._dentro:
+            self.filas[-1]["texto"].append(data)
+            if self._en_resumen:
+                self.filas[-1]["resumen"].append(data)
+
+    def handle_endtag(self, tag):
+        if not self._dentro:
+            return
+        if tag == "summary" and self._en_resumen:
+            self._en_resumen -= 1
+            return
+        if tag == "details" and self._nivel == 0:
+            self._dentro = False
+        else:
+            self._nivel -= 1
+
+
 class DetalleMisActividades(BaseDetalleCompleto):
     """El dueño Funcionario ve todos los campos desde su listado."""
 
@@ -60,6 +106,54 @@ class DetalleMisActividades(BaseDetalleCompleto):
         self.assertIn("Sector La Cisterna (ficticio)", contenido)
         self.assertIn("Junta de Vecinos Unión (ficticia)", contenido)
         self.assertIn("Contacto Vigente (ficticio)", contenido)
+
+
+class FilasEstiloTubo(BaseDetalleCompleto):
+    """S25/T13: Mis actividades usa filas compactas estilo Tubo.
+
+    La fila visible muestra solo los datos clave (código, fecha, ítem y
+    estado) más una descripción corta; el detalle completo y las acciones
+    nacen colapsados y se abren al hacer clic sobre la fila.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.entrar(self.funcionario)
+
+    def filas(self, respuesta):
+        return FilasTubo(respuesta.content.decode()).filas
+
+    def test_cada_fila_muestra_codigo_fecha_item_y_estado(self):
+        actividad = self.actividad_completa()
+        self.crear_evidencia(actividad)
+        respuesta = self.client.get(url("mis_actividades"))
+        self.assertEqual(respuesta.status_code, 200)
+        filas = self.filas(respuesta)
+        self.assertEqual(len(filas), 1, "Cada actividad es una fila propia.")
+        resumen = " ".join(filas[0]["resumen"])
+        self.assertIn(actividad.codigo, resumen)
+        self.assertIn(actividad.fecha.strftime("%d-%m-%Y"), resumen)
+        self.assertIn(actividad.item.nombre, resumen)
+        self.assertIn("Pendiente", resumen)
+
+    def test_el_detalle_y_las_acciones_nacen_colapsados(self):
+        actividad = self.actividad_completa()
+        self.crear_evidencia(actividad)
+        respuesta = self.client.get(url("mis_actividades"))
+        filas = self.filas(respuesta)
+        self.assertEqual(len(filas), 1)
+        self.assertFalse(filas[0]["abierta"], "La fila nace cerrada: el detalle se abre al clic.")
+        cuerpo = " ".join(filas[0]["texto"])
+        # El detalle completo y las acciones siguen disponibles tras el clic.
+        self.assertIn(actividad.descripcion, cuerpo)
+        self.assertIn("Ver foto", cuerpo)
+        self.assertIn("Historial", cuerpo)
+
+    def test_el_listado_deja_de_ser_una_tabla_ancha(self):
+        self.crear_actividad()
+        respuesta = self.client.get(url("mis_actividades"))
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertNotIn("<table", respuesta.content.decode())
 
 
 class DetalleMesaRevision(BaseDetalleCompleto):

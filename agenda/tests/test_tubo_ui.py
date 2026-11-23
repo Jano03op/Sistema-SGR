@@ -33,7 +33,7 @@ class TuboUITests(BaseActividades):
                           '<option value="aprobada" selected>Aprobada</option>',
                           f'<option value="{self.item.pk}" selected>{self.item.nombre}</option>',
                           f'<option value="{self.periodo.pk}" selected>{self.periodo.nombre}</option>',
-                          'href="?seccion=realizadas"', 'Limpiar filtros',
+                          'href="?seccion=tubo"', 'Limpiar filtros',
                           '<th scope="col">Actividad</th>', '<th scope="col">Contacto</th>',
                           '<details>', '<summary>Ver detalles</summary>',
                           self.propia.descripcion, self.propia.accion, self.propia.contacto,
@@ -81,7 +81,10 @@ class TuboUITests(BaseActividades):
             self.assertNotContains(r, 'Limpiar filtros')
             r = self.abrir(usuario, item=self.item_otro_cargo.pk)
             self.assertContains(r, 'No hay actividades que coincidan con estos filtros.')
-            self.assertContains(r, 'href="?seccion=realizadas"')
+            # S23b: la pestaña de actividades publicadas ya no aparece; el enlace
+            # de limpieza conserva su sección.
+            self.assertNotContains(r, '>Actividades publicadas</a>')
+            self.assertContains(r, 'href="?seccion=realizadas">Limpiar filtros</a>')
         self.propia.ingresa_agenda = self.colega.ingresa_agenda = False
         self.propia.save(update_fields=['ingresa_agenda'])
         self.colega.save(update_fields=['ingresa_agenda'])

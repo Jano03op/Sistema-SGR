@@ -72,6 +72,10 @@ class FormularioAsignacion(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["funcionario"].queryset = funcionarios_asignables(delegado)
         self.fields["item"].queryset = items_asignables(delegado)
+        # Etiqueta con cargo: el select lista ítems de varios cargos de la
+        # delegación y el nombre solo no basta para elegir el correcto.
+        self.fields["item"].label_from_instance = (
+            lambda item: f"{item.nombre} — {item.cargo.nombre}")
 
     def clean_funcionario(self):
         funcionario = self.cleaned_data.get("funcionario")

@@ -65,6 +65,28 @@ class FormularioCompromisoPropio(FormularioSolicitud):
     class Meta(FormularioSolicitud.Meta):
         fields = [campo for campo in FormularioSolicitud.Meta.fields if campo != "junta_vecinos"]
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # S23a: el teléfono de contacto es obligatorio en el compromiso propio;
+        # el teléfono de la actividad conserva su regla previa (opcional).
+        self.fields["telefono"].required = True
+        self.fields["telefono"].error_messages["required"] = "Ingresa el teléfono de contacto."
+
+    def clean_fecha_limite(self):
+        """La fecha límite de un compromiso propio exige hoy o después.
+
+        Reporte del usuario (T10): una fecha vencida se guardaba sin aviso;
+        el límite solo tiene sentido para El Tubo hacia el futuro.
+        """
+        fecha = self.cleaned_data.get("fecha_limite")
+        if fecha is not None:
+            from django.utils import timezone
+            if fecha < timezone.localdate():
+                self.add_error(
+                    "fecha_limite",
+                    "Elija hoy o una fecha futura; un compromiso no acepta fechas vencidas.")
+        return fecha
+
     def clean_funcionario(self):
         funcionario = self.cleaned_data.get("funcionario")
         if funcionario and self.instance.creador.rol != Rol.FUNCIONARIO:
@@ -131,6 +153,9 @@ class FormularioReasignacion(forms.Form):
         super().__init__(*args, **kwargs)
         self.fields["funcionario"].queryset = funcionarios_asignables(usuario)
         self.fields["item"].queryset = items_asignables(usuario)
+        # Igual que en la asignación: distinguir ítems de cargos distintos.
+        self.fields["item"].label_from_instance = (
+            lambda item: f"{item.nombre} — {item.cargo.nombre}")
 
     def clean(self):
         datos = super().clean()

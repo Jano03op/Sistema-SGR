@@ -23,7 +23,7 @@
   <p id="tubo-alcance-previo" class="tubo-solo-lectores">Antes de filtrar estado y plazo y demás filtros de seguimiento, incluidos búsqueda, responsable y campos municipales; cargo y alcance autorizados, no solo esta página.</p>
 </section>
 {% endif %}
-<nav class="tubo-tabs" aria-label="Sección de trabajo"><a href="?seccion=tubo"{% if seccion == 'tubo' %} aria-current="page"{% endif %}>Tubo</a><a href="?seccion=realizadas"{% if seccion == 'realizadas' %} aria-current="page"{% endif %}>Actividades publicadas</a>{% if request.user.rol == 'Funcionario' %}<a href="?seccion=mis"{% if seccion == 'mis' %} aria-current="page"{% endif %}>Mis actividades</a>{% endif %}{% if es_delegado %}<a href="{% url 'actividades:cola_validacion' %}?estado=evidencia">Por verificar · {{ pendientes_verificacion }}</a>{% endif %}</nav>
+<nav class="tubo-tabs" aria-label="Sección de trabajo"><a href="?seccion=tubo"{% if seccion == 'tubo' %} aria-current="page"{% endif %}>Tubo</a><a href="?seccion=compromisos"{% if seccion == 'compromisos' %} aria-current="page"{% endif %}>Mis compromisos</a>{% if es_delegado %}<a href="{% url 'actividades:cola_validacion' %}?estado=evidencia">Por verificar · {{ pendientes_verificacion }}</a>{% endif %}</nav>
 <form method="get" class="tubo-filtros" aria-label="Filtros del Tubo">
   <input type="hidden" name="seccion" value="{{ seccion }}">
   {% if seccion == 'tubo' %}<div class="tubo-toolbar">
@@ -36,7 +36,7 @@
   <details class="tubo-avanzados"><summary>Territorio, origen, área y cargo compartido</summary><div class="tubo-filtros">
   {% if not globales %}<div><label for="solicitud-territorio">Territorio</label><input id="solicitud-territorio" name="solicitud_territorio" value="{{ seguimiento.territorio }}"></div><div><label for="solicitud-origen">Origen</label><select id="solicitud-origen" name="solicitud_origen"><option value="">Todos</option>{% for valor, etiqueta in seguimiento.origenes %}<option value="{{ valor }}"{% if seguimiento.origen == valor %} selected{% endif %}>{{ etiqueta }}</option>{% endfor %}</select></div><div><label for="solicitud-area">Área / persona</label><input id="solicitud-area" name="solicitud_area" value="{{ seguimiento.area }}"></div>{% endif %}
   {% endif %}<div><label for="tubo-cargo">Cargo</label><select id="tubo-cargo" name="cargo"><option value="">Todos los cargos</option>{% for cargo in cargos %}<option value="{{ cargo.pk }}"{% if f_cargo == cargo.pk|stringformat:'s' %} selected{% endif %}>{{ cargo.nombre }}</option>{% endfor %}</select></div>{% if seccion == 'tubo' %}</div></details>{% endif %}
-  {% if seccion != 'tubo' %}<details class="tubo-avanzados"{% if historico_filtrado %} open{% endif %}><summary>Filtros históricos{% if historico_filtrado %} · activos{% endif %}</summary><fieldset class="tubo-grupo"><legend>Actividades</legend><div class="tubo-filtros">
+  {% if seccion == 'realizadas' or seccion == 'mis' %}<details class="tubo-avanzados"{% if historico_filtrado %} open{% endif %}><summary>Filtros históricos{% if historico_filtrado %} · activos{% endif %}</summary><fieldset class="tubo-grupo"><legend>Actividades</legend><div class="tubo-filtros">
     <div><label for="tubo-periodo">Período histórico</label><select id="tubo-periodo" name="periodo"><option value="">Período abierto</option>{% for opcion in periodos %}<option value="{{ opcion.pk }}"{% if periodo.pk == opcion.pk %} selected{% endif %}>{{ opcion.nombre }}</option>{% endfor %}</select></div>
     <div><label for="tubo-codigo">Código de la actividad</label><input id="tubo-codigo" name="codigo" value="{{ codigo }}" maxlength="20" placeholder="Código o fragmento"></div>
     <div><label for="tubo-item">Ítem</label><select id="tubo-item" name="item"><option value="">Todos los ítems</option>{% for opcion in items %}<option value="{{ opcion.item_id }}"{% if f_item == opcion.item_id|stringformat:'s' %} selected{% endif %}>{{ opcion.item__nombre }}</option>{% endfor %}</select></div>
@@ -46,7 +46,7 @@
   <div class="tubo-acciones"><button class="btn" type="submit">Aplicar</button>{% if filtrado %}<a href="?seccion={{ seccion }}">Limpiar filtros</a>{% endif %}<span class="tubo-meta">Los filtros se aplican a la sección activa.</span></div>
 </form>
 <div class="tubo-tabla" role="region" aria-label="Solicitudes y actividades en la agenda" tabindex="0">
-{% if seccion == 'tubo' %}{% include 'agenda/partials/seguimiento.html' %}{% else %}
+{% if seccion == 'tubo' %}{% include 'agenda/partials/seguimiento.html' %}{% elif seccion == 'compromisos' %}{% include 'agenda/partials/compromisos.html' %}{% else %}
 <section id="history" class="tubo-historico">
 <h2>{% if seccion == 'mis' %}Mis actividades{% else %}Actividades publicadas{% endif %}</h2>
 <p class="note">{% if periodo %}{{ periodo.nombre }}{% else %}Sin período abierto{% endif %} · Fecha registrada, no fecha límite.</p>

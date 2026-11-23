@@ -66,6 +66,23 @@ class IngresosSeparados(BaseVistas):
         self.assertEqual(solicitud.estado, "por_verificar")
         self.assertFalse(Actividad.objects.exists())
 
+    def test_compromiso_rechaza_fecha_vencida(self) -> None:
+        """La fecha límite de compromiso exige hoy o una fecha futura.
+
+        Reporte del usuario (T10): el formulario aceptaba una fecha pasada;
+        el servidor debe rechazarla y no crear la solicitud.
+        """
+        vencida = (HOY - timedelta(days=1)).isoformat()
+        datos = self.datos(fecha_limite=vencida)
+        respuesta = self.client.post(url("compromiso_nuevo"), datos)
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertIn("fecha_limite", respuesta.context["form"].errors)
+        self.assertFalse(Solicitud.objects.exists())
+        hoy = HOY.isoformat()
+        datos = self.datos(fecha_limite=hoy)
+        respuesta = self.client.post(url("compromiso_nuevo"), datos)
+        self.assertEqual(Solicitud.objects.get().fecha_limite, HOY)
+
     def test_delegado_no_asigna_fuera_de_su_delegacion(self) -> None:
         """Una asignación manipulada no crea registros; la asignación local sí."""
         self.entrar(self.delegado)

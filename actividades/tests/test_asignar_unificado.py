@@ -19,7 +19,8 @@ class AsignarUnificadoTests(BaseActividades):
         self.assertContains(respuesta, 'class="ui-panel ui-panel--form"')
         self.assertContains(respuesta, 'class="ui-form-grid"')
         self.assertContains(respuesta, reverse("actividades:asignar"))
-        self.assertContains(respuesta, reverse("actividades:solicitud_nueva"))
+        # T1: la pestaña de entrada separada apunta a Nuevo compromiso.
+        self.assertContains(respuesta, reverse("actividades:compromiso_nuevo"))
 
     def test_pantalla_solicitud_nueva_muestra_navegacion_unificada_y_pestana_solicitud_activa(self):
         respuesta = self.client.get(reverse("actividades:solicitud_nueva"))
@@ -30,7 +31,8 @@ class AsignarUnificadoTests(BaseActividades):
         self.assertContains(respuesta, 'class="ui-panel ui-panel--form"')
         self.assertContains(respuesta, 'class="ui-form-grid"')
         self.assertContains(respuesta, reverse("actividades:asignar"))
-        self.assertContains(respuesta, reverse("actividades:solicitud_nueva"))
+        # La pantalla legada conserva su enlace y también ofrece la entrada separada.
+        self.assertContains(respuesta, reverse("actividades:compromiso_nuevo"))
 
     def test_menu_lateral_mantiene_asignar_activo_en_ambas_pantallas(self):
         for ruta in ("actividades:asignar", "actividades:solicitud_nueva"):

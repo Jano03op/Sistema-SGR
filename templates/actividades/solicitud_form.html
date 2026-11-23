@@ -37,19 +37,8 @@
         <small class="ingreso-cupo-nota">Las solicitudes también consumen el cupo.</small>
       </p>
     </header>
-    <form id="ingreso-form" method="post"{% if compromiso_propio %} enctype="multipart/form-data"{% endif %} novalidate>
+    <form id="ingreso-form" method="post"{% if compromiso_propio %} enctype="multipart/form-data"{% endif %}{% comment %} Sin novalidate: igual que Registrar actividad, el navegador muestra su burbuja de validación en el primer campo obligatorio vacío. {% endcomment %}>
       {% csrf_token %}
-      {% if form.errors %}
-      <div class="ingreso-errores" tabindex="-1" id="ingreso-errores">
-        <h2>Revise los campos indicados</h2>
-        {{ form.non_field_errors }}
-        <ul>
-          {% for campo in form %}{% if campo.errors %}
-          <li><a href="#{{ campo.id_for_label }}">{{ campo.label }}: {{ campo.errors|striptags }}</a></li>
-          {% endif %}{% endfor %}
-        </ul>
-      </div>
-      {% endif %}
       <div class="ingreso-cuerpo">
         <div class="ingreso-tarjetas">
           <fieldset class="ingreso-tarjeta" id="ingreso-tarjeta-1">
