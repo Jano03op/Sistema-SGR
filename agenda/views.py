@@ -18,7 +18,7 @@ from .presentacion import render_agenda
 @require_GET
 def inicio(request):
     destinos = {Rol.FUNCIONARIO: 'agenda:perfil', Rol.DELEGADO: 'agenda:dashboard',
-                Rol.COORDINADOR: 'agenda:delegaciones', Rol.ADMINISTRADOR: 'agenda:panel_admin'}
+                Rol.COORDINADOR: 'agenda:delegaciones', Rol.ADMINISTRADOR: 'cuentas:inicio'}
     return redirect(destinos[request.user.rol])
 
 
@@ -67,12 +67,6 @@ def delegacion_detalle(request, pk):
                           'delegacion': delegacion})
 
 
-@exigir_roles(Rol.ADMINISTRADOR)
-@require_GET
-def panel_admin(request):
-    return render_agenda(request, 'agenda/panel_admin.html', selectores.periodo_consulta(request.GET), {})
-
-
 @exigir_roles(*Rol.values)
 @require_GET
 def tubo(request):
@@ -99,4 +93,6 @@ def retirar_compromiso(request, pk):
         messages.error(request, " ".join(error.messages))
     else:
         messages.success(request, "Compromiso retirado del Tubo. Queda visible en Mis compromisos.")
+    if request.user.rol in (Rol.COORDINADOR, Rol.ADMINISTRADOR):
+        return redirect(reverse('agenda:tubo'))
     return redirect(f"{reverse('agenda:tubo')}?seccion=compromisos")

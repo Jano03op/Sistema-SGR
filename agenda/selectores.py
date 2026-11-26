@@ -293,9 +293,13 @@ def tubo(usuario, periodo, parametros):
     seccion = parametros.get('seccion')
     if seccion is None:
         seccion = 'realizadas' if any(parametros.get(k) for k in ('codigo', 'item', 'estado', 'funcionario', 'pagina')) else 'tubo'
-    if seccion not in ('tubo', 'realizadas', 'mis', 'compromisos') or (seccion == 'mis' and usuario.rol != Rol.FUNCIONARIO):
-        raise BadRequest('Sección inválida para este alcance.')
     globales = usuario.rol in (Rol.COORDINADOR, Rol.ADMINISTRADOR)
+    # «Mis compromisos» es de quien los registra (Funcionario) y de su Delegado;
+    # los roles globales consultan las solicitudes desde la pestaña Tubo.
+    if (seccion not in ('tubo', 'realizadas', 'mis', 'compromisos')
+            or (seccion == 'mis' and usuario.rol != Rol.FUNCIONARIO)
+            or (seccion == 'compromisos' and globales)):
+        raise BadRequest('Sección inválida para este alcance.')
     item = identificador(parametros.get('item', ''))
     funcionario = identificador(parametros.get('funcionario', ''))
     estado = parametros.get('estado', '')

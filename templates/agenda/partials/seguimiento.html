@@ -3,7 +3,30 @@
 <h2 id="seguimiento-titulo">Solicitudes</h2>
 <p class="note">Fecha límite independiente del período. Solo suman a las metas cuando el delegado aprueba la foto.</p>
 {% if seguimiento.globales %}
-<dl class="tubo-resumen">{% for etiqueta, numero in seguimiento.por_estado %}<div><dt>{{ etiqueta }}</dt><dd>{{ numero }}</dd></div>{% endfor %}{% for etiqueta, numero in seguimiento.por_plazo %}<div><dt>{{ etiqueta }}</dt><dd>{{ numero }}</dd></div>{% endfor %}</dl>
+<dl class="tubo-resumen">{% for etiqueta, numero in seguimiento.por_estado %}<div><dt>{{ etiqueta }}</dt><dd>{{ numero }}</dd></div>{% endfor %}</dl>
+<div class="tubo-mesa">
+<div class="tubo-listado"><div class="tubo-table-top"><strong>{{ seguimiento.total }} solicitudes</strong><small> · compromiso más antiguo primero</small></div><div class="tubo-scroll">
+<table class="tubo-detalle">
+<caption>Selecciona una solicitud para ver su ficha en solo lectura. Fecha de ingreso real al sistema.</caption>
+<thead><tr><th scope="col">N.º / ingreso</th><th scope="col">Solicitud</th><th scope="col">Delegación / responsable</th><th scope="col">Compromiso / plazo</th><th scope="col">Estado</th></tr></thead>
+<tbody>{% for solicitud in seguimiento.pagina %}<tr>
+<td>{{ solicitud.pk }}<small class="tubo-meta">{{ solicitud.creada_en|date:'d-m-Y'|default:'Sin informar' }}</small></td>
+<td><button type="button" class="tubo-select" data-ficha="tubo-ficha-{{ solicitud.pk }}" aria-label="Ver ficha de {{ solicitud.codigo }}: {{ solicitud.descripcion }}" aria-controls="tubo-ficha" aria-pressed="false" hidden>{{ solicitud.descripcion }}</button><strong class="tubo-titulo-sin-js">{{ solicitud.descripcion }}</strong><span class="tubo-identidad"><span class="tubo-codigo">{{ solicitud.codigo }}</span> · {{ solicitud.item.nombre }}</span></td>
+<td><span class="tubo-dato-principal">{{ solicitud.funcionario.get_full_name|default:'Sin informar' }}</span><small class="tubo-meta">{{ solicitud.funcionario.delegacion.nombre|default:'Sin delegación' }} · {{ solicitud.item.cargo.nombre }}</small></td>
+<td><time datetime="{{ solicitud.fecha_limite|date:'Y-m-d' }}">{{ solicitud.fecha_limite|date:'d-m-Y' }}</time><span class="tubo-meta tubo-plazo {% if solicitud.aviso %}{% if solicitud.aviso.prioridad == 'critica' %}plazo-vencida{% else %}plazo-por_vencer{% endif %}{% elif solicitud.alerta == 'realizado' %}plazo-realizado{% endif %}">{% if solicitud.alerta == 'vencida' %}Vencida{% elif solicitud.alerta == 'por_vencer' %}Por vencer{% elif solicitud.alerta == 'realizado' %}Realizado{% else %}En plazo{% endif %}</span></td>
+<td><span class="tubo-estado operativo-{{ solicitud.estado }}">{{ solicitud.get_estado_display }}</span></td>
+</tr>{% empty %}<tr><td colspan="5">No hay solicitudes con estos filtros.</td></tr>{% endfor %}</tbody>
+</table>
+</div>
+{% paginador seguimiento.pagina param="solicitud_pagina" etiqueta="solicitudes Tubo" %}
+</div>
+<aside id="tubo-ficha" class="tubo-ficha" aria-labelledby="tubo-ficha-titulo" hidden>
+<h3 id="tubo-ficha-titulo">Resumen de seguimiento</h3>
+<button type="button" id="tubo-ficha-cerrar" class="btn sec">Cerrar resumen</button>
+<div class="tubo-ficha-contenido" aria-live="polite" aria-atomic="true"></div>
+</aside>
+</div>
+{% for solicitud in seguimiento.pagina %}<template id="tubo-ficha-{{ solicitud.pk }}">{% include 'agenda/partials/tubo_ficha.html' %}</template>{% endfor %}
 {% else %}
 <div class="tubo-mesa">
 <div class="tubo-listado"><div class="tubo-table-top"><strong>{{ seguimiento.total }} solicitudes</strong><small> · compromiso más antiguo primero</small></div><div class="tubo-scroll">

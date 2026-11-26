@@ -34,7 +34,7 @@ Organización conserva registros aunque sus vistas se llamen `DeleteView`.
 | Funcionario | `/agenda/perfil/` | Actividades y evidencias propias. Requiere delegación y cargo. |
 | Delegado | `/agenda/delegado/` | Equipo, pautas y validación de su delegación. Requiere delegación. |
 | Coordinador | `/agenda/delegaciones/` | Consulta global agregada; no administra usuarios ni valida evidencias. |
-| Administrador | `/agenda/administrador/` | Usuarios, catálogos, períodos y consultas globales. |
+| Administrador | `/cuentas/inicio/` | Usuarios, catálogos, períodos y consultas globales. |
 
 El acceso usa correo y contraseña. Sin destino `next`, login lleva a `/agenda/`,
 que redirige al panel del rol. `/cuentas/inicio/` es un enlace histórico: responde
@@ -146,8 +146,8 @@ Todas estas vistas exigen GET y una cuenta activa con un rol permitido.
 | `/agenda/delegado/funcionario/pk/` | Detalle de funcionario de su delegación | Delegado |
 | `/agenda/delegaciones/` | Resumen global | Coordinador, Administrador |
 | `/agenda/delegaciones/pk/` | Resumen de delegación | Coordinador, Administrador |
-| `/agenda/administrador/` | Accesos administrativos | Administrador |
-| `/agenda/tubo/` | Seguimiento según alcance; filtro parcial `codigo` y filtros de período/ítem/estado/funcionario | Los cuatro roles; globales ven agregados |
+| `/cuentas/inicio/` | Inicio del Administrador con accesos administrativos | Administrador |
+| `/agenda/tubo/` | Seguimiento según alcance; filtro parcial `codigo` y filtros de período/ítem/estado/funcionario | Los cuatro roles; globales ven totales y filas de solo lectura |
 
 ### Buscar una actividad en su contexto
 

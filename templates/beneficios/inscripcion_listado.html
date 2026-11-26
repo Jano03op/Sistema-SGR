@@ -71,10 +71,6 @@
   </section>
 
   <div class="beneficios-barra">
-    <nav class="beneficios-tabs" aria-label="Secciones de beneficios">
-      <a class="beneficios-tab" href="{% url 'beneficios:inscripcion_listado' %}" aria-current="page">Listado de inscripciones y gestión</a>
-      {% if puede_crear %}<a class="beneficios-tab" href="{% url 'beneficios:inscripcion_crear' %}">Formulario: inscribir menor</a>{% endif %}
-    </nav>
     <p class="beneficios-barra-alcance">Mostrando datos: <strong>{{ alcance_resumen }}</strong></p>
   </div>
 

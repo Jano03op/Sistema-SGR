@@ -7,7 +7,7 @@
 <aside id="delegado-sidebar" class="delegado-sidebar" aria-label="Menú lateral">
   <div class="sidebar-top">
     <a class="brand" href="{% url 'cuentas:inicio' %}">
-      {% include 'includes/_marca.html' %}
+      {% include 'includes/_marca.html' %}{% if request.user.rol == 'Administrador' %}<small>Administrador</small>{% elif request.user.rol == 'Coordinador' %}<small>Coordinación</small>{% elif request.user.rol == 'Funcionario' %}<small>Mi ficha</small>{% endif %}
     </a>
     <button id="sidebar-collapse-btn" class="sidebar-collapse-toggle" type="button" aria-label="Alternar menú lateral" title="Alternar menú lateral">
       <svg class="nav-icon" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>
@@ -40,11 +40,11 @@
       <span class="delegado-menu-btn-rotulo">Menú</span>
     </button>
     <div class="header-left">
-      <div class="header-search-bar" tabindex="0" role="search" aria-label="Buscar en el sistema">
+      {% if request.user.rol == 'Delegado' %}<div class="header-search-bar" tabindex="0" role="search" aria-label="Buscar en el sistema">
         <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
         <span class="search-placeholder">Buscar actividad, funcionario, meta...</span>
         <kbd class="search-shortcut">Ctrl + K</kbd>
-      </div>
+      </div>{% endif %}
     </div>
     
     <div class="header-right">

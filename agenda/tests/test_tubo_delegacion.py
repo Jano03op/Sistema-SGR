@@ -126,8 +126,8 @@ class TuboDelegacionTests(BaseActividades):
             r = self.abrir()
             self.assertEqual(r.status_code, 200)
             self.assertEqual(r.context['seguimiento']['total'], 3)
-            for texto in ('Contacto colega', 'Contacto ajeno', 'Junta colega', '+56955555555',
-                          self.par.get_full_name(), '/actividades/solicitudes/', '/archivo/'):
+            # La ficha de solo lectura no expone rutas al detalle ni a archivos.
+            for texto in ('/actividades/solicitudes/', '/archivo/'):
                 self.assertNotContains(r, texto)
 
     def test_cargo_del_item_y_consultas_constantes(self):
@@ -220,9 +220,12 @@ class TuboDelegacionTests(BaseActividades):
             self.client.force_login(usuario)
             r = self.abrir()
             self.assertEqual(r.status_code, 200)
-            self.assertNotContains(r, 'id="tubo-ficha"')
-            self.assertNotContains(r, 'tubo-select')
-            self.assertNotContains(r, 'Contacto colega')
+            # Ficha de solo lectura: sin acciones, enlaces al detalle ni foto.
+            self.assertContains(r, 'id="tubo-ficha"')
+            self.assertContains(r, 'tubo-select')
+            self.assertNotContains(r, 'Gestionar solicitud')
+            self.assertNotContains(r, 'Registrar avance')
+            self.assertContains(r, 'Junta colega')
             self.assertEqual(r.context['seguimiento']['total'], 3)
 
     def test_tarjetas_alcance_y_descripcion_seleccionable(self):

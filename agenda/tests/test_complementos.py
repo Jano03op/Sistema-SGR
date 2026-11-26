@@ -28,11 +28,11 @@ class TuboPaginadoTests(BaseActividades):
         self.assertContains(primera, "seccion=mis&amp;estado=sin_evidencia&amp;pagina=2")
         self.assertEqual(len(self.abrir(estado="sin_evidencia", pagina=2).context["actividades"]), 5)
 
-    def test_el_resumen_global_no_se_pagina(self):
+    def test_el_resumen_global_pagina_sus_filas_de_solo_lectura(self):
         self.client.force_login(self.coordinador)
         respuesta = self.client.get("/agenda/tubo/")
         self.assertEqual(respuesta.status_code, 200)
-        self.assertNotIn("pagina", respuesta.context)
+        self.assertIn("pagina", respuesta.context["seguimiento"])
 
 
 class TemaTests(TestCase):

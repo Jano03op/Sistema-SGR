@@ -374,7 +374,7 @@ class FlujoApagadoTests(BaseCobertura):
         respuesta = self.client.post(url_alta(), datos)
         self.assertEqual(respuesta.status_code, 302)
         self.assertEqual(respuesta['Location'],
-                         reverse('beneficios:inscripcion_crear'))
+                         reverse('beneficios:inscripcion_listado'))
         festividad = Festividad.objects.get(nombre='Día del Niño')
         self.assertEqual(festividad.coberturas.count(), 0)
         self.assertEqual(CoberturaDelegacion.objects.count(), 0)

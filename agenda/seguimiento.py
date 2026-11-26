@@ -1,4 +1,6 @@
 """Additive operational read model; never contributes to goal calculations."""
+from datetime import date
+
 from django.core.exceptions import BadRequest
 from django.core.paginator import Paginator
 from django.db.models import Count, OuterRef, Q, Subquery
@@ -11,6 +13,19 @@ from cuentas.validadores import Rol
 
 URGENCIAS = (('vencida', 'Vencida'), ('por_vencer', 'Por vencer · hoy a 7 días'),
              ('en_plazo', 'En plazo'), ('realizado', 'Realizado · sin alerta'))
+
+
+def _fecha(valor):
+    """Fecha ISO (AAAA-MM-DD) o None si viene vacía; cualquier otra cosa es inválida."""
+    valor = (valor or '').strip()
+    if not valor:
+        return None
+    try:
+        if len(valor) == 10:
+            return date.fromisoformat(valor)
+    except ValueError:
+        pass
+    raise BadRequest('Fecha de solicitud inválida.')
 
 
 def validar_filtros(usuario, parametros):
@@ -31,9 +46,10 @@ def validar_filtros(usuario, parametros):
     responsable = parametros.get('solicitud_funcionario', '')
     if origen not in ('', *Solicitud.Origen.values):
         raise BadRequest('Origen de solicitud inválido.')
-    if globales and any((busqueda, territorio, area, origen, responsable)):
-        # No permitir sondeos de identidad mediante agregados filtrados.
-        raise BadRequest('Filtros privados no disponibles para este rol.')
+    desde = _fecha(parametros.get('solicitud_desde', ''))
+    hasta = _fecha(parametros.get('solicitud_hasta', ''))
+    if desde and hasta and desde > hasta:
+        raise BadRequest('Rango de fechas inválido.')
     if responsable and (not responsable.isascii() or not responsable.isdecimal()
                         or len(responsable) > 9):
         raise BadRequest('Responsable de solicitud inválido.')
@@ -75,7 +91,13 @@ def contexto(usuario, parametros):
         # La búsqueda completa con la instantánea de la organización: es un dato
         # por registro y el alcance ya está aplicado sobre ``base``.
         coincidencias = (Q(descripcion__icontains=busqueda) | Q(contacto__icontains=busqueda)
+                         | Q(telefono__icontains=busqueda)
                          | Q(organizacion_nombre__icontains=busqueda))
+        nombre = Q()
+        for palabra in busqueda.split():
+            nombre &= (Q(funcionario__first_name__icontains=palabra)
+                       | Q(funcionario__last_name__icontains=palabra))
+        coincidencias |= nombre
         codigo = busqueda.upper().removeprefix('SOL-')
         if codigo.isascii() and codigo.isdecimal() and len(codigo) <= 18:
             coincidencias |= Q(pk=int(codigo))
@@ -90,9 +112,18 @@ def contexto(usuario, parametros):
         base = base.filter(funcionario_id=int(responsable))
     if estado:
         base = base.filter(estado=estado)
+    desde = _fecha(parametros.get('solicitud_desde', ''))
+    hasta = _fecha(parametros.get('solicitud_hasta', ''))
+    if desde:
+        base = base.filter(fecha_limite__gte=desde)
+    if hasta:
+        base = base.filter(fecha_limite__lte=hasta)
     if urgencia:
         base = base.filter(condiciones[urgencia])
     resultado = {'globales': globales, 'estado': estado, 'urgencia': urgencia,
+                 'busqueda': busqueda, 'territorio': territorio, 'area': area, 'origen': origen,
+                 'origenes': Solicitud.Origen.choices,
+                 'desde': desde.isoformat() if desde else '', 'hasta': hasta.isoformat() if hasta else '',
                  # Retirado (S23d) queda fuera del seguimiento público: la opción
                  # del filtro no se ofrece para que no prometa resultados vacíos.
                  'estados': [opcion for opcion in Solicitud.Estado.choices
@@ -112,6 +143,11 @@ def contexto(usuario, parametros):
                                    for valor, etiqueta in opciones]
         resultado['por_plazo'] = [(etiqueta, base.filter(condiciones[valor]).count())
                                   for valor, etiqueta in urgencias]
+        # Filas de solo lectura: sin contacto, teléfono, territorio, fotos ni enlaces al detalle.
+        filas = base.select_related('funcionario__delegacion', 'item__cargo').order_by('fecha_limite', 'pk')
+        resultado['pagina'] = Paginator(filas, 20).get_page(int(pagina))
+        for solicitud in resultado['pagina']:
+            solicitud.configuracion_alertas = configuracion
     else:
         resultado.update(busqueda=busqueda, territorio=territorio, area=area,
                          origen=origen, funcionario=responsable,

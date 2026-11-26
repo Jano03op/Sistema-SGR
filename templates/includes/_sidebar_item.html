@@ -1,0 +1,9 @@
+{# Enlace de la barra lateral. Uso: {% include "includes/_sidebar_item.html" with url=destino label="…" icono="tubo" ruta="app:vista" prefijo="app:" %} #}
+{% with ruta_actual=request.resolver_match.view_name|default:'' %}
+<a href="{{ url }}" class="sidebar-item" title="{{ label }}"{% if ruta and ruta_actual == ruta or ruta2 and ruta_actual == ruta2 or prefijo and prefijo in ruta_actual %} aria-current="page"{% endif %}>
+  <span class="delegado-icon" aria-hidden="true">
+    <svg class="nav-icon" viewBox="0 0 24 24">{% include "includes/_sidebar_icono.html" %}</svg>
+  </span>
+  <span class="delegado-label">{{ label }}</span>
+</a>
+{% endwith %}

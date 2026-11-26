@@ -61,7 +61,7 @@ class CierreFueraDePlazoTests(BaseActividades):
                 respuesta = self.client.get(tubo)
                 self.assertContains(respuesta, ETIQUETA, count=etiquetas)
                 if usuario in (self.coordinador, self.administrador):
-                    self.assertNotIn('pagina', respuesta.context['seguimiento'])
+                    self.assertIn('pagina', respuesta.context['seguimiento'])
                     self.assertEqual(respuesta.context['seguimiento']['avisos']['realizado'], 1)
                 detalle_respuesta = self.client.get(detalle)
                 self.assertEqual(detalle_respuesta.status_code, estado_detalle)

@@ -89,7 +89,7 @@ class MisCompromisosTests(BaseActividades):
         self.assertNotContains(respuesta, 'Compromiso de otra delegación')
 
     def test_alcance_de_mis_compromisos_por_rol(self):
-        """S23c: delegado ve su delegación; coordinador y administrador, todas."""
+        """S23c: delegado ve su delegación; coordinador y administrador usan el Tubo."""
         self.client.force_login(self.delegado)
         contenido = self.compromisos().content.decode()
         self.assertIn('Compromiso propio del funcionario', contenido)
@@ -102,11 +102,11 @@ class MisCompromisosTests(BaseActividades):
         self.assertNotIn('Compromiso del compañero', ajeno)
         self.assertIn('Compromiso de otra delegación', ajeno)
         for usuario in (self.coordinador, self.administrador):
+            # «Mis compromisos» no es de los roles globales: ven las solicitudes en el Tubo.
             self.client.force_login(usuario)
-            global_ = self.compromisos().content.decode()
-            for texto in ('Compromiso propio del funcionario', 'Compromiso del compañero',
-                          'Compromiso de otra delegación'):
-                self.assertIn(texto, global_)
+            self.assertEqual(self.compromisos().status_code, 400)
+            tubo = self.client.get(reverse('agenda:tubo'))
+            self.assertNotContains(tubo, 'Mis compromisos')
 
     def test_compromisos_filtrados_por_funcionario_del_detalle(self):
         """L26b: el botón Compromisos del detalle llega prefiltrado por persona.

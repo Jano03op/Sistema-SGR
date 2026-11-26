@@ -32,11 +32,16 @@ class TuboReferenciaTests(TuboDelegacionTests):
             for texto in ('Realizadas', 'N.º / ingreso', 'Actividad / solicitud / problema',
                           'Solicitante / territorio', 'Compromiso / plazo', 'Estado / evidencia',
                           'href="?seccion=tubo" aria-current="page"',
-                          'href="?seccion=compromisos"', 'Sin informar',
+                          'Sin informar',
                           'name="solicitud_busqueda"', 'name="solicitud_funcionario"',
                           'name="solicitud_territorio"', 'name="solicitud_origen"',
                           'name="solicitud_area"'):
                 self.assertContains(r, texto)
+            # «Mis compromisos» es solo del Funcionario; el Delegado no ve la pestaña.
+            if usuario == self.funcionario:
+                self.assertContains(r, 'href="?seccion=compromisos"')
+            else:
+                self.assertNotContains(r, 'href="?seccion=compromisos"')
             # S23b: los pestañas históricas ya no aparecen para ningún rol.
             self.assertNotContains(r, 'href="?seccion=realizadas"')
             self.assertNotContains(r, 'href="?seccion=mis"')
@@ -94,9 +99,12 @@ class TuboReferenciaTests(TuboDelegacionTests):
         for usuario in (self.coordinador, self.administrador):
             self.client.force_login(usuario)
             r = self.abrir()
-            for texto in ('Avance privado verificable', 'solicitud_funcionario',
-                          'solicitud_territorio', 'solicitud_busqueda', 'tubo-ficha-'):
+            for texto in ('Avance privado verificable', 'solicitud_funcionario'):
                 self.assertNotContains(r, texto)
+            # Búsqueda, territorio y rango de plazo están disponibles para todos los roles.
+            for texto in ('solicitud_busqueda', 'solicitud_territorio', 'solicitud_desde', 'solicitud_hasta'):
+                self.assertContains(r, texto)
+            self.assertContains(r, 'tubo-ficha-')
 
     def test_leyenda_semantica_de_plazos(self):
         for usuario in (self.funcionario, self.delegado):
@@ -136,7 +144,11 @@ class TuboReferenciaTests(TuboDelegacionTests):
         self.assertNotIn('Movimiento cronológico privado', html)
         for usuario in (self.coordinador, self.administrador):
             self.client.force_login(usuario)
-            self.assertNotContains(self.abrir(), 'Trazabilidad de la solicitud')
+            r = self.abrir()
+            # Solo el ingreso; los movimientos privados no se muestran a los roles globales.
+            self.assertContains(r, 'data-evento="ingreso"')
+            self.assertNotContains(r, 'data-evento="movimiento"')
+            self.assertNotContains(r, 'Movimiento cronológico privado')
 
     def test_revision_historica_solo_pendiente(self):
         self.client.force_login(self.delegado)

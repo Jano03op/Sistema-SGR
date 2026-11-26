@@ -91,7 +91,7 @@ class PortalTests(BaseActividades):
         for usuario, destino in [(self.funcionario, '/agenda/perfil/'),
                                  (self.delegado, '/agenda/delegado/'),
                                  (self.coordinador, '/agenda/delegaciones/'),
-                                 (self.administrador, '/agenda/administrador/')]:
+                                 (self.administrador, '/cuentas/inicio/')]:
             self.assertRedirects(self.abrir(usuario, '/agenda/'), destino)
 
     def test_perfil_cuenta_solo_aprobacion_actual_en_periodo(self):
@@ -242,7 +242,6 @@ class PortalTests(BaseActividades):
                  f'/agenda/delegado/funcionario/{self.par.pk}/': [Rol.DELEGADO],
                  '/agenda/delegaciones/': [Rol.COORDINADOR, Rol.ADMINISTRADOR],
                  f'/agenda/delegaciones/{self.delegacion.pk}/': [Rol.COORDINADOR, Rol.ADMINISTRADOR],
-                 '/agenda/administrador/': [Rol.ADMINISTRADOR],
                  '/agenda/tubo/': list(Rol.values), '/agenda/': list(Rol.values)}
         antes = self.estado_dominio()
         for usuario in [self.funcionario, self.delegado, self.coordinador, self.administrador]:
@@ -306,14 +305,14 @@ class PortalTests(BaseActividades):
 
     def test_navegacion_preserva_operaciones_canonicas(self):
         for usuario, ruta in [(self.funcionario, 'agenda:perfil'), (self.delegado, 'agenda:dashboard'),
-                                (self.coordinador, 'agenda:delegaciones'), (self.administrador, 'agenda:panel_admin')]:
+                                (self.coordinador, 'agenda:delegaciones'), (self.administrador, 'agenda:delegaciones')]:
             self.client.force_login(usuario)
             respuesta = self.client.get(reverse('cuentas:inicio'), follow=True)
             self.assertContains(respuesta, reverse(ruta))
             self.assertContains(respuesta, reverse('agenda:tubo'))
             self.assertContains(respuesta, reverse('cuentas:mi_cuenta'))
             self.assertContains(respuesta, reverse('cuentas:salir'))
-        respuesta = self.abrir(self.administrador, '/agenda/administrador/')
+        respuesta = self.abrir(self.administrador, '/cuentas/inicio/')
         for nombre in ['cuentas:usuarios_list', 'organizacion:delegacion_list', 'organizacion:cargo_list', 'indicadores:periodos']:
             self.assertContains(respuesta, reverse(nombre))
         self.assertNotContains(respuesta, 'acciones de negocio no implementados')

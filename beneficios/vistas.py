@@ -475,8 +475,9 @@ def alta_festividad(request):
         form = FormularioFestividad(request.POST, actor=actor, con_alcance=flujo)
         if form.is_valid():
             if not flujo:
-                form.save()
-                return redirect('beneficios:inscripcion_crear')
+                festividad = form.save()
+                messages.success(request, f'Festividad {festividad} creada.')
+                return redirect('beneficios:inscripcion_listado')
             try:
                 festividad = coberturas.crear_festividad(
                     actor=actor, alcance=form.alcance_efectivo(),
@@ -491,7 +492,8 @@ def alta_festividad(request):
                         'inscribir en su delegación.'))
                     return redirect(f'{reverse("beneficios:habilitaciones")}'
                                     f'?cobertura={cobertura.pk}')
-                return redirect('beneficios:inscripcion_crear')
+                messages.success(request, f'Festividad {festividad} creada.')
+                return redirect('beneficios:inscripcion_listado')
     else:
         form = FormularioFestividad(actor=actor, con_alcance=flujo)
     return render(request, 'beneficios/festividad_form.html', {

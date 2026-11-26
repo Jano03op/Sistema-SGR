@@ -55,7 +55,7 @@ class NavegacionActividadesTests(BaseActividades):
         self.comprobar_destinos(self.funcionario, {
             "Registrar actividad": "actividades:actividad_realizada",
             "Mis actividades": "actividades:mis_actividades",
-            "Agenda colectiva": "agenda:tubo",
+            "Tubo": "agenda:tubo",
             "Historial de cambios": "actividades:cambios",
             "Mi cumplimiento": "agenda:perfil",
         }, [])
@@ -96,7 +96,7 @@ class NavegacionActividadesTests(BaseActividades):
     def test_delegado_accede_a_validacion_e_historial(self):
         self.comprobar_destinos(self.delegado, {
             "Inicio / Resumen": "cuentas:inicio",
-            "Agenda": "agenda:tubo",
+            "Tubo": "agenda:tubo",
             "Revisión": "actividades:cola_validacion",
             "Asignar actividad": "actividades:asignar",
             "Funcionarios": "cuentas:funcionarios_list",
