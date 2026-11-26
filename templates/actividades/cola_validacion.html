@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load paginacion static %}
 {% block title %}Revisión · SGR{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'agenda/ui-components.css' %}?v=revision-saas-2"><link rel="stylesheet" href="{% static 'agenda/delegado_revision.css' %}"><script src="{% static 'agenda/revision.js' %}" defer></script>{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'agenda/ui-components.css' %}?v=revision-saas-2"><link rel="stylesheet" href="{% static 'agenda/delegado_revision.css' %}?v=cola-filtro-1"><script src="{% static 'agenda/revision.js' %}" defer></script>{% endblock %}
 {% block content %}
 <header class="revision-encabezado"><div><h1>Revisión</h1><p>{{ pagina.paginator.count }} actividades</p></div><a class="ui-button ui-button--text" href="{% url 'actividades:historial_validaciones' %}">Historial de validaciones</a></header>
 <div class="revision-mesa">

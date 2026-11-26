@@ -851,3 +851,101 @@
     transition: none !important;
   }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   Delegado / Funcionario: mismo estilo visual que Admin/Coordinador.
+   Reemplaza la banda roja (.hero, .beneficios-hero) por encabezados
+   simples, igual que hace admin.css para .admin-shell.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+.delegado-shell .page { max-width: 1180px; gap: 20px; padding-top: 28px; }
+
+/* Encabezado de página: quita la banda roja (.hero) y el título suelto (.sec-h). */
+.delegado-shell .hero { background: none; border: 0; box-shadow: none; color: var(--ink); border-radius: 0; padding: 0; align-items: flex-end; gap: 12px 24px; }
+:root[data-theme="claro"] .delegado-shell .hero { background: none; border: 0; box-shadow: none; }
+.delegado-shell .hero .tag { display: block; margin: 0 0 6px; padding: 0; border: 0; background: none; color: var(--muted); font: 500 13px/1.4 var(--f-body); letter-spacing: 0; text-transform: none; }
+.delegado-shell .hero h1, .delegado-shell .hero h2, .delegado-shell .sec-h > h1, .delegado-shell .sec-h > h2,
+.delegado-shell .metas-intro h2 { font-family: var(--f-display); font-size: 34px; font-weight: 700; line-height: 1.1; color: var(--ink); margin: 0; }
+.delegado-shell .hero p { margin-top: 8px; max-width: 64ch; color: var(--muted); opacity: 1; font-size: 15px; }
+.delegado-shell .hero .btn.lt { background: var(--action); color: var(--accent-fg); }
+.delegado-shell .sec-h { align-items: flex-end; margin-bottom: 0; }
+
+/* Tarjetas y filtros. */
+.delegado-shell .card { padding: 16px 18px; border-color: var(--line); }
+.delegado-shell form.card.acts, .delegado-shell form.card .acts { align-items: flex-end; gap: 12px 16px; }
+.delegado-shell form.card.acts label, .delegado-shell form.card .acts label { font-size: 13px; font-weight: 600; color: var(--ink); }
+.delegado-shell form.card.acts input, .delegado-shell form.card.acts select,
+.delegado-shell form.card .acts input, .delegado-shell form.card .acts select { min-width: 200px; }
+
+/* Tablas: encabezado discreto, filas con aire. */
+.delegado-shell table { font-size: 14.5px; }
+.delegado-shell th { padding: 10px 12px; font-size: 11.5px; letter-spacing: .08em; }
+.delegado-shell td { padding: 13px 12px; }
+.delegado-shell tbody tr:hover td { background: var(--soft); }
+.delegado-shell caption { caption-side: top; text-align: left; color: var(--muted); font-size: 13px; padding: 0 12px 10px; }
+.delegado-shell td.acts, .delegado-shell td .acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+/* Botones de fila. */
+.delegado-shell td .btn, .delegado-shell td button.btn { background: transparent; color: var(--accent); border: 1px solid var(--accent); white-space: nowrap; }
+.delegado-shell td .btn:hover, .delegado-shell td button.btn:hover { background: var(--soft); }
+.delegado-shell td .btn.bad, .delegado-shell td button.bad { background: transparent; color: var(--bad); border: 1px solid var(--bad); }
+.delegado-shell td .btn.bad:hover, .delegado-shell td button.bad:hover { background: var(--bad-bg); }
+.delegado-shell .btn.sm { min-height: 36px; padding: 6px 12px; }
+
+/* Etiquetas de estado y paginación. */
+.delegado-shell .st, .delegado-shell .sem { font-size: 12.5px; }
+.delegado-shell nav.acts[aria-label^="Páginas"] { color: var(--muted); font-size: 14px; }
+
+/* Tarjetas de cifras y accesos del panel. */
+.delegado-shell .kpi .n { font-size: 32px; }
+.delegado-shell .card.act { gap: 4px; }
+.delegado-shell .card.act:hover { background: var(--soft); }
+
+@media (max-width: 640px) {
+  .delegado-shell .page { padding-top: 20px; }
+  .delegado-shell .hero h1, .delegado-shell .hero h2,
+  .delegado-shell .sec-h > h1, .delegado-shell .sec-h > h2,
+  .delegado-shell .metas-intro h2 { font-size: 28px; }
+  .delegado-shell form.card.acts input, .delegado-shell form.card.acts select { min-width: 0; }
+}
+
+/* Beneficios: la cabecera con degradado pasa al mismo encabezado simple. */
+.delegado-shell :is(.beneficios-pantalla, .beneficios-reporte) .beneficios-hero {
+  min-height: 0; padding: 0; gap: 6px; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--ink); }
+.delegado-shell :is(.beneficios-pantalla, .beneficios-reporte) .beneficios-contexto {
+  padding: 0; border: 0; border-radius: 0; background: none; color: var(--muted); font-size: 13px; font-weight: 500; }
+.delegado-shell :is(.beneficios-pantalla, .beneficios-reporte) .beneficios-contexto-modulo {
+  font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.delegado-shell :is(.beneficios-pantalla, .beneficios-reporte) .beneficios-hero h2 {
+  color: var(--ink); font-size: 34px; font-weight: 700; }
+.delegado-shell :is(.beneficios-pantalla, .beneficios-reporte) .beneficios-hero-fila { align-items: flex-end; }
+.delegado-shell :is(.beneficios-pantalla, .beneficios-reporte) .beneficios-hero-acciones .btn { min-height: 40px; }
+.delegado-shell :is(.beneficios-pantalla, .beneficios-reporte) .beneficios-hero-acciones .btn.lt {
+  background: var(--action); color: var(--accent-fg); }
+
+/* Formularios de Beneficios: título al mismo nivel que el resto. */
+.delegado-shell .beneficios-formulario-encabezado h3 { font-family: var(--f-display); font-size: 28px; font-weight: 700; line-height: 1.1; }
+
+/* Perfiles y permisos. */
+.delegado-shell .perfiles-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 12px 24px; margin-top: 12px; }
+.delegado-shell .perfil-permisos h3 { font-size: 16px; margin-bottom: 6px; }
+
+/* Sin etiquetas pequeñas sobre los títulos de página. */
+.delegado-shell .hero .tag,
+.delegado-shell .metas-intro > .note,
+.delegado-shell .tubo-ceja,
+.delegado-shell :is(.beneficios-pantalla, .beneficios-reporte) .beneficios-contexto { display: none; }
+
+/* Sin subtítulos descriptivos bajo los títulos de página. */
+.delegado-shell .gestion-cabecera-titulos > p,
+.delegado-shell .resumen-cabecera > p,
+.delegado-shell .pg-head .pg-sub,
+.delegado-shell .hero p,
+.delegado-shell .sec-h > p,
+.delegado-shell .page > :is(h1, h2) + p.note,
+.delegado-shell .beneficios-formulario-encabezado > p.note,
+.delegado-shell .beneficios-formulario-encabezado p.note { display: none; }
+
+@media (max-width: 640px) {
+  .delegado-shell :is(.beneficios-pantalla, .beneficios-reporte) .beneficios-hero h2 { font-size: 28px; }
+}
