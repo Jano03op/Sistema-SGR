@@ -22,7 +22,7 @@ DESTINOS = (
 DESTINOS_ANTERIORES = (
     ('cuentas:funcionarios_list', 'Funcionarios'),
     ('actividades:cola_validacion', 'Revisión'),
-    ('agenda:tubo', 'Agenda'),
+    ('agenda:tubo', 'Tubo'),
     ('organizacion:comunitaria_list', 'Organizaciones comunitarias'),
 )
 

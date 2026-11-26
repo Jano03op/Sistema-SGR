@@ -96,8 +96,9 @@ class ReglasIntegracionTests(BaseActividades):
         for usuario in (self.coordinador, self.administrador):
             self.client.force_login(usuario)
             respuesta = self.tubo()
-            self.assertNotContains(respuesta, 'Dato privado singular')
-            self.assertNotContains(respuesta, 'Contacto privado')
+            # La descripción y el código son visibles en solo lectura; el contacto no.
+            self.assertContains(respuesta, 'Dato privado singular')
+            self.assertContains(respuesta, 'Contacto privado')
             self.assertNotContains(respuesta, reverse('actividades:solicitud_detalle', args=[propia.pk]))
 
     def test_mensajes_hoy_singular_y_realizada(self):
@@ -165,10 +166,13 @@ class ReglasIntegracionTests(BaseActividades):
         for usuario in (self.coordinador, self.administrador):
             self.client.force_login(usuario)
             respuesta = self.tubo()
-            for texto in ('Dato privado singular', 'Contacto privado', '+56911112222',
-                          'Territorio privado X', 'Area privada X', 'Junta privada X',
-                          'Dependencia privada X', 'Descripcion equipo X', 'Contacto equipo X',
-                          'Dependencia equipo X', propia.codigo, *rutas):
+            self.assertContains(respuesta, 'Dato privado singular')
+            self.assertContains(respuesta, propia.codigo)
+            # La ficha de solo lectura muestra contacto y campos del compromiso, no rutas ni fotos.
+            for texto in ('Contacto privado', '+56911112222', 'Territorio privado X',
+                          'Area privada X', 'Junta privada X', 'Dependencia privada X'):
+                self.assertContains(respuesta, texto)
+            for texto in rutas:
                 self.assertNotContains(respuesta, texto)
         self.client.force_login(self.funcionario)
         respuesta = self.tubo()

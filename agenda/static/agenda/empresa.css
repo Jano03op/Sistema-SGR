@@ -1,0 +1,49 @@
+/* Estilo sobrio para todas las pantallas con sesión (body.delegado-shell).
+   - Tipografía: IBM Plex Sans en títulos y texto.
+   - Botones: verde = acción positiva (guardar, crear, aplicar, activar);
+     rojo = acción que niega o elimina (eliminar, desactivar, rechazar, anular, cerrar);
+     neutro con borde = acción secundaria (cancelar, volver, editar).
+   - Cada botón responde al pasar el cursor, al enfocar con teclado y al presionar. */
+
+.delegado-shell{--f-display:'IBM Plex Sans','Inter',system-ui,sans-serif;--f-body:'IBM Plex Sans','Inter',system-ui,sans-serif;
+  --verde:#166534;--verde-hover:#14532D;--rojo:#991B1B;--rojo-hover:#7F1D1D}
+:root[data-theme="oscuro"] .delegado-shell{--verde:#1E7A44;--verde-hover:#259152;--rojo:#B02A2A;--rojo-hover:#C93A3A}
+
+.delegado-shell h1,.delegado-shell h2,.delegado-shell h3{font-weight:600;letter-spacing:-.01em;line-height:1.2}
+.delegado-shell .hero h1,.delegado-shell .hero h2,.delegado-shell .sec-h>h1,.delegado-shell .sec-h>h2,
+.delegado-shell .metas-intro h2,.delegado-shell .beneficios-hero h2{font-weight:600;letter-spacing:-.015em}
+.delegado-shell .kpi .n,.delegado-shell [class*="kpi"] .n{font-family:var(--f-body);font-weight:600}
+
+/* Base común de botones. */
+.delegado-shell :is(.btn,.ui-button){transition:background-color .15s ease,border-color .15s ease,color .15s ease,box-shadow .15s ease;
+  cursor:pointer}
+.delegado-shell :is(.btn,.ui-button):active{box-shadow:inset 0 2px 4px rgba(0,0,0,.25)}
+.delegado-shell :is(.btn,.ui-button):disabled,.delegado-shell .btn[aria-disabled="true"]{opacity:.55;cursor:not-allowed;box-shadow:none}
+
+/* Positivos: verde. */
+.delegado-shell :is(.btn:not(.sec):not(.bad),.btn.ok,.btn.lt,.ui-button--primary,.ui-button--positive){
+  background:var(--verde);border:1px solid var(--verde);color:#fff}
+.delegado-shell :is(.btn:not(.sec):not(.bad),.btn.ok,.btn.lt,.ui-button--primary,.ui-button--positive):hover:not(:disabled){
+  background:var(--verde-hover);border-color:var(--verde-hover);box-shadow:0 2px 8px rgba(0,0,0,.22)}
+
+/* Negativos o destructivos: rojo. Incluye los botones que abren la confirmación de desactivar. */
+.delegado-shell :is(.btn.bad,.btn[popovertarget]:not(.ok):not(.sec),.btn[aria-label^="Desactivar"],
+  .btn[aria-label^="Eliminar"],.btn[title^="Eliminar"],.ui-button[value="rechazar"]){
+  background:var(--rojo);border:1px solid var(--rojo);color:#fff}
+.delegado-shell :is(.btn.bad,.btn[popovertarget]:not(.ok):not(.sec),.btn[aria-label^="Desactivar"],
+  .btn[aria-label^="Eliminar"],.btn[title^="Eliminar"],.ui-button[value="rechazar"]):hover:not(:disabled){
+  background:var(--rojo-hover);border-color:var(--rojo-hover);box-shadow:0 2px 8px rgba(0,0,0,.22)}
+
+/* Secundarios: borde neutro. */
+.delegado-shell :is(.btn.sec,.ui-button--text){background:transparent;color:var(--ink);border:1px solid var(--control-border)}
+.delegado-shell :is(.btn.sec,.ui-button--text):hover:not(:disabled){background:var(--soft);border-color:var(--ink);color:var(--ink)}
+
+/* Filas de tabla: las acciones neutras (Editar) van con borde; verde y rojo conservan su color. */
+.admin-shell td .btn:not(.bad):not([popovertarget]):not(.ok){background:transparent;color:var(--ink);border:1px solid var(--control-border)}
+.admin-shell td .btn:not(.bad):not([popovertarget]):not(.ok):hover{background:var(--soft);border-color:var(--ink)}
+
+/* Enlaces y tarjetas que son accesos: también reaccionan. */
+.delegado-shell a.card.act{transition:background-color .15s ease,border-color .15s ease,box-shadow .15s ease}
+.delegado-shell a.card.act:hover{background:var(--soft);border-color:var(--accent);box-shadow:0 2px 10px rgba(0,0,0,.12)}
+.delegado-shell .mc-tabs a,.delegado-shell .ui-segmented-tab{transition:background-color .15s ease,border-color .15s ease,color .15s ease}
+@media (prefers-reduced-motion:reduce){.delegado-shell *{transition:none!important}}

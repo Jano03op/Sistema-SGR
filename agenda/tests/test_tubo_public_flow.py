@@ -32,7 +32,7 @@ class TuboPublicFlowTests(BaseActividades):
         tubo = self.client.get(reverse("agenda:tubo"), {"periodo": self.periodo.pk})
         for texto in (
             "Trimestre demo",
-            "Gestión territorial · Delegado · " + self.delegacion.nombre,
+            self.delegacion.nombre,
             # T2b: la entrada delegada de alta cambió a «Nuevo compromiso»; el
             # acceso delegado a solicitudes futuras vive en Asignar.
             "Nuevo compromiso",
@@ -54,11 +54,11 @@ class TuboPublicFlowTests(BaseActividades):
             self.client.force_login(usuario)
             agregado = self.client.get(reverse("agenda:tubo"))
             self.assertContains(
-                agregado, "Consulta agregada, sin identidades, contactos ni imágenes.")
+                agregado, "Consulta de solicitudes de todas las delegaciones, en solo lectura.")
+            self.assertContains(agregado, solicitud.descripcion)
+            self.assertContains(agregado, solicitud.codigo)
+            self.assertContains(agregado, solicitud.contacto)
             for privado in (
-                solicitud.descripcion,
-                solicitud.contacto,
-                solicitud.codigo,
                 reverse("actividades:solicitud_detalle", args=[solicitud.pk]),
                 reverse("actividades:solicitud_foto", args=[solicitud.pk]),
             ):

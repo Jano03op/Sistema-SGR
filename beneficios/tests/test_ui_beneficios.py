@@ -401,17 +401,16 @@ class NavegacionYPantallaTests(BaseUi):
         self.assertIn('Ver reporte', hero)
         self.assertNotIn('Exportar', hero)
 
-    def test_las_pestanas_ofrecen_listado_y_alta_y_dejan_el_reporte_al_encabezado(self):
+    def test_el_listado_no_repite_pestanas_y_el_alta_va_en_el_encabezado(self):
         self.client.force_login(self.delegado)
 
         contenido = self.client.get(URL_LISTADO).content.decode()
 
-        pestanas = bloque_pestanas(contenido)
-        self.assertEqual(len(re.findall(r'<a[ >]', pestanas)), 2)
-        self.assertIn(reverse('beneficios:inscripcion_listado'), pestanas)
-        self.assertIn(reverse('beneficios:inscripcion_crear'), pestanas)
-        self.assertIn('aria-current="page"', pestanas)
-        self.assertNotIn(FESTIVIDAD_URL, pestanas)
+        # El listado y el alta ya están en el encabezado: no hay pestañas duplicadas.
+        self.assertNotIn('beneficios-tabs', contenido)
+        self.assertNotIn('Listado de inscripciones y gestión', contenido)
+        self.assertNotIn('Formulario: inscribir menor', contenido)
+        self.assertIn('+ Nueva inscripción', contenido)
         self.assertEqual(contenido.count(FESTIVIDAD_URL), 1)
 
     def test_el_funcionario_no_ve_pestana_de_alta_ni_de_reporte(self):
@@ -419,8 +418,7 @@ class NavegacionYPantallaTests(BaseUi):
 
         contenido = self.client.get(URL_LISTADO).content.decode()
 
-        pestanas = bloque_pestanas(contenido)
-        self.assertEqual(len(re.findall(r'<a[ >]', pestanas)), 1)
+        self.assertNotIn('beneficios-tabs', contenido)
         self.assertNotIn(reverse('beneficios:inscripcion_crear'), contenido)
         self.assertNotIn(FESTIVIDAD_URL, contenido)
 

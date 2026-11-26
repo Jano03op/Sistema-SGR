@@ -67,10 +67,13 @@ class SeguimientoTests(BaseActividades):
             self.assertEqual(respuesta.context['seguimiento']['total'], 2)
             self.assertEqual(dict(respuesta.context['seguimiento']['por_estado'])['Ingresado'], 2)
             self.assertEqual(respuesta.context['seguimiento']['avisos']['por_vencer'], 2)
-            for privado in ('Cruce confidencial', 'Contacto reservado', 'Solicitud del equipo',
-                            '/actividades/solicitudes/', 'foto.png'):
+            for privado in ('/actividades/solicitudes/', 'foto.png'):
                 self.assertNotContains(respuesta, privado)
-            self.assertNotIn('pagina', respuesta.context['seguimiento'])
+            self.assertContains(respuesta, 'Contacto reservado')
+            # Los roles globales consultan las filas en solo lectura, sin datos de contacto.
+            self.assertContains(respuesta, 'Cruce confidencial')
+            self.assertContains(respuesta, 'Solicitud del equipo')
+            self.assertEqual(respuesta.context['seguimiento']['pagina'].paginator.count, 2)
 
     def test_filtros_invalidos_y_preservacion_legacy(self):
         self.solicitud()

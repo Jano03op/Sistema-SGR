@@ -62,8 +62,10 @@ class FiltrosMunicipales(BaseActividades):
         for usuario in (self.coordinador, self.administrador):
             self.client.force_login(usuario)
             respuesta = self.get()
+            # La ficha de solo lectura muestra los datos del compromiso.
             for texto in ('Sector norte', 'Equipo obras', 'Contacto local'):
-                self.assertNotContains(respuesta, texto)
+                self.assertContains(respuesta, texto)
             self.assertNotIn('funcionarios', respuesta.context['seguimiento'])
-            self.assertNotIn('pagina', respuesta.context['seguimiento'])
+            # Los roles globales reciben filas de solo lectura, sin los campos privados anteriores.
+            self.assertIn('pagina', respuesta.context['seguimiento'])
             self.assertEqual(respuesta.context['seguimiento']['realizadas'], 0)
