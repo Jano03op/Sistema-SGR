@@ -1,34 +1,27 @@
 # Sistema de Gestión de Resultados (SGR)
 
-Aplicación Django para gestionar usuarios, delegaciones, metas, actividades y evidencias. Agenda muestra resultados según el rol. **Proyecto de desarrollo; no está preparado para producción.**
+SGR es una aplicación Django para registrar actividades municipales, revisar sus evidencias y seguir el cumplimiento por delegación. Esta demo es local y usa datos ficticios; no es un entorno de producción.
 
-- Guía del equipo: [Markdown](docs/guia-equipo.md) · [Word para compartir](docs/guia-equipo.docx).
-- [Requisitos de octubre de 2026](docs/requerimientos-octubre-2026.md): implementados el [límite diario](docs/cupo-diario.md), acciones del Tubo, [cierre semanal](docs/ingreso-funcionario.md) y [tope del 120% por ítem](docs/limite-cumplimiento.md). Decisión adicional de puntaje y demás ampliaciones pendientes.
-- Beneficios para infancias: registro de regalos por festividad con control de duplicado entre delegaciones, asignación, entrega, puntaje confirmado y [riesgo de datos de menores](docs/beneficios-festividades.md).
-- Evaluación 2: [informe actualizado](docs/evaluacion-2/informe.md) · [matriz de veinte dimensiones](docs/evaluacion-2/matriz-cumplimiento.md) · [arquitectura 4+1](docs/evaluacion-2/arquitectura.md). AWS y ampliación del Tubo pendientes.
-- [Plan de pruebas — Evaluación 2](docs/evaluacion-2/plan-pruebas.md): dos fichas por aplicación y matriz del resto.
-- Evaluación 3: [rúbrica y evidencias](docs/evaluacion-3/rubrica.md) · [selección funcional](docs/evaluacion-3/seleccion-funcional.md) · [integración sobre la base actualizada](docs/evaluacion-3/integracion-base-actualizada.md), con sus pruebas y límites.
+**Presentación de Proyecto Integrado:** [guion de la demo y evidencias](docs/evaluacion-3/demo-proyecto-integrado.md). El informe final de la asignatura se entrega por separado.
 
-## Preparar un clon nuevo (PowerShell)
+## Demo local en un clon limpio (PowerShell)
 
-Requiere Python 3.12 o superior compatible con `requirements.txt`. Para un clon nuevo sin datos, este bloque crea una base aislada explícita; no usarlo para reiniciar la base local compartida.
-Sgr2026.Clave!
+Requiere Python 3.12 o superior compatible con `requirements.txt`. Ejecuta desde la raíz del clon, en una terminal nueva, y detente si algún comando falla. El ejemplo usa una base SQLite exclusiva de la demo y nunca modifica la base compartida.
+
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-$env:DJANGO_DB_NAME = Join-Path (Get-Location).Path 'db_practica_nueva.sqlite3'
+$env:DJANGO_DB_NAME = Join-Path (Get-Location).Path 'db_proyecto_integrado_demo.sqlite3'
 if (Test-Path -LiteralPath $env:DJANGO_DB_NAME) { throw 'Seleccione una base nueva.' }
 $env:DJANGO_SECRET_KEY = (.\.venv\Scripts\python.exe -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())")
 $env:DJANGO_DEBUG = '1'
 $env:DJANGO_ALLOWED_HOSTS = 'localhost,127.0.0.1'
 .\.venv\Scripts\python.exe manage.py migrate
-.\.venv\Scripts\python.exe manage.py createsuperuser --email administrador@example.com --first_name Nombre --last_name Apellido --rol Administrador
+.\.venv\Scripts\python.exe manage.py crear_usuarios_demo --por-cargo 1
 .\.venv\Scripts\python.exe manage.py runserver 127.0.0.1:8000
 ```
 
-Ejecutar paso a paso y detenerse si alguno falla. El asistente solicita una contraseña privada. Conservar la clave generada fuera del repositorio para reutilizarla al reiniciar.
-
-Abrir <http://127.0.0.1:8000/login/>. Crear delegaciones, cargos y usuarios desde el panel del Administrador.
+Abre <http://127.0.0.1:8000/login/>. El comando de carga muestra cuentas ficticias por rol y genera una contraseña para la base de demo. Úsala solo localmente y no la agregues al repositorio.
 
 ## Volver a iniciar
 
@@ -68,3 +61,9 @@ por sí sola no configura esa decodificación.
 - Sin `DJANGO_SECRET_KEY`, desarrollo genera una clave temporal: reiniciar invalida sesiones.
 - El correo sale por consola por defecto. SMTP requiere configuración privada; ver la guía.
 - No subir bases, contraseñas, fotos privadas, claves ni `.venv/` a Git.
+
+## Documentación del equipo
+
+- [Guía del equipo](docs/guia-equipo.md) · [copia Word](docs/guia-equipo.docx).
+- [Requisitos de octubre](docs/requerimientos-octubre-2026.md) · [Beneficios para infancias](docs/beneficios-festividades.md).
+- [Arquitectura 4+1](docs/evaluacion-2/arquitectura.md) · [plan de pruebas](docs/evaluacion-2/plan-pruebas.md).
