@@ -2,7 +2,7 @@
 
 SGR es una aplicación Django para registrar actividades municipales, revisar sus evidencias y seguir el cumplimiento por delegación. Esta demo es local y usa datos ficticios; no es un entorno de producción.
 
-**Presentación de Proyecto Integrado:** [guion de la demo y evidencias](docs/evaluacion-3/demo-proyecto-integrado.md). El informe final de la asignatura se entrega por separado.
+**Presentación de Proyecto Integrado:** [demo en AWS (comprobar acceso antes de presentar)](https://184.192.160.87/login/) · [guion, checklist y evidencia de correo](docs/evaluacion-3/demo-proyecto-integrado.md). Si AWS no está disponible, usa la demo local. El informe final de la asignatura se entrega por separado.
 
 ## Demo local en un clon limpio (PowerShell)
 
