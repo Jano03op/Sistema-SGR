@@ -142,10 +142,11 @@ class HeaderMovilTests(BaseActividades):
         self.assertRegex(CSS.read_text(),
                          r'@media \(prefers-reduced-motion: reduce\)[^{]*\{[^}]*transition: none')
 
-    def test_controles_de_cuenta_periodo_y_busqueda_siguen_accesibles(self):
+    def test_controles_de_cuenta_y_periodo_siguen_accesibles(self):
         html = self.render().content.decode()
+        # El buscador decorativo de la cabecera se retiró: no funcionaba.
+        self.assertNotIn('aria-label="Buscar en el sistema"', html)
         for fragmento in (
-            'role="search"', 'aria-label="Buscar en el sistema"',
             'class="periodo-texto"', 'class="header-periodo-pill"',
             'data-tema-toggle', 'campana-boton', 'class="campana"',
             'href="%s"' % reverse('cuentas:mi_cuenta'),

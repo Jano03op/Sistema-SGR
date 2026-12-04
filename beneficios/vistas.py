@@ -45,6 +45,7 @@ from django.http import Http404, HttpResponse
 from django.shortcuts import redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse
+from urllib.parse import urlencode
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST
 
@@ -140,15 +141,25 @@ def listado(request):
     delegación y quien registró la inscripción (REQ-13, sección 3).
     """
     actor = actor_vigente(request.user)
+    if 'festividad_buscar' in request.GET:
+        return _ir_a_festividad(request, actor)
     filtros = consultas.leer_filtros(request.GET)
+    pedidos = dict(filtros)
+    activas = _festividades_activas()
+    visibles = list(consultas.festividades_visibles(actor))
+    # Se visualiza una festividad a la vez. Sin una elección válida se abre la
+    # que concentra más inscripciones del alcance; ante empate, la que está en
+    # ventana de inscripción y, después, la más reciente.
+    if visibles and not any(filtros['festividad'] == str(f.pk) for f in visibles):
+        filtros['festividad'] = str(_festividad_por_omision(actor, visibles, activas).pk)
     inscripciones = consultas.filtrar(inscripciones_visibles(actor), filtros)
     pagina = Paginator(inscripciones, 25).get_page(request.GET.get('page'))
-    activas = _festividades_activas()
     contexto = {
         'actor': actor,
         'pagina': pagina,
         'total_resultados': pagina.paginator.count,
-        'hay_filtros': consultas.hay_filtros(filtros),
+        # Lo que la persona eligió; la festividad por omisión no cuenta como filtro.
+        'hay_filtros': consultas.hay_filtros(pedidos),
         'filtros': filtros,
         # Cifras y festividad destacada de la cabecera: salen de la misma consulta
         # ya acotada al rol y a los filtros, sin datos nuevos.
@@ -156,7 +167,8 @@ def listado(request):
         'alcance_resumen': _alcance_del_resumen(actor),
         'festividad_resumen': _festividad_destacada(filtros, activas),
         'festividades_activas': len(activas),
-        'hay_filtro_festividad': filtros['festividad'].isdigit(),
+        'festividad_en_ventana': any(filtros['festividad'] == str(f.pk) for f in activas),
+        'hay_filtro_festividad': pedidos['festividad'].isdigit(),
         # La ficha de una fila no se precarga: llega al panel lateral solo
         # después de que la persona elige «Ver detalle» (S1).
         'puede_crear': _puede_crear(actor),
@@ -172,7 +184,62 @@ def listado(request):
                                    and actor.rol == Rol.DELEGADO),
     }
     contexto.update(consultas.opciones(actor))
+    contexto['selector_festividades'] = _selector_festividades(
+        request.GET, filtros, contexto['festividades'], activas)
     return render(request, 'beneficios/inscripcion_listado.html', contexto)
+
+
+def _festividad_por_omision(actor, visibles, activas):
+    """Festividad que abre el listado cuando no se eligió una."""
+    cantidades = dict(inscripciones_visibles(actor).order_by()
+                      .values_list('festividad_id').annotate(total=Count('pk')))
+    en_ventana = {f.pk for f in activas}
+    # ``visibles`` ya viene de la más reciente a la más antigua: max conserva
+    # la primera ante un empate completo.
+    return max(visibles, key=lambda f: (cantidades.get(f.pk, 0), f.pk in en_ventana))
+
+
+def _ir_a_festividad(request, actor):
+    """Traduce el nombre escrito en el buscador a la festividad visible que coincide.
+
+    Vacío vuelve a la festividad por omisión; un nombre parcial toma la primera
+    festividad visible que lo contiene. Sin coincidencia se avisa y no se filtra.
+    """
+    texto = request.GET.get('festividad_buscar', '').strip()[:150].lower()
+    destino = {campo: valor for campo, valor in request.GET.items()
+               if campo not in ('festividad', 'festividad_buscar', 'page') and valor}
+    if texto:
+        visibles = list(consultas.festividades_visibles(actor))
+        elegida = (next((f for f in visibles if str(f).lower() == texto), None)
+                   or next((f for f in visibles if texto in str(f).lower()), None))
+        if elegida is None:
+            messages.warning(request, 'No hay una festividad que coincida con lo escrito.')
+        else:
+            destino['festividad'] = elegida.pk
+    url = reverse('beneficios:inscripcion_listado')
+    return redirect(f'{url}?{urlencode(destino)}' if destino else url)
+
+
+def _selector_festividades(parametros, filtros, festividades, activas):
+    """Opciones del buscador de festividad, sin perder los demás filtros.
+
+    Cada enlace conserva la búsqueda, delegación, estado y rango de edad, y
+    vuelve a la primera página porque cambia el conjunto listado.
+    """
+    base = {campo: valor for campo, valor in parametros.items()
+            if campo not in ('festividad', 'page') and valor}
+    en_ventana = {festividad.pk for festividad in activas}
+
+    def enlace(valor):
+        consulta = dict(base, festividad=valor) if valor else base
+        return '?' + urlencode(consulta) if consulta else '?'
+
+    opciones = []
+    for festividad in festividades:
+        opciones.append({'nombre': str(festividad), 'url': enlace(str(festividad.pk)),
+                         'activa': filtros['festividad'] == str(festividad.pk),
+                         'en_ventana': festividad.pk in en_ventana})
+    return opciones
 
 
 def _puede_crear(actor):

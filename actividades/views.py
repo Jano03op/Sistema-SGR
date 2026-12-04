@@ -465,6 +465,56 @@ def _evidencias_de_mi_delegacion(request):
     ).select_related("actividad__funcionario", "actividad__item")
 
 
+def _embudo_revision(request, consulta, estado, estados):
+    """Filtro en embudo de la revisión: estado → cargo → texto libre.
+
+    Cada nivel cuenta sobre el resultado del nivel anterior. Un valor ajeno al
+    alcance se ignora. El texto busca por nombre del funcionario, código,
+    título (descripción), ítem o número de actividad (con o sin «#»).
+    """
+    from django.db.models import Count, Q
+    from urllib.parse import urlencode
+
+    def enlace(**cambios):
+        datos = {k: request.GET.get(k, '') for k in ('estado', 'cargo', 'q')}
+        datos.update(cambios)
+        return '?' + urlencode({k: v for k, v in datos.items() if v})
+
+    niveles_estado = [{'valor': v, 'nombre': n, 'activo': v == estado,
+                       'url': enlace(estado=v, cargo='')} for v, n in estados]
+
+    filas = (consulta.order_by().values('funcionario__cargo_id', 'funcionario__cargo__nombre')
+             .annotate(cantidad=Count('pk', distinct=True)))
+    cargos = sorted(({'pk': str(f['funcionario__cargo_id']), 'nombre': f['funcionario__cargo__nombre'],
+                      'cantidad': f['cantidad']} for f in filas if f['funcionario__cargo_id'] is not None),
+                    key=lambda c: (c['nombre'], c['pk']))
+    cargo = request.GET.get('cargo', '')
+    if cargo not in {c['pk'] for c in cargos}:
+        cargo = ''
+    for c in cargos:
+        c['activo'] = c['pk'] == cargo
+        c['url'] = enlace(cargo=c['pk'])
+    if cargo:
+        consulta = consulta.filter(funcionario__cargo_id=int(cargo))
+
+    texto = request.GET.get('q', '').strip()[:100]
+    for palabra in texto.split():
+        condicion = (Q(funcionario__first_name__icontains=palabra) | Q(funcionario__last_name__icontains=palabra)
+                     | Q(codigo__icontains=palabra) | Q(descripcion__icontains=palabra)
+                     | Q(item__nombre__icontains=palabra))
+        numero = palabra.lstrip('#')
+        if numero.isascii() and numero.isdecimal() and len(numero) <= 18:
+            condicion |= Q(pk=int(numero))
+        consulta = consulta.filter(condicion)
+
+    return {'consulta': consulta, 'niveles_estado': niveles_estado, 'cargos_filtro': cargos,
+            'cargo_filtro': cargo, 'texto_filtro': texto,
+            'limpiar_url': enlace(cargo='', q=''),
+            'consulta_extra': urlencode({k: v for k, v in (('cargo', cargo), ('q', texto)) if v}),
+            'hay_filtros': bool(cargo or texto),
+            'filtros_activos': sum(1 for v in (estado, cargo, texto) if v)}
+
+
 @exigir_roles(Rol.DELEGADO)
 def cola_validacion(request):
     from indicadores.models import Periodo
@@ -474,7 +524,8 @@ def cola_validacion(request):
     estado = request.GET.get('estado', '')
     if estado not in dict(ESTADOS_REVISION):
         estado = ''
-    pagina = _pagina(request, bandeja_revision(request.user, estado))
+    embudo = _embudo_revision(request, bandeja_revision(request.user, estado), estado, ESTADOS_REVISION)
+    pagina = _pagina(request, embudo.pop('consulta'))
     seleccion = request.GET.get('actividad')
     actividad = None
     form = None
@@ -497,6 +548,7 @@ def cola_validacion(request):
                 and not (correccion and correccion.estado in ('solicitada', 'enviada'))):
             form = RevisionPuntaje(initial={'revision': actividad.revision_puntaje})
     return render(request, "actividades/cola_validacion.html", {
+        **embudo,
         "pagina": pagina, "estado": estado, "estados_revision": ESTADOS_REVISION,
         "actividad": actividad, "correccion": correccion, "abierto": abierto, "form": form,
         "registros_historial": actividad.cambios.select_related('usuario') if actividad else (),
