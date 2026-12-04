@@ -89,7 +89,7 @@ class PortalTests(BaseActividades):
     def test_entrada_por_rol_y_login(self):
         self.assertEqual(self.client.get('/agenda/').status_code, 302)
         for usuario, destino in [(self.funcionario, '/agenda/perfil/'),
-                                 (self.delegado, '/agenda/delegado/'),
+                                 (self.delegado, '/cuentas/inicio/'),
                                  (self.coordinador, '/agenda/delegaciones/'),
                                  (self.administrador, '/agenda/administrador/')]:
             self.assertRedirects(self.abrir(usuario, '/agenda/'), destino)
@@ -305,7 +305,7 @@ class PortalTests(BaseActividades):
         self.assertEqual(self.client.get('/agenda/perfil/').status_code, 302)
 
     def test_navegacion_preserva_operaciones_canonicas(self):
-        for usuario, ruta in [(self.funcionario, 'agenda:perfil'), (self.delegado, 'agenda:dashboard'),
+        for usuario, ruta in [(self.funcionario, 'agenda:perfil'), (self.delegado, 'cuentas:inicio'),
                                 (self.coordinador, 'agenda:delegaciones'), (self.administrador, 'agenda:panel_admin')]:
             self.client.force_login(usuario)
             respuesta = self.client.get(reverse('cuentas:inicio'), follow=True)
@@ -360,7 +360,8 @@ class PortalTests(BaseActividades):
         with CaptureQueriesContext(connection) as ampliado:
             self.assertEqual(self.client.get('/agenda/delegado/').status_code, 200)
         self.assertLessEqual(len(ampliado), len(inicial) + 1)
-        self.assertLessEqual(len(ampliado), 20)
+        # El inicio del delegado integra resumen, mesa y tablero: el tope es fijo, no por miembro.
+        self.assertLessEqual(len(ampliado), 30)
 
 
 @override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])

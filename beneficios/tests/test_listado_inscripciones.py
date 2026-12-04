@@ -70,13 +70,19 @@ class BaseListado(BaseBeneficios):
 
 
 class AlcanceListadoTests(BaseListado):
+    def contenido_por_festividad(self, **parametros):
+        """El listado muestra una festividad a la vez: se recorren las dos."""
+        return ''.join(
+            self.client.get(url_listado(festividad=festividad.pk, **parametros)).content.decode()
+            for festividad in (self.festividad, self.otra_festividad))
+
     def test_el_administrador_ve_las_inscripciones_de_todas_las_delegaciones(self):
         self.client.force_login(self.administrador)
 
         respuesta = self.client.get(URL_LISTADO)
 
         self.assertEqual(respuesta.status_code, 200)
-        contenido = respuesta.content.decode()
+        contenido = self.contenido_por_festividad()
         for inscripcion in (self.navidad_a, self.aniversario_a, self.navidad_b,
                             self.asignada_funcionario):
             self.assertIn(inscripcion.codigo, contenido)
@@ -98,7 +104,7 @@ class AlcanceListadoTests(BaseListado):
         respuesta = self.client.get(URL_LISTADO)
 
         self.assertEqual(respuesta.status_code, 200)
-        contenido = respuesta.content.decode()
+        contenido = self.contenido_por_festividad()
         for inscripcion in (self.navidad_a, self.aniversario_a,
                             self.asignada_funcionario, self.asignada_otro):
             self.assertIn(inscripcion.codigo, contenido)
@@ -140,6 +146,43 @@ class FiltrosListadoTests(BaseListado):
         self.assertNotIn(self.navidad_a.codigo, contenido)
         self.assertNotIn(self.navidad_b.codigo, contenido)
 
+    def test_selector_de_festividad_cambia_entre_festividades(self):
+        respuesta = self.client.get(url_listado(festividad=self.otra_festividad.pk, estado='validada', page=2))
+
+        self.assertContains(respuesta, 'aria-label="Cambiar de festividad"')
+        selector = respuesta.context['selector_festividades']
+        # Solo se visualiza una festividad a la vez: no existe la opción «Todas».
+        self.assertNotIn('Todas', [opcion['nombre'] for opcion in selector])
+        por_nombre = {opcion['nombre']: opcion for opcion in selector}
+        otra = por_nombre[str(self.otra_festividad)]
+        self.assertTrue(otra['activa'])
+        navidad = por_nombre[str(self.festividad)]
+        self.assertFalse(navidad['activa'])
+        self.assertEqual(navidad['url'], f'?estado=validada&festividad={self.festividad.pk}')
+        self.assertContains(respuesta, 'aria-controls="festividades-lista"')
+        # El campo muestra la elegida, pero la lista ofrece todas las festividades.
+        self.assertContains(respuesta, f'value="{self.otra_festividad}"')
+        for festividad in (str(self.festividad), str(self.otra_festividad)):
+            self.assertContains(respuesta, f'data-nombre="{festividad}"')
+        self.assertContains(respuesta, '<input type="hidden" name="estado" value="validada">')
+
+        # El buscador escribible traduce el nombre (completo o parcial) a la festividad.
+        destino = URL_LISTADO + f'?estado=validada&festividad={self.festividad.pk}'
+        for texto in (str(self.festividad), str(self.festividad).lower()[:4]):
+            with self.subTest(texto=texto):
+                respuesta = self.client.get(URL_LISTADO, {'estado': 'validada', 'festividad_buscar': texto})
+                self.assertRedirects(respuesta, destino, fetch_redirect_response=False)
+        respuesta = self.client.get(URL_LISTADO, {'estado': 'validada', 'festividad_buscar': ''})
+        self.assertRedirects(respuesta, URL_LISTADO + '?estado=validada', fetch_redirect_response=False)
+        self.assertNotContains(self.client.get(URL_LISTADO), 'data-nombre="Todas"')
+        respuesta = self.client.get(URL_LISTADO, {'festividad_buscar': 'zzz inexistente'})
+        self.assertRedirects(respuesta, URL_LISTADO, fetch_redirect_response=False)
+
+        respuesta = self.client.get(url_listado(festividad=self.festividad.pk))
+        contenido = respuesta.content.decode()
+        self.assertIn(self.navidad_a.codigo, contenido)
+        self.assertNotIn(self.aniversario_a.codigo, contenido)
+
     def test_filtra_por_delegacion(self):
         respuesta = self.client.get(url_listado(delegacion=self.otra_delegacion.pk))
 
@@ -150,7 +193,7 @@ class FiltrosListadoTests(BaseListado):
         self.assertNotIn(self.asignada_funcionario.codigo, contenido)
 
     def test_filtra_por_estado(self):
-        respuesta = self.client.get(url_listado(estado=Inscripcion.Estado.VALIDADA))
+        respuesta = self.client.get(url_listado(festividad=self.otra_festividad.pk, estado=Inscripcion.Estado.VALIDADA))
 
         self.assertEqual(respuesta.status_code, 200)
         contenido = respuesta.content.decode()
@@ -159,7 +202,7 @@ class FiltrosListadoTests(BaseListado):
         self.assertNotIn(self.navidad_b.codigo, contenido)
 
     def test_filtra_por_rango_de_edad(self):
-        respuesta = self.client.get(url_listado(rango_edad=self.rango_02.pk))
+        respuesta = self.client.get(url_listado(festividad=self.otra_festividad.pk, rango_edad=self.rango_02.pk))
 
         self.assertEqual(respuesta.status_code, 200)
         contenido = respuesta.content.decode()
@@ -420,10 +463,13 @@ class FiltrosInvalidosTests(BaseListado):
 
         self.assertEqual(respuesta.status_code, 200)
         contenido = respuesta.content.decode()
-        # Los valores no reconocidos no restringen: se ve el alcance completo.
-        for inscripcion in (self.navidad_a, self.aniversario_a, self.navidad_b):
+        # Los valores no reconocidos no restringen: se ve la festividad por
+        # omisión completa (la que concentra más inscripciones).
+        for inscripcion in (self.navidad_a, self.navidad_b):
             self.assertIn(inscripcion.codigo, contenido)
-        self.assertEqual(respuesta.context['total_resultados'], 6)
+        self.assertNotIn(self.aniversario_a.codigo, contenido)
+        self.assertEqual(respuesta.context['total_resultados'],
+                         Inscripcion.objects.filter(festividad=self.festividad).count())
         # El filtro inválido no se informa como aplicado ni ofrece limpiarlo.
         self.assertNotIn('de los filtros aplicados', contenido)
         self.assertNotIn('Limpiar', contenido)
@@ -433,6 +479,8 @@ class FiltrosInvalidosTests(BaseListado):
 
         self.assertEqual(respuesta.status_code, 200)
         contenido = respuesta.content.decode()
-        self.assertEqual(respuesta.context['total_resultados'], 0)
-        self.assertNotIn(self.navidad_a.codigo, contenido)
-        self.assertIn('Ningún registro coincide con los filtros aplicados', contenido)
+        # Un identificador que no es de una festividad visible abre la de por
+        # omisión: nunca mezcla datos de otra festividad.
+        self.assertEqual(respuesta.context['filtros']['festividad'], str(self.festividad.pk))
+        self.assertIn(self.navidad_a.codigo, contenido)
+        self.assertNotIn(self.aniversario_a.codigo, contenido)

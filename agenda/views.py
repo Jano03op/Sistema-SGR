@@ -17,7 +17,7 @@ from .presentacion import render_agenda
 @exigir_roles(*Rol.values)
 @require_GET
 def inicio(request):
-    destinos = {Rol.FUNCIONARIO: 'agenda:perfil', Rol.DELEGADO: 'agenda:dashboard',
+    destinos = {Rol.FUNCIONARIO: 'agenda:perfil', Rol.DELEGADO: 'cuentas:inicio',
                 Rol.COORDINADOR: 'agenda:delegaciones', Rol.ADMINISTRADOR: 'agenda:panel_admin'}
     return redirect(destinos[request.user.rol])
 
@@ -33,11 +33,9 @@ def perfil(request):
 @exigir_roles(Rol.DELEGADO)
 @require_GET
 def dashboard(request):
-    periodo = selectores.periodo_consulta(request.GET)
-    contexto = selectores.equipo_delegacion(request.user.delegacion_id, periodo)
-    contexto['conteos'] = selectores.conteos(selectores.en_periodo(
-        selectores.actividades_visibles(request.user), periodo))
-    return render_agenda(request, 'agenda/dashboard.html', periodo, contexto)
+    # El tablero detallado ahora forma parte del inicio del delegado.
+    from cuentas.views import contexto_inicio_delegado
+    return render(request, 'cuentas/home_delegado.html', contexto_inicio_delegado(request))
 
 
 @exigir_roles(Rol.DELEGADO)

@@ -17,8 +17,10 @@ class CabeceraOriginalTests(BaseActividades):
         respuesta = self.client.get(URL_LISTADO)
         self.assertEqual(respuesta.status_code, 200)
         html = respuesta.content.decode()
-        self.assertIn('Buscar actividad, funcionario, meta...', html)
-        self.assertIn('Ctrl + K', html)
+        # El buscador decorativo (no funcionaba) se retiró de la barra superior.
+        self.assertNotIn('Buscar actividad, funcionario, meta...', html)
+        self.assertNotIn('Ctrl + K', html)
+        self.assertNotIn('header-search-bar', html)
         self.assertIn('class="header-periodo-pill"', html)
         self.assertNotIn('header-search-form', html)
         self.assertNotIn('me-identidad', html)

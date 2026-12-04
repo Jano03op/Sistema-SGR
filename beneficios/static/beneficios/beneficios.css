@@ -780,3 +780,90 @@
     transition: none;
   }
 }
+
+/* Buscador de festividad sobre las cifras: mismo aspecto que los filtros
+   del listado; la lista muestra todas al entrar y filtra al escribir. */
+.beneficios-pantalla .beneficios-festividades {
+  margin: 0;
+}
+
+.beneficios-pantalla .beneficios-festividades-fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px 12px;
+}
+
+.beneficios-pantalla .beneficios-festividades-campo {
+  flex: 0 1 420px;
+}
+
+.beneficios-pantalla .beneficios-festividades-fila > .btn {
+  margin-top: 21px;
+}
+
+.beneficios-pantalla .beneficios-combo {
+  position: relative;
+}
+
+.beneficios-pantalla .beneficios-combo input {
+  width: 100%;
+}
+
+.beneficios-pantalla .beneficios-combo-lista {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 240px;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--ink) 16%, transparent);
+}
+
+.beneficios-pantalla .beneficios-combo-lista [role="option"],
+.beneficios-pantalla .beneficios-combo-vacio {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 6px;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.beneficios-pantalla .beneficios-combo-lista [role="option"] {
+  cursor: pointer;
+}
+
+.beneficios-pantalla .beneficios-combo-lista [role="option"][hidden],
+.beneficios-pantalla .beneficios-combo-vacio[hidden] {
+  display: none;
+}
+
+.beneficios-pantalla .beneficios-combo-lista [role="option"]:hover,
+.beneficios-pantalla .beneficios-combo-lista [role="option"].is-resaltada {
+  background: var(--soft);
+  color: var(--accent);
+}
+
+.beneficios-pantalla .beneficios-combo-lista [role="option"][aria-selected="true"] {
+  font-weight: 700;
+}
+
+.beneficios-pantalla .beneficios-combo-vacio {
+  color: var(--muted);
+}
+
+.beneficios-pantalla .beneficios-combo-nota {
+  color: var(--ok);
+  font-size: 11px;
+  font-weight: 600;
+}

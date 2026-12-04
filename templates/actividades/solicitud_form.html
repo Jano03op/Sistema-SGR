@@ -16,6 +16,7 @@
 
 {% block content %}
 {% if compromiso_separado %}
+  {% if not compromiso_propio %}{% include "actividades/partials/_asignar_nav.html" with modo="solicitud" %}{% endif %}
   {% for mensaje in messages %}
     <p class="banner" role="status">{{ mensaje }}</p>
   {% endfor %}
@@ -23,11 +24,11 @@
   <section class="ingreso" aria-labelledby="ingreso-titulo">
     <header class="ingreso-cabecera">
       <div>
-        <nav class="ingreso-miga" aria-label="Ruta de la sección">
+        {% if compromiso_propio %}<nav class="ingreso-miga" aria-label="Ruta de la sección">
           <a href="{% url 'agenda:tubo' %}">El Tubo</a>
           <span aria-hidden="true">/</span>
           <span aria-current="page">Nuevo compromiso</span>
-        </nav>
+        </nav>{% endif %}
         <h1 id="ingreso-titulo">Nuevo compromiso</h1>
         <p>Ingresa un compromiso para seguimiento en El Tubo. No registra una actividad realizada.{% if compromiso_propio %} Para lo ya cumplido, usa <a href="{% url 'actividades:actividad_realizada' %}">Registrar actividad realizada</a>.{% endif %}</p>
       </div>

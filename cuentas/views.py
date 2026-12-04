@@ -71,11 +71,34 @@ def inicio(request):
                  Rol.COORDINADOR: resumen_coordinador,
                  Rol.DELEGADO: resumen_delegado,
                  Rol.FUNCIONARIO: resumen_funcionario}
-    contexto = resumenes[request.user.rol](request.user)
     if request.user.rol == Rol.DELEGADO:
-        from .selectores_mesa import contexto_mesa
-        contexto['mesa'] = contexto_mesa(request.user)
+        return render(request, plantilla, contexto_inicio_delegado(request))
+    contexto = resumenes[request.user.rol](request.user)
     return render(request, plantilla, contexto)
+
+
+def contexto_inicio_delegado(request):
+    """Inicio del delegado: resumen, tablero del equipo y filtro por cargo."""
+    from indicadores.models import Periodo
+    from .selectores_mesa import contexto_mesa
+    contexto = resumen_delegado(request.user, request.GET)
+    contexto['mesa'] = contexto_mesa(request.user)
+    contexto['periodos'] = Periodo.objects.order_by('-fecha_inicio', '-pk')
+    cargos = {}
+    for emp in contexto['equipo']:
+        cargo = emp['funcionario'].cargo
+        if cargo is not None:
+            cargos.setdefault(cargo.pk, {'cargo': cargo, 'cantidad': 0})['cantidad'] += 1
+    cargos = sorted(cargos.values(), key=lambda c: (c['cargo'].nombre, c['cargo'].pk))
+    elegido = request.GET.get('cargo', '')
+    ids = {str(c['cargo'].pk) for c in cargos}
+    if elegido not in ids:
+        elegido = str(cargos[0]['cargo'].pk) if cargos else ''
+    contexto['cargos'] = cargos
+    contexto['cargo_actual'] = elegido
+    contexto['equipo_cargo'] = [e for e in contexto['equipo']
+                                if str(e['funcionario'].cargo_id) == elegido]
+    return contexto
 
 
 # Los resúmenes de cada inicio reutilizan los selectores de la agenda: así el inicio
@@ -94,13 +117,13 @@ def resumen_funcionario(usuario):
             "ausencia_activa": ausencia}
 
 
-def resumen_delegado(usuario):
+def resumen_delegado(usuario, parametros=None):
     from agenda import selectores
     from django.core.exceptions import PermissionDenied
     fresco = Usuario.objects.filter(pk=usuario.pk, is_active=True, rol=Rol.DELEGADO).first()
     if not fresco or not fresco.delegacion_id:
         raise PermissionDenied
-    periodo = selectores.periodo_consulta({})
+    periodo = selectores.periodo_consulta(parametros or {})
     datos = selectores.equipo_delegacion(fresco.delegacion_id, periodo)
     conteos = selectores.conteos(selectores.en_periodo(selectores.actividades_visibles(fresco), periodo))
     atrasados = sum(1 for e in datos["equipo"] if selectores.nivel(e["total"]) == "rojo")
