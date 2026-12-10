@@ -90,6 +90,7 @@ class PanelOperativoTests(BaseActividades):
                 self.assertContains(r, 'Panel de gestión')
                 self.assertContains(r, TITULO)
                 self.assertContains(r, self.periodo.nombre)
+                self.assertNotContains(r, 'Panel operativo compartido por el inicio')
 
     def test_otros_roles_y_anonimo_no_ven_el_panel(self):
         for usuario in (self.delegado, self.funcionario):
