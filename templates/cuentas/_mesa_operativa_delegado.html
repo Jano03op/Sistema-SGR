@@ -1,0 +1,157 @@
+{% load agenda_extras %}
+{% comment %}
+Mesa operativa del Delegado (T1): lectura del período elegido.
+Colas de revisión separadas, equipo con «Sin meta» aparte de 0 %, próximos
+compromisos con las reglas de plazo vigentes y organizaciones de la propia
+delegación. Todos los enlaces llevan a pantallas autorizadas existentes;
+la mesa no aprueba evidencias ni modifica registros.
+{% endcomment %}
+{% with mesa=mesa_operativa %}
+<section class="mod" aria-label="Mesa de trabajo del delegado">
+  <div class="mod-panel">
+    <header class="mod-cabecera">
+      <div>
+        <h2 id="mod-resolver-titulo">Por resolver</h2>
+        <p class="mod-ayuda">Las dos primeras colas son tuyas. «En corrección» depende del funcionario.</p>
+      </div>
+      <div class="acts">
+        {% if mesa.revision.abierta %}
+        <a class="btn" href="{% url 'actividades:asignar' %}">Asignar actividad</a>
+        <a class="btn sec" href="{% url 'actividades:cola_validacion' %}">Validación</a>
+        {% endif %}
+        <a class="btn sec" href="{% url 'actividades:historial_validaciones' %}">Historial</a>
+        <a class="btn sec" href="{% url 'indicadores:metas' %}">Metas</a>
+      </div>
+    </header>
+    {% if mesa.revision.abierta %}
+    <p class="mod-chip mod-chip-warn" role="status">{{ mesa.revision.total }} decisiones tuyas{% if mesa.periodo %} · {{ mesa.periodo.nombre }}{% endif %}</p>
+    <ul class="mod-colas">
+      {% for cola in mesa.revision.colas %}
+      <li class="mod-cola" id="mod-cola-{{ cola.clave }}">
+        <p class="mod-cola-cuenta"><span class="mod-cantidad">{{ cola.cantidad }}</span> · {{ cola.titulo }}</p>
+        <p class="mod-ayuda">{{ cola.ayuda }}</p>
+        {% if cola.filas %}
+        <ul class="mod-filas">
+          {% for fila in cola.filas %}
+          <li>
+            <div>
+              <strong>{{ fila.titulo|truncatechars:60 }}</strong>
+              <p class="mod-meta">{{ fila.dueno }} · {{ fila.codigo }}</p>
+            </div>
+            <a class="btn sec sm" href="{{ fila.url }}">{{ fila.accion }}</a>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="mod-vacio">Nada pendiente en esta cola para el alcance elegido.</p>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    <p class="mod-ayuda"><a href="{% url 'actividades:cola_validacion' %}">Ver toda la cola de revisión</a> · las decisiones se toman en la pantalla de revisión, nunca aquí.</p>
+    {% else %}
+    <p class="mod-vacio" role="status">{{ mesa.aviso_cerrado }}</p>
+    {% endif %}
+  </div>
+
+  <div class="mod-grid">
+    <section class="mod-panel" aria-labelledby="mod-equipo-titulo">
+      <header class="mod-cabecera">
+        <div>
+          <h2 id="mod-equipo-titulo">Seguimiento del equipo</h2>
+          <p class="mod-ayuda">{{ mesa.equipo.nota }}</p>
+        </div>
+        <nav class="cargos-filtro" aria-label="Funcionarios por cargo">
+          <a class="btn{% if not mesa.cargo_actual %} sec{% endif %}"{% if not mesa.cargo_actual %} aria-current="true"{% endif %} href="{{ mesa.equipo.url_todos }}">Todos los cargos</a>
+          {% for fila in mesa.equipo.filas %}
+          <a class="btn{% if fila.elegido %} sec{% endif %}"{% if fila.elegido %} aria-current="true"{% endif %} href="{{ fila.url }}">{{ fila.nombre }} <span class="cargos-cantidad">{{ fila.cantidad }}</span></a>
+          {% endfor %}
+        </nav>
+      </header>
+      <ul class="mod-barras" aria-label="Cumplimiento por cargo">
+        {% for fila in mesa.equipo.filas %}
+        <li>
+          <a class="mod-barra" href="{{ fila.url }}" aria-label="{{ fila.nombre }}: {{ fila.texto }}{% if fila.con_meta %}, promedio de {{ fila.con_meta }} con meta{% endif %}{% if fila.sin_meta %}, {{ fila.sin_meta }} sin meta{% endif %}. Ver el detalle del cargo.">
+            <span class="mod-rotulo">{{ fila.nombre }}</span>
+            <span class="mod-track" aria-hidden="true"><b style="--mod-w: {{ fila.ancho }}%"></b></span>
+            <span class="mod-nums">{{ fila.texto }}</span>
+          </a>
+        </li>
+        {% empty %}
+        <li class="mod-vacio">No hay funcionarios activos en tu delegación.</li>
+        {% endfor %}
+      </ul>
+      <div class="mod-medidor">{% include "agenda/partials/medidor.html" with pct=total %}<p class="mini">Promedio del equipo activo · incluye a todos los funcionarios activos, con y sin meta · referenciado al tope individual de 120 %</p></div>
+      <details>
+        <summary>Ver gráfico como tabla</summary>
+        <div class="tw"><table>
+          <caption>Promedio de quienes tienen meta{% if mesa.periodo %} · {{ mesa.periodo.nombre }}{% endif %}</caption>
+          <thead><tr><th scope="col">Cargo</th><th scope="col">Funcionarios</th><th scope="col">Con meta</th><th scope="col">Sin meta</th><th scope="col">Avance</th></tr></thead>
+          <tbody>
+            {% for fila in mesa.equipo.filas %}
+            <tr><th scope="row"><a href="{{ fila.url }}">{{ fila.nombre }}</a></th><td>{{ fila.cantidad }}</td><td>{{ fila.con_meta }}</td><td>{{ fila.sin_meta }}</td><td>{{ fila.texto }}</td></tr>
+            {% empty %}
+            <tr><td colspan="5" class="vacio">Sin funcionarios activos en tu delegación.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table></div>
+      </details>
+      <h3 class="mod-subtitulo">{{ mesa.equipo.elegido_nombre }}</h3>
+      <div class="grid g3">
+        {% for persona in mesa.equipo.personas %}<div class="card persona">
+          <div class="id"><span class="avatar sm">{{ persona.funcionario|iniciales }}</span><div><b>{{ persona.nombre }}</b><span>{{ persona.cargo }}</span></div></div>
+          <div class="linea">{% if persona.con_meta %}{% include "agenda/partials/semaforo.html" with pct=persona.total %}<span class="mini">{{ persona.texto_seguimiento }}</span>{% else %}<span class="mod-sin-meta">Sin meta</span><span class="mini">Sin meta asignada en el período</span>{% endif %}</div>
+          {% if persona.pendientes %}<p class="mini">Pendiente de revisión · {{ persona.pendientes }}</p>{% endif %}
+          {% if persona.sin_evidencia %}<p class="mini">Sin evidencia · {{ persona.sin_evidencia }}</p>{% endif %}
+          <p class="mini">Base de su resultado {{ persona.reconocimiento.base|entero }}% · ajuste personal {{ persona.reconocimiento.delta|entero }} puntos · {{ persona.reconocimiento.felicitaciones }} felicitaciones y {{ persona.reconocimiento.reclamos }} reclamos del período</p>
+          <a class="btn sec sm" href="{{ persona.url }}">Ver detalle</a>
+        </div>{% empty %}<div class="card vacio">No hay funcionarios activos en tu delegación.</div>{% endfor %}
+      </div>
+    </section>
+
+    <section class="mod-panel" aria-labelledby="mod-compromisos-titulo">
+      <header class="mod-cabecera">
+        <div>
+          <h2 id="mod-compromisos-titulo">{{ mesa.compromisos.titulo }}</h2>
+          <p class="mod-ayuda">{{ mesa.compromisos.nota }}</p>
+        </div>
+      </header>
+      <ul class="mod-filas">
+        {% for fila in mesa.compromisos.filas %}
+        <li>
+          <div>
+            {% if fila.texto_plazo %}<span class="mod-chip{% if fila.color %} mod-chip-{{ fila.color }}{% endif %}">{{ fila.texto_plazo }}</span>{% elif mesa.compromisos.historico %}<span class="mod-chip">{{ fila.estado }}</span>{% endif %}
+            <strong>{{ fila.titulo|truncatechars:60 }}</strong>
+            <p class="mod-meta">{{ fila.fecha|date:"d-m-Y" }} · {{ fila.dueno }} · {{ fila.codigo }}{% if fila.texto %} · {{ fila.texto }}{% endif %}</p>
+          </div>
+          {% if fila.url %}
+          <a class="btn sec sm" href="{{ fila.url }}" aria-label="Ver detalle: {{ fila.titulo|truncatechars:60 }}">Ver detalle</a>
+          {% endif %}
+        </li>
+        {% empty %}
+        <li class="mod-vacio">No hay compromisos en el alcance elegido.</li>
+        {% endfor %}
+      </ul>
+      <p class="mod-ayuda"><a href="{{ mesa.compromisos.url_todos }}">Ver todos los compromisos en el Tubo</a></p>
+    </section>
+
+    <details class="mod-panel mod-panel-completo" id="mesa-organizaciones">
+      <summary>Organizaciones comunitarias · mi delegación</summary>
+      <p class="mod-ayuda">{{ mesa.organizaciones.nota }}</p>
+      <div class="tw"><table>
+        <caption>{% if mesa.organizaciones.cerrado %}Organizaciones con vínculo registrado en el período cerrado{% else %}Catálogo activo de mi delegación{% endif %}</caption>
+        <thead><tr><th scope="col">Organización</th><th scope="col">Categoría</th><th scope="col">Actividades vinculadas</th></tr></thead>
+        <tbody>
+          {% for fila in mesa.organizaciones.filas %}
+          <tr><th scope="row">{{ fila.nombre }}</th><td>{{ fila.categoria }}</td><td>{% if fila.sin_vinculo %}<span class="mod-sin-meta">Sin vínculo</span>{% else %}{{ fila.vinculadas }}{% endif %}</td></tr>
+          {% empty %}
+          <tr><td colspan="3" class="vacio">Sin organizaciones en este alcance.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table></div>
+      {% if mesa.organizaciones.total > mesa.organizaciones.filas|length %}<p class="mod-ayuda">Se muestran hasta 25 de {{ mesa.organizaciones.total }} organizaciones.</p>{% endif %}
+    </details>
+  </div>
+  <p class="mod-ayuda mod-pie">Mesa de lectura: no aprueba evidencias, cambia puntajes ni modifica registros del SGR.</p>
+</section>
+{% endwith %}

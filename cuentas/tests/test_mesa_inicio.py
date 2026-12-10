@@ -156,9 +156,10 @@ class MesaInicioTests(BaseActividades):
         respuesta = self.inicio()
         cargos = {str(c['cargo'].pk) for c in respuesta.context['cargos']}
         self.assertEqual(cargos, {str(self.cargo.pk), str(otro_cargo.pk)})
-        elegido = respuesta.context['cargo_actual']
-        self.assertTrue(all(str(e['funcionario'].cargo_id) == elegido
-                            for e in respuesta.context['equipo_cargo']))
+        self.assertEqual(respuesta.context['cargo_actual'], '')
+        self.assertEqual({e['funcionario'].pk for e in respuesta.context['equipo_cargo']},
+                         {self.funcionario.pk, otra.pk})
+        self.assertContains(respuesta, 'Todos los cargos')
         self.client.force_login(self.delegado)
         filtrada = self.client.get(reverse('cuentas:inicio'), {'cargo': otro_cargo.pk})
         self.assertEqual([e['funcionario'].pk for e in filtrada.context['equipo_cargo']], [otra.pk])

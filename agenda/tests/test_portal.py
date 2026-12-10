@@ -413,8 +413,9 @@ class CalculoIndividualTests(BaseActividades):
         self.assertContains(self.abrir(self.par), 'No hay una pauta para este cargo y período.')
         tablero = self.abrir(self.delegado, '/agenda/delegado/')
         self.assertContains(tablero, '<span class="sem v">100%</span>', html=True)
-        self.assertContains(tablero, '<span class="sem r">0%</span>', html=True)
-        # El promedio del equipo usa los resultados individuales: (100 + 0) / 2.
+        self.assertContains(tablero, '<span class="mod-sin-meta">Sin meta</span>', html=True)
+        self.assertNotContains(tablero, '<span class="sem r">0%</span>', html=True)
+        # El promedio general conserva el cálculo individual: (100 + 0) / 2.
         self.assertContains(tablero, '<b>50%</b>', html=True)
         # Los registros aprobados de quien no tiene asignación siguen guardados.
         self.assertEqual(Actividad.objects.filter(funcionario=self.par, evidencia__estado='aprobada').count(), 4)

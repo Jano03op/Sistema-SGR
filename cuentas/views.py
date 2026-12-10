@@ -97,11 +97,14 @@ def contexto_inicio_delegado(request):
     elegido = request.GET.get('cargo', '')
     ids = {str(c['cargo'].pk) for c in cargos}
     if elegido not in ids:
-        elegido = str(cargos[0]['cargo'].pk) if cargos else ''
+        elegido = ''
     contexto['cargos'] = cargos
     contexto['cargo_actual'] = elegido
     contexto['equipo_cargo'] = [e for e in contexto['equipo']
-                                if str(e['funcionario'].cargo_id) == elegido]
+                                if not elegido or str(e['funcionario'].cargo_id) == elegido]
+    from .mesa_operativa_delegado import construir_mesa_operativa
+
+    contexto['mesa_operativa'] = construir_mesa_operativa(request.user, contexto)
     return contexto
 
 
