@@ -101,6 +101,9 @@ la mesa no aprueba evidencias ni modifica registros.
         {% for persona in mesa.equipo.personas %}<div class="card persona">
           <div class="id"><span class="avatar sm">{{ persona.funcionario|iniciales }}</span><div><b>{{ persona.nombre }}</b><span>{{ persona.cargo }}</span></div></div>
           <div class="linea">{% if persona.con_meta %}{% include "agenda/partials/semaforo.html" with pct=persona.total %}<span class="mini">{{ persona.texto_seguimiento }}</span>{% else %}<span class="mod-sin-meta">Sin meta</span><span class="mini">Sin meta asignada en el período</span>{% endif %}</div>
+          {% if persona.con_meta %}
+          <div class="linea">{% include "agenda/partials/semaforo.html" with pct=persona.reconocimiento.puntaje %}<span class="mini">Resultado individual con reconocimientos</span></div>
+          {% endif %}
           {% if persona.pendientes %}<p class="mini">Pendiente de revisión · {{ persona.pendientes }}</p>{% endif %}
           {% if persona.sin_evidencia %}<p class="mini">Sin evidencia · {{ persona.sin_evidencia }}</p>{% endif %}
           <p class="mini">Base de su resultado {{ persona.reconocimiento.base|entero }}% · ajuste personal {{ persona.reconocimiento.delta|entero }} puntos · {{ persona.reconocimiento.felicitaciones }} felicitaciones y {{ persona.reconocimiento.reclamos }} reclamos del período</p>
