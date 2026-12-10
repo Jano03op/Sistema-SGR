@@ -1,5 +1,10 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Panel de administración · SGR{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'cuentas/dashboard_operativo.css' %}">
+{% endblock %}
 
 {% block content %}
   <div class="hero">
@@ -7,6 +12,8 @@
       <p>Resumen del sistema y accesos rápidos.</p></div>
     <div class="acts"><a class="btn lt" href="{% url 'cuentas:usuarios_list' %}">Administrar usuarios</a></div>
   </div>
+
+  {% if dashboard_operativo %}{% include "cuentas/_dashboard_operativo.html" %}{% endif %}
 
   <div class="grid g4">
     <div class="card kpi"><div class="n">{{ delegaciones_activas }}</div><div class="l">Delegaciones activas · de {{ delegaciones_total }}</div></div>

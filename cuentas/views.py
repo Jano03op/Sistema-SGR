@@ -74,6 +74,10 @@ def inicio(request):
     if request.user.rol == Rol.DELEGADO:
         return render(request, plantilla, contexto_inicio_delegado(request))
     contexto = resumenes[request.user.rol](request.user)
+    if request.user.rol in (Rol.ADMINISTRADOR, Rol.COORDINADOR):
+        from .dashboard_operativo import construir_contexto
+
+        contexto['dashboard_operativo'] = construir_contexto(request.GET)
     return render(request, plantilla, contexto)
 
 
