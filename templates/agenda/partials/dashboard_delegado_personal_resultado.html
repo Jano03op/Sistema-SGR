@@ -1,0 +1,45 @@
+{% load l10n %}
+{% comment %}
+Comparación «Resultado individual (base y ajuste)»: una sola lista interactiva con el
+equipo ya autorizado. Barra horizontal --info con el cumplimiento base (escala 0–120)
+y marca vertical --accent con el resultado tras el ajuste; quienes no tienen meta
+asignada van al final y se muestran «Sin meta», nunca 0 %.
+{% endcomment %}
+<p>La barra muestra el cumplimiento base y la marca el resultado tras el ajuste de felicitaciones y reclamos (escala 0–120). Quienes no tienen meta asignada van al final; «Sin meta» no equivale a 0 %.</p>
+<div class="dashboard-comparacion-cabecera" aria-hidden="true">
+  <span>Funcionario</span>
+  <span class="dashboard-comparacion-cabecera-barra">Base (barra) y resultado (marca)</span>
+  <span>Felicit.</span><span>Reclamos</span><span>Ausencia</span><span>Resultado</span>
+</div>
+<ul class="dashboard-comparacion">
+  {% for fila in personal.filas %}
+  <li>
+    <a href="{{ fila.url_contexto }}" class="dashboard-comparacion-fila dashboard-comparacion-resultado"{% if fila.persona.pk == personal.seleccionada.persona.pk %} aria-current="true"{% endif %}>
+      <span class="dashboard-comparacion-nombre">
+        <strong>{{ fila.persona.get_full_name }}</strong>
+        <span class="dashboard-persona-nota">{{ fila.persona.cargo.nombre|default:"Sin cargo" }}{% if fila.tiene_meta %} · {{ fila.base }} % base{% else %} · Sin meta{% endif %}</span>
+      </span>
+      <span class="dashboard-resultado-barra" role="img"
+            {% if fila.tiene_meta %}aria-label="Base: {{ fila.base }} %; resultado tras ajuste: {{ fila.resultado }} %"
+            {% else %}aria-label="Sin meta asignada"{% endif %}>
+        {% if fila.tiene_meta %}
+        <span class="dashboard-resultado-base" style="--base: {{ fila.base|stringformat:'d' }}"></span>
+        <span class="dashboard-resultado-marca" style="--resultado: {{ fila.reconocimiento.puntaje|unlocalize }}"></span>
+        {% endif %}
+      </span>
+      <span class="dashboard-comparacion-cifra{% if fila.reconocimiento.felicitaciones %} dashboard-cifra-ok{% endif %}">
+        <span class="dashboard-solo-lectores">Felicitaciones </span>{% if fila.reconocimiento.felicitaciones %}+{{ fila.reconocimiento.felicitaciones }}{% else %}—{% endif %}
+      </span>
+      <span class="dashboard-comparacion-cifra{% if fila.reconocimiento.reclamos %} dashboard-cifra-bad{% endif %}">
+        <span class="dashboard-solo-lectores">Reclamos </span>{% if fila.reconocimiento.reclamos %}-{{ fila.reconocimiento.reclamos }}{% else %}—{% endif %}
+      </span>
+      <span class="dashboard-comparacion-cifra">
+        <span class="dashboard-solo-lectores">Ausencia </span>{% if fila.ausentes %}{{ fila.ausentes }} días{% else %}—{% endif %}
+      </span>
+      <span class="dashboard-comparacion-valor dashboard-comparacion-resultado-final">
+        <span class="dashboard-solo-lectores">Resultado </span>{% if fila.tiene_meta %}<strong>{{ fila.resultado }} %</strong>{% else %}Sin meta{% endif %}
+      </span>
+    </a>
+  </li>
+  {% endfor %}
+</ul>

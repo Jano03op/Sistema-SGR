@@ -56,20 +56,31 @@ class DashboardDelegadoPersonalTests(BaseActividades):
         self.assertContains(respuesta, '<td>5</td><td>2</td><td>1</td><td>1</td><td>1</td>', html=True)
         self.assertContains(respuesta, '<td>1 de 3 (33 %)</td><td>1</td>', html=True)
         self.assertContains(respuesta, '<td>Sin decisiones</td><td>0</td>', html=True)
-        self.assertContains(respuesta, '<option value="rechazo" selected>Tasa de rechazo</option>', html=True)
-        volumen = self.abrir(persona=self.funcionario.pk)
+        self.assertContains(respuesta, '<option value="rechazo" selected>Evidencias rechazadas</option>', html=True)
+        volumen = self.abrir(persona=self.funcionario.pk, metrica='volumen')
         for etiqueta in ('Aprobadas', 'Pendientes', 'Rechazadas', 'Sin evidencia'):
             self.assertContains(volumen, f'<li class="dashboard-evidencia-{etiqueta.lower().replace(" ", "-")}">{etiqueta}</li>', html=True)
         self.assertContains(volumen, 'aria-label="Aprobadas: 2; Pendientes: 1; Rechazadas: 1; Sin evidencia: 1"')
         self.assertContains(volumen, 'class="dashboard-evidencia-aprobadas" style="--cantidad: 2"')
         for texto in ('Disponibilidad y calidad', 'Avance por meta asignada', 'Conversión de actividades',
-                      'Perfil operativo', '1 de 1 acreditadas', '5 (100 %)', '2 (40 %)', '1 (20 %)',
-                      'Base de metas: 100 %', 'Ajuste: 0 puntos'):
+                      'Perfil operativo', '1 de 1 acreditadas', '5 (100 %)', '2 (40 %)', '1 (20 %)'):
             self.assertContains(volumen, texto)
+        self.assertContains(volumen, '<dt>Base de metas</dt><dd>100 %</dd>', html=True)
+        self.assertContains(volumen, '<dt>Ajuste</dt><dd>0 puntos</dd>', html=True)
+        self.assertContains(volumen, '<details class="dashboard-personal-tabla">')
+        self.assertContains(volumen, '<summary>Ver todos los números como tabla</summary>', html=True)
+        self.assertLess(volumen.text.index('aria-label="Estados de evidencia"'),
+                        volumen.text.index('class="dashboard-comparacion"'))
+        self.assertContains(volumen, 'data-metas-reactivo', count=2)
+        self.assertContains(volumen, '<a class="btn sec" href="?vista=funcionarios">Limpiar filtros</a>', html=True)
 
     def test_compromisos_por_fecha_limite_hoy_no_esta_vencido_y_retirados_no_suman(self):
         estado = Solicitud.Estado
         actividad = self.crear_actividad()
+        otra = self.crear_actividad()
+        otra.asignada_por = self.delegado
+        otra.save(update_fields=['asignada_por'])
+        self.crear_actividad()
         casos = [(estado.REALIZADO, self.periodo.fecha_inicio, actividad),
                  (estado.PENDIENTE, HOY - timedelta(days=1), None),
                  (estado.EN_PROCESO, HOY, None),
@@ -81,8 +92,9 @@ class DashboardDelegadoPersonalTests(BaseActividades):
                                      fecha_limite=plazo, estado=situacion, actividad=cierre)
         respuesta = self.abrir(persona=self.funcionario.pk)
         self.assertContains(respuesta, '<td>1 de 3 (33 %)</td><td>1</td><td>1</td><td>1</td>', html=True)
-        for texto in ('Realizados en plazo: 0', 'Realizados fuera de plazo: 1', 'Abiertos no vencidos: 1',
-                      'Abiertos vencidos: 1', 'Retirados: 1'):
+        for texto in ('En plazo: 0', 'Fuera de plazo: 1', 'Abiertos/vencidos: 2',
+                      'Abiertos vencidos: 1', 'Retirados: 1', 'Registro propio: 1', 'Asignada: 1',
+                      'Cierre de compromiso: 1'):
             self.assertContains(respuesta, texto)
         self.periodo.abierto = False
         self.periodo.save(update_fields=['abierto'])
@@ -111,9 +123,10 @@ class DashboardDelegadoPersonalTests(BaseActividades):
         respuesta = self.abrir(**filtros, persona=self.funcionario.pk)
         self.assertContains(respuesta, 'id="dashboard-persona-contexto"', count=1)
         self.assertContains(respuesta, f'<input type="hidden" name="persona" value="{self.funcionario.pk}">', html=True)
-        self.assertNotContains(respuesta, '<details')
+        self.assertNotContains(respuesta, '<details open')
+        self.assertContains(respuesta, '<dt>Resultado</dt><dd>10 %</dd>', html=True)
         for texto in ('Meta ajustada: 0', 'Días hábiles de ausencia: 22 · 0 de 22 días hábiles disponibles',
-                      'Felicitaciones: 1 · Reclamos: 0', 'Resultado individual: 10 %'):
+                      'Felicitaciones: 1 · Reclamos: 0'):
             self.assertContains(respuesta, texto, count=1)
         for texto in ('Vacaciones', 'Asunto privado', 'Detalle privado',
                       reverse('agenda:funcionario_detalle', args=[colega.pk])):
@@ -180,3 +193,134 @@ class DashboardDelegadoPersonalTests(BaseActividades):
             with self.subTest(rol=user.rol):
                 self.client.force_login(user)
                 self.assertEqual(self.client.get(self.url, {'vista': 'funcionarios'}).status_code, 403)
+
+    def test_resultado_individual_es_primera_opcion_y_modo_por_defecto(self):
+        crear_asignacion(self.funcionario, self.item)
+        self.crear_actividad(puntuar=True, tipo_confirmado=EJECUCION,
+                             beneficiario_confirmado=ATENCION_NO_DELEGADA)
+        respuesta = self.abrir()
+        self.assertContains(respuesta,
+                            '<option value="resultado" selected>Resultado individual (base y ajuste)</option>',
+                            html=True)
+        posiciones = [respuesta.text.index(f'<option value="{clave}"') for clave in
+                      ('resultado', 'volumen', 'puntuables', 'cumplimiento', 'rechazo')]
+        self.assertEqual(posiciones, sorted(posiciones))
+        for etiqueta in ('Actividades registradas', 'Actividades que puntúan',
+                         'Compromisos realizados', 'Evidencias rechazadas'):
+            self.assertContains(respuesta, f'>{etiqueta}</option>')
+        self.assertNotContains(respuesta, 'btn ok')
+        # El selector reacciona sin botón: el formulario reactivo existente hace el GET.
+        self.assertContains(respuesta, 'data-metas-reactivo', count=2)
+
+    def test_opciones_legado_conservan_su_comportamiento(self):
+        crear_asignacion(self.funcionario, self.item)
+        acreditada = self.crear_actividad(puntuar=True, tipo_confirmado=EJECUCION,
+                                          beneficiario_confirmado=ATENCION_NO_DELEGADA)
+        evidencia = self.crear_evidencia(acreditada)
+        evidencia.estado = Evidencia.Estado.APROBADA
+        evidencia.save(update_fields=['estado'])
+        self.crear_actividad()
+        volumen = self.abrir(metrica='volumen')
+        self.assertContains(volumen, '<option value="volumen" selected>Actividades registradas</option>', html=True)
+        self.assertContains(volumen, 'aria-label="Estados de evidencia"')
+        self.assertContains(volumen, 'aria-label="Aprobadas: 1; Pendientes: 0; Rechazadas: 0; Sin evidencia: 1"')
+        puntuables = self.abrir(metrica='puntuables')
+        self.assertContains(puntuables, '<option value="puntuables" selected>Actividades que puntúan</option>', html=True)
+        self.assertContains(puntuables, 'Actividades que puntúan por funcionario')
+        cumplimiento = self.abrir(metrica='cumplimiento')
+        self.assertContains(cumplimiento, '<option value="cumplimiento" selected>Compromisos realizados</option>', html=True)
+        self.assertContains(cumplimiento, 'Tasa de compromisos realizados por funcionario')
+        rechazo = self.abrir(metrica='rechazo')
+        self.assertContains(rechazo, '<option value="rechazo" selected>Evidencias rechazadas</option>', html=True)
+        self.assertContains(rechazo, 'Tasa de rechazo por funcionario')
+
+    def test_resultado_orden_descendente_marca_y_sin_meta_al_final(self):
+        escenario = {}
+        for nombre in ('Alta', 'Media', 'Cero', 'Sinmeta'):
+            persona = crear_usuario(f'{nombre.lower()}@example.com', Rol.FUNCIONARIO,
+                                    self.delegacion, self.cargo)
+            persona.first_name = nombre
+            persona.save(update_fields=['first_name'])
+            escenario[nombre] = persona
+        crear_asignacion(escenario['Alta'], self.item, objetivo=1)
+        acreditada = self.crear_actividad(funcionario=escenario['Alta'], puntuar=True,
+                                          tipo_confirmado=EJECUCION,
+                                          beneficiario_confirmado=ATENCION_NO_DELEGADA)
+        evidencia = self.crear_evidencia(acreditada)
+        evidencia.estado = Evidencia.Estado.APROBADA
+        evidencia.save(update_fields=['estado'])
+        crear_asignacion(escenario['Media'], self.item, objetivo=2)
+        parcial = self.crear_actividad(funcionario=escenario['Media'], puntuar=True,
+                                       tipo_confirmado=EJECUCION,
+                                       beneficiario_confirmado=ATENCION_NO_DELEGADA)
+        evidencia = self.crear_evidencia(parcial)
+        evidencia.estado = Evidencia.Estado.APROBADA
+        evidencia.save(update_fields=['estado'])
+        FelicitacionReclamo.objects.create(tipo='felicitacion', fecha=HOY, asunto='Asunto',
+            descripcion='Detalle', procedencia='Vecino', respaldo=imagen_png('respaldo.png'),
+            funcionario=escenario['Media'], delegacion=self.delegacion, creado_por=self.delegado)
+        crear_asignacion(escenario['Cero'], self.item, objetivo=5)
+        respuesta = self.abrir()
+        segmento = respuesta.text.split('class="dashboard-comparacion"', 1)[1].split('</ul>', 1)[0]
+        filas = segmento.split('dashboard-comparacion-fila')[1:]
+        nombres = [fila.split('<strong>', 1)[1].split('</strong>', 1)[0] for fila in filas]
+        # Prueba es el funcionario base del escenario, sin meta: cierra la lista con Sinmeta.
+        self.assertEqual([nombre.split()[0] for nombre in nombres],
+                         ['Alta', 'Media', 'Cero', 'Prueba', 'Sinmeta'])
+        self.assertEqual(segmento.count('dashboard-resultado-marca'), 3)
+        self.assertIn('aria-label="Base: 100 %; resultado tras ajuste: 100 %"', filas[0])
+        self.assertIn('aria-label="Base: 50 %; resultado tras ajuste: 60 %"', filas[1])
+        self.assertIn('aria-label="Base: 0 %; resultado tras ajuste: 0 %"', filas[2])
+        self.assertIn('0 %', filas[2])
+        for sin_meta in filas[3:]:
+            self.assertNotIn('dashboard-resultado-marca', sin_meta)
+            self.assertIn('Sin meta', sin_meta)
+            self.assertNotIn('0 %', sin_meta)
+        self.assertIn('aria-label="Sin meta asignada"', filas[4])
+
+    def test_resultado_columnas_con_colores_cifras_y_etiqueta_actual(self):
+        crear_asignacion(self.funcionario, self.item)
+        acreditada = self.crear_actividad(puntuar=True, tipo_confirmado=EJECUCION,
+                                          beneficiario_confirmado=ATENCION_NO_DELEGADA)
+        evidencia = self.crear_evidencia(acreditada)
+        evidencia.estado = Evidencia.Estado.APROBADA
+        evidencia.save(update_fields=['estado'])
+        FelicitacionReclamo.objects.create(tipo='felicitacion', fecha=HOY, asunto='Asunto',
+            descripcion='Detalle', procedencia='Vecino', respaldo=imagen_png('respaldo.png'),
+            funcionario=self.funcionario, delegacion=self.delegacion, creado_por=self.delegado)
+        FelicitacionReclamo.objects.create(tipo='reclamo', fecha=HOY, asunto='Reclamo',
+            descripcion='Detalle', procedencia='Vecino',
+            funcionario=self.funcionario, delegacion=self.delegacion, creado_por=self.delegado)
+        respuesta = self.abrir(persona=self.funcionario.pk)
+        for etiqueta in ('Funcionario', 'Base (barra) y resultado (marca)', 'Felicit.',
+                         'Reclamos', 'Ausencia', 'Resultado'):
+            self.assertContains(respuesta, etiqueta)
+        self.assertContains(respuesta, 'dashboard-comparacion-cifra dashboard-cifra-ok')
+        self.assertContains(respuesta, '<span class="dashboard-solo-lectores">Felicitaciones </span>+1')
+        self.assertContains(respuesta, 'dashboard-comparacion-cifra dashboard-cifra-bad')
+        self.assertContains(respuesta, '<span class="dashboard-solo-lectores">Reclamos </span>-1')
+        self.assertContains(respuesta, 'dashboard-solo-lectores')
+        self.assertContains(respuesta, 'aria-current="true"', count=1)
+        self.assertContains(respuesta, 'style="--base: 100"')
+        self.assertContains(respuesta, 'dashboard-resultado-marca', count=1)
+
+    def test_diagnostico_con_tabla_compacto_cerrada_y_sin_lista_duplicada(self):
+        crear_asignacion(self.funcionario, self.item)
+        acreditada = self.crear_actividad(puntuar=True, tipo_confirmado=EJECUCION,
+                                          beneficiario_confirmado=ATENCION_NO_DELEGADA)
+        evidencia = self.crear_evidencia(acreditada)
+        evidencia.estado = Evidencia.Estado.APROBADA
+        evidencia.save(update_fields=['estado'])
+        otra = crear_usuario('otra@example.com', Rol.FUNCIONARIO, self.delegacion, self.cargo)
+        otra.first_name = 'Otra'
+        otra.save(update_fields=['first_name'])
+        respuesta = self.abrir(persona=self.funcionario.pk)
+        self.assertContains(respuesta,
+                            '<details class="dashboard-personal-tabla dashboard-persona-tabla">')
+        self.assertContains(respuesta,
+                            f'<summary>Actividades y compromisos de {self.funcionario.get_full_name()}</summary>')
+        self.assertNotContains(respuesta, '<details open')
+        lista = respuesta.text.split('class="dashboard-comparacion"', 1)[1].split('</ul>', 1)[0]
+        self.assertEqual(lista.count(self.funcionario.get_full_name()), 1)
+        self.assertNotIn(otra.get_full_name(),
+                         respuesta.text.split('id="dashboard-persona-contexto"', 1)[1].split('</section>', 1)[0])

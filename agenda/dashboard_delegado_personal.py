@@ -7,18 +7,31 @@ from urllib.parse import urlencode
 from django.db.models import Count, F, Q
 from django.utils import timezone
 
-from actividades.models import Evidencia, Solicitud
+from actividades.models import Actividad, Evidencia, Solicitud
+from actividades.selectores_revision import decision_puntaje_pendiente
 
 from .cumplimiento import redondear, total_filas
+from .reconocimientos import TOPE_INDIVIDUAL
 from .reconocimientos_selectores import ajuste_de_conteos, conteos_por_grupo
 from .selectores import (actividades_visibles, compromisos_de, disponibilidad_por_funcionario,
                          en_periodo, filas_propias, identificador)
 
+# Etiquetas del selector: cortas y fieles a lo que comparan; las tasas conservan su
+# título largo y el sufijo «%» en el gráfico y la tabla.
 METRICAS = {
+    'resultado': 'Resultado individual (base y ajuste)',
     'volumen': 'Actividades registradas',
-    'puntuables': 'Actividades puntuables',
-    'rechazo': 'Tasa de rechazo',
+    'puntuables': 'Actividades que puntúan',
+    'cumplimiento': 'Compromisos realizados',
+    'rechazo': 'Evidencias rechazadas',
+}
+
+TITULOS_METRICAS = {
+    'resultado': 'Resultado individual (base y ajuste)',
+    'volumen': 'Actividades registradas',
+    'puntuables': 'Actividades que puntúan',
     'cumplimiento': 'Tasa de compromisos realizados',
+    'rechazo': 'Tasa de rechazo',
 }
 
 ESTADOS_GRAFICO = {
@@ -52,6 +65,19 @@ def estados_compromisos(base, periodo, hoy, mostrar_vencidos):
     return {fila['funcionario_id']: fila for fila in filas.values('funcionario_id').annotate(**campos)}
 
 
+def origenes_personal(actividades):
+    cierre = Q(solicitud_origen__estado=Solicitud.Estado.REALIZADO)
+    asignada = Q(asignada_por__isnull=False) & ~cierre
+    propia = Q(origen=Actividad.Origen.ACTIVIDAD) & ~Q(asignada_por__isnull=False) & ~cierre
+    return actividades.aggregate(
+        propias=Count('pk', filter=propia),
+        asignadas=Count('pk', filter=asignada),
+        cierres=Count('pk', filter=cierre),
+        otros=Count('pk', filter=~(propia | asignada | cierre)),
+        puntaje_pendiente=Count('pk', filter=decision_puntaje_pendiente()),
+    )
+
+
 def tasa(numerador, denominador):
     return redondear(Decimal(numerador) * 100 / denominador) if denominador else None
 
@@ -61,10 +87,11 @@ def contexto_personal(delegado, equipo, periodo, parametros, alcance):
     identificador(parametros.get('item', ''))
     metrica = parametros.get('metrica')
     if metrica not in METRICAS:
-        metrica = 'volumen'
+        metrica = 'resultado'
     persona_pedida = identificador(parametros.get('persona', ''))
     ids = [persona.pk for persona in equipo]
-    contexto = {**alcance, 'metricas': METRICAS, 'metrica': metrica, 'titulo_metrica': METRICAS[metrica],
+    contexto = {**alcance, 'metricas': METRICAS, 'metrica': metrica,
+                'titulo_metrica': TITULOS_METRICAS[metrica],
                 'persona_descartada': persona_pedida is not None and persona_pedida not in ids}
     if periodo is None or not equipo:
         return {'personal': contexto}
@@ -109,8 +136,13 @@ def contexto_personal(delegado, equipo, periodo, parametros, alcance):
             'ausentes': habiles - disponibles, 'disponibles': disponibles, 'habiles': habiles,
             'reconocimiento': reconocimiento,
             'resultado': redondear(reconocimiento['puntaje']),
+            'base': redondear(reconocimiento['base']),
         }
-        fila['valor_grafico'] = fila[metrica]
+        if metrica == 'resultado':
+            # Resultado canónico con tope 0–120; sin asignación no hay meta que ajustar.
+            fila['valor_grafico'] = reconocimiento['puntaje'] if propios else None
+        else:
+            fila['valor_grafico'] = fila[metrica]
         filas.append(fila)
         if persona.pk == persona_pedida:
             if not habiles:
@@ -118,20 +150,34 @@ def contexto_personal(delegado, equipo, periodo, parametros, alcance):
                 nominales = sum(date.fromordinal(dia).weekday() < 5 for dia in range(
                     periodo.fecha_inicio.toordinal(), periodo.fecha_fin.toordinal() + 1))
                 fila.update(disponibles=nominales, habiles=nominales)
+            origen = origenes_personal(actividades.filter(funcionario=persona))
+            fuera_plazo = comprom.get('fuera_plazo', 0)
+            segmentos_origen = [('info', 'Registro propio', origen['propias']),
+                                ('warn', 'Asignada', origen['asignadas']),
+                                ('ok', 'Cierre de compromiso', origen['cierres'])]
+            if origen['otros']:
+                segmentos_origen.append(('control', 'Otro origen', origen['otros']))
             fila.update(
                 metas=propios, base_resultado=redondear(reconocimiento['base']),
-                en_plazo=realizados - comprom.get('fuera_plazo', 0),
-                fuera_plazo=comprom.get('fuera_plazo', 0),
-                conversion=[(etapa, fila[clave], tasa(fila[clave], fila['volumen']))
-                            for clave, etapa in (('volumen', 'Registradas'),
-                                                 ('aprobadas', 'Evidencia aprobada'),
-                                                 ('puntuables', 'Acreditadas (puntúan)'))],
+                puntaje_pendiente=origen['puntaje_pendiente'],
+                conversion=[(color, etapa, fila[clave], tasa(fila[clave], fila['volumen']))
+                            for clave, color, etapa in (('volumen', 'control', 'Registradas'),
+                                                       ('aprobadas', 'ok', 'Evidencia aprobada'),
+                                                       ('puntuables', 'info', 'Acreditadas (puntúan)'))],
+                perfil=[('Cumplimiento de compromisos', no_retirados,
+                         [('ok', 'En plazo', realizados - fuera_plazo),
+                          ('warn', 'Fuera de plazo', fuera_plazo),
+                          ('bad', 'Abiertos/vencidos' if mostrar_vencidos else 'Abiertos', abiertos + vencidos)]),
+                        ('Origen de actividades', fila['volumen'], segmentos_origen)],
             )
             seleccionada = fila
     # Conserva el orden por nombre y pk del equipo cuando los valores empatan.
     filas.sort(key=lambda fila: (fila['valor_grafico'] is None, -(fila['valor_grafico'] or 0)))
     es_tasa = metrica in ('rechazo', 'cumplimiento')
-    maximo = 100 if es_tasa else max(1, max(fila['valor_grafico'] for fila in filas))
+    if metrica == 'resultado':
+        maximo = TOPE_INDIVIDUAL  # Escala 0–120: tope canónico del resultado individual.
+    else:
+        maximo = 100 if es_tasa else max(1, max(fila['valor_grafico'] for fila in filas))
     if metrica == 'volumen':
         for fila in filas:
             fila['segmentos'] = [(clave, fila[clave.replace('-', '_')]) for clave in ESTADOS_GRAFICO]
