@@ -238,3 +238,79 @@
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
+
+.dashboard-agenda :is(.agenda-kpis, .agenda-paneles) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.dashboard-agenda .agenda-kpis {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+  overflow: hidden;
+  margin-block: 1rem .5rem;
+}
+
+.dashboard-agenda .agenda-kpis > div {
+  padding: .8rem 1rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.dashboard-agenda .agenda-kpis dt { font-weight: 650; }
+.dashboard-agenda .agenda-kpis dd {
+  margin: .25rem 0 0;
+  font-size: clamp(1.1rem, 2vw, 1.5rem);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard-agenda .agenda-paneles { gap: .85rem; }
+.dashboard-agenda .dashboard-panel { margin: 0; }
+.dashboard-agenda h3 { margin: 0; }
+.dashboard-agenda .agenda-nota { font-size: .875rem; }
+.dashboard-agenda .agenda-grafico { margin-block: 1rem; }
+.dashboard-agenda .agenda-barra-fila {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto;
+  align-items: center;
+  gap: .5rem;
+  margin-block: .4rem;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-agenda .agenda-barra {
+  display: flex;
+  height: .7rem;
+  border-radius: 1rem;
+  overflow: hidden;
+  background: var(--line);
+}
+
+.dashboard-agenda .agenda-serie-1 { --serie: #317b81; }
+.dashboard-agenda .agenda-serie-2 { --serie: #a66a22; }
+.dashboard-agenda .agenda-serie-3 { --serie: #b24762; }
+.dashboard-agenda .agenda-serie-4 { --serie: #6a65a7; }
+.dashboard-agenda .agenda-barra > span {
+  flex: var(--cantidad) 1 0;
+  background: var(--serie, transparent);
+}
+.dashboard-agenda th[class^="agenda-serie-"] { border-top: .2rem solid var(--serie); }
+.dashboard-agenda .dashboard-tabla table { min-width: 0; }
+.dashboard-agenda .dashboard-tabla :is(th, td) {
+  padding: .35rem .25rem;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  font-size: .875rem;
+}
+
+@media (min-width: 33rem) {
+  .dashboard-agenda .agenda-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (min-width: 70rem) {
+  .dashboard-agenda .agenda-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .dashboard-agenda .agenda-paneles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

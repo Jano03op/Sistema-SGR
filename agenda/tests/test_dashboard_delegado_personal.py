@@ -24,7 +24,7 @@ class DashboardDelegadoPersonalTests(BaseActividades):
         self.client.force_login(self.delegado)
         return self.client.get(self.url, {'vista': 'funcionarios', **parametros})
 
-    def test_navegacion_conserva_periodo_y_cargo_y_no_incluye_agenda(self):
+    def test_navegacion_conserva_el_periodo_y_acota_el_cargo_al_equipo(self):
         parametros = {'periodo': self.periodo.pk, 'cargo': self.cargo.pk}
         alcance = f'periodo={self.periodo.pk}&amp;cargo={self.cargo.pk}'
         self.client.force_login(self.delegado)
@@ -35,7 +35,8 @@ class DashboardDelegadoPersonalTests(BaseActividades):
         self.assertContains(personal, f'href="?{alcance}"')
         self.assertContains(personal, 'aria-current="page"')
         self.assertContains(personal, '<input type="hidden" name="vista" value="funcionarios">', html=True)
-        self.assertNotContains(personal, 'vista=agenda')
+        self.assertContains(personal, f'href="?vista=agenda&amp;periodo={self.periodo.pk}"')
+        self.assertNotContains(personal, f'href="?vista=agenda&amp;{alcance}"')
 
     def test_actividad_y_rechazo_usan_sus_denominadores(self):
         crear_asignacion(self.funcionario, self.item)

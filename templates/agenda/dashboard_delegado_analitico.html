@@ -14,7 +14,11 @@
       <span>({{ periodo.fecha_inicio|date:"d/m/Y" }} – {{ periodo.fecha_fin|date:"d/m/Y" }})</span>
     </p>
     {% endif %}
+    {% if vista_agenda %}
+    <p>Agenda consulta toda la delegación, sin filtro por cargo. Los períodos no vigentes muestran registros disponibles, no una foto al cierre.</p>
+    {% else %}
     <p>La consulta usa el equipo activo actual y sus asignaciones compatibles. Un período cerrado se reconstruye con los registros disponibles; no es una foto del equipo al cierre.</p>
+    {% endif %}
   </header>
   <nav class="dashboard-pestanas" aria-label="Contenido del dashboard">
     {% for pestana in pestanas %}
