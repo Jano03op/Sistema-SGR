@@ -1,90 +1,108 @@
-"""Ítems y metas del dashboard del delegado (solo lectura)."""
-from collections import Counter, defaultdict
-from itertools import accumulate
+"""Ítems y metas del dashboard del delegado (solo lectura).
 
-from django.db.models import Count
+Contrato para la plantilla: total cubre todo período/cargo; detalle e items usan
+conjuntos de asignaciones y cada item tiene item_ids, item representante y url.
+Asignaciones contiene filas individuales filtradas por solo_brecha; persona e item
+son los originales; ausentes cuenta días hábiles. meta es la ajustada, avance son
+créditos al corte, falta es al cierre y brecha es al ritmo (None sin referencia).
+En total y detalle, bajo_ritmo/asignaciones es el numerador/denominador del KPI;
+sin_meta_total es global. barra contiene porcentajes enteros: acreditadas es el
+ancho cubierto, pendientes es ancho adicional y referencia es posición de marca.
+Sin denominador o ritmo, barra es None. Pendientes y revision_url son None fuera
+de en_curso; la URL apunta a la cola general (alcance mayor que el conteo).
+estado_periodo distingue sin_periodo, futuro, en_curso, cerrado y reconstruccion.
+reconstruccion expone dominio inicio/fin, corte/x_corte, ancho/alto en SVG y maximo
+en créditos (y=0; y=alto es cero créditos). Sus filas son solo fechas reales;
+trazo_referencia es la referencia descriptiva, no historia (None sin ritmo).
+"""
+from collections import defaultdict
+from urllib.parse import urlencode
 
-from actividades.models import Actividad
+from django.urls import reverse
 
-from .selectores import disponibilidad_por_funcionario, en_periodo, filas_propias, identificador
-
-
-def avance_por_fecha(periodo, item, funcionarios):
-    """Reconstruye créditos actuales por fecha, nunca por estado histórico."""
-    esperados = {fila['persona'].pk: fila['avance'] for fila in funcionarios if fila['tiene_meta']}
-    if not periodo or not item or not sum(esperados.values()):
-        return None
-    # Acota la consulta y la tabla a un año de fechas dentro del período seleccionado.
-    if (periodo.fecha_fin - periodo.fecha_inicio).days >= 366:
-        return None
-    actividades = Actividad.objects.filter(funcionario_id__in=esperados, item_id=item.pk)
-    grupos = (Actividad.puntuables(en_periodo(actividades, periodo)).order_by()
-              .values_list('funcionario_id', 'fecha').annotate(n=Count('pk')))
-    por_fecha, por_persona = Counter(), Counter()
-    for persona, fecha, total in grupos:
-        por_fecha[fecha] += total
-        por_persona[persona] += total
-    if any(por_persona[persona] != total for persona, total in esperados.items()):
-        return None
-    fechas = sorted(por_fecha.items())
-    acumulados = [(fecha, total, acumulado) for (fecha, total), acumulado
-                  in zip(fechas, accumulate(total for _, total in fechas))]
-    # Un escalón por fecha real; sin extender la curva después del último crédito.
-    inicio, fin = fechas[0][0], fechas[-1][0]
-    dias = (fin - inicio).days or 1
-    puntos = ['M 0 100']
-    for fecha, _, acumulado in acumulados:
-        x = 400 * (fecha - inicio).days // dias
-        y = 100 - 100 * acumulado // acumulados[-1][2]
-        puntos.append(f'H {x} V {y}')
-    return {'filas': acumulados, 'trazo': ' '.join(puntos), 'inicio': inicio, 'fin': fin}
+from .dashboard_delegado_metas_datos import calendario, grafico, lecturas, resumen
+from .selectores import disponibilidad_por_funcionario, filas_propias, identificador
 
 
-def resumen(filas):
-    return {
-        'meta': sum(int(fila.meta) for fila in filas),
-        'avance': sum(fila.avance for fila in filas),
-        'falta': sum(int(fila.falta) for fila in filas),
-        'cubierto': sum(int(fila.meta - fila.falta) for fila in filas),
-    }
+ORDENES = {'brecha': 'Brecha al corte', 'evidencias': 'Evidencias por revisar',
+           'cierre': 'Faltan para el cierre'}
 
 
-def contexto_metas(_delegado, equipo, periodo, parametros, alcance):
+def contexto_metas(delegado, equipo, periodo, parametros, alcance):
     item_pedido = identificador(parametros.get('item', ''))
+    orden = parametros.get('orden', 'brecha')
+    if orden not in ORDENES:
+        orden = 'brecha'
+    solo_brecha = parametros.get('solo_brecha') == '1'
+    corte, estado, habiles, transcurridos, restantes = calendario(periodo)
+    ritmo, revisar = transcurridos is not None, estado == 'en_curso'
     propias = filas_propias(equipo, periodo) if periodo else {}
-    por_item = defaultdict(list)
-    for filas in propias.values():
-        for fila in filas:
-            por_item[fila.item.pk].append(fila)
-    opciones = sorted((filas[0].item for filas in por_item.values()),
-                      key=lambda item: (item.nombre.casefold(), item.pk))
-    seleccionado = next((item for item in opciones if item.pk == item_pedido), None)
-    items = [{'item': item, **resumen(por_item[item.pk])} for item in opciones]
-    items.sort(key=lambda fila: -fila['falta'])
-    total = resumen([fila for filas in propias.values() for fila in filas])
-    detalle = next((fila for fila in items if fila['item'] == seleccionado), total)
-
-    if seleccionado:
-        equipo = [persona for persona in equipo if persona.cargo_id == seleccionado.cargo_id]
+    originales, creditos, pendientes = lecturas(delegado, periodo, propias, corte, revisar)
     disponibilidad = disponibilidad_por_funcionario([persona.pk for persona in equipo], periodo)
-    funcionarios = []
-    if periodo:
-        for persona in equipo:
-            filas = [fila for fila in propias[persona.pk]
-                     if seleccionado is None or fila.item.pk == seleccionado.pk]
-            disponibles, habiles = disponibilidad.get(persona.pk, (0, 0))
-            funcionarios.append({'persona': persona, 'tiene_meta': bool(filas),
-                                 'ausentes': habiles - disponibles, **resumen(filas)})
+    por_nombre, por_persona = defaultdict(list), defaultdict(list)
+    todas = []
+    for persona in equipo:
+        disponibles, dias = disponibilidad.get(persona.pk, (0, 0))
+        for fila in propias.get(persona.pk, ()):
+            par = persona.pk, fila.item.pk
+            meta, avance = int(fila.meta), sum(creditos[par].values())
+            referencia = meta * transcurridos // habiles if ritmo else None
+            datos = {'persona': persona, 'item': fila.item, 'tiene_meta': True,
+                     'meta_original': originales[par], 'meta': meta, 'avance': avance,
+                     'falta': max(0, meta - avance), 'cubierto': min(meta, avance),
+                     'referencia': referencia, 'brecha': max(0, referencia - avance) if ritmo else None,
+                     'pendientes': pendientes[par] if revisar else None, 'ausentes': dias - disponibles}
+            datos.update(resumen([datos], ritmo, revisar))
+            todas.append(datos)
+            por_nombre[fila.item.nombre].append(datos)
 
-    con_meta = [fila for fila in funcionarios if fila['tiene_meta']]
-    return {
-        'metas': {
-            **alcance,
-            'opciones_items': opciones, 'item': seleccionado, 'items': items,
-            'total': total, 'detalle': detalle, 'funcionarios': funcionarios,
-            'con_meta': con_meta, 'sin_meta': [fila for fila in funcionarios if not fila['tiene_meta']],
-            'reconstruccion': avance_por_fecha(periodo, seleccionado, con_meta),
-            'filtros_descartados': (alcance['filtros_descartados'] or
-                                    bool(item_pedido and seleccionado is None)),
-        },
-    }
+    items = []
+    for filas in por_nombre.values():
+        miembros = {fila['item'].pk: fila['item'] for fila in filas}
+        representante = miembros[min(miembros)]
+        filtros = {'periodo': periodo.pk}
+        if alcance['cargo']:
+            filtros['cargo'] = alcance['cargo'].pk
+        filtros.update(orden=orden, item=representante.pk)
+        if solo_brecha:
+            filtros['solo_brecha'] = '1'
+        items.append({'item': representante, 'item_ids': tuple(sorted(miembros)),
+                      'url': '?' + urlencode(filtros), **resumen(filas, ritmo, revisar)})
+    clave = {'brecha': 'brecha', 'evidencias': 'pendientes', 'cierre': 'falta'}[orden]
+    items.sort(key=lambda fila: (-(fila[clave] or 0), fila['item'].nombre.casefold(), fila['item'].pk))
+    total = resumen(todas, ritmo, revisar)
+    pedido = next((fila for fila in items if item_pedido in fila['item_ids']), None)
+    detalle = pedido or (items[0] if items else total)
+    seleccionado = detalle.get('item')
+    filas = por_nombre[seleccionado.nombre] if seleccionado else []
+    for fila in filas:
+        por_persona[fila['persona'].pk].append(fila)
+
+    # Los campos históricos por persona siguen disponibles mientras migra la plantilla.
+    cargos_detalle = {fila['item'].cargo_id for fila in filas}
+    ids_con_meta = {fila['persona'].pk for fila in todas}
+    funcionarios, sin_meta = [], []
+    for persona in equipo if periodo else ():
+        disponibles, dias = disponibilidad.get(persona.pk, (0, 0))
+        propias_detalle = por_persona.get(persona.pk, ())
+        fila = {'persona': persona, 'tiene_meta': bool(propias_detalle), 'ausentes': dias - disponibles,
+                **resumen(propias_detalle, ritmo, revisar)}
+        if seleccionado is None or persona.cargo_id in cargos_detalle:
+            funcionarios.append(fila)
+        if persona.pk not in ids_con_meta:
+            sin_meta.append(fila)
+
+    return {'metas': {
+        **alcance,
+        'opciones_items': [fila['item'] for fila in items], 'item': seleccionado, 'items': items,
+        'total': total, 'detalle': detalle, 'funcionarios': funcionarios,
+        'con_meta': [fila for fila in funcionarios if fila['tiene_meta']], 'sin_meta': sin_meta,
+        'sin_meta_total': len(sin_meta) if periodo else None,
+        'asignaciones': [fila for fila in filas if not solo_brecha or (fila['brecha'] or 0) > 0],
+        'orden': orden, 'ordenes': ORDENES, 'solo_brecha': solo_brecha,
+        'estado_periodo': estado, 'corte': corte, 'cierre': periodo.fecha_fin if periodo else None,
+        'dias_habiles_restantes': restantes,
+        'revision_url': reverse('actividades:cola_validacion') + '?estado=evidencia' if revisar else None,
+        'reconstruccion': grafico(periodo, corte, filas, creditos, detalle['referencia'], habiles),
+        'filtros_descartados': alcance['filtros_descartados'] or bool(item_pedido and pedido is None),
+    }}
