@@ -2,7 +2,8 @@
 {% load static %}
 {% block title %}Dashboard del delegado · SGR{% endblock %}
 {% block extra_head %}
-<link rel="stylesheet" href="{% static 'agenda/dashboard_delegado_analitico.css' %}">
+<link rel="stylesheet" href="{% static 'agenda/dashboard_delegado_analitico.css' %}?v=metas-referencia-1">
+{% if vista_metas %}<script src="{% static 'agenda/dashboard_delegado_metas.js' %}?v=metas-referencia-1" defer></script>{% endif %}
 {% endblock %}
 {% block content %}
 <div class="dashboard-analitico">
