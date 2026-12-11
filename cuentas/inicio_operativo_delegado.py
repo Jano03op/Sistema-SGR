@@ -77,7 +77,7 @@ def construir_inicio_operativo(usuario, contexto, parametros=None):
     cola = _cola_elegida(parametros)
     _, estado, _, _, _ = calendario(periodo)
     en_curso = estado == 'en_curso'
-    revision = _revision(usuario, periodo, cargo_id, cola)
+    revision = _revision(usuario, periodo if en_curso else None, cargo_id, cola)
     compromisos = _compromisos(usuario, periodo, en_curso)
     return {
         'hay_periodo': periodo is not None,
@@ -247,7 +247,7 @@ def _equipo(contexto, usuario, periodo, vencidos):
         filtros['cargo'] = cargo
     url = reverse('agenda:dashboard_analitico')
     ritmo = _bajo_ritmo(usuario, personas, periodo)
-    return {'total': redondear(contexto.get('total') or 0),
+    return {'total': redondear(contexto.get('total') or 0) if periodo is not None else None,
             'activos': len(personas),
             'bajo_ritmo': None if ritmo is None else ritmo['bajo_ritmo'],
             'asignaciones': None if ritmo is None else ritmo['asignaciones'],

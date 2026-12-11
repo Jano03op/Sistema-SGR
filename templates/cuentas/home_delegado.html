@@ -1,62 +1,38 @@
 {% extends "base.html" %}
-{% load agenda_extras static %}
+{% load static %}
 {% comment %}
-Mesa operativa del inicio del Delegado (T1): encabezado y cifras del rol,
-más la mesa de trabajo del período elegido (colas, equipo, compromisos y
-organizaciones). Las decisiones se toman en las pantallas existentes.
+Inicio compacto del Delegado (T2): cabecera con el título de la delegación
+junto al selector de Período reactivo (envía el GET al elegir; sin JS, el
+botón neutro de <noscript> hace el mismo envío) y dos accesos rápidos.
+La bandeja operativa vive en la inclusión; las decisiones se toman en las
+pantallas existentes, nunca aquí.
 {% endcomment %}
 {% block title %}Delegación {{ request.user.delegacion.nombre }} · SGR{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'agenda/agenda.css' %}?v=20261020-2"><link rel="stylesheet" href="{% static 'agenda/delegado_inicio.css' %}?v=stitch-7"><link rel="stylesheet" href="{% static 'cuentas/mesa_operativa_delegado.css' %}">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'agenda/agenda.css' %}?v=20261020-2"><link rel="stylesheet" href="{% static 'agenda/delegado_inicio.css' %}?v=stitch-7"><link rel="stylesheet" href="{% static 'cuentas/mesa_operativa_delegado.css' %}?v=inicio-compacto-1"><script src="{% static 'cuentas/inicio_operativo_delegado.js' %}?v=inicio-compacto-1" defer></script>{% endblock %}
 {% block content %}
-<div class="hero">
+<div class="hero inicio-hero">
   <div>
     <span class="tag"><span class="tag-dot"></span> Delegado <span class="tag-sep">•</span> {{ request.user.delegacion.nombre }}</span>
     <h1>Delegación {{ request.user.delegacion.nombre }}</h1>
-    <p><span class="hero-icon" aria-hidden="true">📅</span> {% if periodo %}Período consultado: {{ periodo.nombre }} · {{ periodo.fecha_inicio|date:"d-m-Y" }} al {{ periodo.fecha_fin|date:"d-m-Y" }}{% if not periodo.abierto %} · Período cerrado{% endif %}{% else %}No hay un período abierto.{% endif %}</p>
+    <form method="get" action="#mod-resolver-titulo" class="inicio-periodo" data-inicio-periodo>
+      {% if cargo_actual %}<input type="hidden" name="cargo" value="{{ cargo_actual }}">{% endif %}
+      <input type="hidden" name="cola" value="{{ inicio_operativo.cola }}">
+      <label for="inicio-periodo-eleccion">Período</label>
+      <select id="inicio-periodo-eleccion" name="periodo" data-inicio-envio>
+        <option value="">Período abierto</option>
+        {% for p in periodos %}<option value="{{ p.pk }}"{% if periodo.pk == p.pk %} selected{% endif %}>{{ p.nombre }}{% if not p.abierto %} · cerrado{% endif %}</option>{% endfor %}
+      </select>
+      <noscript><button class="btn sec" type="submit">Actualizar</button></noscript>
+    </form>
+    <p class="inicio-periodo-ayuda">{% if periodo %}Período consultado: {{ periodo.nombre }} · {{ periodo.fecha_inicio|date:"d-m-Y" }} al {{ periodo.fecha_fin|date:"d-m-Y" }}{% if not periodo.abierto %} · Período cerrado{% endif %}{% else %}No hay un período abierto.{% endif %}</p>
   </div>
-  <form method="get" class="card acts periodo-filtro">
-    {% if cargo_actual %}<input type="hidden" name="cargo" value="{{ cargo_actual }}">{% endif %}
-    <label>Período<select name="periodo">
-      <option value="">Período abierto</option>
-      {% for p in periodos %}<option value="{{ p.pk }}"{% if periodo.pk == p.pk %} selected{% endif %}>{{ p.nombre }}{% if not p.abierto %} · cerrado{% endif %}</option>{% endfor %}
-    </select></label><button class="btn sec" type="submit">Consultar</button>
-  </form>
+  <div class="acts inicio-accesos">
+    {% if inicio_operativo.cola_abierta %}
+    <a class="btn primary" href="{% url 'actividades:asignar' %}">Asignar actividad</a>
+    {% endif %}
+    <a class="btn sec" href="{% url 'agenda:dashboard_analitico' %}{% if periodo %}?periodo={{ periodo.pk }}{% if cargo_actual %}&amp;cargo={{ cargo_actual }}{% endif %}{% endif %}">Ir al Dashboard →</a>
+  </div>
 </div>
 
 {% include "cuentas/_mesa_operativa_delegado.html" %}
-
-<div class="grid g4 mesa-kpis">
-  <div class="card kpi">
-    <div class="n">{{ equipo|length }}</div>
-    <div class="l">Funcionarios del equipo</div>
-    <span class="kpi-tag"><span>Plantilla</span> <span>👥</span></span>
-  </div>
-  <div class="card kpi">
-    <div class="n">{{ conteos.total }}</div>
-    <div class="l">Actividades registradas</div>
-    <span class="kpi-tag"><span>Período consultado</span> <span>✓</span></span>
-  </div>
-  <div class="card kpi">
-    <div class="n">{{ total|entero }}%</div>
-    <div class="l">Resultado de mi equipo</div>
-    <div class="kpi-progreso"><div class="kpi-barra" style="width: {{ total|entero }}%"></div></div>
-  </div>
-  <div class="card kpi">
-    <div class="n">{{ atrasados }}</div>
-    <div class="l">Funcionarios atrasados</div>
-    <span class="kpi-tag"><span>Plantilla</span> <span>👥</span></span>
-  </div>
-  <div class="card kpi">
-    <div class="n">{{ conteos.pendientes }}</div>
-    <div class="l">{% if mesa_operativa.revision.abierta %}Evidencias por validar{% else %}Evidencias pendientes registradas{% endif %}</div>
-    <span class="kpi-tag"><span>Período consultado</span> <span>⌛</span></span>
-  </div>
-  {% if mesa_operativa.revision.abierta %}
-  <div class="card kpi">
-    <div class="n">{{ mesa_operativa.revision.total }}</div>
-    <div class="l">Decisiones a tu cargo</div>
-    <span class="kpi-tag"><span>{{ mesa_operativa.equipo.elegido_nombre }}</span> <span>⏱</span></span>
-  </div>
-  {% endif %}
-</div>
 {% endblock %}

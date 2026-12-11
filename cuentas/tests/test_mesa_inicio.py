@@ -159,11 +159,17 @@ class MesaInicioTests(BaseActividades):
         self.assertEqual(respuesta.context['cargo_actual'], '')
         self.assertEqual({e['funcionario'].pk for e in respuesta.context['equipo_cargo']},
                          {self.funcionario.pk, otra.pk})
-        self.assertContains(respuesta, 'Todos los cargos')
+        # Los chips por cargo ya no se renderizan: la bandeja compacta es la
+        # superficie pública del inicio.
+        self.assertContains(respuesta, 'Por resolver')
         self.client.force_login(self.delegado)
         filtrada = self.client.get(reverse('cuentas:inicio'), {'cargo': otro_cargo.pk})
         self.assertEqual([e['funcionario'].pk for e in filtrada.context['equipo_cargo']], [otra.pk])
-        self.assertContains(filtrada, otra.get_full_name())
+        # El cargo elegido se conserva en el formulario del período y no hay
+        # fichas de funcionario en el inicio compacto.
+        self.assertContains(filtrada,
+                            '<input type="hidden" name="cargo" value="%s">'
+                            % otro_cargo.pk)
         self.assertNotContains(filtrada, 'href="%s' % reverse('agenda:funcionario_detalle', args=[self.funcionario.pk]))
 
     def test_revision_filtra_en_embudo(self):

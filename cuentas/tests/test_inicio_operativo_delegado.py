@@ -281,7 +281,10 @@ class InicioOperativoDelegadoTests(BaseActividades):
     def test_periodo_ausente_o_futuro_declara_lo_desconocido(self):
         self.crear_pendiente()
         Periodo.objects.all().delete()
-        datos = self.datos(self.inicio())
+        respuesta = self.inicio()
+        datos = self.datos(respuesta)
+        self.assertNotContains(respuesta, 'role="meter"')
+        self.assertContains(respuesta, 'Avance no disponible sin período')
         self.assertFalse(datos['hay_periodo'])
         self.assertFalse(datos['cola_abierta'])
         self.assertEqual(datos['compromisos']['filas'], [])
@@ -292,8 +295,12 @@ class InicioOperativoDelegadoTests(BaseActividades):
         # y no se confunde con un cero legítimo.
         Periodo.objects.create(nombre='Futuro', fecha_inicio=date(2027, 1, 1),
                                fecha_fin=date(2027, 12, 31), abierto=True)
-        datos = self.datos(self.inicio())
+        respuesta = self.inicio()
+        datos = self.datos(respuesta)
         self.assertTrue(datos['hay_periodo'])
+        self.assertFalse(datos['cola_abierta'])
+        self.assertNotContains(respuesta, 'aria-label="Colas de revisión"')
+        self.assertNotContains(respuesta, 'Ver toda la bandeja de revisión →')
         self.assertFalse(datos['compromisos']['urgente'])
         self.assertIsNone(datos['compromisos']['vencidos'])
         self.assertIsNone(datos['equipo']['bajo_ritmo'])

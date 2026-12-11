@@ -1,9 +1,11 @@
-"""Mesa operativa del inicio del Delegado (T1, S1-S4).
+"""Mesa operativa del inicio del Delegado (T1) y su bandeja compacta (T2).
 
 Las pruebas pasan por las páginas públicas de los dos alias del inicio del
-Delegado: colas de revisión separadas, equipo con «Sin meta» distinto de 0 %,
-compromisos con sus reglas de plazo vigentes y organizaciones de la propia
-delegación. Ningún GET escribe registros y ningún filtro ajeno amplía alcance.
+Delegado: el contexto legado de la mesa (colas de revisión separadas, equipo
+con «Sin meta» distinto de 0 %, compromisos con sus reglas de plazo vigentes
+y organizaciones de la propia delegación) sigue compuesto como contrato
+independiente, y la presentación compacta de T2 usa ``inicio_operativo``.
+Ningún GET escribe registros y ningún filtro ajeno amplía alcance.
 """
 from datetime import date, timedelta
 from unittest.mock import patch
@@ -99,8 +101,8 @@ class MesaOperativaTests(BaseActividades):
                 self.assertEqual(respuesta.status_code, 200)
                 self.assertTemplateUsed(respuesta, 'cuentas/home_delegado.html')
                 self.assertIn('mesa_operativa', respuesta.context)
-                for texto in ('Por resolver', 'Seguimiento del equipo',
-                              'Próximos compromisos', 'Organizaciones comunitarias'):
+                for texto in ('Por resolver', 'Resumen rápido del equipo',
+                              'Próximos compromisos', 'Ver listado completo en El Tubo'):
                     self.assertContains(respuesta, texto)
 
     def test_otros_roles_mantienen_su_inicio_sin_mesa(self):
@@ -121,24 +123,27 @@ class MesaOperativaTests(BaseActividades):
         mesa = self.mesa(respuesta)
         self.assertTrue(mesa['revision']['abierta'])
         self.assertEqual(mesa['revision']['total'], 2)
-        self.assertContains(respuesta, '2 decisiones tuyas')
         evidencia = self.cola(respuesta, 'evidencia')
         self.assertEqual(evidencia['cantidad'], 1)
         self.assertEqual(evidencia['filas'][0]['url'],
                          reverse('actividades:validar', args=[pendiente.pk]))
+        self.assertContains(respuesta, 'Revisar evidencia')
+        # La pestaña elegida lista sus casos; las otras solo cuentan.
         puntajes = self.cola(respuesta, 'puntaje')
         self.assertEqual(puntajes['cantidad'], 1)
         self.assertEqual(puntajes['filas'][0]['url'],
                          reverse('actividades:revisar_puntaje', args=[puntaje.actividad_id]))
+        de_puntaje = self.inicio(parametros={'cola': 'puntaje'})
+        self.assertContains(de_puntaje, 'Decidir puntaje')
+        self.assertNotContains(de_puntaje, 'Revisar evidencia')
         espera = self.cola(respuesta, 'correccion')
         self.assertEqual(espera['cantidad'], 1)
         self.assertEqual(espera['filas'][0]['url'],
                          reverse('actividades:historial_actividad',
                                  args=[correccion.actividad_id]))
-        self.assertContains(respuesta, 'Revisar evidencia')
-        self.assertContains(respuesta, 'Decidir puntaje')
-        self.assertContains(respuesta, 'Ver seguimiento')
-        self.assertContains(respuesta, 'En corrección')
+        de_correccion = self.inicio(parametros={'cola': 'correccion'})
+        self.assertContains(de_correccion, 'Ver seguimiento')
+        self.assertContains(de_correccion, 'En corrección')
         # La corrección esperando al funcionario no cuenta como decisión propia.
         self.assertEqual(mesa['revision']['total'],
                          sum(c['cantidad'] for c in mesa['revision']['colas']
@@ -163,8 +168,6 @@ class MesaOperativaTests(BaseActividades):
         retro = self.inicio(parametros={'periodo': self.periodo_previo.pk})
         self.assertFalse(self.mesa(retro)['revision']['abierta'])
         self.assertContains(retro, 'Período cerrado · Solo consulta')
-        self.assertContains(retro, 'Evidencias pendientes registradas')
-        self.assertNotContains(retro, 'Decisiones a tu cargo')
         self.assertNotContains(retro, 'Revisar evidencia')
         self.assertNotContains(retro, 'Decidir puntaje')
 
@@ -172,7 +175,6 @@ class MesaOperativaTests(BaseActividades):
         self.crear_pendiente()
         otra = self.crear_pendiente(funcionario=self.funcionario2,
                                     item=self.item_otro_cargo)
-        url_periodo = f"?cargo={self.otro_cargo.pk}&amp;periodo={self.periodo.pk}"
         filtrada = self.inicio(parametros={'cargo': self.otro_cargo.pk})
         mesa = self.mesa(filtrada)
         self.assertEqual(mesa['cargo_actual'], str(self.otro_cargo.pk))
@@ -180,10 +182,12 @@ class MesaOperativaTests(BaseActividades):
         self.assertContains(filtrada, otra.actividad.codigo)
         self.assertNotContains(filtrada, reverse('agenda:funcionario_detalle',
                                                  args=[self.funcionario.pk]))
-        # El filtro de cargo conserva el período elegido (enlace profundo estable).
-        self.assertContains(filtrada, url_periodo)
-        # Volver a todos los cargos también conserva el período.
-        self.assertContains(filtrada, f"?cargo=&amp;periodo={self.periodo.pk}")
+        # El enlace de cola conserva el período elegido y el cargo (ancla estable).
+        url_cola = (f"?cola=evidencia&amp;periodo={self.periodo.pk}"
+                    f"&amp;cargo={self.otro_cargo.pk}#mod-resolver-titulo")
+        self.assertContains(filtrada, url_cola)
+        # Los chips «Todos los cargos» ya no existen en el inicio compacto.
+        self.assertNotContains(filtrada, 'Todos los cargos')
 
     def test_cargo_ajeno_o_invalido_se_ignora_sin_ampliar_alcance(self):
         self.crear_pendiente()
@@ -222,9 +226,8 @@ class MesaOperativaTests(BaseActividades):
         self.assertEqual(con_meta['total'], 0)
         self.assertFalse(sin_meta['con_meta'])
         self.assertIsNone(sin_meta['total'])
-        self.assertContains(respuesta, '0 %')
-        self.assertContains(respuesta, 'Sin meta')
-        # La barra del cargo sin metas muestra «Sin meta», no 0 %.
+        # La barra del cargo sin metas muestra «Sin meta», no 0 %: en el inicio
+        # compacto la distinción vive en el contexto, no en tarjetas de cargo.
         filas = {f['nombre']: f for f in self.mesa(respuesta)['equipo']['filas']}
         self.assertEqual(filas[self.cargo.nombre]['texto'], '0 %')
         self.assertEqual(filas[self.otro_cargo.nombre]['texto'], 'Sin meta')
@@ -246,7 +249,6 @@ class MesaOperativaTests(BaseActividades):
         self.assertEqual(fila['texto'], '25 %')
         self.assertEqual(fila['con_meta'], 1)
         self.assertEqual(fila['sin_meta'], 0)
-        self.assertContains(respuesta, '25 %')
 
     # --- Logro por persona: etiqueta correcta y estados en lote (A) ---
 
@@ -267,41 +269,63 @@ class MesaOperativaTests(BaseActividades):
         segundo = personas[self.funcionario2.get_full_name()]
         self.assertTrue(primero['con_meta'])
         self.assertEqual(primero['total'], 75)
+        # El texto de logro es un dato del contexto, no una tarjeta en pantalla.
         self.assertEqual(primero['texto_seguimiento'], 'Avance intermedio')
         self.assertEqual(primero['pendientes'], 1)
         self.assertEqual(primero['sin_evidencia'], 0)
         self.assertFalse(segundo['con_meta'])
         self.assertEqual(segundo['pendientes'], 0)
         self.assertEqual(segundo['sin_evidencia'], 1)
-        # «Ámbar» es un umbral, no un estado de la evidencia: etiqueta de logro.
-        self.assertContains(respuesta, 'Avance intermedio')
-        self.assertNotContains(respuesta, 'En revisión')
-        self.assertContains(respuesta, 'Pendiente de revisión · 1')
-        self.assertContains(respuesta, 'Sin evidencia · 1')
-        self.assertNotContains(respuesta, 'Pendiente de revisión · 0')
 
-    def test_medidor_y_grafico_declaran_su_poblacion(self):
+    def test_el_medidor_del_equipo_declara_su_poblacion(self):
         crear_asignacion(self.funcionario, self.item, objetivo=2)
         puntaje = self.crear_puntaje()
         puntaje.actividad.revisar_puntaje(
             self.delegado, revision=puntaje.actividad.revision_puntaje,
             tipo='ejecucion', beneficiario='otro', puntuar=True)  # 50 %
         respuesta = self.inicio()
-        # El medidor general usa a todos los activos (50 % y sin meta → 25 %);
-        # el gráfico promedia solo a quienes tienen meta (50 %).
+        # El medidor lineal del inicio compacto usa a todos los activos
+        # (50 % y sin meta → 25 %) y declara su población.
         self.assertContains(respuesta, 'incluye a todos los funcionarios activos')
         self.assertContains(respuesta, '<b>25%</b>')
-        self.assertContains(respuesta, 'Promedio de quienes tienen meta')
-        self.assertContains(respuesta, '50 %')
+        self.assertEqual(respuesta.context['inicio_operativo']['equipo']['total'], 25)
 
-    def test_el_grafico_tiene_tabla_alternativa_accesible(self):
+    def test_el_medidor_escala_la_pista_al_tope_de_120(self):
+        """La pista mide contra el tope 0–120: 60 % es la mitad, no el 60 %."""
+        from agenda import selectores
+
+        def con_total(total):
+            original = selectores.equipo_delegacion
+
+            def ajustado(delegacion_id, periodo):
+                datos = original(delegacion_id, periodo)
+                datos['total'] = total
+                return datos
+
+            return ajustado
+
+        with patch('agenda.selectores.equipo_delegacion', con_total(60)):
+            respuesta = self.inicio()
+        # ARIA declara el valor real sobre la escala 0–120.
+        self.assertContains(respuesta, 'aria-valuenow="60"')
+        # Y la pista es proporcional: 60 de 120 es la mitad de la barra.
+        self.assertContains(respuesta, '<b style="width: 50%"></b>')
+        # La cifra visible sigue siendo el promedio real del equipo.
+        self.assertContains(respuesta, '<b>60%</b>')
+        # Un cero legítimo se queda en cero: pista vacía, no dato faltante.
+        with patch('agenda.selectores.equipo_delegacion', con_total(0)):
+            respuesta = self.inicio()
+        self.assertContains(respuesta, 'aria-valuenow="0"')
+        self.assertContains(respuesta, '<b style="width: 0%"></b>')
+
+    def test_el_resumen_del_equipo_declara_poblacion_y_etiquetas(self):
         self.crear_pendiente(funcionario=self.funcionario2, item=self.item_otro_cargo)
         crear_solicitud(self.funcionario, self.item, 2)
         respuesta = self.inicio()
-        self.assertContains(respuesta, 'Ver gráfico como tabla')
-        self.assertContains(respuesta, 'aria-label="Cargo demo')
-        self.assertContains(respuesta, '<caption>')
-        self.assertContains(respuesta, 'Junta Demo')
+        # El medidor lineal declara su valor y el botón de detalle lleva
+        # etiqueta accesible con el título del compromiso.
+        self.assertContains(respuesta, 'role="meter"')
+        self.assertContains(respuesta, 'aria-valuenow')
         self.assertContains(respuesta, 'aria-label="Ver detalle: ')
 
     # --- Compromisos: orden, estados y exclusiones vigentes (S4) ---
@@ -323,8 +347,9 @@ class MesaOperativaTests(BaseActividades):
         self.assertNotIn(retirada.codigo, codigos)
         self.assertContains(respuesta, 'Vencida')
         self.assertContains(respuesta, 'Por vencer')
-        self.assertContains(respuesta, 'En plazo')
-        self.assertContains(respuesta, 'Ver todos los compromisos en el Tubo')
+        # Solo urgentes: «En plazo» queda fuera del listado compacto.
+        self.assertNotContains(respuesta, 'En plazo')
+        self.assertContains(respuesta, 'Ver listado completo en El Tubo')
 
     def test_los_compromisos_se_limitan_a_unas_cuantas_filas(self):
         for _ in range(7):
@@ -341,9 +366,8 @@ class MesaOperativaTests(BaseActividades):
         respuesta = self.inicio(parametros={'periodo': self.periodo_previo.pk})
         filas = self.mesa(respuesta)['compromisos']['filas']
         self.assertEqual([f['codigo'] for f in filas], [antiguo.codigo])
-        self.assertContains(respuesta, 'Compromisos del período')
-        self.assertContains(respuesta, 'no se mezclan vencimientos actuales')
-        self.assertContains(respuesta, 'Registro disponible solo para consulta')
+        # Sin urgencia en un período cerrado: ni chips de plazo ni listado.
+        self.assertNotContains(respuesta, 'Vencida')
 
     # --- Organizaciones: catálogo propio con la FK del registro (S4) ---
 
@@ -359,8 +383,6 @@ class MesaOperativaTests(BaseActividades):
         self.assertEqual([f['nombre'] for f in mesa['filas']], ['Junta Demo'])
         self.assertEqual(mesa['filas'][0]['vinculadas'], 2)
         self.assertFalse(mesa['filas'][0]['sin_vinculo'])
-        self.assertContains(respuesta, '2')
-        self.assertContains(respuesta, 'Sin vínculo')
 
     # --- Cobertura (C): el vínculo exige la delegación del funcionario ---
 
@@ -394,14 +416,12 @@ class MesaOperativaTests(BaseActividades):
             lambda: self.crear_pendiente(fecha=date(2026, 8, 10),
                                          organizacion=self.organizacion))
         respuesta = self.inicio(parametros={'periodo': self.periodo_previo.pk})
-        # Sin botones de cola actual junto a la copia histórica (los textos
-        # del menú lateral no cuentan: se usa el marcado propio del panel).
+        # Sin accesos de cola actual junto a la copia histórica (los textos
+        # del menú lateral no cuentan: se usa el marcado propio del inicio).
         self.assertNotContains(
-            respuesta, '<a class="btn" href="%s">Asignar actividad</a>'
+            respuesta, '<a class="btn primary" href="%s">Asignar actividad</a>'
             % reverse('actividades:asignar'))
-        self.assertNotContains(
-            respuesta, '<a class="btn sec" href="%s">Validación</a>'
-            % reverse('actividades:cola_validacion'))
+        self.assertNotContains(respuesta, 'Ver toda la bandeja de revisión')
         # La navegación del menú lateral se conserva.
         self.assertContains(respuesta, reverse('actividades:cambios'))
 
@@ -414,7 +434,8 @@ class MesaOperativaTests(BaseActividades):
             fecha_limite=self.periodo_previo.fecha_inicio + timedelta(days=10),
             estado='realizado', actividad=actividad)
         respuesta = self.inicio(parametros={'periodo': self.periodo_previo.pk})
-        self.assertContains(respuesta, 'Realizado')
+        fila = self.mesa(respuesta)['compromisos']['filas'][0]
+        self.assertEqual(fila['estado'], 'Realizado')
         # El detalle existente permite cambiar el estado: no se ofrece aquí.
         self.assertNotContains(
             respuesta, reverse('actividades:solicitud_detalle', args=[realizada.pk]))
@@ -427,7 +448,6 @@ class MesaOperativaTests(BaseActividades):
         mesa = self.mesa(respuesta)['organizaciones']
         self.assertTrue(mesa['cerrado'])
         self.assertEqual([f['nombre'] for f in mesa['filas']], ['Junta Demo'])
-        self.assertContains(respuesta, 'sin denominador')
 
     # --- Período ausente (S3): inicio estable, sin colas ni datos inventados ---
 
