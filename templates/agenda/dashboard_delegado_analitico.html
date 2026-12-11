@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Dashboard del delegado · SGR{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'agenda/dashboard_delegado_analitico.css' %}">
+{% endblock %}
+{% block content %}
+<div class="dashboard-analitico">
+  <header>
+    <p>{{ delegacion.nombre }} · Seguimiento de solo lectura</p>
+    <h1>Dashboard del delegado</h1>
+    {% if periodo %}
+    <p><strong>{{ periodo.nombre }} · {% if periodo.abierto %}Abierto{% else %}Cerrado{% endif %}</strong>
+      <span>({{ periodo.fecha_inicio|date:"d/m/Y" }} – {{ periodo.fecha_fin|date:"d/m/Y" }})</span>
+    </p>
+    {% endif %}
+    <p>La consulta usa el equipo activo actual y sus asignaciones compatibles. Un período cerrado se reconstruye con los registros disponibles; no es una foto del equipo al cierre.</p>
+  </header>
+  {% include "agenda/partials/dashboard_delegado_metas.html" %}
+</div>
+{% endblock %}

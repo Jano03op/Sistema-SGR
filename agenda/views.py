@@ -40,6 +40,15 @@ def dashboard(request):
 
 @exigir_roles(Rol.DELEGADO)
 @require_GET
+def dashboard_analitico(request):
+    from .dashboard_delegado import contexto_dashboard
+
+    return render(request, 'agenda/dashboard_delegado_analitico.html',
+                  contexto_dashboard(request.user, request.GET))
+
+
+@exigir_roles(Rol.DELEGADO)
+@require_GET
 def funcionario_detalle(request, pk):
     persona = selectores.funcionario_delegacion(request.user, pk)
     periodo = selectores.periodo_consulta(request.GET)

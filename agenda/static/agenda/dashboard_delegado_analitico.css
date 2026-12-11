@@ -1,0 +1,83 @@
+.dashboard-analitico {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.dashboard-analitico :is(.dashboard-filtros, .dashboard-enlaces) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
+  align-items: end;
+}
+
+.dashboard-analitico .dashboard-filtros label {
+  display: grid;
+  flex: 1 1 11rem;
+  gap: .25rem;
+  min-width: 0;
+}
+
+.dashboard-analitico .dashboard-filtros :is(select, button) {
+  min-height: 44px;
+  max-width: 100%;
+}
+
+.dashboard-analitico .dashboard-panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+  padding: clamp(.75rem, 2vw, 1.25rem);
+  margin-block: 1rem;
+  min-width: 0;
+}
+
+.dashboard-analitico .dashboard-items {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: .75rem;
+  list-style: none;
+  padding: 0;
+}
+
+.dashboard-analitico .dashboard-items li {
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  padding: .75rem;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-analitico meter {
+  display: block;
+  width: 100%;
+  height: 1rem;
+}
+
+.dashboard-analitico .dashboard-tabla {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.dashboard-analitico table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.dashboard-analitico :is(caption, th, td) {
+  padding: .5rem;
+  text-align: left;
+}
+
+.dashboard-analitico :is(th, td) {
+  border-bottom: 1px solid var(--line);
+}
+
+.dashboard-analitico a {
+  text-decoration: underline;
+  text-underline-offset: .15em;
+}
+
+.dashboard-analitico :focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}

@@ -1,0 +1,94 @@
+<section aria-labelledby="dashboard-titulo-metas">
+  <h2 id="dashboard-titulo-metas">Ítems y metas</h2>
+  <form method="get" class="dashboard-filtros" aria-label="Filtros de ítems y metas">
+    <label for="dashboard-periodo">Período
+      <select id="dashboard-periodo" name="periodo">
+        {% if not periodo %}<option value="">Sin período abierto</option>{% endif %}
+        {% for opcion in periodos %}
+        <option value="{{ opcion.pk }}"{% if opcion.pk == periodo.pk %} selected{% endif %}>{{ opcion.nombre }} · {% if opcion.abierto %}Abierto{% else %}Cerrado{% endif %}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label for="dashboard-cargo">Cargo
+      <select id="dashboard-cargo" name="cargo">
+        <option value="">Todos los cargos</option>
+        {% for opcion in metas.cargos %}
+        <option value="{{ opcion.pk }}"{% if opcion.pk == metas.cargo.pk %} selected{% endif %}>{{ opcion.nombre }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label for="dashboard-item">Ítem
+      <select id="dashboard-item" name="item">
+        <option value="">Todos los ítems</option>
+        {% for opcion in metas.opciones_items %}
+        <option value="{{ opcion.pk }}"{% if opcion.pk == metas.item.pk %} selected{% endif %}>{{ opcion.nombre }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button type="submit" class="btn">Aplicar filtros</button>
+  </form>
+  {% if metas.filtros_descartados %}
+  <p>Algunos filtros ya no están disponibles para este alcance y no se aplicaron.</p>
+  {% endif %}
+
+  {% if periodo %}
+  <section class="dashboard-panel" aria-labelledby="dashboard-brechas">
+    <h3 id="dashboard-brechas">Prioridades por ítem</h3>
+    <p>Las barras muestran la parte cubierta de cada meta ajustada. Los excedentes se cuentan como acreditados, pero no cubren la brecha de otra asignación. No es el puntaje ponderado de SGR.</p>
+    {% if metas.items %}
+    <ul class="dashboard-items">
+      {% for fila in metas.items %}
+      <li>
+        <a href="?periodo={{ periodo.pk }}{% if metas.cargo %}&amp;cargo={{ metas.cargo.pk }}{% endif %}&amp;item={{ fila.item.pk }}">{{ fila.item.nombre }}</a>
+        <p>{{ fila.avance }} acreditadas · Meta ajustada: {{ fila.meta }} · Faltan: {{ fila.falta }}</p>
+        {% if fila.meta %}
+        <meter min="0" max="{{ fila.meta|stringformat:"d" }}" value="{{ fila.cubierto|stringformat:"d" }}" aria-label="Meta cubierta: {{ fila.item.nombre }}">{{ fila.cubierto }} de {{ fila.meta }}</meter>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p>No hay metas asignadas para este período y cargo.</p>
+    {% endif %}
+  </section>
+
+  <section class="dashboard-panel" aria-labelledby="dashboard-funcionarios">
+    <h3 id="dashboard-funcionarios">Avance por funcionario</h3>
+    {% if metas.funcionarios %}
+    <div class="dashboard-tabla" role="region" aria-labelledby="dashboard-funcionarios" tabindex="0">
+      <table>
+        <caption>{% if metas.item %}{{ metas.item.nombre }}{% else %}Total de ítems consultados{% endif %} · {{ periodo.nombre }}</caption>
+        <thead>
+          <tr><th scope="col">Funcionario</th><th scope="col">Cargo</th><th scope="col">Meta ajustada</th>
+          <th scope="col">Acreditadas</th><th scope="col">Faltan</th><th scope="col">Días hábiles de ausencia</th></tr>
+        </thead>
+        <tbody>
+          {% for fila in metas.funcionarios %}
+          <tr>
+            <th scope="row"><a href="{% url 'agenda:funcionario_detalle' fila.persona.pk %}?periodo={{ periodo.pk }}">{{ fila.persona.get_full_name }}</a></th>
+            <td>{{ fila.persona.cargo.nombre|default:"Sin cargo" }}</td>
+            {% if fila.tiene_meta %}
+            <td>{{ fila.meta }}</td><td>{{ fila.avance }}</td><td>{{ fila.falta }}</td>
+            {% else %}
+            <td>Sin meta</td><td>—</td><td>—</td>
+            {% endif %}
+            <td>{{ fila.ausentes }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p>Las ausencias se cuentan de lunes a viernes dentro del período, según los registros disponibles.</p>
+    {% else %}
+    <p>No hay funcionarios activos en este alcance.</p>
+    {% endif %}
+  </section>
+  {% else %}
+  <p>No hay un período abierto. Selecciona un período registrado para consultar sus metas.</p>
+  {% endif %}
+
+  <p class="dashboard-enlaces">
+    <a href="{% url 'indicadores:metas' %}{% if periodo %}?periodo={{ periodo.pk }}{% endif %}">Ir a gestión de metas</a>
+    <a href="{% url 'actividades:cola_validacion' %}">Ir a cola general de validación</a>
+  </p>
+</section>
