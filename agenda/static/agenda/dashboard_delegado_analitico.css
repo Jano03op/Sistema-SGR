@@ -419,6 +419,8 @@
   .metas-paneles .metas-detalle { position: sticky; top: 16px; }
 }
 
+.dashboard-agenda { font-variant-numeric: tabular-nums; }
+
 .dashboard-agenda :is(.agenda-kpis, .agenda-paneles) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
