@@ -105,6 +105,10 @@ def contexto_inicio_delegado(request):
     from .mesa_operativa_delegado import construir_mesa_operativa
 
     contexto['mesa_operativa'] = construir_mesa_operativa(request.user, contexto)
+    from .inicio_operativo_delegado import construir_inicio_operativo
+
+    contexto['inicio_operativo'] = construir_inicio_operativo(request.user, contexto,
+                                                              request.GET)
     return contexto
 
 
