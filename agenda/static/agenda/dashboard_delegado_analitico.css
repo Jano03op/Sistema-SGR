@@ -33,21 +33,6 @@
   min-width: 0;
 }
 
-.dashboard-analitico .dashboard-items {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
-  gap: .75rem;
-  list-style: none;
-  padding: 0;
-}
-
-.dashboard-analitico .dashboard-items li {
-  border: 1px solid var(--line);
-  border-radius: .5rem;
-  padding: .75rem;
-  overflow-wrap: anywhere;
-}
-
 .dashboard-analitico meter {
   display: block;
   width: 100%;
@@ -237,6 +222,98 @@
 .dashboard-analitico :focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
+}
+
+.dashboard-cabecera > :is(h1, p) { margin-block: 0 .35rem; }
+
+.dashboard-metas { overflow-wrap: anywhere; }
+.dashboard-metas > .dashboard-filtros { margin-block: 0 .65rem; }
+.dashboard-metas .metas-alcance { font-size: .875rem; color: var(--muted); }
+.dashboard-metas :is(h2, h3, h4, p) { margin-block: 0 .45rem; }
+.dashboard-metas .metas-intro { margin-top: 1rem; }
+
+.metas-kpis, .metas-paneles, .metas-asignacion-cifras {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.metas-kpis {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.metas-kpis > div {
+  padding: .65rem .85rem;
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.dashboard-metas dt { font-size: .875rem; }
+.dashboard-metas dd {
+  margin: .2rem 0 0;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.metas-kpis dd { font-size: 1.4rem; }
+
+.metas-paneles { gap: .85rem; }
+.metas-paneles > .dashboard-panel { margin: 0; }
+
+.metas-prioridades { list-style: none; padding: 0; }
+.metas-prioridades li, .metas-asignacion {
+  margin-block: .55rem;
+  padding: .7rem .85rem;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+}
+.metas-prioridades li.metas-prioridad-actual {
+  border-color: var(--accent);
+  background: var(--soft);
+}
+.metas-prioridades a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+}
+.metas-prioridades p { font-size: .875rem; }
+
+.metas-asignacion-cifras {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .5rem;
+  margin-block: .5rem;
+}
+.dashboard-metas summary { cursor: pointer; font-weight: 650; }
+.dashboard-metas details[open] > summary { margin-bottom: .65rem; }
+.metas-fechas, .metas-trayectoria { margin: .75rem 0 0; }
+.metas-trayectoria svg {
+  display: block;
+  width: 100%;
+  height: clamp(4rem, 12vw, 8rem);
+  padding: .35rem;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  background: var(--soft);
+}
+.metas-trayectoria path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.metas-trayectoria-fechas {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .2rem .6rem;
+  font-size: .8rem;
+}
+
+@media (min-width: 70rem) {
+  .metas-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .metas-paneles { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
 }
 
 .dashboard-agenda :is(.agenda-kpis, .agenda-paneles) {

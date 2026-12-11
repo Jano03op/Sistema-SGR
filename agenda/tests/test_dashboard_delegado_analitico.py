@@ -72,6 +72,48 @@ class DashboardDelegadoAnaliticoTests(BaseActividades):
         self.assertContains(response, '<td>7</td><td>1</td><td>6</td><td>5</td>', html=True)
         self.assertContains(response, '<td>1</td><td>3</td><td>0</td><td>0</td>', html=True)
 
+    def test_priority_selection_keeps_other_items_and_matches_current_assignment_totals(self):
+        colega = crear_usuario('informes@example.com', Rol.FUNCIONARIO, self.delegacion, self.otro_cargo)
+        crear_asignacion(self.funcionario, self.item, objetivo=4)
+        crear_asignacion(colega, self.item_otro_cargo, objetivo=9)
+        self.client.force_login(self.delegado)
+        response = self.client.get(self.dashboard_url, {'periodo': self.periodo.pk, 'item': self.item.pk})
+        item_url = f'?periodo={self.periodo.pk}&amp;item={self.item.pk}'
+        sibling_url = f'?periodo={self.periodo.pk}&amp;item={self.item_otro_cargo.pk}'
+        self.assertContains(response, 'aria-label="Resumen de metas del equipo"', status_code=200)
+        self.assertContains(response, '<p class="metas-alcance">Resumen de todos los ítems para el período y el cargo seleccionados.</p>', html=True)
+        self.assertContains(response, f'href="{item_url}" aria-current="true"')
+        self.assertContains(response, f'href="{sibling_url}"')
+        self.assertContains(response, f'<h3 id="dashboard-item-detalle">{self.item.nombre}</h3>', html=True)
+        self.assertContains(response, '0 acreditadas · Meta ajustada: 4 · Faltan: 4', count=2)
+        self.assertContains(response, '<summary>Cómo se calculan las brechas</summary>', html=True)
+
+    def test_activity_date_reconstruction_matches_current_credits_for_selected_item(self):
+        colega = crear_usuario('informes@example.com', Rol.FUNCIONARIO, self.delegacion, self.otro_cargo)
+        crear_asignacion(self.funcionario, self.item, objetivo=1)
+        crear_asignacion(colega, self.item_otro_cargo, objetivo=3)
+        for dia, persona, item, aprobada in (
+            (1, self.funcionario, self.item, True),
+            (8, self.funcionario, self.item, True),
+            (9, self.funcionario, self.item, False),
+            (2, colega, self.item_otro_cargo, True),
+        ):
+            actividad = self.crear_actividad(fecha=date(2026, 10, dia), funcionario=persona, item=item,
+                                            puntuar=True, tipo_confirmado=EJECUCION,
+                                            beneficiario_confirmado=ATENCION_NO_DELEGADA)
+            evidencia = self.crear_evidencia(actividad)
+            if aprobada:
+                evidencia.estado = Evidencia.Estado.APROBADA
+                evidencia.save(update_fields=['estado'])
+        self.client.force_login(self.delegado)
+        response = self.client.get(self.dashboard_url, {'item': self.item.pk})
+        self.assertContains(response, 'Reconstrucción por fecha de actividad', status_code=200)
+        self.assertContains(response, 'No es un historial de estados ni una proyección.')
+        self.assertContains(response, '<tr><th scope="row">01/10/2026</th><td>1</td><td>1</td></tr>', html=True)
+        self.assertContains(response, '<tr><th scope="row">08/10/2026</th><td>1</td><td>2</td></tr>', html=True)
+        self.assertNotContains(response, '<th scope="row">09/10/2026</th>', html=True)
+        self.assertNotContains(response, '<th scope="row">02/10/2026</th>', html=True)
+
     def test_closed_period_filters_links_and_distinguishes_zero_from_no_goal(self):
         cerrado = Periodo.objects.create(nombre='Período anterior', fecha_inicio=date(2026, 9, 1),
                                         fecha_fin=date(2026, 9, 30), abierto=False)
