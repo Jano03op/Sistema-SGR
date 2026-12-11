@@ -78,6 +78,162 @@
   text-underline-offset: .15em;
 }
 
+.dashboard-analitico .dashboard-pestanas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.dashboard-analitico .dashboard-pestanas a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: .75rem;
+  border-bottom: 3px solid transparent;
+}
+
+.dashboard-analitico .dashboard-pestanas [aria-current="page"] {
+  border-bottom-color: currentColor;
+  font-weight: 700;
+}
+
+.dashboard-analitico .dashboard-persona-nota {
+  display: block;
+  font-size: .9em;
+}
+
+.dashboard-analitico .dashboard-persona {
+  overflow-wrap: anywhere;
+}
+
+.dashboard-analitico .dashboard-persona p {
+  margin-block: .35rem;
+}
+
+.dashboard-analitico :is(.dashboard-personal-cabecera, .dashboard-persona-cifras, .dashboard-evidencia-leyenda) {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .5rem 1rem;
+}
+
+.dashboard-analitico .dashboard-personal-cabecera {
+  justify-content: space-between;
+}
+
+.dashboard-analitico :is(.dashboard-comparacion, .dashboard-evidencia-leyenda) {
+  list-style: none;
+  padding: 0;
+}
+
+.dashboard-analitico .dashboard-comparacion-fila {
+  display: grid;
+  grid-template-columns: minmax(9rem, 1fr) minmax(0, 3fr) minmax(3.5rem, auto);
+  align-items: center;
+  min-height: 44px;
+  gap: .35rem .75rem;
+  padding: .5rem .75rem;
+  border: 1px solid transparent;
+  border-bottom-color: var(--line);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.dashboard-analitico .dashboard-comparacion-fila strong {
+  text-decoration: underline;
+  text-underline-offset: .15em;
+}
+
+.dashboard-analitico .dashboard-comparacion-fila[aria-current="true"] {
+  background: var(--soft);
+  border-color: var(--accent);
+  border-radius: .45rem;
+}
+
+.dashboard-analitico .dashboard-comparacion-nombre {
+  overflow-wrap: anywhere;
+}
+
+.dashboard-analitico .dashboard-comparacion-valor {
+  grid-column: 3;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard-analitico .dashboard-ausencia {
+  color: var(--warn);
+}
+
+.dashboard-analitico .dashboard-evidencia-barra {
+  display: flex;
+  overflow: hidden;
+  height: .85rem;
+  border-radius: .45rem;
+  background: var(--line);
+}
+
+.dashboard-analitico .dashboard-evidencia-barra > span {
+  flex: var(--cantidad) 1 0;
+  min-width: 0;
+  background: var(--estado, transparent);
+}
+
+.dashboard-analitico .dashboard-evidencia-aprobadas { --estado: var(--ok); }
+.dashboard-analitico .dashboard-evidencia-pendientes { --estado: var(--warn); }
+.dashboard-analitico .dashboard-evidencia-rechazadas { --estado: var(--bad); }
+.dashboard-analitico .dashboard-evidencia-sin-evidencia { --estado: var(--muted); }
+
+.dashboard-analitico .dashboard-evidencia-leyenda li::before {
+  content: '';
+  display: inline-block;
+  width: .65em;
+  height: .65em;
+  margin-inline-end: .35rem;
+  border-radius: 50%;
+  background: var(--estado);
+}
+
+.dashboard-analitico .dashboard-persona-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem;
+  margin-top: .75rem;
+}
+
+.dashboard-analitico .dashboard-persona-card {
+  min-width: 0;
+  padding: .75rem;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+}
+
+.dashboard-analitico .dashboard-persona-card h4 {
+  margin: 0 0 .55rem;
+}
+
+.dashboard-analitico .dashboard-persona-perfil {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 42rem) {
+  .dashboard-analitico .dashboard-persona-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dashboard-analitico .dashboard-comparacion-fila {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .dashboard-analitico .dashboard-comparacion-nombre {
+    grid-column: 1 / -1;
+  }
+
+  .dashboard-analitico .dashboard-comparacion-valor {
+    grid-column: 2;
+  }
+}
+
 .dashboard-analitico :focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;

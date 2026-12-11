@@ -16,6 +16,11 @@
     {% endif %}
     <p>La consulta usa el equipo activo actual y sus asignaciones compatibles. Un período cerrado se reconstruye con los registros disponibles; no es una foto del equipo al cierre.</p>
   </header>
-  {% include "agenda/partials/dashboard_delegado_metas.html" %}
+  <nav class="dashboard-pestanas" aria-label="Contenido del dashboard">
+    {% for pestana in pestanas %}
+    <a href="{{ pestana.url }}"{% if pestana.actual %} aria-current="page"{% endif %}>{{ pestana.nombre }}</a>
+    {% endfor %}
+  </nav>
+  {% include plantilla_vista %}
 </div>
 {% endblock %}

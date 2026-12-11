@@ -1,10 +1,12 @@
 """Lecturas del dashboard analítico; no modifica metas ni decisiones."""
 from collections import defaultdict
+from urllib.parse import urlencode
 
 from indicadores.models import Periodo
 from indicadores.permisos import actor_activo
 from cuentas.validadores import Rol
 
+from .dashboard_delegado_personal import contexto_personal
 from .selectores import (
     disponibilidad_por_funcionario, filas_propias, identificador, periodo_consulta,
     personal_activo,
@@ -19,12 +21,8 @@ def resumen(filas):
     }
 
 
-def contexto_metas(personal, periodo, parametros):
-    cargo_pedido = identificador(parametros.get('cargo', ''))
+def contexto_metas(_delegado, equipo, periodo, parametros, alcance):
     item_pedido = identificador(parametros.get('item', ''))
-    cargos = {persona.cargo_id: persona.cargo for persona in personal if persona.cargo_id}
-    cargo = cargos.get(cargo_pedido)
-    equipo = [persona for persona in personal if cargo is None or persona.cargo_id == cargo.pk]
     propias = filas_propias(equipo, periodo) if periodo else {}
     por_item = defaultdict(list)
     for filas in propias.values():
@@ -53,12 +51,20 @@ def contexto_metas(personal, periodo, parametros):
                                  'ausentes': habiles - disponibles, **resumen(filas)})
 
     return {
-        'cargos': sorted(cargos.values(), key=lambda c: (c.nombre.casefold(), c.pk)),
-        'opciones_items': opciones, 'cargo': cargo, 'item': seleccionado, 'items': items,
-        'funcionarios': funcionarios,
-        'filtros_descartados': bool((cargo_pedido and cargo is None) or
-                                   (item_pedido and seleccionado is None)),
+        'metas': {
+            **alcance,
+            'opciones_items': opciones, 'item': seleccionado, 'items': items,
+            'funcionarios': funcionarios,
+            'filtros_descartados': (alcance['filtros_descartados'] or
+                                    bool(item_pedido and seleccionado is None)),
+        },
     }
+
+
+VISTAS = {
+    'metas': ('Ítems y metas', 'agenda/partials/dashboard_delegado_metas.html', contexto_metas),
+    'funcionarios': ('Funcionarios', 'agenda/partials/dashboard_delegado_personal.html', contexto_personal),
+}
 
 
 def contexto_dashboard(usuario, parametros):
@@ -66,9 +72,34 @@ def contexto_dashboard(usuario, parametros):
     periodo = periodo_consulta(parametros)
     personal = list(personal_activo(delegado.delegacion_id).select_related('cargo')
                     .order_by('first_name', 'last_name', 'pk'))
+    cargo_pedido = identificador(parametros.get('cargo', ''))
+    cargos = {persona.cargo_id: persona.cargo for persona in personal if persona.cargo_id}
+    cargo = cargos.get(cargo_pedido)
+    equipo = [persona for persona in personal if cargo is None or persona.cargo_id == cargo.pk]
+    alcance = {
+        'cargos': sorted(cargos.values(), key=lambda c: (c.nombre.casefold(), c.pk)),
+        'cargo': cargo,
+        'filtros_descartados': bool(cargo_pedido and cargo is None),
+    }
+    vista = parametros.get('vista', 'metas')
+    if vista not in VISTAS:
+        vista = 'metas'
+    _, plantilla, construir = VISTAS[vista]
+    filtros = {}
+    if periodo:
+        filtros['periodo'] = periodo.pk
+    if cargo:
+        filtros['cargo'] = cargo.pk
+    pestanas = [
+        {'nombre': nombre, 'actual': clave == vista,
+         'url': '?' + urlencode(filtros if clave == 'metas' else {'vista': clave, **filtros})}
+        for clave, (nombre, _, _) in VISTAS.items()
+    ]
     return {
         'delegacion': delegado.delegacion,
         'periodo': periodo,
         'periodos': Periodo.objects.order_by('-fecha_inicio', '-pk'),
-        'metas': contexto_metas(personal, periodo, parametros),
+        'pestanas': pestanas,
+        'plantilla_vista': plantilla,
+        **construir(delegado, equipo, periodo, parametros, alcance),
     }
