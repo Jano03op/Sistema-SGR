@@ -1,7 +1,6 @@
-<section class="dashboard-agenda" aria-labelledby="dashboard-agenda-titulo">
-  <h2 id="dashboard-agenda-titulo">Agenda</h2>
+<section class="dashboard-agenda" aria-label="Agenda">
   {% if periodos %}
-  <form method="get" class="dashboard-filtros" aria-label="Período de Agenda">
+  <form method="get" class="dashboard-filtros dashboard-panel" aria-label="Período de Agenda" data-metas-reactivo>
     <input type="hidden" name="vista" value="agenda">
     <label>Período
       <select name="periodo">
@@ -11,84 +10,95 @@
         {% endfor %}
       </select>
     </label>
-    <button type="submit" class="btn">Consultar</button>
+    <noscript><button type="submit" class="btn sec">Aplicar período</button></noscript>
+    <a class="btn sec" href="?vista=agenda">Limpiar filtros</a>
   </form>
   {% endif %}
   {% if periodo %}
   <dl class="agenda-kpis" aria-label="Indicadores operativos de Agenda">
-    <div><dt>Evidencias por verificar</dt><dd>{{ agenda.evidencias }}</dd></div>
-    <div><dt>Puntajes por decidir</dt><dd>{{ agenda.puntajes }}</dd></div>
-    <div><dt>Compromisos abiertos vencidos</dt><dd>{{ agenda.vencidos }}</dd></div>
-    <div><dt>Cierre en plazo</dt><dd>{{ agenda.cierre }}</dd></div>
+    <div>
+      <dt>Por verificar</dt><dd{% if agenda.evidencias > 0 %} class="agenda-color-info"{% endif %}>{{ agenda.evidencias|default_if_none:'—' }}</dd>
+      <dd class="agenda-nota">Evidencia esperando decisión del Delegado</dd>
+    </div>
+    <div>
+      <dt>Puntaje pendiente</dt><dd{% if agenda.puntajes > 0 %} class="agenda-color-warn"{% endif %}>{{ agenda.puntajes|default_if_none:'—' }}</dd>
+      <dd class="agenda-nota">Realizados/aprobados sin decisión de meta</dd>
+    </div>
+    <div>
+      <dt>Compromisos vencidos</dt><dd{% if agenda.vencidos > 0 %} class="agenda-color-bad"{% endif %}>{{ agenda.vencidos|default_if_none:'—' }}</dd>
+      <dd class="agenda-nota">Solo abiertos (excluye Realizados y Retirados)</dd>
+    </div>
+    <div>
+      <dt>Cierre en plazo</dt><dd{% if agenda.cierre > 0 %} class="agenda-color-ok"{% endif %}>{% if agenda.comparables %}{{ agenda.cierre }} %{% else %}—{% endif %}</dd>
+      <dd class="agenda-nota">{% if agenda.comparables %}{{ agenda.cierres_en_plazo }} de {{ agenda.comparables }} con cierre en plazo{% else %}Sin cierres con fechas en el período{% endif %}</dd>
+    </div>
   </dl>
-  <p class="agenda-nota">Cierre en plazo: fecha de la actividad vinculada igual o anterior a la fecha límite, sobre el total de compromisos realizados con ambas fechas.</p>
   <div class="agenda-paneles">
-    {% for grafico in agenda.graficos %}
-    <section class="dashboard-panel agenda-{{ grafico.id }}" aria-labelledby="agenda-{{ grafico.id }}">
-      <h3 id="agenda-{{ grafico.id }}">{{ grafico.titulo }}</h3>
-      {% if grafico.id == 'plazos' %}
-      <p class="agenda-nota">Compromisos del período por fecha límite. {% if agenda.vigente %}El tramo «Por vencer» usa el umbral del Tubo e incluye los que vencen hoy.{% else %}Se muestran los estados registrados, sin urgencia actual.{% endif %}</p>
-      <p><a href="{% url 'agenda:tubo' %}?periodo={{ periodo.pk }}">Consultar El Tubo</a></p>
-      {% elif grafico.id == 'esperas' %}
-      {% url 'actividades:cola_validacion' as revision %}
+    <section class="dashboard-panel" aria-labelledby="agenda-flujo">
+      <h3 id="agenda-flujo">Creadas vs. cerradas por semana</h3>
+      {% include 'agenda/partials/dashboard_delegado_agenda_tendencias.html' with semanal=agenda.tendencias.semanal only %}
+    </section>
+    <section class="dashboard-panel" aria-labelledby="agenda-plazos">
+      <h3 id="agenda-plazos">Compromisos abiertos por plazo y estado</h3>
+      <p class="agenda-nota">Solo compromisos abiertos, agrupados por fecha límite y estado registrado.</p>
+      <p><a href="{% url 'agenda:tubo' %}?periodo={{ periodo.pk }}">Ver en El Tubo →</a></p>
+      {% include 'agenda/partials/dashboard_delegado_agenda_barras.html' with grafico=agenda.plazos only %}
+    </section>
+    <section class="dashboard-panel" aria-labelledby="agenda-esperas">
+      <h3 id="agenda-esperas">Tiempo en espera por etapa</h3>
+      <p class="agenda-nota">Días desde el inicio documentado de la etapa actual. Antigüedad no significa vencimiento.</p>
+      <p><a href="{% url 'cuentas:inicio' %}#mod-resolver-titulo">Ir a bandeja en Inicio →</a></p>
       {% if agenda.vigente %}
-      <p class="agenda-nota">Actividades del período por fecha de actividad. La espera se mide desde la entrada documentada a la etapa actual.</p>
-      <p class="dashboard-enlaces"><a href="{{ revision }}?estado=evidencia">Revisar evidencias</a> <a href="{{ revision }}?estado=puntaje">Revisar puntajes</a> <a href="{{ revision }}?estado=seguimiento">Ver seguimiento</a></p>
-      <p class="agenda-nota">Los enlaces abren la bandeja general de la delegación filtrada por estado, no por período.</p>
-      {% else %}
-      <p>{{ agenda.revision_historica }} registros en la bandeja de revisión para este período {% if periodo.abierto %}no vigente{% else %}cerrado{% endif %}.</p>
-      <p class="agenda-nota">No se calcula espera actual ni se reconstruye una cola a la fecha de cierre.</p>
-      <p><a href="{{ revision }}{% if not periodo.abierto %}?estado=cerrado{% endif %}">Consultar bandeja de revisión</a></p>
-      {% endif %}
-      {% else %}
-      <p class="agenda-nota">Distribución por origen y estado actual de cierre. Los compromisos retirados no se incluyen.</p>
-      {% endif %}
-      {% if grafico.filas %}
-      <div aria-hidden="true" class="agenda-grafico">
-        {% for fila in grafico.filas %}
+      <div class="agenda-grafico">
+        {% for etapa in agenda.esperas_medias %}
         <div class="agenda-barra-fila">
-          <span>{{ fila.nombre }}</span>
-          <span class="agenda-barra">
-            {% for valor in fila.valores %}{% if valor %}<span class="agenda-serie-{{ forloop.counter }}" style="--cantidad:{{ valor }}"></span>{% endif %}{% endfor %}
-            {% if fila.resto %}<span style="--cantidad:{{ fila.resto }}"></span>{% endif %}
-          </span>
-          <strong>{{ fila.total }}</strong>
+          <div><strong>{{ etapa.nombre }}</strong></div>
+          <div class="agenda-espera-barra" role="img"
+               aria-label="{{ etapa.nombre }}: {{ etapa.total }} caso{{ etapa.total|pluralize }}{% if etapa.mediana != None %}, mediana {{ etapa.mediana }} días, más antiguo {{ etapa.maximo }} días{% elif etapa.total %}, sin fecha fiable{% endif %}">
+            {% if etapa.mediana != None and agenda.esperas_escala != None %}
+            <span class="agenda-espera-mediana" style="width: {% widthratio etapa.mediana agenda.esperas_escala 100 %}%"></span>
+            <span class="agenda-espera-maximo" style="left: {% widthratio etapa.maximo agenda.esperas_escala 100 %}%"></span>
+            {% endif %}
+          </div>
+          <strong class="agenda-total agenda-espera-texto">
+            {% if etapa.total == 0 %}sin casos{% elif etapa.mediana != None %}mediana {{ etapa.mediana }} d · más antigua {{ etapa.maximo }} d{% if etapa.desconocidos %} · {{ etapa.desconocidos }} sin fecha fiable{% endif %}{% else %}{{ etapa.total }} sin fecha fiable{% endif %}
+          </strong>
         </div>
         {% endfor %}
       </div>
-      <div class="dashboard-tabla" role="region" aria-label="Datos de {{ grafico.titulo }}" tabindex="0">
-        <table>
-          <thead><tr><th scope="col">{% if grafico.id == 'plazos' %}Plazo{% elif grafico.id == 'esperas' %}Etapa{% else %}Origen{% endif %}</th>{% for columna in grafico.columnas %}<th scope="col" class="agenda-serie-{{ forloop.counter }}">{{ columna }}</th>{% endfor %}<th scope="col">Total</th></tr></thead>
-          <tbody>{% for fila in grafico.filas %}<tr><th scope="row">{{ fila.nombre }}</th>{% for valor in fila.valores %}<td>{{ valor }}</td>{% endfor %}<td>{{ fila.total }}</td></tr>{% endfor %}</tbody>
-        </table>
-      </div>
+      {% else %}
+      <p class="agenda-nota">{{ agenda.revision_historica }} registros en la bandeja de revisión para este período {% if periodo.abierto %}no vigente{% else %}cerrado{% endif %}.</p>
+      <p class="agenda-nota">No se calcula espera actual ni se reconstruye una cola al cierre.</p>
       {% endif %}
     </section>
-    {% endfor %}
     <section class="dashboard-panel" aria-labelledby="agenda-organizaciones">
       <h3 id="agenda-organizaciones">Top 5 organizaciones comunitarias</h3>
-      <p>{{ agenda.total_orgs }} organizaciones distintas con compromisos vinculados por catálogo en este período.</p>
+      {% include 'agenda/partials/dashboard_delegado_agenda_proporcion.html' with grafico=agenda.origen compacto='1' retirados=agenda.retirados only %}
       {% if agenda.organizaciones %}
-      <div class="agenda-grafico" aria-hidden="true">
+      <p class="agenda-nota">{{ agenda.total_orgs }} organizaciones distintas con compromisos vinculados por catálogo en este período.</p>
+      <ol class="agenda-organizaciones">
         {% for org in agenda.organizaciones %}
-        <div class="agenda-barra-fila">
-          <span>{{ org.organizacion__nombre }}</span>
-          <span class="agenda-barra"><span class="agenda-serie-1" style="--cantidad:{{ org.total }}"></span>{% if org.resto %}<span style="--cantidad:{{ org.resto }}"></span>{% endif %}</span>
-          <strong>{{ org.total }}</strong>
-        </div>
+        <li>
+          <p class="agenda-linea"><strong>{{ org.organizacion__nombre }}</strong><strong class="agenda-total">{{ org.total }}{% if org.vencidos %} <span class="agenda-color-bad">({{ org.vencidos }} venc.)</span>{% endif %}</strong></p>
+          <div class="agenda-barra" role="img" aria-label="{{ org.organizacion__nombre }}: {{ org.total }} compromisos{% if org.vencidos %}, {{ org.vencidos }} vencidos{% endif %}">
+            <span class="agenda-color-info" style="--cantidad: {{ org.total|stringformat:'d' }}"></span>{% if org.resto %}<span style="--cantidad: {{ org.resto|stringformat:'d' }}"></span>{% endif %}
+          </div>
+        </li>
         {% endfor %}
-      </div>
-      <div class="dashboard-tabla" role="region" aria-labelledby="agenda-organizaciones" tabindex="0">
-        <table>
-          <thead><tr><th scope="col">Organización</th><th scope="col">Compromisos</th>{% if agenda.vigente %}<th scope="col">Abiertos vencidos</th>{% endif %}</tr></thead>
-          <tbody>{% for org in agenda.organizaciones %}<tr><th scope="row">{{ org.organizacion__nombre }}</th><td>{{ org.total }}</td>{% if agenda.vigente %}<td>{{ org.vencidos }}</td>{% endif %}</tr>{% endfor %}</tbody>
-        </table>
-      </div>
+      </ol>
+      {% if agenda.otras_orgs %}
+      <p class="agenda-linea agenda-otras agenda-nota"><span>{% if agenda.otras_orgs == 1 %}Otra organización{% else %}Otras {{ agenda.otras_orgs }} organizaciones{% endif %}</span><strong>{{ agenda.otras_gestiones }} gesti{% if agenda.otras_gestiones == 1 %}ón{% else %}ones{% endif %}</strong></p>
+      {% endif %}
       {% else %}
-      <p>No hay compromisos vinculados a organizaciones del catálogo de la delegación.</p>
+      <p class="empty">No hay compromisos vinculados a organizaciones del catálogo de la delegación.</p>
       {% endif %}
     </section>
   </div>
+  <section class="dashboard-panel agenda-ancha" aria-labelledby="agenda-trabajo">
+    <h3 id="agenda-trabajo">Compromisos por estado y decisión</h3>
+    {% include 'agenda/partials/dashboard_delegado_agenda_proporcion.html' with grafico=agenda.tendencias.trabajo sin_datos='Sin compromisos con fecha límite en el período seleccionado.' only %}
+    {% include 'agenda/partials/dashboard_delegado_agenda_proporcion.html' with grafico=agenda.tendencias.decisiones sin_datos='Sin compromisos realizados en el período.' only %}
+  </section>
   {% else %}
   <p>No hay un período seleccionado.</p>
   {% endif %}

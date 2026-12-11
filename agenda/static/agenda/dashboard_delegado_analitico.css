@@ -439,19 +439,24 @@
   box-shadow: 0 0 0 1px var(--line);
 }
 
-.dashboard-agenda .agenda-kpis dt { font-weight: 650; }
-.dashboard-agenda .agenda-kpis dd {
-  margin: .25rem 0 0;
-  font-size: clamp(1.1rem, 2vw, 1.5rem);
-  font-weight: 750;
+.dashboard-agenda .agenda-kpis dt { color: var(--muted); font-weight: 650; }
+.dashboard-agenda .agenda-kpis dd { margin: .25rem 0 0; }
+.dashboard-agenda .agenda-kpis dd:not(.agenda-nota) {
+  font: 750 clamp(1.1rem, 2vw, 1.5rem)/1.25 ui-monospace, monospace;
+  /* El atajo font reinicia font-variant-numeric: se reafirma la cifra tabular. */
   font-variant-numeric: tabular-nums;
+  color: var(--serie, var(--ink));
 }
 
 .dashboard-agenda .agenda-paneles { gap: .85rem; }
 .dashboard-agenda .dashboard-panel { margin: 0; }
+.dashboard-agenda .dashboard-filtros .btn.sec {
+  border: 1px solid var(--control, var(--control-border));
+}
 .dashboard-agenda h3 { margin: 0; }
-.dashboard-agenda .agenda-nota { font-size: .875rem; }
-.dashboard-agenda .agenda-grafico { margin-block: 1rem; }
+.dashboard-agenda .agenda-nota { font-size: .875rem; color: var(--muted); }
+.dashboard-agenda small.agenda-nota { display: block; }
+.dashboard-agenda .agenda-grafico { margin-block-start: .55rem; }
 .dashboard-agenda .agenda-barra-fila {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto;
@@ -469,21 +474,172 @@
   background: var(--line);
 }
 
-.dashboard-agenda .agenda-serie-1 { --serie: #317b81; }
-.dashboard-agenda .agenda-serie-2 { --serie: #a66a22; }
-.dashboard-agenda .agenda-serie-3 { --serie: #b24762; }
-.dashboard-agenda .agenda-serie-4 { --serie: #6a65a7; }
+.dashboard-agenda .agenda-color-control { --serie: var(--control, var(--control-border)); }
+.dashboard-agenda .agenda-color-warn { --serie: var(--warn); }
+.dashboard-agenda .agenda-color-bad { --serie: var(--bad); }
+.dashboard-agenda .agenda-color-info { --serie: var(--info, var(--faro-b)); }
+.dashboard-agenda .agenda-color-ok { --serie: var(--ok); }
+.dashboard-agenda .agenda-color-muted { --serie: var(--muted); }
 .dashboard-agenda .agenda-barra > span {
   flex: var(--cantidad) 1 0;
+  min-width: 0;
   background: var(--serie, transparent);
 }
-.dashboard-agenda th[class^="agenda-serie-"] { border-top: .2rem solid var(--serie); }
-.dashboard-agenda .dashboard-tabla table { min-width: 0; }
-.dashboard-agenda .dashboard-tabla :is(th, td) {
-  padding: .35rem .25rem;
+.dashboard-agenda .agenda-leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem .65rem;
+  list-style: none;
+  padding: 0;
+  margin: .45rem 0;
+  color: var(--muted);
+  font-size: .8rem;
+}
+.dashboard-agenda .agenda-leyenda li::before {
+  content: '';
+  display: inline-block;
+  width: .68em;
+  height: .68em;
+  margin-inline-end: .3em;
+  border-radius: .15em;
+  background: var(--serie);
+}
+.dashboard-agenda .agenda-total {
+  text-align: end;
+  font-family: ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-agenda .agenda-total .agenda-color-bad { color: var(--serie); }
+.dashboard-agenda .agenda-proporcion + .agenda-proporcion { margin-top: .9rem; }
+.dashboard-agenda .agenda-proporcion-leyenda { justify-content: space-between; }
+.dashboard-agenda .agenda-linea {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .1rem .7rem;
   overflow-wrap: anywhere;
-  white-space: normal;
-  font-size: .875rem;
+  margin-block: .45rem;
+}
+.dashboard-agenda .agenda-organizaciones {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.dashboard-agenda .agenda-organizaciones li + li { margin-top: .6rem; }
+.dashboard-agenda .agenda-otras { padding-block-start: .55rem; border-top: 1px solid var(--line); }
+.dashboard-agenda .empty {
+  padding: 12px;
+  border-left: 3px solid var(--info, var(--faro-b));
+  background: var(--bg);
+}
+
+/* Tarjeta final a lo ancho: estado de trabajo y decisión */
+.dashboard-agenda .agenda-ancha { margin-block: .85rem 1rem; }
+
+/* Flujo semanal: SVG de líneas con puntos enfocables */
+.dashboard-agenda .agenda-flujo-leyenda li::before {
+  width: 1.3em;
+  height: 0;
+  vertical-align: middle;
+  border-top: 2px solid var(--serie);
+}
+.dashboard-agenda .agenda-flujo-leyenda-creadas { --serie: var(--info, var(--faro-b)); }
+.dashboard-agenda .agenda-flujo-leyenda-cerradas { --serie: var(--control, var(--control-border)); }
+.dashboard-agenda .agenda-flujo-leyenda-cerradas::before { border-top-style: dashed; }
+.dashboard-agenda .agenda-grafico-semanal {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-block-start: .5rem;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+}
+.dashboard-agenda .agenda-trazo {
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.dashboard-agenda .agenda-trazo-creadas { stroke: var(--info, var(--faro-b)); }
+.dashboard-agenda .agenda-trazo-cerradas {
+  stroke: var(--control, var(--control-border));
+  stroke-dasharray: 5 4;
+}
+.dashboard-agenda .agenda-rejilla { stroke: var(--line); stroke-dasharray: 2 4; }
+.dashboard-agenda .agenda-base { stroke: var(--line); }
+.dashboard-agenda .agenda-eje { fill: var(--muted); font-size: 10px; }
+.dashboard-agenda .agenda-punto .agenda-zona { fill: none; pointer-events: all; }
+.dashboard-agenda .agenda-punto-creadas .agenda-marca {
+  fill: var(--info, var(--faro-b));
+  stroke: var(--surface);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+.dashboard-agenda .agenda-punto-cerradas .agenda-marca {
+  fill: var(--surface);
+  stroke: var(--control, var(--control-border));
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.dashboard-agenda .agenda-tooltip { visibility: hidden; pointer-events: none; }
+.dashboard-agenda :is(svg:not(.agenda-tooltip-interactivo) .agenda-punto:is(:hover, :focus), .agenda-tooltip-visible) .agenda-tooltip {
+  visibility: visible;
+}
+.dashboard-agenda .agenda-tooltip rect { fill: var(--surface); stroke: var(--line); }
+.dashboard-agenda .agenda-tooltip text { fill: var(--ink); font-size: 11px; }
+/* Baja el rótulo cuando el punto está cerca del borde superior del lienzo. */
+.dashboard-agenda .agenda-tooltip-abajo { transform: translateY(46px); }
+.dashboard-agenda .agenda-resumen { font-weight: 650; margin-block: .45rem 0; }
+
+/* Barras al 100 % con cifras dentro de cada segmento */
+.dashboard-agenda .agenda-proporcion h4 { margin: .2rem 0 0; }
+.dashboard-agenda .agenda-proporcion-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .1rem .7rem;
+  overflow-wrap: anywhere;
+}
+.dashboard-agenda .agenda-proporcion + .agenda-proporcion { margin-top: .9rem; }
+.dashboard-agenda .agenda-barra-proporcion { height: 1.1rem; border-radius: .35rem; }
+.dashboard-agenda .agenda-barra-proporcion > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+}
+.dashboard-agenda .agenda-cifra {
+  font: 700 .72rem/1.2 ui-monospace, monospace;
+  /* El atajo font reinicia font-variant-numeric: se reafirma la cifra tabular. */
+  font-variant-numeric: tabular-nums;
+  color: var(--bg);
+}
+.dashboard-agenda .agenda-proporcion-compacta .agenda-barra-proporcion { height: .55rem; }
+
+/* Espera por etapa: barra de mediana + marca del caso más antiguo */
+.dashboard-agenda .agenda-espera-barra {
+  position: relative;
+  height: .7rem;
+  border-radius: 1rem;
+  background: var(--line);
+}
+.dashboard-agenda .agenda-espera-mediana {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  border-radius: 1rem;
+  background: var(--info, var(--faro-b));
+}
+.dashboard-agenda .agenda-espera-maximo {
+  position: absolute;
+  inset-block: -.3rem;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  transform: translateX(-1px);
 }
 
 @media (min-width: 33rem) {
