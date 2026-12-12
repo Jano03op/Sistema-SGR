@@ -67,6 +67,8 @@ def compromiso_nuevo(request: HttpRequest) -> HttpResponse:
 
 def _alta_compromiso(request: HttpRequest, *, separado: bool) -> HttpResponse:
     """Usa el formulario delegado intacto y permite foto solo en el alta propia."""
+    from .asignacion_ui import contexto_cupo, localiza_opcion_vacia
+
     propio = request.user.rol == Rol.FUNCIONARIO
     datos = request.POST if request.method == "POST" else None
     if propio:
@@ -85,11 +87,19 @@ def _alta_compromiso(request: HttpRequest, *, separado: bool) -> HttpResponse:
         else:
             messages.success(request, "Solicitud ingresada. Todavía no suma a las metas.")
             return redirect("actividades:solicitud_detalle", pk=solicitud.pk)
-    return render(request, "actividades/solicitud_form.html",
-                  {"form": form, "compromiso_separado": separado, "compromiso_propio": propio,
-                   # T2/S5: la pantalla guiada del compromiso comparte la píldora
-                   # de cupo real con el ingreso de actividad.
-                   "cupo": resumen_cupo_diario(request.user.pk) if separado else None})
+    contexto = {"form": form, "compromiso_separado": separado, "compromiso_propio": propio}
+    if separado and not propio:
+        # T2 (S1/S5): la pestaña delegada separada comparte la píldora con el
+        # cupo real del destinatario elegido y localiza sus options vacíos; la
+        # entrada propia y la legada conservan su contexto.
+        presentacion = contexto_cupo(request, form.fields["funcionario"].queryset)
+        localiza_opcion_vacia(form)
+        if request.method == "GET" and presentacion:
+            form.initial["funcionario"] = presentacion["funcionario_cupo_id"]
+        contexto.update(presentacion)
+    else:
+        contexto["cupo"] = resumen_cupo_diario(request.user.pk) if separado else None
+    return render(request, "actividades/solicitud_form.html", contexto)
 
 
 @exigir_roles(Rol.FUNCIONARIO, Rol.DELEGADO)

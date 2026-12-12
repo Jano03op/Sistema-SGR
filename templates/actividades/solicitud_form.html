@@ -6,6 +6,8 @@
   {% if compromiso_separado and not compromiso_propio %}
   <link rel="stylesheet" href="{% static 'actividades/asignacion-ui.css' %}?v=asignacion-ui-1">
   <script src="{% static 'actividades/vinculos-comunales.js' %}" defer></script>
+  {% comment %} T2 (S1): mejora progresiva del cupo del destinatario. {% endcomment %}
+  <script src="{% static 'actividades/asignacion-ui.js' %}?v=asignacion-ui-1" defer></script>
   {% elif compromiso_separado %}
   {% comment %} T2, S5: la entrada de compromiso comparte el diseño guiado del
   ingreso de actividad (cabecera con migaja, cupo, tarjetas, resumen). {% endcomment %}
@@ -19,7 +21,7 @@
 
 {% block content %}
 {% if compromiso_separado and not compromiso_propio %}
-  {% include "actividades/partials/asignacion_form.html" with modo="solicitud" cupo=None %}
+  {% include "actividades/partials/asignacion_form.html" with modo="solicitud" %}
 {% elif compromiso_separado %}
   {% for mensaje in messages %}
     <p class="banner" role="status">{{ mensaje }}</p>

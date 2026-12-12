@@ -16,7 +16,7 @@ existe saldo real con dueño; sin él la salida es neutra. ``funcionario_cupo_id
   </div>
   <p class="asignacion-cupo" data-asignacion-cupo>
     <span class="asignacion-cupo-titulo">Cupo diario</span>
-    <span class="asignacion-cupo-valor" data-asignacion-cupo-valor>{% if cupo %}{{ cupo.restantes }} de {{ cupo.limite }} disponibles{% else %}Seleccione un funcionario para consultar su cupo.{% endif %}</span>
+    <span class="asignacion-cupo-valor" data-asignacion-cupo-valor aria-live="polite">{% if cupo %}{{ cupo.restantes }} de {{ cupo.limite }} disponibles{% else %}Seleccione un funcionario para consultar su cupo.{% endif %}</span>
     <small class="asignacion-cupo-nota">Límite diario compartido entre actividades y compromisos</small>
   </p>
 </header>

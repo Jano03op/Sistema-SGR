@@ -1,7 +1,9 @@
 from django.test import override_settings
 from django.urls import reverse
 
-from actividades.tests.base import HOY, BaseActividades
+from cuentas.validadores import Rol
+
+from actividades.tests.base import CLAVE, HOY, BaseActividades, crear_usuario
 
 
 @override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"])
@@ -133,3 +135,107 @@ class AsignarUnificadoTests(BaseActividades):
         propio = self._contenido("actividades:compromiso_nuevo")
         self.assertIn("ingreso-titulo", propio)
         self.assertNotIn("data-asignacion-cupo", propio)
+
+    # ------------------------------------------------------------------
+    # T2 (S1/S5-S6): cupo real del destinatario y option vacío localizado.
+    # ------------------------------------------------------------------
+
+    def _crear_solicitudes_hoy(self, cantidad):
+        from actividades.solicitudes import Solicitud
+
+        for indice in range(cantidad):
+            Solicitud.objects.create(
+                funcionario=self.funcionario, item=self.item,
+                descripcion="Compromiso (dato ficticio)", contacto="Vecino Demo",
+                fecha_limite=HOY, creador=self.delegado)
+
+    def test_get_asignar_con_funcionario_cupo_precarga_destinatario_y_cupo_real(self):
+        """S1: el GET autorizado muestra la persona elegida y SU cupo real."""
+        self._crear_solicitudes_hoy(2)
+        respuesta = self.client.get(reverse("actividades:asignar"),
+                                    {"funcionario_cupo": self.funcionario.pk})
+        self.assertEqual(respuesta.status_code, 200)
+        contenido = respuesta.content.decode()
+        self.assertIn('value="%d" selected' % self.funcionario.pk, contenido)
+        self.assertIn("5 de 7 disponibles", contenido)
+        self.assertNotIn("Seleccione un funcionario para consultar su cupo.", contenido)
+        # Las pestañas compartidas conservan el destinatario autorizado en la URL.
+        self.assertIn("?funcionario_cupo=%d" % self.funcionario.pk, contenido)
+
+    def test_get_asignar_con_pk_ajeno_o_invalido_mantiene_cupo_neutro(self):
+        """Un PK fabricado, ajeno o mal formado no consulta ni reporta cupo."""
+        ajeno = crear_usuario("funcionario.b@example.com", Rol.FUNCIONARIO,
+                              self.otra_delegacion, self.cargo)
+        casos = [ajeno.pk, 99999, "abc", "0", "-3"]
+        for valor in casos:
+            with self.subTest(pk=valor):
+                respuesta = self.client.get(reverse("actividades:asignar"),
+                                            {"funcionario_cupo": valor})
+                self.assertEqual(respuesta.status_code, 200)
+                contenido = respuesta.content.decode()
+                self.assertIn("Seleccione un funcionario para consultar su cupo.", contenido)
+                self.assertNotIn("de 7 disponibles", contenido)
+                self.assertNotIn("?funcionario_cupo=", contenido)
+
+    def test_compromiso_nuevo_delegado_muestra_cupo_real_del_destinatario(self):
+        """S1: la pestaña de solicitud comparte el mismo cupo real."""
+        self._crear_solicitudes_hoy(1)
+        respuesta = self.client.get(reverse("actividades:compromiso_nuevo"),
+                                    {"funcionario_cupo": self.funcionario.pk})
+        self.assertEqual(respuesta.status_code, 200)
+        contenido = respuesta.content.decode()
+        self.assertIn('value="%d" selected' % self.funcionario.pk, contenido)
+        self.assertIn("6 de 7 disponibles", contenido)
+        self.assertNotIn("Seleccione un funcionario para consultar su cupo.", contenido)
+
+    def test_cupo_reportado_es_idéntico_en_ambas_pestañas(self):
+        """S1: el número mostrado es el mismo en las dos pantallas."""
+        self._crear_solicitudes_hoy(3)
+        for ruta in ("actividades:asignar", "actividades:compromiso_nuevo"):
+            with self.subTest(ruta=ruta):
+                respuesta = self.client.get(reverse(ruta),
+                                            {"funcionario_cupo": self.funcionario.pk})
+                self.assertContains(respuesta, "4 de 7 disponibles")
+
+    def test_post_invalido_muestra_errores_y_un_cupo_autorizado(self):
+        """S6: el re-render del POST inválido conserva los errores y muestra
+        el cupo real del destinatario autorizado; sin número supuesto."""
+        respuesta = self.client.post(reverse("actividades:asignar"), {
+            "funcionario": self.funcionario.pk, "fecha": HOY.isoformat(),
+            "descripcion": "Atención de prueba", "accion": ""})
+        self.assertEqual(respuesta.status_code, 200)
+        contenido = respuesta.content.decode()
+        self.assertIn("Este campo es obligatorio.", contenido)  # ítem vacío
+        self.assertIn("7 de 7 disponibles", contenido)
+        self.assertEqual(contenido.count("de 7 disponibles"), 1)
+
+    def test_post_invalido_con_pk_fabricado_no_reporta_cupo(self):
+        """Un POST con destinatario inexistente vuelve al aviso neutro."""
+        respuesta = self.client.post(reverse("actividades:asignar"), {
+            "funcionario": "99999", "item": self.item.pk, "fecha": HOY.isoformat(),
+            "descripcion": "Atención de prueba", "accion": ""})
+        self.assertEqual(respuesta.status_code, 200)
+        contenido = respuesta.content.decode()
+        self.assertIn("Seleccione un funcionario para consultar su cupo.", contenido)
+        self.assertNotIn("de 7 disponibles", contenido)
+
+    def test_opcion_vacia_localizada_solo_en_las_dos_pantallas_unificadas(self):
+        """S5: «Seleccione una opción» en los select de ambas pestañas; legado y
+        personal conservan la etiqueta previa."""
+        periodo = self._contenido("actividades:asignar")
+        self.assertEqual(periodo.count("Seleccione una opción"), 2)
+        self.assertNotIn("---------", periodo)
+
+        separado = self._contenido("actividades:compromiso_nuevo")
+        self.assertEqual(separado.count("Seleccione una opción"), 3)
+        self.assertNotIn("---------", separado)
+
+        legada = self._contenido("actividades:solicitud_nueva")
+        self.assertNotIn("Seleccione una opción", legada)
+        # La etiqueta previa del servidor queda intacta fuera de las dos pestañas.
+        self.assertIn("- Select an option -", legada)
+
+        self.client.force_login(self.funcionario)
+        propio = self._contenido("actividades:compromiso_nuevo")
+        self.assertNotIn("Seleccione una opción", propio)
+        self.assertIn("- Select an option -", propio)
