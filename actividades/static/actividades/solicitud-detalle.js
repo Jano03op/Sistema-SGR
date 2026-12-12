@@ -78,7 +78,7 @@
   });
 
   /* Un enlace profundo a otro panel cambia la pestaña sin recargar la página. */
-  document.addEventListener('hashchange', () => {
+  window.addEventListener('hashchange', () => {
     const ancla = window.location.hash.slice(1);
     const indice = pestanas.findIndex((pestana) => pestana.panel.id === ancla);
     if (indice > -1) elegir(indice);

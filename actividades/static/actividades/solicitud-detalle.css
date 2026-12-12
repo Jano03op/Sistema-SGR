@@ -18,7 +18,7 @@
 /* S6: única tarjeta de acciones con pestañas; los roles los agrega JavaScript. */
 .solicitud-detalle .detalle-acciones { border-top: 3px solid var(--accent); }
 .solicitud-detalle .detalle-pestanas-lista { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 20px; padding: 0; border-bottom: 1px solid var(--line); }
-.solicitud-detalle .detalle-pestanas-lista a { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 12px; margin-bottom: -1px; border: 1px solid transparent; border-bottom-color: var(--line); border-radius: 6px 6px 0 0; color: var(--muted); font-weight: 600; font-size: 14px; text-decoration: none; }
+.solicitud-detalle .detalle-pestanas-lista a { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 8px; margin-bottom: -1px; border: 1px solid transparent; border-bottom-color: var(--line); border-radius: 6px 6px 0 0; color: var(--muted); font-weight: 600; font-size: 14px; text-decoration: none; }
 .solicitud-detalle .detalle-pestanas-lista a:hover { color: var(--accent); }
 .solicitud-detalle .detalle-pestanas-lista a[aria-selected="true"] { color: var(--accent); border-color: var(--line); border-bottom-color: var(--surface); }
 .solicitud-detalle .detalle-pestana[hidden] { display: none; }

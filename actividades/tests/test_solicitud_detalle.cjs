@@ -99,8 +99,14 @@ function ficha({ errores = false, hash = '' } = {}) {
     disparar(tipo, extra = {}) { (this.listeners[tipo] || []).forEach((fn) => fn(extra)); },
   };
   const ubicacion = { hash };
-  vm.runInNewContext(FUENTE, { document, window: { location: ubicacion } });
-  return { raiz, lista, enlaces, paneles, document, ubicacion };
+  const window = {
+    location: ubicacion,
+    listeners: {},
+    addEventListener(tipo, fn) { (this.listeners[tipo] = this.listeners[tipo] || []).push(fn); },
+    disparar(tipo) { (this.listeners[tipo] || []).forEach((fn) => fn()); },
+  };
+  vm.runInNewContext(FUENTE, { document, window });
+  return { raiz, lista, enlaces, paneles, document, window, ubicacion };
 }
 
 const ocultos = (escenario) => escenario.paneles.map((panel) => panel.hidden);
@@ -176,10 +182,10 @@ const seleccionadas = (escenario) =>
   const conf = ficha({ errores: true, hash: '#actualizar-avance' });
   assert.deepEqual(ocultos(conf), [true, false, true],
     'bound errors win over a deep link so the sent data stays visible');
-  /* El hashchange del documento también cambia de pestaña. */
+  /* El navegador emite hashchange en Window, no en Document. */
   const cambio = ficha();
   cambio.ubicacion.hash = '#reasignar-compromiso';
-  cambio.document.disparar('hashchange');
+  cambio.window.disparar('hashchange');
   assert.deepEqual(ocultos(cambio), [true, false, true]);
 }
 
@@ -200,7 +206,7 @@ const seleccionadas = (escenario) =>
     getElementById: (id) => (id === 'actualizar-avance' ? panel : null),
     addEventListener() {},
   };
-  vm.runInNewContext(FUENTE, { document, window: { location: { hash: '' } } });
+  vm.runInNewContext(FUENTE, { document, window: { location: { hash: '' }, addEventListener() {} } });
   assert.equal(panel.hidden, false, 'a single tab stays visible');
   assert.equal(enlace.attrs.role, 'tab');
   assert.equal(enlace.attrs['aria-selected'], 'true');
