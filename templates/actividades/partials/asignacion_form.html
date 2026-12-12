@@ -1,0 +1,74 @@
+{% comment %}
+T1 (S1-S6): presentación común de las dos entradas del Delegado
+(Asignar actividad y el compromiso separado del Tubo), con contenedor
+centrado de ancho máximo, grilla compartida de 2 columnas, fila completa para
+Descripción y Acción, sección de vínculo comunal con separador sutil y fila
+de acciones unificada (secundario a la izquierda, primario a la derecha).
+El llamador pasa ``modo`` ("periodo" o "solicitud"); ``cupo`` y
+``funcionario_cupo_id`` fluyen del contexto de la página para T2. Sin
+alterar endpoints ni validaciones: los errores, la ayuda y los valores
+elegidos siguen viniendo del mismo BoundFields.
+{% endcomment %}
+{% include "actividades/partials/_asignar_nav.html" with modo=modo cabecera=1 %}
+
+{% for mensaje in messages %}
+  <p class="banner" role="status">{{ mensaje }}</p>
+{% endfor %}
+
+<div class="asignacion-contenido">
+  <div class="ui-panel ui-panel--form">
+    <form method="post"{% if modo == 'periodo' %} novalidate{% endif %}>
+      {% csrf_token %}
+      {% if form.non_field_errors %}
+        <div class="ui-field-error" style="margin-bottom: 16px;" role="alert">
+          {{ form.non_field_errors }}
+        </div>
+      {% endif %}
+
+      <div class="ui-form-grid asignacion-grilla">
+        {% if modo == 'periodo' %}
+          {% include "actividades/partials/asignacion_campo.html" with campo=form.funcionario only %}
+          {% include "actividades/partials/asignacion_campo.html" with campo=form.item etiqueta="Ítem" only %}
+          {% include "actividades/partials/asignacion_campo.html" with campo=form.fecha ayuda="Debe pertenecer a un período abierto." only %}
+          {% include "actividades/partials/asignacion_campo.html" with campo=form.accion etiqueta="Acción" ancho=1 only %}
+          {% include "actividades/partials/asignacion_campo.html" with campo=form.descripcion etiqueta="Descripción" ancho=1 only %}
+        {% else %}
+          {% if form.funcionario %}{% include "actividades/partials/asignacion_campo.html" with campo=form.funcionario only %}{% endif %}
+          {% include "actividades/partials/asignacion_campo.html" with campo=form.item etiqueta="Ítem" only %}
+          {% include "actividades/partials/asignacion_campo.html" with campo=form.fecha_limite ayuda="Puede superar el período actual." only %}
+          {% include "actividades/partials/asignacion_campo.html" with campo=form.contacto only %}
+          {% include "actividades/partials/asignacion_campo.html" with campo=form.telefono only %}
+          {% if form.junta_vecinos %}{% include "actividades/partials/asignacion_campo.html" with campo=form.junta_vecinos ayuda="Referencia manual, independiente del vínculo al catálogo comunal." only %}{% endif %}
+          {% include "actividades/partials/asignacion_campo.html" with campo=form.descripcion etiqueta="Descripción" ancho=1 only %}
+        {% endif %}
+      </div>
+
+      {% if modo == 'solicitud' %}
+      <section class="asignacion-seccion" aria-labelledby="asignacion-datos-adicionales">
+        <h2 id="asignacion-datos-adicionales">Datos adicionales <span class="asignacion-opcional">(opcionales)</span></h2>
+        <div class="ui-form-grid asignacion-grilla">
+          {% include "actividades/partials/asignacion_campo.html" with campo=form.territorio only %}
+          {% include "actividades/partials/asignacion_campo.html" with campo=form.origen only %}
+          {% include "actividades/partials/asignacion_campo.html" with campo=form.area_persona only %}
+          {% include "actividades/partials/asignacion_campo.html" with campo=form.dependencia only %}
+        </div>
+      </section>
+      {% endif %}
+
+      <section class="asignacion-seccion">
+        <h2>Vínculo comunal <span class="asignacion-opcional">(opcional)</span></h2>
+        {% include "actividades/partials/vinculos_comunales.html" with icono_organizacion=1 nombre_organizacion=form.instance.organizacion_nombre nombre_contacto=form.instance.contacto_persona.nombre %}
+      </section>
+
+      <div class="acts ui-form-actions">
+        {% if modo == 'periodo' %}
+        <a class="ui-button ui-button--text" href="{% url 'cuentas:inicio' %}">Cancelar</a>
+        <button class="ui-button ui-button--primary" type="submit">Asignar actividad</button>
+        {% else %}
+        <a class="ui-button ui-button--text" href="{% url 'agenda:tubo' %}">Volver a El Tubo</a>
+        <button class="ui-button ui-button--primary" type="submit">Ingresar compromiso</button>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+</div>

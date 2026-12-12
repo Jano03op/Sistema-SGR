@@ -173,11 +173,13 @@ class DisenoCompromisoSeparado(BaseVistas):
         self.assertNotContains(respuesta, "name=\"funcionario\"")
 
     def test_compromiso_delegado_sin_tarjeta_de_evidencia(self) -> None:
-        """Sin foto en el alta delegada: dos tarjetas y resumen sin evidencia."""
+        """Sin foto en el alta delegada, que comparte el formulario de asignación."""
         self.entrar(self.delegado)
         respuesta = self.client.get(url("compromiso_nuevo"))
         self.assertEqual(respuesta.status_code, 200)
-        self.assertEqual(len(self.tarjetas(respuesta)), 2)
+        self.assertTemplateUsed(respuesta, 'actividades/partials/asignacion_form.html')
+        self.assertContains(respuesta, 'class="ui-form-grid asignacion-grilla"')
+        self.assertNotContains(respuesta, 'id="ingreso-resumen"')
         self.assertContains(respuesta, "Cupo diario")
         self.assertContains(respuesta, "name=\"funcionario\"")
         self.assertContains(respuesta, "name=\"junta_vecinos\"")

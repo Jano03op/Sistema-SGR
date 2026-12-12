@@ -26,9 +26,10 @@ Autocompletado visible del vínculo comunal (T2, S2) con dos modos:
      data-sugerencias-contactos="{% url 'organizacion:contactos_actividad' 0 %}">
   {{ form.organizacion_id }}
   {{ form.contacto_persona_id }}
-  <p>
+  <p{% if icono_organizacion %} class="vinculo-organizacion"{% endif %}>
     <label for="vinculo-organizacion">Organización comunal (opcional)</label>
-    <input type="text" id="vinculo-organizacion" list="vinculo-lista-organizaciones"
+    {% if icono_organizacion %}<span class="vinculo-organizacion-icono" aria-hidden="true">{% include "actividades/partials/ingreso_icono.html" with icono='organizacion' only %}</span>
+    {% endif %}<input type="text" id="vinculo-organizacion" list="vinculo-lista-organizaciones"
            autocomplete="off" value="{{ nombre_organizacion|default:'' }}">
     <datalist id="vinculo-lista-organizaciones"></datalist>
   </p>

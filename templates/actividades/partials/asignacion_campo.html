@@ -1,0 +1,15 @@
+{% comment %}
+T1 (S2/S3/S5): campo común del formulario unificado de asignación. Presenta
+solo el BoundField del servidor: etiqueta con asterisco en los requeridos
+(sin insignias repetitivas de "Obligatorio"/"Opcional"), control nativo, ayuda
+y errores conservados. ``etiqueta`` corrige la tilde del label servidor
+(Ítem/Acción/Descripción) sin tocar Python; ``ayuda`` sustituye el texto de
+ayuda cuando la pantalla necesita su propia aclaración; ``ancho`` ubica el
+campo en fila completa de la grilla.
+{% endcomment %}
+<div class="ui-field{% if ancho %} ui-field--full{% endif %}">
+  <label for="{{ campo.id_for_label }}">{% if etiqueta %}{{ etiqueta }}{% else %}{{ campo.label }}{% endif %}{% if campo.field.required %} *{% endif %}</label>
+  {{ campo }}
+  {% if ayuda %}<span class="ui-field-help">{{ ayuda }}</span>{% elif campo.help_text %}<span class="ui-field-help">{{ campo.help_text }}</span>{% endif %}
+  {% if campo.errors %}<div class="ui-field-error" role="alert">{{ campo.errors }}</div>{% endif %}
+</div>

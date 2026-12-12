@@ -1,0 +1,41 @@
+/* T1: presentación común de la asignación del Delegado (Asignar actividad y
+   compromiso separado del Tubo). Opt-in sobre las primitivas ui-*; el tono y
+   la tipografía vienen del tema existente. */
+
+/* Contenedor centrado de lectura (S2), ancho máximo compartido por ambas pestañas. */
+.asignacion-contenido { max-width: 56rem; margin-inline: auto; }
+
+/* Encabezado común (S1): título a la izquierda, píldora de cupo a la derecha. */
+.asignacion-cabecera { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+.asignacion-cabecera h1 { font-family: var(--f-display, Georgia, serif); font-size: clamp(26px, 4vw, 32px); margin-bottom: 8px; }
+.asignacion-cabecera p { opacity: .82; margin: 0; max-width: 60ch; }
+.asignacion-cupo { margin: 0; min-width: 148px; text-align: center; border: 1px solid var(--line); background: var(--soft, var(--surface)); border-radius: 999px; padding: 8px 18px; }
+.asignacion-cupo-titulo { display: block; font-size: 12px; color: var(--muted); }
+.asignacion-cupo-valor { display: block; font-weight: 600; }
+.asignacion-cupo-nota { display: block; font-size: 12px; color: var(--muted); }
+
+/* Grilla limpia de 2 columnas para campos cortos (S2/S4); ui-field--full ocupa la fila. */
+.asignacion-grilla { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 640px) {
+  .asignacion-grilla { grid-template-columns: 1fr; }
+}
+
+/* Sección de vínculo comunal con separador sutil (S3), sin <fieldset> nativo. */
+.asignacion-seccion { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 16px; }
+.asignacion-seccion h2 { font-size: 15px; margin-bottom: 8px; }
+.asignacion-opcional { font-size: 13px; font-weight: 400; color: var(--muted); }
+
+/* S4: ícono de la organización alineado dentro del input de búsqueda público.
+   Solo activo con la marca ``vinculo-organizacion``; el resto de las pantallas
+   que reutilizan el parcial queda igual. */
+.vinculo-organizacion { position: relative; }
+.vinculo-organizacion input[type="text"] { padding-left: 38px; }
+.vinculo-organizacion .vinculo-organizacion-icono { position: absolute; left: 12px; bottom: 8px; width: 20px; height: 20px; color: var(--muted); pointer-events: none; }
+.vinculo-organizacion .vinculo-organizacion-icono .ingreso-icono { width: 20px; height: 20px; }
+
+/* S2: fila de acciones unificada — secundario a la izquierda del primario. */
+.asignacion-contenido .ui-form-actions { justify-content: flex-end; }
+
+/* Tono esmeralda sobrio en tema oscuro, acotado a este contexto (S2). */
+:root[data-theme="oscuro"] .asignacion-contenido .ui-button--primary { background: #376353; border-color: #376353; color: #fff; }
+:root[data-theme="oscuro"] .asignacion-contenido .ui-button--primary:hover { background: #427363; border-color: #427363; }

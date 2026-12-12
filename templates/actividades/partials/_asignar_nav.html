@@ -1,3 +1,26 @@
+{% comment %}
+T1 (S1): navegación segmentada de la asignación del Delegado. Sin la marca
+``cabecera`` se conserva el héroe original tal cual (pantallas legadas y del
+personal). Con ``cabecera=1`` el héroe se sustituye por el encabezado común
+con H1 y píldora de Cupo diario a la derecha, siempre visible arriba de las
+pestañas. ``cupo`` (dict con restantes/limite) llega desde las vistas cuando
+existe saldo real con dueño; sin él la salida es neutra. ``funcionario_cupo_id``
+(T2) permite llevar el contexto de cupo entre las dos pestañas por la URL.
+{% endcomment %}
+{% if cabecera %}
+<header class="asignacion-cabecera">
+  <div>
+    <span class="tag">Delegación · Asignación</span>
+    <h1>Asignar actividad</h1>
+    <p>Asigne tareas directas al equipo o ingrese compromisos vecinales para seguimiento en El Tubo.</p>
+  </div>
+  <p class="asignacion-cupo" data-asignacion-cupo>
+    <span class="asignacion-cupo-titulo">Cupo diario</span>
+    <span class="asignacion-cupo-valor" data-asignacion-cupo-valor>{% if cupo %}{{ cupo.restantes }} de {{ cupo.limite }} disponibles{% else %}Seleccione un funcionario para consultar su cupo.{% endif %}</span>
+    <small class="asignacion-cupo-nota">Límite diario compartido entre actividades y compromisos</small>
+  </p>
+</header>
+{% else %}
 <div class="hero">
   <div>
     <span class="tag">Delegación · Asignación</span>
@@ -5,13 +28,14 @@
     <p>Asigne tareas directas al equipo o ingrese compromisos vecinales para seguimiento en El Tubo.</p>
   </div>
 </div>
+{% endif %}
 
 <nav class="ui-segmented-tabs" aria-label="Modalidad de asignación">
-  <a href="{% url 'actividades:asignar' %}" class="ui-segmented-tab{% if modo == 'periodo' %} is-active{% endif %}"{% if modo == 'periodo' %} aria-current="page"{% endif %}>
+  <a href="{% url 'actividades:asignar' %}{% if funcionario_cupo_id %}?funcionario_cupo={{ funcionario_cupo_id }}{% endif %}" class="ui-segmented-tab{% if modo == 'periodo' %} is-active{% endif %}"{% if modo == 'periodo' %} aria-current="page"{% endif %}>
     <span class="tab-title">📅 Actividad del período</span>
     <span class="tab-desc">Cumplimiento del trimestre actual con foto de evidencia</span>
   </a>
-  <a href="{% url 'actividades:compromiso_nuevo' %}" class="ui-segmented-tab{% if modo == 'solicitud' %} is-active{% endif %}"{% if modo == 'solicitud' %} aria-current="page"{% endif %}>
+  <a href="{% url 'actividades:compromiso_nuevo' %}{% if funcionario_cupo_id %}?funcionario_cupo={{ funcionario_cupo_id }}{% endif %}" class="ui-segmented-tab{% if modo == 'solicitud' %} is-active{% endif %}"{% if modo == 'solicitud' %} aria-current="page"{% endif %}>
     <span class="tab-title">📋 Solicitud territorial / El Tubo</span>
     <span class="tab-desc">Compromiso vecinal o futuro sin foto inmediata</span>
   </a>
