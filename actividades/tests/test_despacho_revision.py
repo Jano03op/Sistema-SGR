@@ -26,18 +26,39 @@ class DespachoRevisionTests(BaseActividades):
         self.client.force_login(self.delegado)
 
     def test_seleccion_inicial_y_ficha_sin_evidencia(self):
-        actividad = self.crear_actividad(asignada_por=self.delegado)
+        pendiente = self.crear_actividad(descripcion='Pendiente con evidencia')
+        self.crear_evidencia(pendiente)
+        asignada = self.crear_actividad(descripcion='Asignada sin evidencia', asignada_por=self.delegado)
         respuesta = self.client.get(self.cola)
-        self.assertEqual(respuesta.context['actividad'].pk, actividad.pk)
-        ficha = respuesta.content.decode().split('<article id="revision-detalle"', 1)[1]
+        self.assertEqual(respuesta.context['actividad'].pk, pendiente.pk)
+        seguimiento = self.client.get(self.cola, {'estado': 'seguimiento'})
+        self.assertEqual(seguimiento.context['actividad'].pk, asignada.pk)
+        ficha = seguimiento.content.decode().split('<article id="revision-detalle"', 1)[1]
         self.assertIn('Evidencia no disponible', ficha)
-        self.assertIn('Ver contacto', ficha)
         self.assertIn('Ver historial', ficha)
+        self.assertNotIn('Ver contacto', ficha)
+        self.assertNotIn('revision-contacto', ficha)
+        self.assertNotIn('data-revision-atajos', respuesta.content.decode())
         self.assertIn('class="revision-meta-vacio">Sin territorio', ficha)
-        self.assertContains(respuesta, 'class="revision-mesa revision-despacho"')
-        self.assertNotIn(f'#{actividad.pk}</span>', respuesta.content.decode())
+        self.assertContains(seguimiento, 'class="revision-mesa revision-despacho"')
+        self.assertNotIn(f'#{asignada.pk}</span>', respuesta.content.decode())
 
-    def test_metadatos_y_popover_leen_el_contacto_declarado(self):
+    def test_tipo_de_registro_distingue_actividad_y_compromiso(self):
+        from actividades.models import Actividad
+
+        actividad = self.crear_actividad(descripcion='Gestión ordinaria')
+        self.crear_evidencia(actividad)
+        compromiso = self.crear_actividad(descripcion='Cierre de compromiso de beneficio', origen=Actividad.Origen.BENEFICIO)
+        self.crear_evidencia(compromiso)
+        respuesta = self.client.get(self.cola, {'actividad': compromiso.pk})
+        fila = respuesta.content.decode().split('class="revision-filas"', 1)[1].split('</section>', 1)[0]
+        self.assertIn('<span class="revision-tipo revision-tipo--compromiso">Compromiso</span>', fila)
+        self.assertIn('<span class="revision-tipo">Actividad</span>', fila)
+        ficha = respuesta.content.decode().split('<article id="revision-detalle"', 1)[1]
+        self.assertIn('revision-tipo revision-tipo--compromiso', ficha)
+        self.assertIn('>Compromiso</span>', ficha)
+
+    def test_metadatos_leen_el_contacto_declarado(self):
         for nombre, telefono, texto in (
             ('Contacto de la ficha', '123456789', 'Contacto de la ficha · 123456789'),
             ('   ', '123456789', '123456789'),
@@ -47,8 +68,7 @@ class DespachoRevisionTests(BaseActividades):
                 actividad = self.crear_actividad(contacto=nombre, telefono=telefono)
                 respuesta = self.client.get(self.cola, {'actividad': actividad.pk})
                 self.assertContains(respuesta, f'<dt>Persona de contacto</dt><dd>{texto}</dd>')
-                self.assertContains(respuesta, f'<dt>Nombre</dt><dd>{nombre.strip() or "Sin nombre"}</dd>')
-                self.assertContains(respuesta, f'<dt>Teléfono</dt><dd>{telefono or "Sin teléfono"}</dd>')
+                self.assertNotContains(respuesta, 'Ver contacto')
 
     def test_busqueda_no_ocupa_espacio_con_un_boton(self):
         respuesta = self.client.get(self.cola)

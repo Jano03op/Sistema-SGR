@@ -1,26 +1,36 @@
 {% extends "base.html" %}
 {% load static %}
 {% block title %}Revisión · SGR{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'agenda/ui-components.css' %}?v=revision-saas-2"><link rel="stylesheet" href="{% static 'agenda/delegado_revision.css' %}?v=despacho-3"><script src="{% static 'agenda/revision.js' %}?v=despacho-3" defer></script>{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'agenda/ui-components.css' %}?v=revision-saas-2"><link rel="stylesheet" href="{% static 'agenda/delegado_revision.css' %}?v=revisados-1"><script src="{% static 'agenda/revision.js' %}?v=revisados-1" defer></script>{% endblock %}
 {% block content %}
 <header class="revision-encabezado">
-  <div class="revision-encabezado-titulo"><h1>Revisión</h1><p>{{ pagina.paginator.count }} actividades en la cola</p></div>
+  <div class="revision-encabezado-titulo"><h1>Revisión</h1><p>{{ total_pendientes }} actividad{{ total_pendientes|pluralize:"es" }} en la cola</p></div>
   <a class="ui-button ui-button--text" href="{% url 'actividades:historial_validaciones' %}">Historial de validaciones</a>
 </header>
 <div class="revision-mesa revision-despacho">
   <section class="ui-panel revision-cola" aria-labelledby="pendientes-titulo">
     <div class="revision-controles">
       <div class="revision-controles-titulo">
-        <h2 id="pendientes-titulo">Cola de revisión</h2>
-        <label class="revision-atajos" hidden title="↑/↓: cambiar de actividad · 1/2: elegir decisión"><input type="checkbox" data-revision-atajos aria-label="Activar atajos: flechas para cambiar de actividad, 1 y 2 para elegir decisión"> Atajos</label>
+        <h2 id="pendientes-titulo">{% if modo_revisado %}Revisados{% else %}Cola de revisión{% endif %}</h2>
       </div>
+      <nav class="revision-vistas" aria-label="Cola pendiente o revisados">
+        {% for opcion in vistas %}
+        <a href="{{ opcion.url }}"{% if opcion.activo %} aria-current="page"{% endif %}>{{ opcion.nombre }} <span>{{ opcion.cantidad }}</span></a>
+        {% if not forloop.last %}<span class="revision-vistas-divisor" aria-hidden="true">|</span>{% endif %}
+        {% endfor %}
+      </nav>
+      {% if not modo_revisado %}
       <nav class="revision-triaje" aria-label="Triaje rápido">
         {% for pestana in triaje %}<a href="{{ pestana.url }}"{% if pestana.activo %} aria-current="page"{% endif %}>{{ pestana.nombre }} <span>{{ pestana.cantidad }}</span></a>{% endfor %}
       </nav>
+      {% endif %}
       <div class="revision-barra">
         <form method="get" class="revision-busqueda" role="search" aria-label="Buscar actividades">
+          {% if modo_revisado %}<input type="hidden" name="vista" value="revisados">{% endif %}
           {% if estado %}<input type="hidden" name="estado" value="{{ estado }}">{% endif %}
           {% if cargo_filtro %}<input type="hidden" name="cargo" value="{{ cargo_filtro }}">{% endif %}
+          {% if resultado_filtro %}<input type="hidden" name="resultado" value="{{ resultado_filtro }}">{% endif %}
+          {% if periodo_filtro %}<input type="hidden" name="periodo" value="{{ periodo_filtro }}">{% endif %}
           <div class="revision-busqueda-campo">
             <svg class="revision-busqueda-icono" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg>
             <input class="ui-input" type="search" name="q" value="{{ texto_filtro }}" maxlength="100" placeholder="Buscar actividad" aria-label="Buscar por nombre, código, título, ítem o número" title="Presione Enter para buscar" enterkeyhint="search">
@@ -33,6 +43,28 @@
         <details class="revision-filtros">
           <summary class="ui-button ui-button--text">Filtros{% if filtros_activos %} ({{ filtros_activos }}){% endif %}</summary>
           <div class="revision-filtros-panel">
+            {% if modo_revisado %}
+            <form method="get" class="revision-filtros-form">
+              <input type="hidden" name="vista" value="revisados">
+              {% if texto_filtro %}<input type="hidden" name="q" value="{{ texto_filtro }}">{% endif %}
+              {% if responsable_filtro %}<input type="hidden" name="responsable" value="{{ responsable_filtro }}">{% endif %}
+              {% if cargo_filtro %}<input type="hidden" name="cargo" value="{{ cargo_filtro }}">{% endif %}
+              <label>Resultado
+                <select class="ui-input" name="resultado">
+                  <option value="">Todos</option>
+                  <option value="si"{% if resultado_filtro == 'si' %} selected{% endif %}>Puntúa</option>
+                  <option value="no"{% if resultado_filtro == 'no' %} selected{% endif %}>No puntúa</option>
+                </select>
+              </label>
+              <label>Período
+                <select class="ui-input" name="periodo">
+                  <option value="">Todos</option>
+                  {% for periodo in periodos_filtro %}<option value="{{ periodo.pk }}"{% if periodo.pk|stringformat:'s' == periodo_filtro %} selected{% endif %}>{{ periodo.nombre }}</option>{% endfor %}
+                </select>
+              </label>
+              <button class="ui-button ui-button--text" type="submit">Aplicar</button>
+            </form>
+            {% endif %}
             <nav aria-label="Otros estados">
               {% for nivel in niveles_estado %}<a href="{{ nivel.url }}"{% if nivel.activo %} aria-current="page"{% endif %}>{{ nivel.nombre }}</a>{% endfor %}
             </nav>
@@ -41,38 +73,42 @@
               <a href="{{ cargo_todos_url }}"{% if not cargo_filtro %} aria-current="page"{% endif %}>Todos</a>
               {% for cargo in cargos_filtro %}<a href="{{ cargo.url }}"{% if cargo.activo %} aria-current="page"{% endif %}>{{ cargo.nombre }} ({{ cargo.cantidad }})</a>{% endfor %}
             </nav>
-            {% if hay_filtros %}<a href="{{ limpiar_url }}">Limpiar filtros</a>{% endif %}
+            {% if hay_filtros %}<a href="{% if modo_revisado %}?vista=revisados{% else %}{{ limpiar_url }}{% endif %}">Limpiar filtros</a>{% endif %}
           </div>
         </details>
       </div>
     </div>
-    <div class="revision-filas" aria-label="Actividades de esta página">
+    <div class="revision-filas" aria-label="{% if modo_revisado %}Actividades revisadas{% else %}Actividades de esta página{% endif %}">
       {% for a in pagina %}
-      <a class="revision-fila ui-row" href="?actividad={{ a.pk }}&amp;estado={{ estado }}&amp;pagina={{ pagina.number }}{% if consulta_extra %}&amp;{{ consulta_extra }}{% endif %}#revision-detalle"{% if actividad.pk == a.pk %} aria-current="true"{% endif %}>
+      <a class="revision-fila ui-row" href="?actividad={{ a.pk }}{% if modo_revisado %}&amp;vista=revisados{% else %}&amp;estado={{ estado }}{% endif %}&amp;pagina={{ pagina.number }}{% if consulta_extra %}&amp;{{ consulta_extra }}{% endif %}#revision-detalle"{% if actividad.pk == a.pk %} aria-current="true"{% endif %}>
         <div class="revision-fila-cabecera">
           <strong class="revision-fila-titulo" title="{{ a.descripcion }}">{{ a.descripcion }}</strong>
+          {% if modo_revisado %}
+          <span class="revision-chip{% if a.espera_correccion %} revision-chip--correccion{% elif a.puntuar %} estado-puntaje{% endif %}">{% if a.espera_correccion %}Corrección solicitada{% elif a.puntuar %}Puntúa{% else %}No puntúa{% endif %}</span>
+          {% else %}
           <span class="revision-chip estado-{{ a.estado_revision }}">{% if a.estado_revision == 'evidencia' %}Por verificar{% elif a.estado_revision == 'puntaje' %}Puntaje pendiente{% elif a.estado_revision == 'cerrado' %}Período cerrado{% elif a.espera_correccion %}Esperando corrección del funcionario{% else %}En seguimiento{% endif %}</span>
+          {% endif %}
         </div>
-        <div class="revision-fila-meta"><span>{{ a.codigo }}</span><span>{{ a.funcionario.get_full_name }}</span><time datetime="{{ a.fecha|date:'Y-m-d' }}">{{ a.fecha|date:'d-m-Y' }}</time></div>
+        <div class="revision-fila-meta"><span class="revision-tipo{% if a.origen == 'beneficio' %} revision-tipo--compromiso{% endif %}">{% if a.origen == 'beneficio' %}Compromiso{% else %}Actividad{% endif %}</span><span>{{ a.codigo }}</span><span>{{ a.funcionario.get_full_name }}</span>{% if modo_revisado %}<time datetime="{{ a.fecha_decision|date:'Y-m-d' }}">{% if a.fecha_decision %}Decidida {{ a.fecha_decision|date:'d-m-Y' }}{% else %}{{ a.fecha|date:'d-m-Y' }}{% endif %}</time>{% else %}<time datetime="{{ a.fecha|date:'Y-m-d' }}">{{ a.fecha|date:'d-m-Y' }}</time>{% endif %}</div>
         {% if a.falta_contacto %}<span class="revision-falta-contacto">Falta contacto</span>{% endif %}
       </a>
-      {% empty %}<p class="revision-cola-vacia">No hay actividades para este filtro.</p>{% endfor %}
+      {% empty %}<p class="revision-cola-vacia">{% if modo_revisado %}Todavía no hay actividades revisadas con estos filtros.{% else %}No hay actividades para este filtro.{% endif %}</p>{% endfor %}
     </div>
     {% if pagina.paginator.count %}
     {% with base=consulta_extra %}
-    <nav class="revision-paginador" aria-label="Paginación de actividades en revisión">
-      {% if pagina.has_previous %}<a rel="prev" href="?estado={{ estado }}&amp;pagina={{ pagina.previous_page_number }}{% if base %}&amp;{{ base }}{% endif %}">‹ Anterior</a>{% else %}<span>‹ Anterior</span>{% endif %}
-      <span aria-label="Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}" title="Mostrando {{ pagina.start_index }}–{{ pagina.end_index }} de {{ pagina.paginator.count }} actividades en revisión">{{ pagina.number }} / {{ pagina.paginator.num_pages }}</span>
-      {% if pagina.has_next %}<a rel="next" href="?estado={{ estado }}&amp;pagina={{ pagina.next_page_number }}{% if base %}&amp;{{ base }}{% endif %}">Siguiente ›</a>{% else %}<span>Siguiente ›</span>{% endif %}
+    <nav class="revision-paginador" aria-label="Paginación de {% if modo_revisado %}actividades revisadas{% else %}actividades en revisión{% endif %}">
+      {% if pagina.has_previous %}<a rel="prev" href="?{% if modo_revisado %}vista=revisados&amp;{% else %}estado={{ estado }}&amp;{% endif %}pagina={{ pagina.previous_page_number }}{% if base %}&amp;{{ base }}{% endif %}">‹ Anterior</a>{% else %}<span>‹ Anterior</span>{% endif %}
+      <span aria-label="Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}" title="Mostrando {{ pagina.start_index }}–{{ pagina.end_index }} de {{ pagina.paginator.count }} {% if modo_revisado %}revisadas{% else %}actividades en revisión{% endif %}">{{ pagina.number }} / {{ pagina.paginator.num_pages }}</span>
+      {% if pagina.has_next %}<a rel="next" href="?{% if modo_revisado %}vista=revisados&amp;{% else %}estado={{ estado }}&amp;{% endif %}pagina={{ pagina.next_page_number }}{% if base %}&amp;{{ base }}{% endif %}">Siguiente ›</a>{% else %}<span>Siguiente ›</span>{% endif %}
     </nav>
     {% endwith %}
     {% endif %}
   </section>
   <article id="revision-detalle" class="ui-panel revision-detalle" tabindex="-1">
     <div class="revision-detalle-cuerpo" tabindex="0" role="region" aria-label="Ficha de revisión">
-      {% if actividad %}{% include "actividades/mesa_detalle.html" %}{% else %}<h2>No hay una actividad seleccionada</h2><p>Ajuste los filtros para encontrar actividades en revisión.</p>{% endif %}
+      {% if actividad %}{% include "actividades/mesa_detalle.html" %}{% else %}<h2>No hay una actividad seleccionada</h2><p>Ajuste los filtros para encontrar actividades {% if modo_revisado %}revisadas{% else %}en revisión{% endif %}.</p>{% endif %}
     </div>
-    {% if continuar %}
+    {% if continuar and not modo_revisado %}
     <footer class="revision-detalle-footer">
       <button class="ui-button ui-button--primary revision-guardar-siguiente" type="submit" form="revision-puntaje-form" name="continuar" value="{{ continuar }}">Guardar y siguiente</button>
     </footer>

@@ -34,6 +34,42 @@ ESTADOS_REVISION = (
     ('cerrado', 'Período cerrado'),
 )
 
+# Estados que forman la cola operativa: ``Todas`` nunca incluye revisados ni
+# actividades solo en seguimiento o con período cerrado.
+ESTADOS_PENDIENTES = ('evidencia', 'puntaje')
+
+VISTAS_REVISION = (
+    ('', 'Pendientes'),
+    ('revisados', 'Revisados'),
+)
+
+
+def bandeja_revisados(usuario):
+    """Actividades ya validadas de la delegación, de la decisión más reciente a la más antigua.
+
+    Una actividad está revisada cuando su evidencia quedó aprobada y el Delegado
+    registró la decisión de puntaje; no modifica la cola pendiente ni reabre
+    ninguna actividad.
+    """
+    decisiones = (CambioActividad.objects
+                  .filter(actividad_id=OuterRef('pk'), accion=CambioActividad.Accion.PUNTAJE)
+                  .order_by('-registrado_en', '-pk'))
+    aprobaciones = (Validacion.objects
+                    .filter(evidencia__actividad_id=OuterRef('pk'),
+                            resultado=Evidencia.Estado.APROBADA)
+                    .order_by('-registrada_en', '-pk'))
+    correcciones = CorreccionActividad.objects.filter(
+        actividad_id=OuterRef('pk'), estado__in=CorreccionActividad.ESTADOS_ACTIVOS)
+    return (Actividad.objects
+            .filter(funcionario__delegacion_id=usuario.delegacion_id,
+                    evidencia__estado=Evidencia.Estado.APROBADA, puntuar__isnull=False)
+            .select_related('funcionario', 'item', 'evidencia')
+            .annotate(
+                fecha_decision=Subquery(decisiones.values('registrado_en')),
+                fecha_aprobacion=Subquery(aprobaciones.values('registrada_en')),
+                espera_correccion=Exists(correcciones))
+            .order_by(F('fecha_decision').desc(nulls_last=True), F('fecha_aprobacion').desc(nulls_last=True), '-pk'))
+
 
 def bandeja_revision(usuario, estado=''):
     """Una fila por actividad del alcance delegado, sin truncar los resultados.

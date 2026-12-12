@@ -3,12 +3,9 @@
     <p class="revision-codigo">{{ actividad.codigo }}</p>
     <h2>{{ actividad.descripcion }}</h2>
   </div>
-  <div class="revision-detalle-acciones">
+    <div class="revision-detalle-acciones">
+    <span class="revision-tipo{% if actividad.origen == 'beneficio' %} revision-tipo--compromiso{% endif %}"{% if actividad.origen == 'beneficio' %} title="Constancia de cierre de un compromiso de beneficio"{% else %} title="Actividad registrada por el funcionario"{% endif %}>{% if actividad.origen == 'beneficio' %}Compromiso{% else %}Actividad{% endif %}</span>
     <span class="ui-status">Evidencia · {% if actividad.evidencia %}{{ actividad.evidencia.get_estado_display }}{% else %}Sin adjunto{% endif %}</span>
-    <details class="revision-contacto">
-      <summary class="ui-button ui-button--text">Ver contacto</summary>
-      <dl><div><dt>Nombre</dt><dd>{{ contacto_revision.nombre|default:"Sin nombre" }}</dd></div><div><dt>Teléfono</dt><dd>{{ contacto_revision.telefono|default:"Sin teléfono" }}</dd></div></dl>
-    </details>
     <a class="ui-button ui-button--text" href="{% url 'actividades:historial_actividad' actividad.pk %}" data-drawer-trigger="revision-historial">Ver historial</a>
   </div>
 </div>
@@ -32,7 +29,7 @@
         <span>Evidencia no disponible</span>
       </div>
     </div>
-    {% if abierto and actividad.evidencia.estado == 'aprobada' and not correccion %}<a class="ui-button ui-button--text" href="{% url 'actividades:solicitar_correccion' actividad.pk %}">Solicitar corrección</a>{% endif %}
+    {% if abierto and not modo_revisado and actividad.evidencia.estado == 'aprobada' and not correccion %}<a class="ui-button ui-button--text" href="{% url 'actividades:solicitar_correccion' actividad.pk %}">Solicitar corrección</a>{% endif %}
   </div>
   {% if foto_url %}
   <dialog class="revision-lightbox" id="revision-foto-modal" aria-labelledby="revision-foto-titulo">
@@ -40,9 +37,25 @@
     <img alt="Foto de evidencia de la actividad {{ actividad.codigo }}">
   </dialog>
   {% endif %}
-  {% if abierto and actividad.evidencia.estado == 'pendiente' and correccion.estado != 'solicitada' %}{% include "actividades/_revision_evidencia_form.html" with evidencia=actividad.evidencia mesa=True %}{% endif %}
+  {% if abierto and not modo_revisado and actividad.evidencia.estado == 'pendiente' and correccion.estado != 'solicitada' %}{% include "actividades/_revision_evidencia_form.html" with evidencia=actividad.evidencia mesa=True %}{% endif %}
 </section>
 <section class="revision-seccion" aria-labelledby="revision-puntaje-titulo">
+  {% if modo_revisado %}
+  <h3 id="revision-puntaje-titulo">Decisión registrada</h3>
+  <div class="revision-decision-card">
+    <div class="revision-decision-resultados">
+      <span class="revision-chip estado-evidencia">Evidencia · {{ decision.evidencia_resultado|default:"Sin evidencia" }}</span>
+      <span class="revision-chip{% if decision.puntuar %} estado-puntaje{% endif %}">{% if decision.puntuar %}Puntúa{% else %}No puntúa{% endif %}</span>
+      {% if actividad.espera_correccion %}<span class="revision-chip revision-chip--correccion">Corrección solicitada</span>{% endif %}
+    </div>
+    <dl class="revision-decision-datos">
+      <div><dt>Evidencia validada</dt><dd>{% if decision.validada_en %}<time datetime="{{ decision.validada_en|date:'c' }}">{{ decision.validada_en|date:"d-m-Y H:i" }}</time>{% else %}Sin fecha registrada{% endif %}</dd></div>
+      <div><dt>Decisión de puntaje</dt><dd>{% if decision.decidido_en %}<time datetime="{{ decision.decidido_en|date:'c' }}">{{ decision.decidido_en|date:"d-m-Y H:i" }}</time>{% else %}Sin fecha registrada{% endif %}</dd></div>
+      <div><dt>Validó</dt><dd>{% if decision.decidido_por %}{{ decision.decidido_por.get_full_name }}{% else %}Sin delegado registrado{% endif %}</dd></div>
+      <div class="revision-decision-observacion"><dt>Observación</dt><dd>{{ decision.observacion|default:"Sin observaciones" }}</dd></div>
+    </dl>
+  </div>
+  {% else %}
   <h3 id="revision-puntaje-titulo">Decisión de puntaje</h3>
   {% if actividad.puntaje_pendiente and actividad.puntuar %}
   <p class="revision-aviso"><strong>Revisión de puntaje pendiente.</strong> La decisión favorable histórica sigue guardada, pero le faltan confirmaciones.</p>
@@ -53,4 +66,5 @@
   </div>
   {% if abierto %}<a class="ui-button ui-button--text" href="{% url 'actividades:revisar_puntaje' actividad.pk %}">Revisar decisión guardada</a>{% endif %}
   {% elif form %}{% include "actividades/_revision_puntaje_form.html" with mesa=True %}{% else %}<p>Pendiente o no disponible para esta actividad.</p>{% endif %}
+  {% endif %}
 </section>

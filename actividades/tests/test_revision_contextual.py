@@ -26,12 +26,11 @@ class RevisionContextualTests(BaseActividades):
     def test_historial_seleccionado_y_contacto_en_contexto(self):
         respuesta = self.client.get(self.cola, {'actividad': self.actividad.pk, 'estado': 'evidencia', 'pagina': 1})
         self.assertEqual(respuesta.status_code, 200)
-        self.assertContains(respuesta, '<details class="revision-contacto">')
-        self.assertContains(respuesta, 'Ver contacto')
+        self.assertNotContains(respuesta, 'revision-contacto')
+        self.assertNotContains(respuesta, 'Ver contacto')
+        self.assertContains(respuesta, 'class="revision-tipo"', count=2)
         ficha = respuesta.content.decode().split('<article id="revision-detalle"', 1)[1]
         self.assertIn('<dt>Persona de contacto</dt><dd>Contacto seleccionado · 123456789</dd>', ficha)
-        self.assertIn('<dt>Nombre</dt><dd>Contacto seleccionado</dd>', ficha)
-        self.assertIn('<dt>Teléfono</dt><dd>123456789</dd>', ficha)
         self.assertContains(respuesta, '<dt>Responsable</dt>')
         self.assertContains(respuesta, f'href="{self.historial}"')
         self.assertContains(respuesta, '<dialog class="ui-drawer"')
@@ -49,8 +48,9 @@ class RevisionContextualTests(BaseActividades):
     def test_contacto_no_disponible(self):
         actividad = self.crear_actividad(contacto='', telefono='')
         respuesta = self.client.get(self.cola, {'actividad': actividad.pk})
-        self.assertContains(respuesta, 'Sin nombre')
-        self.assertContains(respuesta, 'Sin teléfono')
+        ficha = respuesta.content.decode().split('<article id="revision-detalle"', 1)[1]
+        self.assertIn('<span class="revision-meta-vacio">Sin persona de contacto</span>', ficha)
+        self.assertNotIn('Ver contacto', ficha)
 
     def test_historial_canonico_y_permisos(self):
         for usuario in (self.funcionario, self.delegado):

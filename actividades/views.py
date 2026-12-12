@@ -472,15 +472,17 @@ def _evidencias_de_mi_delegacion(request):
     ).select_related("actividad__funcionario", "actividad__item")
 
 
-def _embudo_revision(request, consulta, estado, estados):
+def _embudo_revision(request, consulta, estado, estados, vista=''):
     """Conserve el embudo de cargos y calcule el triaje sobre los filtros activos."""
     from django.db.models import Count, Q
     from urllib.parse import urlencode
+    from .selectores_revision import ESTADOS_PENDIENTES
 
     def enlace(**cambios):
         return '?' + urlencode({k: v for k, v in {**parametros, **cambios}.items() if v})
 
-    filtro_cargos = Q(estado_revision=estado) if estado else None
+    # ``Todas`` cubre solo la cola operativa: evidencia por revisar y puntaje pendiente.
+    filtro_cargos = Q(estado_revision=estado) if estado else Q(estado_revision__in=ESTADOS_PENDIENTES)
     filas = (consulta.order_by().values('funcionario__cargo_id', 'funcionario__cargo__nombre')
              .annotate(cantidad=Count('pk', distinct=True, filter=filtro_cargos)))
     cargos = sorted(({'pk': str(f['funcionario__cargo_id']), 'nombre': f['funcionario__cargo__nombre'],
@@ -495,7 +497,8 @@ def _embudo_revision(request, consulta, estado, estados):
     if responsable not in {str(f['funcionario_id']) for f in funcionarios}:
         responsable = ''
     texto = request.GET.get('q', '').strip()[:100]
-    parametros = {'estado': estado, 'cargo': cargo, 'q': texto, 'responsable': responsable}
+    parametros = {'estado': estado, 'cargo': cargo, 'q': texto, 'responsable': responsable,
+                  'vista': vista}
     niveles_estado = [{'valor': v, 'nombre': n, 'activo': v == estado,
                        'url': enlace(estado=v, cargo='')} for v, n in estados if v in ('seguimiento', 'cerrado')]
     cargos = [c for c in cargos if c['cantidad'] or c['pk'] == cargo]
@@ -518,18 +521,98 @@ def _embudo_revision(request, consulta, estado, estados):
 
     cantidades = dict(consulta.order_by().values('estado_revision').annotate(total=Count('pk'))
                       .values_list('estado_revision', 'total'))
-    triaje = [{'nombre': nombre, 'activo': valor == estado, 'url': enlace(estado=valor),
+    if not estado:
+        # El contador de ``Todas`` suma solo la cola operativa.
+        cantidades = {clave: cantidades.get(clave, 0) for clave in ESTADOS_PENDIENTES}
+    triaje = [{'nombre': nombre, 'activo': valor == estado and not vista, 'url': enlace(estado=valor, vista=''),
                'cantidad': cantidades.get(valor, 0) if valor else sum(cantidades.values())}
               for valor, nombre in (('', 'Todas'), ('evidencia', 'Por verificar'), ('puntaje', 'Puntaje pendiente'))]
     if estado:
         consulta = consulta.filter(estado_revision=estado)
+    elif not vista:
+        consulta = consulta.filter(estado_revision__in=ESTADOS_PENDIENTES)
     return {'consulta': consulta, 'niveles_estado': niveles_estado, 'cargos_filtro': cargos,
             'cargo_filtro': cargo, 'texto_filtro': texto, 'triaje': triaje,
             'funcionarios_filtro': funcionarios, 'responsable_filtro': responsable,
             'cargo_todos_url': enlace(cargo=''), 'limpiar_url': '?',
-            'consulta_extra': urlencode({k: v for k, v in parametros.items() if k != 'estado' and v}),
-            'hay_filtros': any(parametros.values()),
-            'filtros_activos': bool(cargo) + (estado in ('seguimiento', 'cerrado'))}
+            'consulta_extra': urlencode({k: v for k, v in parametros.items() if k not in ('estado', 'vista') and v}),
+            'hay_filtros': any(v for k, v in parametros.items() if k != 'vista'),
+            'filtros_activos': bool(cargo) + (estado in ('seguimiento', 'cerrado')),
+            'total_pendientes': sum(cantidades.values())}
+
+
+def _filtros_revisados(request, consulta, embudo):
+    """Aplica búsqueda, funcionario, resultado y período a la vista de revisados."""
+    from urllib.parse import urlencode
+    from django.db.models import Q
+    from indicadores.models import Periodo
+
+    def enlace(**cambios):
+        return '?' + urlencode({k: v for k, v in {**parametros, **cambios}.items() if v})
+
+    funcionarios = embudo['funcionarios_filtro']
+    responsable = embudo['responsable_filtro']
+    texto = embudo['texto_filtro']
+    cargo = embudo['cargo_filtro']
+    resultado = request.GET.get('resultado', '')
+    if resultado not in ('si', 'no'):
+        resultado = ''
+    periodos = list(Periodo.objects.order_by('-fecha_inicio').values('pk', 'nombre'))
+    periodo = request.GET.get('periodo', '')
+    if periodo not in {str(p['pk']) for p in periodos}:
+        periodo = ''
+    parametros = {'vista': 'revisados', 'cargo': cargo, 'q': texto, 'responsable': responsable,
+                  'resultado': resultado, 'periodo': periodo}
+    if cargo:
+        consulta = consulta.filter(funcionario__cargo_id=int(cargo))
+    if responsable:
+        consulta = consulta.filter(funcionario_id=int(responsable))
+    if resultado:
+        consulta = consulta.filter(puntuar=resultado == 'si')
+    if periodo:
+        rango = next(p for p in Periodo.objects.filter(pk=int(periodo)))
+        consulta = consulta.filter(fecha__gte=rango.fecha_inicio, fecha__lte=rango.fecha_fin)
+    for palabra in texto.split():
+        condicion = (Q(funcionario__first_name__icontains=palabra) | Q(funcionario__last_name__icontains=palabra)
+                     | Q(codigo__icontains=palabra) | Q(descripcion__icontains=palabra)
+                     | Q(item__nombre__icontains=palabra))
+        numero = palabra.lstrip('#')
+        if numero.isascii() and numero.isdecimal() and len(numero) <= 18:
+            condicion |= Q(pk=int(numero))
+        consulta = consulta.filter(condicion)
+    vistas = [
+        {'valor': '', 'nombre': 'Pendientes', 'activo': False, 'cantidad': embudo['total_pendientes'],
+         'url': '?' + urlencode({k: v for k, v in parametros.items() if k in ('cargo', 'q', 'responsable') and v})},
+        {'valor': 'revisados', 'nombre': 'Revisados', 'activo': True, 'cantidad': consulta.count(),
+         'url': enlace(resultado='', periodo='')},
+    ]
+    return {**embudo, 'consulta': consulta, 'vistas': vistas, 'resultado_filtro': resultado,
+            'periodo_filtro': periodo, 'periodos_filtro': periodos,
+            'consulta_extra': urlencode({k: v for k, v in parametros.items()
+                                         if k != 'vista' and v}),
+            'hay_filtros': any(v for k, v in parametros.items() if k not in ('vista',) and v),
+            'filtros_activos': bool(cargo or resultado or periodo)}
+
+
+def _decision_registrada(actividad):
+    """Datos de solo lectura de una actividad ya validada: evidencia, puntaje y autoría."""
+    from .historial import CambioActividad
+
+    validacion = None
+    if getattr(actividad, 'evidencia', None):
+        validacion = (actividad.evidencia.validaciones
+                      .filter(resultado='aprobada').select_related('verificador').first())
+    cambio = (actividad.cambios.filter(accion=CambioActividad.Accion.PUNTAJE)
+              .select_related('usuario').first())
+    return {
+        'evidencia_resultado': 'Aprobada' if validacion else '',
+        'validada_en': validacion.registrada_en if validacion else getattr(actividad.evidencia, 'validada_en', None),
+        'verificador': validacion.verificador if validacion else None,
+        'observacion': (validacion.observacion.strip() if validacion else ''),
+        'puntuar': actividad.puntuar,
+        'decidido_en': cambio.registrado_en if cambio else None,
+        'decidido_por': cambio.usuario if cambio else (validacion.verificador if validacion else None),
+    }
 
 
 @exigir_roles(Rol.DELEGADO)
@@ -538,22 +621,39 @@ def cola_validacion(request):
     from django.core import signing
     from indicadores.models import Periodo
     from .forms import RevisionPuntaje
-    from .selectores_revision import ESTADOS_REVISION, bandeja_revision, decision_puntaje_pendiente
+    from .selectores_revision import (ESTADOS_REVISION, VISTAS_REVISION, bandeja_revisados,
+                                      bandeja_revision, decision_puntaje_pendiente)
 
     estado = request.GET.get('estado', '')
     if estado not in dict(ESTADOS_REVISION):
         estado = ''
+    vista = request.GET.get('vista', '')
+    if vista not in dict(VISTAS_REVISION):
+        vista = ''
     embudo = _embudo_revision(request, bandeja_revision(request.user), estado, ESTADOS_REVISION)
+    if vista == 'revisados':
+        embudo = _filtros_revisados(request, bandeja_revisados(request.user), embudo)
+    else:
+        embudo['vistas'] = [
+            {'valor': '', 'nombre': 'Pendientes', 'activo': True, 'cantidad': embudo['total_pendientes'],
+             'url': '?' + urlencode({k: v for k, v in (('estado', estado), ('cargo', embudo['cargo_filtro']),
+                                                       ('q', embudo['texto_filtro']),
+                                                       ('responsable', embudo['responsable_filtro'])) if v})},
+            {'valor': 'revisados', 'nombre': 'Revisados', 'activo': False,
+             'cantidad': bandeja_revisados(request.user).count(), 'url': '?vista=revisados'},
+        ]
     pagina = _pagina(request, Actividad.con_vinculo_cierre(embudo.pop('consulta')))
     filas = list(pagina)
     seleccion = request.GET.get('actividad')
     if seleccion is None and filas:
         seleccion = str(filas[-1 if request.GET.get('borde') == 'ultimo' else 0].pk)
     for fila in filas:
-        fila.falta_contacto = (fila.estado_revision in ('evidencia', 'puntaje') and not fila._cierre_vinculado
+        fila.falta_contacto = (vista != 'revisados' and fila.estado_revision in ('evidencia', 'puntaje')
+                               and not fila._cierre_vinculado
                                and not (fila.contacto.strip() and fila.telefono.strip()))
     continuar = ''
     contacto_faltante = ''
+    decision = None
     actividad = None
     form = None
     correccion = None
@@ -571,7 +671,9 @@ def cola_validacion(request):
         correccion = actividad.correccion_activa
         abierto = Periodo.objects.filter(abierto=True, fecha_inicio__lte=actividad.fecha, fecha_fin__gte=actividad.fecha).exists()
         complementaria = _contexto_evidencia_complementaria(actividad)
-        if (abierto and actividad.puntaje_pendiente
+        if vista == 'revisados':
+            decision = _decision_registrada(actividad)
+        if (vista != 'revisados' and abierto and actividad.puntaje_pendiente
                 and not (correccion and correccion.estado in ('solicitada', 'enviada'))):
             form = RevisionPuntaje(initial={'revision': actividad.revision_puntaje})
             sin_nombre, sin_telefono = not actividad.contacto.strip(), not actividad.telefono.strip()
@@ -592,6 +694,8 @@ def cola_validacion(request):
     return render(request, "actividades/cola_validacion.html", {
         **embudo,
         "pagina": pagina, "estado": estado, "estados_revision": ESTADOS_REVISION,
+        "vista": vista, "vistas_revision": VISTAS_REVISION, "modo_revisado": vista == 'revisados',
+        "decision": decision,
         "actividad": actividad, "correccion": correccion, "abierto": abierto, "form": form,
         "continuar": continuar, "contacto_faltante": contacto_faltante,
         "contacto_revision": {"nombre": actividad.contacto.strip(), "telefono": actividad.telefono.strip()} if actividad else {},
