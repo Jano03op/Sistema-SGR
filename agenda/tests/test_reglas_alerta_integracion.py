@@ -108,7 +108,7 @@ class ReglasIntegracionTests(BaseActividades):
         realizada = self.solicitud(-5, estado='realizado', actividad=self.crear_actividad())
         for solicitud, mensaje in ((hoy, 'Esta solicitud vence hoy'),
                                    (manana, 'Esta solicitud vence en 1 día'),
-                                   (ayer, 'Está vencida hace 1 día')):
+                                   (ayer, 'Vencida hace 1 día · Crítica')):
             respuesta = self.client.get(reverse('actividades:solicitud_detalle', args=[solicitud.pk]))
             self.assertEqual(respuesta.status_code, 200)
             detalle = respuesta.content.decode().split('<article class="solicitud-detalle">', 1)[1]
@@ -121,7 +121,7 @@ class ReglasIntegracionTests(BaseActividades):
         detalle = html.split('<article class="solicitud-detalle">', 1)[1]
         self.assertIn('Está vencida hace 1 día', campana)
         self.assertIn(reverse('actividades:solicitud_detalle', args=[ayer.pk]), campana)
-        self.assertNotIn('Está vencida hace', detalle)
+        self.assertNotIn('Vencida hace', detalle)
         self.assertNotIn('Aviso desactivado', detalle)
 
     def test_consultas_no_aumentan_con_filas(self):

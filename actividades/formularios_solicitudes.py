@@ -142,16 +142,32 @@ class FormularioReprogramacion(forms.Form):
                             widget=forms.Textarea(attrs={"rows": 2}))
 
 
+class OpcionResponsable(forms.ModelChoiceField):
+    """Etiquetas del nuevo responsable: nombre y cargo, o el correo como respaldo.
+
+    El queryset del campo debe venir con ``select_related("cargo")`` para que
+    cada etiqueta lea el cargo sin una consulta por opción (sin N+1).
+    """
+
+    def label_from_instance(self, usuario):
+        nombre = usuario.get_full_name() or usuario.email
+        if usuario.cargo_id is None:
+            return f"{nombre} — {usuario.email}"
+        return f"{nombre} ({usuario.cargo.nombre})"
+
+
 class FormularioReasignacion(forms.Form):
     revision = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
-    funcionario = forms.ModelChoiceField(queryset=None, label="Nuevo responsable")
+    funcionario = OpcionResponsable(queryset=None, label="Nuevo responsable")
     item = forms.ModelChoiceField(queryset=None, label="Ítem de la meta")
     nota = forms.CharField(label="Motivo de la reasignación", max_length=2000,
                            widget=forms.Textarea(attrs={"rows": 2}))
 
     def __init__(self, *args, usuario, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["funcionario"].queryset = funcionarios_asignables(usuario)
+        # Mismo alcance de PK que en la asignación, con el cargo precargado para
+        # rotular cada opción sin consultas extra.
+        self.fields["funcionario"].queryset = funcionarios_asignables(usuario).select_related("cargo")
         self.fields["item"].queryset = items_asignables(usuario)
         # Igual que en la asignación: distinguir ítems de cargos distintos.
         self.fields["item"].label_from_instance = (

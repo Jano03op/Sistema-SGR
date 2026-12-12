@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 {% block title %}{{ solicitud.codigo }} · Agenda · SGR{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'actividades/solicitud-detalle.css' %}">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'actividades/solicitud-detalle.css' %}?v=ficha-acciones-1">{% endblock %}
 {% block content %}
 <article class="solicitud-detalle">
 <header class="detalle-cabecera">
@@ -10,18 +10,13 @@
   <h1>{{ solicitud.descripcion }}</h1>
   <div class="detalle-etiquetas">
     <span class="detalle-estado estado-{{ solicitud.estado }}">{{ solicitud.get_estado_display }}</span>
-    <span class="detalle-plazo{% if solicitud.aviso %} {% if solicitud.aviso.prioridad == 'critica' %}plazo-vencida{% else %}plazo-por_vencer{% endif %}{% endif %}">Plazo: {% if solicitud.alerta == 'vencida' %}<strong>Vencida</strong> · La fecha límite ya pasó.{% elif solicitud.alerta == 'por_vencer' %}<strong>Por vencer</strong> · La fecha límite es hoy o dentro de {{ solicitud.configuracion_alertas.dias_anticipacion }} días.{% elif solicitud.alerta == 'realizado' %}Realizado · sin alerta de vencimiento.{% else %}En plazo · faltan más de {{ solicitud.configuracion_alertas.dias_anticipacion }} días.{% endif %}{% if solicitud.aviso %} {{ solicitud.aviso.nombre }} · {{ solicitud.aviso.prioridad }} · {{ solicitud.aviso.mensaje }}{% elif solicitud.alerta == 'vencida' or solicitud.alerta == 'por_vencer' %} Aviso desactivado{% endif %}</span>
+    {# S7: aviso conciso según la regla activa real; sin regla no hay prioridad ni color de alerta. #}    {% if solicitud.aviso %}<span class="detalle-plazo{% if solicitud.aviso.prioridad == 'critica' %} plazo-vencida{% else %} plazo-por_vencer{% endif %}">{{ solicitud.aviso.mensaje|cut:"Está "|capfirst }} · {% if solicitud.aviso.prioridad == 'critica' %}Crítica{% else %}Advertencia{% endif %}</span>
+    {% elif solicitud.alerta == 'vencida' or solicitud.alerta == 'por_vencer' %}<span class="detalle-plazo">Aviso desactivado</span>
+    {% elif solicitud.alerta != 'realizado' %}<span class="detalle-plazo">En plazo</span>{% endif %}
     {% if cierre_fuera_de_plazo %}<span class="detalle-plazo">Cerrado fuera de plazo</span>{% endif %}
   </div>
 </header>
 {% if error %}<p class="banner" role="alert">{{ error }}</p>{% endif %}
-<nav class="detalle-indice" aria-label="Secciones de la solicitud">
-  <a href="#datos-solicitud">Datos de la solicitud</a>
-  {% if editable %}<a href="#actualizar-avance">Actualizar avance</a>{% endif %}
-  {% if form_reprogramar %}<a href="#reprogramar-compromiso">Reprogramar plazo</a>{% endif %}
-  {% if es_delegado and solicitud.estado == 'por_verificar' %}<a href="#revision-evidencia">Verificar resultado</a>{% endif %}
-  <a href="#historial-seguimiento">Historial de seguimiento</a>
-</nav>
 <div class="detalle-columnas">
 <div class="detalle-datos">
 <section id="datos-solicitud" class="detalle-panel" aria-labelledby="titulo-contacto" tabindex="-1">
@@ -57,23 +52,38 @@
   {% else %}<p>Todavía no suma a las metas. Requiere foto, aprobación y decisión de puntaje del delegado.</p>{% if solicitud.estado == 'por_verificar' %}<p><strong>Evidencia pendiente de revisión del delegado.</strong></p>{% endif %}{% endif %}
 </section>
 {% if editable %}
-<section id="actualizar-avance" class="detalle-panel" tabindex="-1"><h2>Actualizar avance</h2><form method="post" action="{% url 'actividades:solicitud_estado' solicitud.pk %}">{% csrf_token %}{{ form_estado.as_p }}<button class="btn" type="submit">Guardar avance</button></form></section>
-{% if es_delegado %}<section class="detalle-panel"><h2>Reasignar actividad</h2><p>El nuevo responsable debe pertenecer a su delegación. Seleccione un ítem compatible con su cargo.</p><form method="post" action="{% url 'actividades:solicitud_reasignar' solicitud.pk %}">{% csrf_token %}{{ form_reasignar.as_p }}<button class="btn sec" type="submit">Reasignar</button></form></section>{% endif %}
-{% endif %}
-{% if form_reprogramar %}
-<section id="reprogramar-compromiso" class="detalle-panel" tabindex="-1">
-  <h2 id="titulo-reprogramar">Reprogramar plazo</h2>
-  <form method="post" action="{% url 'actividades:solicitud_reprogramar' solicitud.pk %}" aria-labelledby="titulo-reprogramar">
-    {% csrf_token %}
-    {{ form_reprogramar.as_p }}
-    <button class="btn sec" type="submit">Guardar nuevo plazo</button>
-  </form>
+{% comment %}S6: única tarjeta de acciones con pestañas condicionales. Sin JavaScript
+todas las pestañas quedan visibles y los enlaces anclan a su panel; los roles de
+pestaña los agrega solicitud-detalle.js al habilitarlas.{% endcomment %}
+<section class="detalle-panel detalle-acciones" aria-label="Acciones del compromiso">
+  <div class="detalle-pestanas" data-pestanas>
+    <div class="detalle-pestanas-lista">
+      <a href="#actualizar-avance">Actualizar avance</a>
+      {% if es_delegado %}<a href="#reasignar-compromiso">Reasignar</a>{% endif %}
+      {% if form_reprogramar %}<a href="#reprogramar-compromiso">Reprogramar plazo</a>{% endif %}
+    </div>
+    <div id="actualizar-avance" class="detalle-pestana" tabindex="-1"><h3>Actualizar avance</h3><form method="post" action="{% url 'actividades:solicitud_estado' solicitud.pk %}">{% csrf_token %}{{ form_estado.as_p }}<button class="btn" type="submit">Guardar avance</button></form></div>
+    {% if es_delegado %}
+    <div id="reasignar-compromiso" class="detalle-pestana" tabindex="-1"><h3>Reasignar actividad</h3><p>El nuevo responsable debe pertenecer a su delegación. Seleccione un ítem compatible con su cargo.</p><form method="post" action="{% url 'actividades:solicitud_reasignar' solicitud.pk %}">{% csrf_token %}{{ form_reasignar.as_p }}<button class="btn sec" type="submit">Reasignar</button></form></div>
+    {% endif %}
+    {% if form_reprogramar %}
+    <div id="reprogramar-compromiso" class="detalle-pestana" tabindex="-1">
+      <h3 id="titulo-reprogramar">Reprogramar plazo</h3>
+      <form method="post" action="{% url 'actividades:solicitud_reprogramar' solicitud.pk %}" aria-labelledby="titulo-reprogramar">
+        {% csrf_token %}
+        {{ form_reprogramar.as_p }}
+        <button class="btn sec" type="submit">Guardar nuevo plazo</button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
 </section>
 {% endif %}
 {% if solicitud.foto %}<section class="detalle-panel"><h2>Foto del resultado</h2><a class="btn sec" href="{% url 'actividades:solicitud_foto' solicitud.pk %}">Ver foto protegida</a></section>{% endif %}
-{% if editable and not es_delegado %}<section class="detalle-panel"><h2>Enviar foto para verificar</h2><p>JPG, PNG o WEBP, hasta 5 MB. El delegado revisará la evidencia y decidirá el puntaje.</p><form method="post" enctype="multipart/form-data" action="{% url 'actividades:solicitud_foto' solicitud.pk %}">{% csrf_token %}{{ form_foto.as_p }}<button class="btn" type="submit">Enviar foto</button></form></section>{% endif %}
+{% if editable and not es_delegado %}<section class="detalle-panel"><h2>Envíe la foto para verificar</h2><p>JPG, PNG o WEBP, hasta 5 MB. El delegado revisará la evidencia y decidirá el puntaje.</p><form method="post" enctype="multipart/form-data" action="{% url 'actividades:solicitud_foto' solicitud.pk %}">{% csrf_token %}{{ form_foto.as_p }}<button class="btn" type="submit">Enviar foto</button></form></section>{% endif %}
 {% if es_delegado and solicitud.estado == 'por_verificar' %}<section id="revision-evidencia" class="detalle-panel" tabindex="-1"><h2>Verificar resultado</h2><p>Revise la foto antes de aprobar. El rechazo requiere un motivo y permite reenviar. La aprobación requiere un período abierto para hoy.</p><form method="post" action="{% url 'actividades:solicitud_revisar' solicitud.pk %}">{% csrf_token %}{{ form_revision.as_p }}<button class="btn" type="submit">Guardar decisión</button></form></section>{% endif %}
 </aside>
 </div>
 </article>
 {% endblock %}
+{% block extra_scripts %}<script src="{% static 'actividades/solicitud-detalle.js' %}?v=ficha-acciones-1" defer></script>{% endblock %}

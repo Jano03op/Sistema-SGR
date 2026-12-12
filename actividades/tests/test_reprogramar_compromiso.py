@@ -68,6 +68,13 @@ class ReprogramarCompromiso(BaseActividades):
                 self.assertEqual(respuesta.status_code, estado)
                 self.assertEqual(self.instantanea(), antes)
 
+    def test_errores_vinculados_conservan_datos_en_su_pestana(self):
+        """La ficha re-renderizada mantiene los datos enviados junto al error."""
+        respuesta = self.client.post(self.destino, self.datos | {"motivo": "   "})
+        self.assertContains(respuesta, "id=\"reprogramar-compromiso\"", status_code=400)
+        self.assertContains(respuesta, "Este campo es obligatorio.", status_code=400)
+        self.assertContains(respuesta, "value=\"2026-10-15\"", status_code=400)
+
     def test_rechaza_estado_y_foto_enviada_sin_cambios(self) -> None:
         """No expone ni acepta reprogramación durante revisión o con foto previa."""
         for estado, foto in [(Solicitud.Estado.POR_VERIFICAR, ""),
