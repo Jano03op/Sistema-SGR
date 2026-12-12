@@ -3,7 +3,7 @@
    la tipografía vienen del tema existente. */
 
 /* Contenedor centrado de lectura (S2), ancho máximo compartido por ambas pestañas. */
-.asignacion-contenido { max-width: 56rem; margin-inline: auto; }
+.asignacion-contenido { width: 100%; max-width: 56rem; margin-inline: auto; }
 
 /* Encabezado común (S1): título a la izquierda, píldora de cupo a la derecha. */
 .asignacion-cabecera { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
