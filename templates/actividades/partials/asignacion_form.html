@@ -38,7 +38,6 @@ elegidos siguen viniendo del mismo BoundFields.
           {% include "actividades/partials/asignacion_campo.html" with campo=form.fecha_limite ayuda="Puede superar el período actual." only %}
           {% include "actividades/partials/asignacion_campo.html" with campo=form.contacto only %}
           {% include "actividades/partials/asignacion_campo.html" with campo=form.telefono only %}
-          {% if form.junta_vecinos %}{% include "actividades/partials/asignacion_campo.html" with campo=form.junta_vecinos ayuda="Referencia manual, independiente del vínculo al catálogo comunal." only %}{% endif %}
           {% include "actividades/partials/asignacion_campo.html" with campo=form.descripcion etiqueta="Descripción" ancho=1 only %}
         {% endif %}
       </div>
