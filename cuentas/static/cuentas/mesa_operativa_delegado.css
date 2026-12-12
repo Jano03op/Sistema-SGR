@@ -10,6 +10,7 @@
 .mod-ayuda { margin: 5px 0 0; color: var(--muted); font-size: 13px; }
 .mod-ayuda a { color: var(--action); }
 .mod-ayuda-enlace { margin-top: 12px; }
+.mod .mod-ayuda-enlace a { color: var(--accent); }
 .mod-pie { margin-top: 14px; }
 
 /* Cabecera: título junto al selector de Período reactivo y dos accesos. */
@@ -56,6 +57,19 @@
 .mod-filas strong { display: block; overflow-wrap: anywhere; }
 .mod-meta { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
 
+[aria-labelledby="mod-compromisos-titulo"] .mod-filas > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: nowrap;
+}
+[aria-labelledby="mod-compromisos-titulo"] .mod-filas > li > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+[aria-labelledby="mod-compromisos-titulo"] .mod-filas > li > .btn { flex: none; }
+
 /* Fila inferior: dos columnas iguales alineadas arriba; apilada en pantallas angostas. */
 .mod-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; margin-top: 16px; }
 
@@ -78,4 +92,10 @@
 @media (max-width: 670px) {
   .mod-panel { padding: 12px; }
   .mod-cifras { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  [aria-labelledby="mod-compromisos-titulo"] .mod-filas > li {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }
