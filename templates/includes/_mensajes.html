@@ -1,6 +1,6 @@
 {% if messages %}
-<div class="swal-pila">
-  <div role="status" class="swal-estados">
+<div class="swal-pila swal-pila--flotante">
+  <div role="status" aria-label="Avisos de la operación" class="swal-estados">
   {% for message in messages %}{% if message.level_tag != 'error' %}
     <div class="swal swal-{% if message.level_tag == 'success' %}success{% elif message.level_tag == 'warning' %}warning{% else %}info{% endif %}">
       <span class="swal-icono" aria-hidden="true"></span>

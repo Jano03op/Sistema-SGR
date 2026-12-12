@@ -24,6 +24,7 @@ from .models import (
     EVIDENCIA_COMPLEMENTARIA_SIN_DUENO, Actividad, Evidencia,
     EvidenciaComplementaria, Validacion)
 from .permisos import exigir_roles
+from .validadores import ATENCION_NO_DELEGADA, EJECUCION
 
 
 def _evidencia_complementaria_habilitada(actividad):
@@ -472,38 +473,40 @@ def _evidencias_de_mi_delegacion(request):
 
 
 def _embudo_revision(request, consulta, estado, estados):
-    """Filtro en embudo de la revisión: estado → cargo → texto libre.
-
-    Cada nivel cuenta sobre el resultado del nivel anterior. Un valor ajeno al
-    alcance se ignora. El texto busca por nombre del funcionario, código,
-    título (descripción), ítem o número de actividad (con o sin «#»).
-    """
+    """Conserve el embudo de cargos y calcule el triaje sobre los filtros activos."""
     from django.db.models import Count, Q
     from urllib.parse import urlencode
 
     def enlace(**cambios):
-        datos = {k: request.GET.get(k, '') for k in ('estado', 'cargo', 'q')}
-        datos.update(cambios)
-        return '?' + urlencode({k: v for k, v in datos.items() if v})
+        return '?' + urlencode({k: v for k, v in {**parametros, **cambios}.items() if v})
 
-    niveles_estado = [{'valor': v, 'nombre': n, 'activo': v == estado,
-                       'url': enlace(estado=v, cargo='')} for v, n in estados]
-
+    filtro_cargos = Q(estado_revision=estado) if estado else None
     filas = (consulta.order_by().values('funcionario__cargo_id', 'funcionario__cargo__nombre')
-             .annotate(cantidad=Count('pk', distinct=True)))
+             .annotate(cantidad=Count('pk', distinct=True, filter=filtro_cargos)))
     cargos = sorted(({'pk': str(f['funcionario__cargo_id']), 'nombre': f['funcionario__cargo__nombre'],
                       'cantidad': f['cantidad']} for f in filas if f['funcionario__cargo_id'] is not None),
                     key=lambda c: (c['nombre'], c['pk']))
     cargo = request.GET.get('cargo', '')
     if cargo not in {c['pk'] for c in cargos}:
         cargo = ''
+    funcionarios = list(consulta.order_by('funcionario__last_name', 'funcionario__first_name', 'funcionario_id')
+                        .values('funcionario_id', 'funcionario__first_name', 'funcionario__last_name').distinct())
+    responsable = request.GET.get('responsable', '')
+    if responsable not in {str(f['funcionario_id']) for f in funcionarios}:
+        responsable = ''
+    texto = request.GET.get('q', '').strip()[:100]
+    parametros = {'estado': estado, 'cargo': cargo, 'q': texto, 'responsable': responsable}
+    niveles_estado = [{'valor': v, 'nombre': n, 'activo': v == estado,
+                       'url': enlace(estado=v, cargo='')} for v, n in estados if v in ('seguimiento', 'cerrado')]
+    cargos = [c for c in cargos if c['cantidad'] or c['pk'] == cargo]
     for c in cargos:
         c['activo'] = c['pk'] == cargo
         c['url'] = enlace(cargo=c['pk'])
     if cargo:
         consulta = consulta.filter(funcionario__cargo_id=int(cargo))
+    if responsable:
+        consulta = consulta.filter(funcionario_id=int(responsable))
 
-    texto = request.GET.get('q', '').strip()[:100]
     for palabra in texto.split():
         condicion = (Q(funcionario__first_name__icontains=palabra) | Q(funcionario__last_name__icontains=palabra)
                      | Q(codigo__icontains=palabra) | Q(descripcion__icontains=palabra)
@@ -513,16 +516,26 @@ def _embudo_revision(request, consulta, estado, estados):
             condicion |= Q(pk=int(numero))
         consulta = consulta.filter(condicion)
 
+    cantidades = dict(consulta.order_by().values('estado_revision').annotate(total=Count('pk'))
+                      .values_list('estado_revision', 'total'))
+    triaje = [{'nombre': nombre, 'activo': valor == estado, 'url': enlace(estado=valor),
+               'cantidad': cantidades.get(valor, 0) if valor else sum(cantidades.values())}
+              for valor, nombre in (('', 'Todas'), ('evidencia', 'Por verificar'), ('puntaje', 'Puntaje pendiente'))]
+    if estado:
+        consulta = consulta.filter(estado_revision=estado)
     return {'consulta': consulta, 'niveles_estado': niveles_estado, 'cargos_filtro': cargos,
-            'cargo_filtro': cargo, 'texto_filtro': texto,
-            'limpiar_url': enlace(cargo='', q=''),
-            'consulta_extra': urlencode({k: v for k, v in (('cargo', cargo), ('q', texto)) if v}),
-            'hay_filtros': bool(cargo or texto),
-            'filtros_activos': sum(1 for v in (estado, cargo, texto) if v)}
+            'cargo_filtro': cargo, 'texto_filtro': texto, 'triaje': triaje,
+            'funcionarios_filtro': funcionarios, 'responsable_filtro': responsable,
+            'cargo_todos_url': enlace(cargo=''), 'limpiar_url': '?',
+            'consulta_extra': urlencode({k: v for k, v in parametros.items() if k != 'estado' and v}),
+            'hay_filtros': any(parametros.values()),
+            'filtros_activos': bool(cargo) + (estado in ('seguimiento', 'cerrado'))}
 
 
 @exigir_roles(Rol.DELEGADO)
 def cola_validacion(request):
+    from urllib.parse import urlencode
+    from django.core import signing
     from indicadores.models import Periodo
     from .forms import RevisionPuntaje
     from .selectores_revision import ESTADOS_REVISION, bandeja_revision, decision_puntaje_pendiente
@@ -530,9 +543,17 @@ def cola_validacion(request):
     estado = request.GET.get('estado', '')
     if estado not in dict(ESTADOS_REVISION):
         estado = ''
-    embudo = _embudo_revision(request, bandeja_revision(request.user, estado), estado, ESTADOS_REVISION)
-    pagina = _pagina(request, embudo.pop('consulta'))
+    embudo = _embudo_revision(request, bandeja_revision(request.user), estado, ESTADOS_REVISION)
+    pagina = _pagina(request, Actividad.con_vinculo_cierre(embudo.pop('consulta')))
+    filas = list(pagina)
     seleccion = request.GET.get('actividad')
+    if seleccion is None and filas:
+        seleccion = str(filas[-1 if request.GET.get('borde') == 'ultimo' else 0].pk)
+    for fila in filas:
+        fila.falta_contacto = (fila.estado_revision in ('evidencia', 'puntaje') and not fila._cierre_vinculado
+                               and not (fila.contacto.strip() and fila.telefono.strip()))
+    continuar = ''
+    contacto_faltante = ''
     actividad = None
     form = None
     correccion = None
@@ -553,10 +574,27 @@ def cola_validacion(request):
         if (abierto and actividad.puntaje_pendiente
                 and not (correccion and correccion.estado in ('solicitada', 'enviada'))):
             form = RevisionPuntaje(initial={'revision': actividad.revision_puntaje})
+            sin_nombre, sin_telefono = not actividad.contacto.strip(), not actividad.telefono.strip()
+            if (sin_nombre or sin_telefono) and not actividad.es_constancia_de_cierre():
+                contacto_faltante = ('Faltan el nombre y el teléfono de contacto.' if sin_nombre and sin_telefono
+                                     else 'Falta el nombre de contacto.' if sin_nombre else 'Falta el teléfono de contacto.')
+            ids = [fila.pk for fila in filas]
+            indice = ids.index(actividad.pk) + 1 if actividad.pk in ids else 0
+            siguiente = ids[indice] if indice < len(ids) else actividad.pk
+            if indice == len(ids) and pagina.has_next():
+                siguiente = pagina.paginator.page(pagina.next_page_number()).object_list[0].pk
+            # El guardado retira la fila actual de la cola: incluso al cruzar el
+            # límite, la siguiente fila pasa a la página que ya estaba abierta.
+            destino = urlencode({'actividad': siguiente, 'estado': estado, 'pagina': pagina.number})
+            if embudo['consulta_extra']:
+                destino += '&' + embudo['consulta_extra']
+            continuar = signing.Signer(salt='revision-continuar').sign_object(destino)
     return render(request, "actividades/cola_validacion.html", {
         **embudo,
         "pagina": pagina, "estado": estado, "estados_revision": ESTADOS_REVISION,
         "actividad": actividad, "correccion": correccion, "abierto": abierto, "form": form,
+        "continuar": continuar, "contacto_faltante": contacto_faltante,
+        "contacto_revision": {"nombre": actividad.contacto.strip(), "telefono": actividad.telefono.strip()} if actividad else {},
         "registros_historial": actividad.cambios.select_related('usuario') if actividad else (),
         **complementaria,
     })
@@ -579,10 +617,20 @@ def revisar_puntaje(request, pk):
     contexto = {'actividad': actividad, 'modo': 'puntaje',
                 **_contexto_evidencia_complementaria(actividad)}
     if request.method == 'POST' and form.is_valid():
+        # Los selectores de criterios ya no se muestran: el Delegado elige solo
+        # Puntúa/No puntúa. Sin los parámetros antiguos en el POST, «Puntúa»
+        # confirma canónicamente ejecución final y atención no delegada; si
+        # alguno viene, se conserva la validación previa tal cual.
+        if 'tipo' in request.POST or 'beneficiario' in request.POST:
+            tipo, beneficiario = form.cleaned_data['tipo'], form.cleaned_data['beneficiario']
+        elif form.cleaned_data['puntuar'] == 'si':
+            tipo, beneficiario = EJECUCION, ATENCION_NO_DELEGADA
+        else:
+            tipo = beneficiario = ''
         try:
             actividad.revisar_puntaje(request.user, revision=form.cleaned_data['revision'],
-                puntuar=form.cleaned_data['puntuar'] == 'si', tipo=form.cleaned_data['tipo'],
-                beneficiario=form.cleaned_data['beneficiario'])
+                puntuar=form.cleaned_data['puntuar'] == 'si', tipo=tipo,
+                beneficiario=beneficiario)
         except OperationalError as error:
             causa = error.__cause__
             codigo = getattr(causa, 'sqlite_errorcode', None)
@@ -595,7 +643,15 @@ def revisar_puntaje(request, pk):
             return render(request, 'actividades/revision_individual.html', {'form': form, **contexto}, status=409)
         messages.success(request, 'Decisión de puntaje registrada.')
         if request.POST.get('mesa') == '1':
-            return redirect(f"{reverse('actividades:cola_validacion')}?actividad={actividad.pk}")
+            from django.core import signing
+
+            retorno = f'actividad={actividad.pk}'
+            if request.POST.get('continuar'):
+                try:
+                    retorno = signing.Signer(salt='revision-continuar').unsign_object(request.POST['continuar'])
+                except signing.BadSignature:
+                    pass  # Conserve el retorno de la mesa cuando falta un destino válido.
+            return redirect(f"{reverse('actividades:cola_validacion')}?{retorno}")
         return redirect('actividades:cola_validacion')
     return render(request, 'actividades/revision_individual.html', {'form': form, **contexto})
 

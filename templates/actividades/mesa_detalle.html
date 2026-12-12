@@ -3,29 +3,45 @@
     <p class="revision-codigo">{{ actividad.codigo }}</p>
     <h2>{{ actividad.descripcion }}</h2>
   </div>
-  {% if actividad.evidencia %}<span class="ui-status">Evidencia · {{ actividad.evidencia.get_estado_display }}</span>{% endif %}
+  <div class="revision-detalle-acciones">
+    <span class="ui-status">Evidencia · {% if actividad.evidencia %}{{ actividad.evidencia.get_estado_display }}{% else %}Sin adjunto{% endif %}</span>
+    <details class="revision-contacto">
+      <summary class="ui-button ui-button--text">Ver contacto</summary>
+      <dl><div><dt>Nombre</dt><dd>{{ contacto_revision.nombre|default:"Sin nombre" }}</dd></div><div><dt>Teléfono</dt><dd>{{ contacto_revision.telefono|default:"Sin teléfono" }}</dd></div></dl>
+    </details>
+    <a class="ui-button ui-button--text" href="{% url 'actividades:historial_actividad' actividad.pk %}" data-drawer-trigger="revision-historial">Ver historial</a>
+  </div>
 </div>
-{% comment %} T2b: la ficha completa (metas de la revisión, vínculo comunal y su conciliación) vive en un solo parcial compartido con el detalle de Mis actividades; conserva el marcado ``revision-meta`` esperado. {% endcomment %}
-{% include "actividades/partials/arqueo_actividad.html" %}
-<details class="revision-contacto">
-  <summary class="ui-button ui-button--text">Ver contacto</summary>
-  <dl><div><dt>Nombre</dt><dd>{{ actividad.contacto|default:"Sin nombre" }}</dd></div><div><dt>Teléfono</dt><dd>{{ actividad.telefono|default:"Sin teléfono" }}</dd></div></dl>
-</details>
-<a class="ui-button ui-button--text" href="{% url 'actividades:historial_actividad' actividad.pk %}" data-drawer-trigger="revision-historial">Ver historial</a>
+{% include "actividades/partials/arqueo_actividad.html" with atenuar_vacios=True %}
 <dialog class="ui-drawer" id="revision-historial" aria-labelledby="revision-historial-titulo">
   <div class="ui-drawer__header"><h2 id="revision-historial-titulo">Historial de {{ actividad.codigo }}</h2><button class="ui-button ui-button--text" type="button" data-drawer-close autofocus>Cerrar</button></div>
   <div class="ui-drawer__content">{% include "actividades/_linea_tiempo_actividad.html" with registros=registros_historial %}</div>
 </dialog>
 {% if correccion %}<div class="revision-aviso"><strong>Corrección {{ correccion.get_estado_display }}</strong><p>Motivo: {{ correccion.motivo }}</p></div>{% endif %}
 {% if not abierto %}<p class="revision-aviso">Período cerrado: solo consulta e historial.</p>{% endif %}
-{% if actividad.evidencia %}
 <section class="revision-seccion" aria-labelledby="revision-evidencia-titulo">
-  <h3 id="revision-evidencia-titulo">Evidencia · {{ actividad.evidencia.get_estado_display }}</h3>
-  <img class="revision-foto" src="{% url 'actividades:archivo_evidencia' actividad.evidencia.pk %}" alt="Foto de evidencia de la actividad {{ actividad.codigo }}">
+  <h3 id="revision-evidencia-titulo">Evidencia</h3>
+  <div class="revision-evidencia-linea">
+    <div data-evidencia>
+      {% if actividad.evidencia and actividad.evidencia.archivo %}
+      {% url 'actividades:archivo_evidencia' actividad.evidencia.pk as foto_url %}
+      <a href="{{ foto_url }}" data-drawer-trigger="revision-foto-modal" aria-label="Ampliar foto de evidencia"><img class="revision-foto" src="{{ foto_url }}" alt="Foto de evidencia de la actividad {{ actividad.codigo }}"></a>
+      {% endif %}
+      <div data-evidencia-vacia{% if foto_url %} hidden{% endif %}>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 5-5 4 4 3-3 6 6"/></svg>
+        <span>Evidencia no disponible</span>
+      </div>
+    </div>
+    {% if abierto and actividad.evidencia.estado == 'aprobada' and not correccion %}<a class="ui-button ui-button--text" href="{% url 'actividades:solicitar_correccion' actividad.pk %}">Solicitar corrección</a>{% endif %}
+  </div>
+  {% if foto_url %}
+  <dialog class="revision-lightbox" id="revision-foto-modal" aria-labelledby="revision-foto-titulo">
+    <div class="ui-drawer__header"><h2 id="revision-foto-titulo">Evidencia de {{ actividad.codigo }}</h2><button class="ui-button ui-button--text" type="button" data-drawer-close autofocus>Cerrar</button></div>
+    <img alt="Foto de evidencia de la actividad {{ actividad.codigo }}">
+  </dialog>
+  {% endif %}
   {% if abierto and actividad.evidencia.estado == 'pendiente' and correccion.estado != 'solicitada' %}{% include "actividades/_revision_evidencia_form.html" with evidencia=actividad.evidencia mesa=True %}{% endif %}
-  {% if abierto and actividad.evidencia.estado == 'aprobada' and not correccion %}<a class="ui-button ui-button--text" href="{% url 'actividades:solicitar_correccion' actividad.pk %}">Solicitar corrección</a>{% endif %}
 </section>
-{% endif %}
 <section class="revision-seccion" aria-labelledby="revision-puntaje-titulo">
   <h3 id="revision-puntaje-titulo">Decisión de puntaje</h3>
   {% if actividad.puntaje_pendiente and actividad.puntuar %}
@@ -33,7 +49,7 @@
   {% if form %}{% include "actividades/_revision_puntaje_form.html" with mesa=True %}{% endif %}
   {% elif actividad.puntuar != None %}
   <div class="revision-aviso"><strong>Decisión guardada: {% if actividad.puntuar %}Puntúa{% else %}No puntúa{% endif %}</strong>
-    <p>Los criterios de la gestión ya no se revisan (S3); no se muestran nuevas confirmaciones.</p>
+    <p>Los criterios de la gestión ya no se revisan; no se muestran nuevas confirmaciones.</p>
   </div>
   {% if abierto %}<a class="ui-button ui-button--text" href="{% url 'actividades:revisar_puntaje' actividad.pk %}">Revisar decisión guardada</a>{% endif %}
   {% elif form %}{% include "actividades/_revision_puntaje_form.html" with mesa=True %}{% else %}<p>Pendiente o no disponible para esta actividad.</p>{% endif %}

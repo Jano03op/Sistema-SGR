@@ -17,7 +17,7 @@ class EnlacesRevision(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
-        if tag == 'a' and 'revision-item' in attrs.get('class', '').split():
+        if tag == 'a' and 'revision-fila' in attrs.get('class', '').split():
             self.actividades.append(attrs['href'])
 
 
@@ -42,8 +42,8 @@ class RevisionUnificadaTests(BaseActividades):
             self.assertEqual(sum(f'actividad={actividad.pk}&' in enlace for enlace in enlaces), 1)
         self.assertNotContains(respuesta, '<h2>Evidencias pendientes</h2>')
         self.assertNotContains(respuesta, 'Se muestran hasta 20.')
-        self.assertContains(respuesta, 'Revisar evidencia')
-        self.assertContains(respuesta, 'Decidir puntaje')
+        self.assertContains(respuesta, 'Por verificar')
+        self.assertContains(respuesta, 'Puntaje pendiente')
 
     def test_filtros_separan_evidencia_puntaje_seguimiento_y_cerrados(self):
         evidencia = self.crear_actividad()

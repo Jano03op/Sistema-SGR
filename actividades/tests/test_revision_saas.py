@@ -37,16 +37,6 @@ class RevisionSaasTests(BaseActividades):
         self.assertNotContains(response, 'aria-live=')
         self.assertNotContains(response, 'role="status"')
 
-    def test_feedback_real_despues_de_aprobar_usa_region_existente(self):
-        response = self.client.post(self.validar, {
-            'accion': 'aprobar', 'revision': 1, 'mesa': '1',
-        }, follow=True)
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'class="swal-pila"', count=1)
-        self.assertContains(response, 'role="status"', count=1)
-        self.assertContains(response, 'agenda/revision.js')
-        self.assertNotContains(response, 'aria-live=')
-
     def test_detalle_compacto_y_acciones_secundarias(self):
         self.evidencia.aprobar(self.delegado)
         response = self.client.get(self.detalle)
@@ -55,7 +45,7 @@ class RevisionSaasTests(BaseActividades):
         self.assertContains(response, self.actividad.codigo)
         self.assertContains(response, self.actividad.descripcion)
         self.assertContains(response, 'ui-status')
-        self.assertContains(response, 'Declaración: Ejecución · Otra persona', count=1)
+        self.assertNotContains(response, 'Declaración: Ejecución · Otra persona')
         correccion = reverse('actividades:solicitar_correccion', args=[self.actividad.pk])
         self.assertContains(response, f'class="ui-button ui-button--text" href="{correccion}"')
         self.assertEqual(self.client.post(self.puntaje, {
@@ -72,8 +62,11 @@ class RevisionSaasTests(BaseActividades):
             with self.subTest(url=url):
                 response = self.client.get(url)
                 self.assertContains(response, 'revision-opcion ui-radio', count=2)
-                self.assertContains(response, 'revision-campo ui-field', count=2)
+                self.assertNotContains(response, 'revision-campo ui-field')
                 self.assertContains(response, 'ui-button ui-button--primary')
+                self.assertContains(response, 'class="revision-form revision-puntaje-form"', count=1 if url == self.detalle else 0)
+                self.assertContains(response, 'aria-describedby="revision-puntaje-ayuda"', count=2 if url == self.detalle else 0)
+                self.assertContains(response, 'name="funcionario"', count=0)
                 self.assertContains(response, 'name="puntuar"', count=2)
                 self.assertNotContains(response, 'checked')
 

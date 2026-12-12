@@ -26,6 +26,8 @@ class RevisionPuntaje(forms.Form):
     use_required_attribute = False
 
     revision = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
+    # Compatibilidad: los selectores de criterios ya no se renderizan; estos
+    # campos siguen aceptando los POST antiguos con su validación previa.
     tipo = forms.ChoiceField(label='Tipo de gestión confirmado', required=False,
                             choices=[('', 'Seleccionar'), *Actividad.TIPO_CHOICES[1:]])
     beneficiario = forms.ChoiceField(label='Atención confirmada', required=False, choices=[

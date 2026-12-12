@@ -1,5 +1,6 @@
 """Public-route regressions discovered during independent shared-UI verification."""
 import re
+from unittest.mock import patch
 
 from django.test import Client
 from django.urls import reverse
@@ -60,9 +61,11 @@ class SharedRevisionProbeTests(BaseActividades):
             'puntuar': 'si', 'mesa': '1',
         })
         self.assertContains(response, 'Esta gestión está excluida del puntaje.', status_code=409)
-        self.assertContains(response, '<option value="preparacion" selected>', status_code=409)
+        self.assertNotContains(response, '<select', status_code=409)
         self.assertContains(response, 'name="mesa" value="1"', status_code=409)
-        self.assertEqual(self.public_snapshot(), before)
+        # La ruta de regreso no debe cambiar por el mero paso del tiempo.
+        with patch('django.core.signing.TimestampSigner.timestamp', return_value='time-changed'):
+            self.assertEqual(self.public_snapshot(), before)
 
     def test_owner_delegate_and_drawer_share_real_chronology_and_protected_links(self):
         self.evidence.aprobar(self.delegado)

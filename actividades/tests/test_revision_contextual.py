@@ -28,8 +28,10 @@ class RevisionContextualTests(BaseActividades):
         self.assertEqual(respuesta.status_code, 200)
         self.assertContains(respuesta, '<details class="revision-contacto">')
         self.assertContains(respuesta, 'Ver contacto')
-        self.assertContains(respuesta, 'Contacto seleccionado', count=1)
-        self.assertContains(respuesta, '123456789', count=1)
+        ficha = respuesta.content.decode().split('<article id="revision-detalle"', 1)[1]
+        self.assertIn('<dt>Persona de contacto</dt><dd>Contacto seleccionado · 123456789</dd>', ficha)
+        self.assertIn('<dt>Nombre</dt><dd>Contacto seleccionado</dd>', ficha)
+        self.assertIn('<dt>Teléfono</dt><dd>123456789</dd>', ficha)
         self.assertContains(respuesta, '<dt>Responsable</dt>')
         self.assertContains(respuesta, f'href="{self.historial}"')
         self.assertContains(respuesta, '<dialog class="ui-drawer"')

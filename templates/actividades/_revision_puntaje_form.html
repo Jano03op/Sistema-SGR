@@ -1,18 +1,29 @@
-<form class="revision-form" method="post" action="{% url 'actividades:revisar_puntaje' actividad.pk %}">
+<form class="revision-form{% if continuar %} revision-puntaje-form{% endif %}"{% if continuar %} id="revision-puntaje-form"{% endif %} method="post" action="{% url 'actividades:revisar_puntaje' actividad.pk %}">
   {% csrf_token %}{{ form.revision }}
   {% if mesa or request.POST.mesa == '1' %}<input type="hidden" name="mesa" value="1">{% endif %}
-  <div class="revision-identidad"><strong>Puntaje para</strong><div>{{ actividad.funcionario.get_full_name }}</div><p>La persona atendida no recibe el puntaje; corresponde al funcionario responsable.</p></div>
+  {% if continuar %}<div class="revision-identidad--linea"><strong>Puntaje asignado a:</strong> {{ actividad.funcionario.get_full_name }} <details class="revision-ayuda"><summary aria-label="Por qué el puntaje es del funcionario">i</summary><p id="revision-puntaje-ayuda">La persona atendida no recibe el puntaje; corresponde al funcionario responsable.</p></details></div>
+  {% else %}<div class="revision-identidad"><strong>Puntaje para</strong><div>{{ actividad.funcionario.get_full_name }}</div><p>La persona atendida no recibe el puntaje; corresponde al funcionario responsable.</p></div>{% endif %}
   {% if form.non_field_errors %}<div class="revision-error">{{ form.non_field_errors }}</div>{% endif %}
-  {{ form.revision.errors }}
+  {{ form.revision.errors }}{{ form.tipo.errors }}{{ form.beneficiario.errors }}
   <fieldset class="revision-decision"><legend>Decisión de puntaje (obligatoria)</legend>
-    <p>La evidencia aprobada no asigna puntaje. Elegí una decisión.</p>
+    <p>La evidencia aprobada no asigna puntaje. Seleccione una decisión.</p>
     {{ form.puntuar.errors }}
+    {% if continuar %}
+    {% if contacto_faltante %}<p class="revision-aviso revision-aviso--linea" id="revision-contacto-obligatorio">{{ contacto_faltante }} Para puntuar, ambos datos son obligatorios.</p>{% endif %}
+    <div class="revision-opciones revision-opciones--tarjetas ui-radio-grid">
+      {% for radio in form.puntuar %}
+      <label class="revision-opcion ui-radio" for="{{ radio.id_for_label }}">
+        <input type="radio" name="puntuar" value="{{ radio.data.value }}" id="{{ radio.id_for_label }}" aria-describedby="revision-puntaje-ayuda{% if forloop.first and contacto_faltante %} revision-contacto-obligatorio{% endif %}"{% if forloop.first and contacto_faltante %} disabled{% else %} required{% endif %}>
+        <span class="revision-opcion-texto"><strong>{{ radio.choice_label }}</strong><small>{% if forloop.first %}Confirma ejecución final y atención no delegada.{% else %}Registra la decisión sin asignar puntaje.{% endif %}</small></span>
+      </label>
+      {% endfor %}
+    </div>
+    {% else %}
     <div class="revision-opciones ui-radio-grid">{% for radio in form.puntuar %}<label class="revision-opcion ui-radio" for="{{ radio.id_for_label }}">{{ radio.tag }} <span>{{ radio.choice_label }}</span></label>{% endfor %}</div>
-    <p>Para puntuar, confirmá ejecución final y atención no delegada.</p>
-    <div>{{ form.tipo.label_tag }} {{ form.tipo }} {{ form.tipo.errors }}</div>
-    <div>{{ form.beneficiario.label_tag }} {{ form.beneficiario }} {{ form.beneficiario.errors }}</div>
+    <p>«Puntúa» confirma ejecución final y atención no delegada.</p>
     {% if actividad.es_constancia_de_cierre %}<p class="note">Esta constancia de cierre no requiere nombre ni teléfono de contacto.</p>{% else %}<p class="note">El nombre y el teléfono de contacto son obligatorios para puntuar.</p>{% endif %}
+    {% endif %}
   </fieldset>
-  <button class="ui-button ui-button--primary" type="submit">Guardar decisión</button>
+  {% if not continuar %}<button class="ui-button ui-button--primary" type="submit">Guardar decisión</button>{% endif %}
 </form>
 {% if evidencia_complementaria_habilitada %}{% include "actividades/_evidencia_complementaria.html" %}{% endif %}

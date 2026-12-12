@@ -1,85 +1,82 @@
 {% extends "base.html" %}
-{% load paginacion static %}
+{% load static %}
 {% block title %}Revisión · SGR{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'agenda/ui-components.css' %}?v=revision-saas-2"><link rel="stylesheet" href="{% static 'agenda/delegado_revision.css' %}?v=cola-filtro-1"><link rel="stylesheet" href="{% static 'agenda/delegado_inicio.css' %}?v=stitch-7"><script src="{% static 'agenda/revision.js' %}" defer></script>{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'agenda/ui-components.css' %}?v=revision-saas-2"><link rel="stylesheet" href="{% static 'agenda/delegado_revision.css' %}?v=despacho-3"><script src="{% static 'agenda/revision.js' %}?v=despacho-3" defer></script>{% endblock %}
 {% block content %}
-<header class="revision-encabezado"><div><h1>Revisión</h1><p>{{ pagina.paginator.count }} actividades</p></div><a class="ui-button ui-button--text" href="{% url 'actividades:historial_validaciones' %}">Historial de validaciones</a></header>
-<section class="card mesa-col revision-pendientes" aria-labelledby="pendientes-titulo">
-  <div class="mesa-col-head">
-    <h2 id="pendientes-titulo"><span class="dot-status dot-red" aria-hidden="true">●</span> Revisiones pendientes</h2>
-    <div class="pendientes-acciones">
-      <span class="badge-warn">{{ pagina.paginator.count }} resultado{{ pagina.paginator.count|pluralize }}</span>
-      <details class="filtro-desplegable">
-        <summary class="filtro-boton" aria-label="Filtros{% if filtros_activos %}: {{ filtros_activos }} activo{{ filtros_activos|pluralize }}{% endif %}" title="Filtrar revisiones">
-          <svg class="filtro-icono" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M6 12h12M10 18h4"/></svg>
-          <span>Filtros</span>
-          {% if filtros_activos %}<span class="filtro-contador">{{ filtros_activos }}</span>{% endif %}
-        </summary>
-        <div class="filtro-panel">
-      <div class="embudo" role="search" aria-label="Filtrar revisiones">
-        <div class="embudo-nivel embudo-n1">
-          <span class="embudo-etiqueta">1 · Estado</span>
-          <nav class="cargos-filtro" aria-label="Filtrar por estado">
-            {% for n in niveles_estado %}<a class="btn sm{% if not n.activo %} sec{% endif %}" href="{{ n.url }}"{% if n.activo %} aria-current="true"{% endif %}>{{ n.nombre }}</a>{% endfor %}
-          </nav>
-        </div>
-        <div class="embudo-nivel embudo-n2">
-          <span class="embudo-etiqueta">2 · Cargo</span>
-          <nav class="cargos-filtro" aria-label="Filtrar por cargo">
-            <a class="btn sm{% if cargo_filtro %} sec{% endif %}" href="{{ limpiar_url }}"{% if not cargo_filtro %} aria-current="true"{% endif %}>Todos</a>
-            {% for c in cargos_filtro %}<a class="btn sm{% if not c.activo %} sec{% endif %}" href="{{ c.url }}"{% if c.activo %} aria-current="true"{% endif %}>{{ c.nombre }} <span class="cargos-cantidad">{{ c.cantidad }}</span></a>{% endfor %}
-          </nav>
-        </div>
-        <form method="get" class="embudo-form" action="{% url 'actividades:cola_validacion' %}">
+<header class="revision-encabezado">
+  <div class="revision-encabezado-titulo"><h1>Revisión</h1><p>{{ pagina.paginator.count }} actividades en la cola</p></div>
+  <a class="ui-button ui-button--text" href="{% url 'actividades:historial_validaciones' %}">Historial de validaciones</a>
+</header>
+<div class="revision-mesa revision-despacho">
+  <section class="ui-panel revision-cola" aria-labelledby="pendientes-titulo">
+    <div class="revision-controles">
+      <div class="revision-controles-titulo">
+        <h2 id="pendientes-titulo">Cola de revisión</h2>
+        <label class="revision-atajos" hidden title="↑/↓: cambiar de actividad · 1/2: elegir decisión"><input type="checkbox" data-revision-atajos aria-label="Activar atajos: flechas para cambiar de actividad, 1 y 2 para elegir decisión"> Atajos</label>
+      </div>
+      <nav class="revision-triaje" aria-label="Triaje rápido">
+        {% for pestana in triaje %}<a href="{{ pestana.url }}"{% if pestana.activo %} aria-current="page"{% endif %}>{{ pestana.nombre }} <span>{{ pestana.cantidad }}</span></a>{% endfor %}
+      </nav>
+      <div class="revision-barra">
+        <form method="get" class="revision-busqueda" role="search" aria-label="Buscar actividades">
           {% if estado %}<input type="hidden" name="estado" value="{{ estado }}">{% endif %}
           {% if cargo_filtro %}<input type="hidden" name="cargo" value="{{ cargo_filtro }}">{% endif %}
-          <div class="embudo-nivel embudo-n4">
-            <label class="embudo-etiqueta" for="embudo-texto">3 · Buscar</label>
-            <div class="embudo-busqueda">
-              <input id="embudo-texto" type="search" name="q" value="{{ texto_filtro }}" maxlength="100" placeholder="Nombre, código, título o #número">
-              <button class="btn sm" type="submit">Buscar</button>
-              {% if hay_filtros %}<a class="btn sm sec" href="{{ limpiar_url }}">Limpiar</a>{% endif %}
-            </div>
+          <div class="revision-busqueda-campo">
+            <svg class="revision-busqueda-icono" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg>
+            <input class="ui-input" type="search" name="q" value="{{ texto_filtro }}" maxlength="100" placeholder="Buscar actividad" aria-label="Buscar por nombre, código, título, ítem o número" title="Presione Enter para buscar" enterkeyhint="search">
           </div>
+          <select class="ui-input" name="responsable" aria-label="Funcionario" title="Filtrar por funcionario">
+            <option value="">Todos</option>
+            {% for funcionario in funcionarios_filtro %}<option value="{{ funcionario.funcionario_id }}"{% if funcionario.funcionario_id|stringformat:'s' == responsable_filtro %} selected{% endif %}>{{ funcionario.funcionario__first_name }} {{ funcionario.funcionario__last_name }}</option>{% endfor %}
+          </select>
         </form>
+        <details class="revision-filtros">
+          <summary class="ui-button ui-button--text">Filtros{% if filtros_activos %} ({{ filtros_activos }}){% endif %}</summary>
+          <div class="revision-filtros-panel">
+            <nav aria-label="Otros estados">
+              {% for nivel in niveles_estado %}<a href="{{ nivel.url }}"{% if nivel.activo %} aria-current="page"{% endif %}>{{ nivel.nombre }}</a>{% endfor %}
+            </nav>
+            <nav aria-label="Filtrar por cargo">
+              <strong>Cargo</strong>
+              <a href="{{ cargo_todos_url }}"{% if not cargo_filtro %} aria-current="page"{% endif %}>Todos</a>
+              {% for cargo in cargos_filtro %}<a href="{{ cargo.url }}"{% if cargo.activo %} aria-current="page"{% endif %}>{{ cargo.nombre }} ({{ cargo.cantidad }})</a>{% endfor %}
+            </nav>
+            {% if hay_filtros %}<a href="{{ limpiar_url }}">Limpiar filtros</a>{% endif %}
+          </div>
+        </details>
       </div>
+    </div>
+    <div class="revision-filas" aria-label="Actividades de esta página">
+      {% for a in pagina %}
+      <a class="revision-fila ui-row" href="?actividad={{ a.pk }}&amp;estado={{ estado }}&amp;pagina={{ pagina.number }}{% if consulta_extra %}&amp;{{ consulta_extra }}{% endif %}#revision-detalle"{% if actividad.pk == a.pk %} aria-current="true"{% endif %}>
+        <div class="revision-fila-cabecera">
+          <strong class="revision-fila-titulo" title="{{ a.descripcion }}">{{ a.descripcion }}</strong>
+          <span class="revision-chip estado-{{ a.estado_revision }}">{% if a.estado_revision == 'evidencia' %}Por verificar{% elif a.estado_revision == 'puntaje' %}Puntaje pendiente{% elif a.estado_revision == 'cerrado' %}Período cerrado{% elif a.espera_correccion %}Esperando corrección del funcionario{% else %}En seguimiento{% endif %}</span>
         </div>
-      </details>
+        <div class="revision-fila-meta"><span>{{ a.codigo }}</span><span>{{ a.funcionario.get_full_name }}</span><time datetime="{{ a.fecha|date:'Y-m-d' }}">{{ a.fecha|date:'d-m-Y' }}</time></div>
+        {% if a.falta_contacto %}<span class="revision-falta-contacto">Falta contacto</span>{% endif %}
+      </a>
+      {% empty %}<p class="revision-cola-vacia">No hay actividades para este filtro.</p>{% endfor %}
     </div>
-  </div>
-
-  <div class="triage-lista triage-compacta">
-    {% for a in pagina %}
-    <a class="triage-card triage-enlace revision-item ui-row" href="?actividad={{ a.pk }}&amp;estado={{ estado }}&amp;pagina={{ pagina.number }}{% if consulta_extra %}&amp;{{ consulta_extra }}{% endif %}#revision-detalle"{% if actividad.pk == a.pk %} aria-current="true"{% endif %}>
-      <div class="triage-card-header">
-        <strong class="triage-codigo">{{ a.codigo }}</strong>
-        <span class="triage-fecha">#{{ a.pk }}</span>
-      </div>
-      <h3 class="triage-desc" title="{{ a.descripcion }}">{{ a.descripcion }}</h3>
-      <p class="triage-quien" title="{{ a.funcionario.get_full_name }} · {{ a.item.nombre }}">{{ a.funcionario.get_full_name }} · {{ a.item.nombre }}</p>
-      <p class="triage-quien">{% if a.pendiente_desde %}Desde {{ a.pendiente_desde|date:"d-m-Y" }}{% else %}Fecha histórica de ingreso desconocida{% endif %}</p>
-      <span class="triage-estado-chip estado-{{ a.estado_revision }}">{% if a.estado_revision == 'evidencia' %}Revisar evidencia{% elif a.estado_revision == 'puntaje' %}Evidencia aprobada · puntaje pendiente · Decidir puntaje{% elif a.estado_revision == 'cerrado' %}Período cerrado · Solo consulta{% elif a.espera_correccion %}Esperando corrección del funcionario{% else %}En seguimiento{% if not a.evidencia %} · Esperando evidencia del funcionario{% endif %}{% endif %}</span>
-    </a>
-    {% empty %}
-    <div class="triage-vacio">
-      <span class="vacio-icono" aria-hidden="true">✓</span>
-      <p>No hay actividades para este filtro.</p>
+    {% if pagina.paginator.count %}
+    {% with base=consulta_extra %}
+    <nav class="revision-paginador" aria-label="Paginación de actividades en revisión">
+      {% if pagina.has_previous %}<a rel="prev" href="?estado={{ estado }}&amp;pagina={{ pagina.previous_page_number }}{% if base %}&amp;{{ base }}{% endif %}">‹ Anterior</a>{% else %}<span>‹ Anterior</span>{% endif %}
+      <span aria-label="Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}" title="Mostrando {{ pagina.start_index }}–{{ pagina.end_index }} de {{ pagina.paginator.count }} actividades en revisión">{{ pagina.number }} / {{ pagina.paginator.num_pages }}</span>
+      {% if pagina.has_next %}<a rel="next" href="?estado={{ estado }}&amp;pagina={{ pagina.next_page_number }}{% if base %}&amp;{{ base }}{% endif %}">Siguiente ›</a>{% else %}<span>Siguiente ›</span>{% endif %}
+    </nav>
+    {% endwith %}
+    {% endif %}
+  </section>
+  <article id="revision-detalle" class="ui-panel revision-detalle" tabindex="-1">
+    <div class="revision-detalle-cuerpo" tabindex="0" role="region" aria-label="Ficha de revisión">
+      {% if actividad %}{% include "actividades/mesa_detalle.html" %}{% else %}<h2>No hay una actividad seleccionada</h2><p>Ajuste los filtros para encontrar actividades en revisión.</p>{% endif %}
     </div>
-    {% endfor %}
-  </div>
-  {% paginador pagina param="pagina" etiqueta="actividades en revisión" %}
-</section>
-<article id="revision-detalle" class="ui-panel revision-detalle">{% if actividad %}{% include "actividades/mesa_detalle.html" %}{% else %}<h2>Seleccioná una actividad</h2><p>Elige una actividad de la lista para consultar su contexto y realizar la acción disponible.</p>{% endif %}</article>
-<script>
-(function () {
-  var panel = document.querySelector('.filtro-desplegable');
-  if (!panel) return;
-  document.addEventListener('click', function (e) {
-    if (panel.open && !panel.contains(e.target)) panel.open = false;
-  });
-  document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && panel.open) { panel.open = false; panel.querySelector('summary').focus(); }
-  });
-})();
-</script>
+    {% if continuar %}
+    <footer class="revision-detalle-footer">
+      <button class="ui-button ui-button--primary revision-guardar-siguiente" type="submit" form="revision-puntaje-form" name="continuar" value="{{ continuar }}">Guardar y siguiente</button>
+    </footer>
+    {% endif %}
+  </article>
+</div>
 {% endblock %}
