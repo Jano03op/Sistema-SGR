@@ -128,13 +128,10 @@
       <dl class="metas-kpis metas-kpis-detalle">
         <div><dt>Avance / meta</dt><dd>{{ metas.detalle.avance }}/{{ metas.detalle.meta }}</dd></div>
         <div><dt>Brecha al corte</dt><dd class="metas-brecha">{{ metas.detalle.brecha|default_if_none:"—" }}</dd></div>
-        <div><dt>Por revisar</dt><dd class="metas-info">
-          {% if metas.revision_url %}<a href="{{ metas.revision_url }}">{{ metas.detalle.pendientes }} <span>· Cola general de validación</span></a>
-          {% else %}—{% endif %}
-        </dd></div>
+        <div><dt>Por revisar</dt><dd class="metas-info">{{ metas.detalle.pendientes|default_if_none:"—" }}</dd></div>
       </dl>
       <p class="metas-nota">El ritmo es una referencia de días hábiles calculada por asignación, no el puntaje oficial de SGR.
-        {% if metas.revision_url %}La cola general de validación abarca más que este ítem y filtro.{% else %}No hay un conteo de la cola de revisión para este período.{% endif %}</p>
+        {% if metas.revision_url %}La <a href="{{ metas.revision_url }}">cola general de validación</a> abarca más que este ítem y filtro.{% else %}No hay un conteo de la cola de revisión para este período.{% endif %}</p>
       {% with grafico=metas.reconstruccion %}
       {% if grafico %}
       <figure class="metas-trayectoria">

@@ -36,8 +36,9 @@ class DashboardDelegadoAnaliticoTests(BaseActividades):
         self.assertRegex(response.text, r'class="metas-serie-avance" d="M 0 100 H [1-9][0-9]*"')
         self.assertContains(response, 'class="metas-serie-referencia"')
         self.assertContains(response, 'class="metas-serie-corte"')
-        self.assertContains(response, reverse('actividades:cola_validacion') + '?estado=evidencia')
-        self.assertContains(response, 'Cola general de validación')
+        cola = reverse('actividades:cola_validacion') + '?estado=evidencia'
+        self.assertContains(response, '<div><dt>Por revisar</dt><dd class="metas-info">0</dd></div>', html=True)
+        self.assertContains(response, f'<p class="metas-nota">El ritmo es una referencia de días hábiles calculada por asignación, no el puntaje oficial de SGR. La <a href="{cola}">cola general de validación</a> abarca más que este ítem y filtro.</p>', html=True)
         self.assertNotContains(response, '0 días hábiles de ausencia')
         self.assertContains(response, f'<input type="hidden" name="item" value="{self.item.pk}">', html=True)
 
