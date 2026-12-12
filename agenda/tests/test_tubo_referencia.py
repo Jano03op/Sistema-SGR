@@ -46,7 +46,7 @@ class TuboReferenciaTests(TuboDelegacionTests):
             self.assertNotContains(r, 'href="?seccion=realizadas"')
             self.assertNotContains(r, 'href="?seccion=mis"')
             self.assertNotContains(r, 'Contacto histórico colega')
-            self.assertContains(r, '<aside id="tubo-ficha" class="tubo-ficha" aria-labelledby="tubo-ficha-titulo" hidden>')
+            self.assertContains(r, '<dialog id="tubo-ficha" class="tubo-ficha" aria-labelledby="tubo-ficha-titulo" hidden>')
             self.assertContains(r, 'id="tubo-ficha-cerrar"')
             historico = self.abrir(seccion='realizadas')
             self.assertContains(historico, 'Contacto histórico colega')

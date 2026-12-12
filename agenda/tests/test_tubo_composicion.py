@@ -87,33 +87,34 @@ class TuboComposicionTests(BaseActividades):
                 self.assertNotIn('Por verificar ·', html)
 
     def test_ficha_muestra_acciones_antes_de_los_datos(self):
-        """S2: las acciones autorizadas van inmediatamente después del título y estado."""
+        """S2/S4: las acciones autorizadas van inmediatamente después del título y estado.
+        La revisión encabeza pero es neutra; Gestionar es la primaria con el token sobrio."""
         self.solicitud.estado = 'por_verificar'
         self.solicitud.save(update_fields=['estado'])
         respuesta = self.tubo()
         ficha = self.ficha(respuesta)
         acciones = ficha[ficha.index('tubo-ficha-acciones'):ficha.index('<dl')]
         self.assertLess(ficha.index('tubo-ficha-acciones'), ficha.index('<dl'))
-        # Con por_verificar + foto + delegado activo, la revisión encabeza y es
-        # la única acción primaria; Gestionar queda secundaria con su URL intacta.
+        # Con por_verificar + foto + delegado activo, la revisión encabeza con
+        # apariencia neutra; Gestionar es la única primaria, con su URL intacta.
         detalle = reverse('actividades:solicitud_detalle', args=[self.solicitud.pk])
         self.assertIn('Revisar evidencia', acciones)
+        self.assertIn(f'class="btn sec" href="{detalle}#revision-evidencia"', acciones)
+        self.assertNotIn(f'class="btn" href="{detalle}#revision-evidencia"', acciones)
         self.assertLess(acciones.index('#revision-evidencia'), acciones.index('Gestionar solicitud'))
-        self.assertEqual(acciones.count('class="btn"'), 1)
-        self.assertIn(f'class="btn sec" href="{detalle}"', acciones)
-        self.assertIn(f'href="{detalle}#revision-evidencia"', acciones)
-        self.assertIn(f'href="{detalle}#historial-seguimiento"', acciones)
+        self.assertIn(f'class="btn tubo-primario" href="{detalle}"', acciones)
         self.assertIn('id="tubo-ficha-cerrar"', respuesta.content.decode())
 
     def test_ficha_gestionar_primaria_en_estado_ordinario(self):
-        """S2: sin por_verificar con foto, Gestionar sigue siendo la acción primaria."""
+        """S2/S4: sin por_verificar con foto, Gestionar sigue siendo la acción primaria."""
         respuesta = self.tubo()
         ficha = self.ficha(respuesta)
         acciones = ficha[ficha.index('tubo-ficha-acciones'):ficha.index('<dl')]
         detalle = reverse('actividades:solicitud_detalle', args=[self.solicitud.pk])
-        self.assertIn(f'class="btn" href="{detalle}"', acciones)
+        self.assertIn(f'class="btn tubo-primario" href="{detalle}"', acciones)
         self.assertNotIn('Revisar evidencia', acciones)
         self.assertNotIn(f'href="{detalle}#revision-evidencia"', acciones)
+        self.assertIn('tubo-primario', Path('agenda/static/agenda/tubo.css').read_text(encoding='utf-8'))
 
     def test_ficha_revision_primaria_solo_con_por_verificar_y_foto(self):
         """S2: la revisión conserva sus condiciones; el resto de estados no la repite."""
@@ -186,7 +187,7 @@ class TuboComposicionTests(BaseActividades):
         self.assertIn('.agenda-tubo .seguimiento td { padding:10px 12px; }', css)
         self.assertIn('.agenda-tubo .seguimiento .tubo-table-top { padding:10px 16px; }', css)
         self.assertIn('font:700 24px/1.15 Georgia,serif', css)
-        self.assertIn('.agenda-tubo .tubo-ficha:not([hidden]) { max-height:calc(100vh - 96px); overflow:auto; }', css)
+        self.assertIn('.agenda-tubo aside.tubo-ficha:not([hidden]) { max-height:calc(100vh - 96px); overflow:auto; }', css)
         # Panel lateral despega del toolbar global (~58 px) y botones accesibles.
         self.assertIn('.agenda-tubo .tubo-ficha { padding:24px; position:sticky; top:72px; }', css)
         self.assertIn('.agenda-tubo .btn { display:inline-flex; justify-content:center; align-items:center; padding:8px 12px; border-radius:6px; min-height:44px;', css)
@@ -241,6 +242,87 @@ class TuboComposicionTests(BaseActividades):
         self.assertIn('Gestionar solicitud', ficha)
         self.assertIn('Registrar avance', ficha)
 
+    def test_ficha_fusiona_avance_y_trazabilidad_mismo_evento(self):
+        """S4: el último avance y la trazabilidad comparten la misma entrada cuando
+        muestran el mismo evento y timestamp; el historial completo es un enlace directo."""
+        from actividades.solicitudes import MovimientoSolicitud
+        MovimientoSolicitud.objects.create(solicitud=self.solicitud, actor=self.funcionario,
+                                            detalle='Avance fusionado verificable')
+        html, ficha = self.tubo().content.decode(), self.ficha(self.tubo())
+        # Una sola presentación del mismo evento, en la línea de tiempo.
+        self.assertEqual(ficha.count('data-evento="movimiento"'), 1)
+        self.assertEqual(ficha.count('Avance fusionado verificable'), 1)
+        self.assertNotIn('Último avance', ficha)
+        self.assertEqual(ficha.count('data-evento="ingreso"'), 1)
+        self.assertIn('aria-label="Trazabilidad de la solicitud"', ficha)
+        # El texto de remisión es reemplazado por el enlace directo autorizado.
+        detalle = reverse('actividades:solicitud_detalle', args=[self.solicitud.pk])
+        self.assertNotIn('Historial completo en el detalle autorizado.', html)
+        self.assertIn(f'href="{detalle}#historial-seguimiento"', ficha)
+        self.assertIn('Ver historial completo', ficha)
+        # Sin movimiento: la línea de tiempo solo muestra el ingreso real.
+        MovimientoSolicitud.objects.all().delete()
+        ficha_vacia = self.ficha(self.tubo())
+        self.assertEqual(ficha_vacia.count('data-evento="movimiento"'), 0)
+        self.assertEqual(ficha_vacia.count('data-evento="ingreso"'), 1)
+
+    def test_fila_sin_revision_incrustada_y_microcopy_formal(self):
+        """S3: la fila no incrusta «Revisar evidencia» visible con JS; el cajón la
+        ofrece, el respaldo sin JS conserva el enlace nativo, y el copy es formal."""
+        self.solicitud.estado = 'por_verificar'
+        self.solicitud.save(update_fields=['estado'])
+        r = self.tubo()
+        html, fila = r.content.decode(), self.fila(r)
+        self.assertIn('tubo-revision-fila', fila)
+        self.assertNotIn('tubo-ficha-acciones', fila)
+        css = Path('agenda/static/agenda/tubo.css').read_text(encoding='utf-8')
+        # Con el botón de selección revelado la fila queda en un solo punto de
+        # entrada; sin JavaScript el enlace nativo sigue disponible.
+        self.assertIn('.agenda-tubo .seguimiento tr:has(.tubo-select:not([hidden])) .tubo-revision-fila { display:none; }', css)
+        # Trato formal consistente en los letreros del seguimiento.
+        self.assertIn('Seleccione una actividad', html)
+        self.assertNotIn('Seleccioná', html)
+        # La fila vacía con filtros usa el mismo trato formal.
+        vacia = self.tubo(solicitud_busqueda='sin-coincidencia').content.decode()
+        self.assertIn('No hay solicitudes con estos filtros en su alcance.', vacia)
+        self.assertNotIn('en tu alcance', vacia)
+        # La mesa agregada de los roles globales usa el mismo trato formal.
+        self.client.force_login(self.administrador)
+        html_global = self.tubo().content.decode()
+        self.assertIn('Seleccione una solicitud', html_global)
+        self.assertNotIn('Seleccioná', html_global)
+
+    def test_estado_columna_neutra_con_punto_y_plazo_fuerte(self):
+        """S3: los colores fuertes quedan en Compromiso/Plazo; el estado operativo
+        de la mesa es neutro con un punto sutil del color canónico."""
+        r = self.tubo()
+        fila = self.fila(r)
+        self.assertIn('class="tubo-estado operativo-ingresado"', fila)
+        self.assertIn('plazo-por_vencer', fila)
+        css = Path('agenda/static/agenda/tubo.css').read_text(encoding='utf-8')
+        self.assertIn('.agenda-tubo .seguimiento td .tubo-estado { color:var(--ink); background:var(--bg); }', css)
+        self.assertIn('.agenda-tubo .seguimiento td .tubo-estado::before', css)
+        self.assertIn('.agenda-tubo .seguimiento td .operativo-pendiente::before', css)
+        self.assertIn('.agenda-tubo .seguimiento td .operativo-realizado::before', css)
+
+    def test_cajon_dialogo_nativo_con_cierre_rotulado(self):
+        """S4: el cajón del seguimiento es <dialog> nativo con respaldo y botón × rotulado.
+        Las secciones heredadas (aside) no cambian."""
+        html = self.tubo().content.decode()
+        self.assertIn('<dialog id="tubo-ficha" class="tubo-ficha" aria-labelledby="tubo-ficha-titulo" hidden>', html)
+        self.assertIn('aria-label="Cerrar resumen"', html)
+        self.assertIn('id="tubo-ficha-cerrar"', html)
+        self.assertNotIn('<aside id="tubo-ficha"', html)
+        css = Path('agenda/static/agenda/tubo.css').read_text(encoding='utf-8')
+        # Overlay superpuesto: la mesa de fondo no cambia de columnas.
+        self.assertIn('.agenda-tubo dialog.tubo-ficha[open]', css)
+        self.assertIn('.agenda-tubo dialog.tubo-ficha::backdrop', css)
+        self.assertIn('.agenda-tubo .tubo-mesa:has(aside.tubo-ficha:not([hidden])) { grid-template-columns:minmax(0,1fr) 340px; }', css)
+        self.assertNotIn('.tubo-mesa:has(.tubo-ficha:not([hidden]))', css)
+        js = Path('agenda/static/agenda/tubo-mesa.js').read_text(encoding='utf-8')
+        self.assertIn('typeof panel.showModal', js)
+        self.assertIn("panel.addEventListener('close'", js)
+
     def test_resumen_conserva_visibilidad_por_rol_sin_esos_textos(self):
         """S7: quitar los textos no amplía ni reduce los accesos de cada rol."""
         detalle = reverse('actividades:solicitud_detalle', args=[self.solicitud.pk])
@@ -262,23 +344,26 @@ class TuboComposicionTests(BaseActividades):
     def test_assets_versionados_tras_el_cambio_de_fila(self):
         """S6/S7: la hoja y el controlador suben de versión para evitar caché obsoleta."""
         html = self.tubo().content.decode()
-        self.assertIn('agenda/tubo.css?v=tubo-rapidos-1', html)
-        self.assertIn('agenda/tubo-mesa.js?v=7', html)
+        self.assertIn('agenda/tubo.css?v=tubo-ficha-1', html)
+        self.assertIn('agenda/tubo-mesa.js?v=8', html)
 
     def test_resumen_apilado_enfocable_sin_cambiar_la_plantilla(self):
-        """S2/S3: el marcado servido no cambia; la mejora vuelve enfocable el panel compartido."""
+        """S2/S4: el Tubo sirve el cajón nativo; las secciones heredadas conservan
+        el aside previo, y la mejora heredada vuelve enfocable ese panel."""
         html = self.tubo().content.decode()
         self.assertEqual(html.count('id="tubo-ficha"'), 1)
-        self.assertIn('<aside id="tubo-ficha" class="tubo-ficha" aria-labelledby="tubo-ficha-titulo" hidden>', html)
+        self.assertIn('<dialog id="tubo-ficha" class="tubo-ficha" aria-labelledby="tubo-ficha-titulo" hidden>', html)
         self.assertNotIn('tabindex="-1"', html)
         self.assertIn('id="tubo-ficha-cerrar"', html)
-        # El histórico conserva el mismo panel, sin reparentado ni panel duplicado.
+        # El histórico conserva el panel heredado, sin reparentado ni panel duplicado.
         historico = self.tubo(seccion='realizadas').content.decode()
         self.assertEqual(historico.count('id="tubo-ficha"'), 1)
         self.assertIn('<aside id="tubo-ficha" class="tubo-ficha" aria-labelledby="tubo-ficha-titulo" hidden>', historico)
+        self.assertIn('Cerrar resumen', historico)
         self.assertNotIn('tabindex="-1"', historico)
         self.assertIn('id="tubo-ficha-cerrar"', historico)
         js = Path('agenda/static/agenda/tubo-mesa.js').read_text(encoding='utf-8')
+        # El panel heredado (aside) sigue volviéndose enfocable con JavaScript.
         self.assertIn("panel.setAttribute('tabindex', '-1')", js)
 
     def test_controlador_revela_el_resumen_apilado_bajo_la_cabecera_medida(self):

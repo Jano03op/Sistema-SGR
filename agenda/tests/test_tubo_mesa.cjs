@@ -1,4 +1,6 @@
-/* Public DOM interactions for the progressive disclosure controller. */
+/* Public DOM interactions for the progressive disclosure controller.
+   Two served variants share the controller: the Tubo seguimiento drawer is a
+   native <dialog> (overlay) and the legacy sections keep the old <aside>. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
@@ -78,14 +80,6 @@ class Element {
   click(target) { return this.fire('click', target); }
 }
 
-/* Panel lateral del resumen, con su contenido y su cierre. */
-const panel = new Element('aside', ['tubo-ficha']);
-panel.hidden = true;
-const content = new Element('div', ['tubo-ficha-contenido']);
-const close = new Element('button', ['btn', 'sec']);
-close.attrs.id = 'tubo-ficha-cerrar';
-panel.append(new Element('h3'), close, content);
-
 /* Fila del seguimiento: botón nativo de selección, título de texto, texto y enlaces. */
 function crearFila(seccion, ficha) {
   const tr = new Element('tr');
@@ -102,117 +96,170 @@ function crearFila(seccion, ficha) {
   return { tr, boton, tituloSinJS, texto, enlace };
 }
 
-const seguimiento = new Element('section', ['seguimiento']);
-const tabla = new Element('table', ['tubo-detalle']);
-const cuerpo = new Element('tbody');
-seguimiento.append(tabla);
-tabla.append(cuerpo);
-const filas = [crearFila(cuerpo, 'tubo-ficha-1'), crearFila(cuerpo, 'tubo-ficha-2')];
+function crearHistorico(filasFichas) {
+  const historico = new Element('section', ['tubo-historico']);
+  const tablaHistorica = new Element('table', ['tubo-detalle']);
+  const cuerpoHistorico = new Element('tbody');
+  historico.append(tablaHistorica);
+  tablaHistorica.append(cuerpoHistorico);
+  return { historico, filaHistorica: crearFila(cuerpoHistorico, filasFichas) };
+}
 
-/* Sección histórica: comparte el control de selección pero conserva su propio comportamiento. */
-const historico = new Element('section', ['tubo-historico']);
-const tablaHistorica = new Element('table', ['tubo-detalle']);
-const cuerpoHistorico = new Element('tbody');
-historico.append(tablaHistorica);
-tablaHistorica.append(cuerpoHistorico);
-const filaHistorica = crearFila(cuerpoHistorico, 'actividad-ficha-9');
-
-const botones = [...filas.map((fila) => fila.boton), filaHistorica.boton];
 class Template { constructor() { this.content = { cloneNode: () => ({}) }; } }
-const templates = {
-  'tubo-ficha-1': new Template(),
-  'tubo-ficha-2': new Template(),
-  'actividad-ficha-9': new Template(),
-};
-let seleccionTexto = '';
-const document = {
-  getElementById: (id) => (id === 'tubo-ficha' ? panel : id === 'tubo-ficha-cerrar' ? close : templates[id]),
-  querySelectorAll: () => botones,
-};
-vm.runInNewContext(fs.readFileSync(__dirname + '/../static/agenda/tubo-mesa.js', 'utf8'), {
-  document, HTMLTemplateElement: Template, URLSearchParams,
-  window: { location: { search: '' }, getSelection: () => ({ toString: () => seleccionTexto }) },
-});
 
-assert.equal(panel.hidden, true, 'summary starts closed');
-/* Mejora progresiva: el control nativo se revela y el título duplicado se oculta. */
-filas.forEach((fila) => {
-  assert.equal(fila.boton.hidden, false, 'selection button is revealed with JavaScript');
-  assert.equal(fila.tituloSinJS.hidden, true, 'plain title duplicate is hidden when the button exists');
-});
+/* ==================================================================== *
+ * Cajón nativo del seguimiento: <dialog> con showModal y evento close.  *
+ * ==================================================================== */
+{
+  const panel = new Element('dialog', ['tubo-ficha']);
+  panel.open = false;
+  const content = new Element('div', ['tubo-ficha-contenido']);
+  const close = new Element('button', ['tubo-ficha-cerrar']);
+  close.attrs.id = 'tubo-ficha-cerrar';
+  panel.append(new Element('h3'), close, content);
+  panel.showModal = () => { assert.ok(!panel.open, 'showModal requires a closed dialog'); panel.open = true; };
+  panel.close = () => { panel.open = false; panel.fire('close'); };
 
-/* Un clic en texto anidado de la fila selecciona su ficha, sin mover el foco. */
-filas[0].tr.click(filas[0].texto);
-assert.equal(panel.hidden, false, 'row click opens its summary');
-assert.equal(filas[0].boton.attrs['aria-pressed'], 'true');
-assert.equal(filas[0].tr.classList.contains('tubo-seleccionada'), true);
-assert.equal(panel.scrollTop === undefined || panel.scrollTop === 0, true, 'summary starts at the top');
-assert.equal(filas[0].boton.focused, undefined, 'row click does not steal focus');
+  const seguimiento = new Element('section', ['seguimiento']);
+  const tabla = new Element('table', ['tubo-detalle']);
+  const cuerpo = new Element('tbody');
+  seguimiento.append(tabla);
+  tabla.append(cuerpo);
+  const filas = [crearFila(cuerpo, 'tubo-ficha-1'), crearFila(cuerpo, 'tubo-ficha-2')];
+  const { historico, filaHistorica } = crearHistorico('actividad-ficha-9');
+  const botones = [...filas.map((fila) => fila.boton), filaHistorica.boton];
 
-/* Los enlaces de la fila conservan su comportamiento nativo. */
-const enlaceAbierto = filas[0].tr.click(filas[0].enlace);
-assert.equal(enlaceAbierto.prevented, false, 'row click leaves the link default intact');
-assert.equal(panel.hidden, false, 'clicking a link does not toggle the summary');
-assert.equal(filas[0].boton.attrs['aria-pressed'], 'true');
-const enlaceOtraFila = filas[1].tr.click(filas[1].enlace);
-assert.equal(enlaceOtraFila.prevented, false);
-assert.equal(filas[1].boton.attrs['aria-pressed'], 'false', 'a link in another row does not select it');
+  const templates = {
+    'tubo-ficha-1': new Template(),
+    'tubo-ficha-2': new Template(),
+    'actividad-ficha-9': new Template(),
+  };
+  let seleccionTexto = '';
+  const desplazamientos = [];
+  const document = {
+    getElementById: (id) => (id === 'tubo-ficha' ? panel : id === 'tubo-ficha-cerrar' ? close : templates[id]),
+    querySelectorAll: () => botones,
+  };
+  vm.runInNewContext(fs.readFileSync(__dirname + '/../static/agenda/tubo-mesa.js', 'utf8'), {
+    document, HTMLTemplateElement: Template, URLSearchParams,
+    window: {
+      innerHeight: 844,
+      matchMedia: () => ({ matches: true }),
+      getSelection: () => ({ toString: () => seleccionTexto }),
+      scrollBy: (opciones) => desplazamientos.push({ ...opciones }),
+    },
+  });
 
-/* El botón nativo sigue funcionando y no se alterna dos veces. */
-filas[0].boton.click();
-assert.equal(panel.hidden, true, 'clicking the selected activity closes its summary');
-assert.equal(filas[0].boton.attrs['aria-pressed'], 'false');
-filas[0].boton.click();
-assert.equal(panel.hidden, false);
-const eventoBoton = filas[0].tr.click(filas[0].boton);
-assert.equal(eventoBoton.prevented, false, 'the selection button keeps its default click behaviour');
-assert.equal(panel.hidden, false, 'a click on the selection button does not select twice');
+  assert.equal(panel.hidden, true, 'drawer starts closed');
+  /* El cajón nativo no necesita el marcado heredado de panel enfocable. */
+  assert.equal(panel.attrs.tabindex, undefined, 'the native dialog is not marked focusable by the controller');
 
-/* Cambiar de fila reemplaza el resumen y lo devuelve al inicio. */
-panel.scrollTop = 240;
-filas[1].tr.click(filas[1].texto);
-assert.equal(panel.scrollTop, 0, 'switching rows starts the new summary at the top');
-assert.equal(filas[0].boton.attrs['aria-pressed'], 'false');
-assert.equal(filas[0].tr.classList.contains('tubo-seleccionada'), false);
-assert.equal(filas[1].boton.attrs['aria-pressed'], 'true');
+  /* El control nativo se revela y el título duplicado se oculta. */
+  filas.forEach((fila) => {
+    assert.equal(fila.boton.hidden, false, 'selection button is revealed with JavaScript');
+    assert.equal(fila.tituloSinJS.hidden, true, 'plain title duplicate is hidden when the button exists');
+  });
 
-/* El histórico no responde al clic de fila: conserva su botón. */
-filaHistorica.tr.click(filaHistorica.texto);
-assert.equal(filaHistorica.boton.attrs['aria-pressed'], 'false', 'historical rows keep button-only selection');
-assert.equal(filas[1].boton.attrs['aria-pressed'], 'true');
-filaHistorica.boton.click();
-assert.equal(filaHistorica.boton.attrs['aria-pressed'], 'true', 'historical rows still select with their button');
-assert.equal(filas[1].boton.attrs['aria-pressed'], 'false');
+  /* Un clic en texto anidado de la fila abre el cajón, sin desplazar la página
+     (el overlay es fijo: la vista apilada ya no revela nada por scroll). */
+  filas[0].tr.click(filas[0].texto);
+  assert.equal(panel.open, true, 'row click opens the native drawer with showModal');
+  assert.equal(panel.hidden, false, 'the served hidden attribute is cleared when opening');
+  assert.equal(filas[0].boton.attrs['aria-pressed'], 'true');
+  assert.equal(filas[0].tr.classList.contains('tubo-seleccionada'), true);
+  assert.deepEqual(desplazamientos, [], 'the fixed drawer never scrolls the page');
+  assert.equal(panel.scrollTop === undefined || panel.scrollTop === 0, true, 'drawer starts at the top');
+  assert.equal(panel.focused, undefined, 'row click does not steal focus inside the harness');
 
-/* Arrastrar texto para seleccionarlo no abre la ficha. */
-seleccionTexto = 'texto elegido';
-filas[0].tr.click(filas[0].texto);
-assert.equal(filas[0].boton.attrs['aria-pressed'], 'false', 'text selection does not toggle the summary');
-seleccionTexto = '';
+  /* Los enlaces de la fila conservan su comportamiento nativo. */
+  const enlaceAbierto = filas[0].tr.click(filas[0].enlace);
+  assert.equal(enlaceAbierto.prevented, false, 'row click leaves the link default intact');
+  assert.equal(panel.open, true, 'clicking a link does not toggle the drawer');
+  assert.equal(filas[0].boton.attrs['aria-pressed'], 'true');
+  const enlaceOtraFila = filas[1].tr.click(filas[1].enlace);
+  assert.equal(enlaceOtraFila.prevented, false);
+  assert.equal(filas[1].boton.attrs['aria-pressed'], 'false', 'a link in another row does not select it');
 
-/* Cerrar y Escape conservan su contrato previo. */
-filas[1].tr.click(filas[1].texto);
-close.click();
-assert.equal(panel.hidden, true);
-assert.equal(filas[1].boton.attrs['aria-pressed'], 'false');
-assert.equal(filas[1].boton.focused, true, 'close returns keyboard focus');
-filas[0].tr.click(filas[0].texto);
-panel.fire('keydown', panel, { key: 'Escape' });
-assert.equal(panel.hidden, true);
-assert.equal(filas[0].boton.focused, true);
-filas[0].tr.click(filas[0].texto);
-filas[0].boton.fire('keydown', filas[0].boton, { key: 'Escape' });
-assert.equal(panel.hidden, true, 'Escape from the selection button closes the summary');
-assert.equal(filas[0].boton.focused, true);
-console.log('PASS: row click selection, plain links, native button, history, scroll reset, close/Escape/focus');
+  /* El botón nativo sigue funcionando y no se alterna dos veces. */
+  filas[0].boton.click();
+  assert.equal(panel.open, false, 'clicking the selected activity closes the drawer');
+  assert.equal(panel.hidden, true, 'the close event restores the served hidden state');
+  assert.equal(filas[0].boton.attrs['aria-pressed'], 'false');
+  assert.equal(filas[0].boton.focused, true, 'closing returns focus to the selection button');
+  filas[0].boton.click();
+  assert.equal(panel.open, true);
+  const eventoBoton = filas[0].tr.click(filas[0].boton);
+  assert.equal(eventoBoton.prevented, false, 'the selection button keeps its default click behaviour');
+  assert.equal(panel.open, true, 'a click on the selection button does not select twice');
 
-/* ------------------------------------------------------------------ *
+  /* Cambiar de fila reemplaza el contenido y lo devuelve al inicio. */
+  panel.scrollTop = 240;
+  filas[1].tr.click(filas[1].texto);
+  assert.equal(panel.scrollTop, 0, 'switching rows starts the new drawer at the top');
+  assert.equal(filas[0].boton.attrs['aria-pressed'], 'false');
+  assert.equal(filas[0].tr.classList.contains('tubo-seleccionada'), false);
+  assert.equal(filas[1].boton.attrs['aria-pressed'], 'true');
+
+  /* Arrastrar texto para seleccionarlo no abre ni cierra. */
+  seleccionTexto = 'texto elegido';
+  filas[0].tr.click(filas[0].texto);
+  assert.equal(filas[0].boton.attrs['aria-pressed'], 'false', 'text selection does not toggle the drawer');
+  seleccionTexto = '';
+
+  /* El botón × rotulado cierra y devuelve el foco. */
+  close.click();
+  assert.equal(panel.open, false);
+  assert.equal(panel.hidden, true);
+  assert.equal(filas[1].boton.attrs['aria-pressed'], 'false');
+  assert.equal(filas[1].boton.focused, true, 'close returns keyboard focus');
+
+  /* Escape cierra el cajón y devuelve el foco a la fila elegida. */
+  filas[0].tr.click(filas[0].texto);
+  panel.fire('keydown', panel, { key: 'Escape' });
+  assert.equal(panel.open, false);
+  assert.equal(filas[0].boton.focused, true);
+  filas[0].tr.click(filas[0].texto);
+  filas[0].boton.fire('keydown', filas[0].boton, { key: 'Escape' });
+  assert.equal(panel.open, false, 'Escape from the selection button closes the drawer');
+  assert.equal(filas[0].boton.focused, true);
+
+  /* Clic en el respaldo (backdrop) del cajón nativo: cierra. */
+  filas[0].tr.click(filas[0].texto);
+  panel.click(panel);
+  assert.equal(panel.open, false, 'a backdrop click closes the native drawer');
+  assert.equal(filas[0].boton.attrs['aria-pressed'], 'false');
+  filas[0].tr.click(filas[0].texto);
+  panel.click(filas[0].texto);
+  assert.equal(panel.open, true, 'a click on the drawer content does not close it');
+  close.click();
+
+  /* El histórico no responde al clic de fila: conserva su botón. */
+  filaHistorica.tr.click(filaHistorica.texto);
+  assert.equal(panel.open, false, 'historical rows keep button-only selection');
+  filaHistorica.boton.click();
+  assert.equal(panel.open, true, 'historical rows still select with their button');
+  assert.equal(filas[1].boton.attrs['aria-pressed'], 'false', 'the previous row is cleared');
+  close.click();
+
+  /* En escritorio el cajón nativo tampoco mueve la página ni el foco. */
+  filas[1].tr.click(filas[1].texto);
+  assert.equal(panel.open, true, 'any width opens the same drawer');
+  assert.deepEqual(desplazamientos, [], 'no viewport is ever scrolled for the native drawer');
+  close.click();
+
+  console.log('PASS: native dialog drawer, reveal without scroll, links, history, close/Escape/backdrop/focus');
+}
+
+/* ==================================================================== *
+ * Paneles heredados (aside): comportamiento previo intacto, incluida la *
+ * revelación apilada bajo la cabecera fija medida.                      *
+ * ------------------------------------------------------------------ *
  * Vista apilada (<= 1150 px): el resumen queda debajo del listado y muy
  * por debajo del viewport, como en la medición real a 390x844 (resumen en
  * y=1431 px, viewport de 844 px). Al abrirlo o cambiarlo, el controlador
  * debe llevarlo a la vista bajo la cabecera fija real y, cuando la
  * apertura llega por teclado, dejar el foco dentro del resumen.
- * ------------------------------------------------------------------ */
+ * ==================================================================== */
 const fuente = fs.readFileSync(__dirname + '/../static/agenda/tubo-mesa.js', 'utf8');
 const HOLGURA = 12;
 
@@ -235,12 +282,7 @@ function escenario({ apilada = true, alto = 844, cabecera = 57, resumen = 1431,
   tabla.append(cuerpo);
   const filas = [crearFila(cuerpo, 'tubo-ficha-1'), crearFila(cuerpo, 'tubo-ficha-2')];
 
-  const historico = new Element('section', ['tubo-historico']);
-  const cuerpoHistorico = new Element('tbody');
-  const tablaHistorica = new Element('table', ['tubo-detalle']);
-  historico.append(tablaHistorica);
-  tablaHistorica.append(cuerpoHistorico);
-  const filaHistorica = crearFila(cuerpoHistorico, 'actividad-ficha-9');
+  const { historico, filaHistorica } = crearHistorico('actividad-ficha-9');
 
   const plantillas = {
     'tubo-ficha-1': new Template(),
@@ -412,4 +454,4 @@ const revelarBajoCabecera = (top, cabecera) => ({ top: top - (cabecera + HOLGURA
   assert.equal(esc.panel.hidden, false, 'an unmeasurable panel still opens');
   assert.deepEqual(esc.desplazamientos, [], 'an unmeasurable panel is not revealed blindly');
 }
-console.log('PASS: narrow reveal below the measured sticky header, keyboard focus, desktop unchanged');
+console.log('PASS: legacy aside reveal below the measured sticky header, keyboard focus, desktop unchanged');

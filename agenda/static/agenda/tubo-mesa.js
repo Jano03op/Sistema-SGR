@@ -11,16 +11,20 @@
      interactivos de la fila conservan su comportamiento propio. */
   const interactivos = 'a, button, input, select, textarea, label, summary, details, form, [role="button"], [contenteditable="true"]';
   const filasConClic = new Set();
-  /* El panel se vuelve enfocable sin agregar un control visible ni cambiar el
-     marcado servido: así el foco del teclado puede entrar al resumen. */
-  if (typeof panel.hasAttribute === 'function' && !panel.hasAttribute('tabindex')
-    && typeof panel.setAttribute === 'function') {
-    panel.setAttribute('tabindex', '-1');
-  }
-  /* Vista apilada: el mismo corte que la cuadrícula de tubo.css. */
+  /* Cajón de seguimiento: <dialog> nativo con showModal y evento close cuando
+     existe; sin soporte el panel heredado conserva el comportamiento previo. */
+  const esDialogo = typeof panel.showModal === 'function';
+  /* Vista apilada del panel heredado: el mismo corte que la cuadrícula de tubo.css. */
   const APILADA = '(max-width: 1150px)';
   const HOLGURA = 12;
   let seleccion = null;
+
+  /* El panel heredado se vuelve enfocable sin agregar un control visible ni
+     cambiar el marcado servido: así el foco del teclado puede entrar al resumen. */
+  if (!esDialogo && typeof panel.hasAttribute === 'function' && !panel.hasAttribute('tabindex')
+    && typeof panel.setAttribute === 'function') {
+    panel.setAttribute('tabindex', '-1');
+  }
 
   /* La cabecera superior es fija solo para algunos roles: si no existe o no se
      puede medir, el resumen se alinea al borde superior del viewport. */
@@ -39,7 +43,7 @@
     return Boolean(consulta && consulta.matches);
   }
 
-  /* El panel compartido es enfocable (se lo marca arriba); si no se pudo
+  /* El panel heredado es enfocable (se lo marca arriba); si no se pudo
      marcar, el foco llega por su control de cierre. */
   function enfocarResumen() {
     const objetivo = typeof panel.hasAttribute === 'function' && panel.hasAttribute('tabindex') ? panel : cerrar;
@@ -47,9 +51,9 @@
     objetivo.focus({ preventScroll: true });
   }
 
-  /* En la vista apilada el resumen queda debajo del listado: al abrirlo o
-     cambiarlo se lleva su encabezado y sus primeras acciones justo bajo la
-     cabecera fija real. En escritorio no se mueve la página ni el foco. */
+  /* En la vista apilada el resumen heredado queda debajo del listado: al abrirlo
+     o cambiarlo se lleva su encabezado y sus primeras acciones justo bajo la
+     cabecera fija real. El cajón nativo es un overlay fijo y nunca la llama. */
   function revelarResumen(desdeTeclado) {
     if (!vistaApilada()) return;
     const alto = Number(window.innerHeight) || 0;
@@ -65,9 +69,8 @@
     if (desdeTeclado) enfocarResumen();
   }
 
-  function ocultar() {
+  function restablecer() {
     const anterior = seleccion;
-    panel.hidden = true;
     seleccion = null;
     botones.forEach((boton) => {
       boton.setAttribute('aria-pressed', 'false');
@@ -77,13 +80,43 @@
     if (anterior) anterior.focus();
   }
 
+  function ocultar() {
+    if (esDialogo) {
+      /* El estado se restablece en el evento close del cajón nativo. */
+      if (panel.open) panel.close();
+      return;
+    }
+    if (panel.hidden) return;
+    panel.hidden = true;
+    restablecer();
+  }
+
+  /* El cajón nativo reporta su cierre (botón ×, Escape nativo o close()):
+     el estado de la mesa se restablece y el foco vuelve a la fila elegida. */
+  panel.addEventListener('close', () => {
+    panel.hidden = true;
+    restablecer();
+  });
+  /* Clic en el respaldo (backdrop) del cajón nativo: cierra sin perder la fila. */
+  panel.addEventListener('click', (evento) => {
+    if (esDialogo && panel.open && evento.target === panel) ocultar();
+  });
+
   function seleccionar(boton, desdeTeclado) {
-    if (seleccion === boton) { ocultar(); return; }
+    const abierto = esDialogo ? panel.open : !panel.hidden;
+    if (seleccion === boton && abierto) { ocultar(); return; }
     const ficha = document.getElementById(boton.dataset.ficha);
     if (!(ficha instanceof HTMLTemplateElement)) return;
     contenido.replaceChildren(ficha.content.cloneNode(true));
     seleccion = boton;
     panel.hidden = false;
+    if (esDialogo) {
+      /* Overlay nativo: showModal lleva el foco dentro del cajón; sin soporte
+         el mismo marcado se comporta como el panel heredado. */
+      if (!panel.open) panel.showModal();
+    } else {
+      revelarResumen(desdeTeclado);
+    }
     /* El panel puede conservar el desplazamiento de la ficha anterior. */
     panel.scrollTop = 0;
     botones.forEach((opcion) => {
@@ -92,7 +125,6 @@
       const fila = opcion.closest('tr');
       if (fila) fila.classList.toggle('tubo-seleccionada', activa);
     });
-    revelarResumen(Boolean(desdeTeclado));
   }
 
   function hayTextoElegido() {
