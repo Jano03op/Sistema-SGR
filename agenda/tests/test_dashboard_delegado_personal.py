@@ -194,14 +194,18 @@ class DashboardDelegadoPersonalTests(BaseActividades):
                 self.client.force_login(user)
                 self.assertEqual(self.client.get(self.url, {'vista': 'funcionarios'}).status_code, 403)
 
-    def test_resultado_individual_es_primera_opcion_y_modo_por_defecto(self):
+    def test_actividades_registradas_es_la_metrica_por_defecto(self):
         crear_asignacion(self.funcionario, self.item)
         self.crear_actividad(puntuar=True, tipo_confirmado=EJECUCION,
                              beneficiario_confirmado=ATENCION_NO_DELEGADA)
-        respuesta = self.abrir()
-        self.assertContains(respuesta,
-                            '<option value="resultado" selected>Resultado individual (base y ajuste)</option>',
-                            html=True)
+        for parametros in ({}, {'metrica': 'no-existe'}):
+            with self.subTest(parametros=parametros):
+                respuesta = self.abrir(**parametros)
+                self.assertContains(respuesta,
+                                    '<option value="volumen" selected>Actividades registradas</option>',
+                                    html=True)
+                self.assertContains(respuesta, 'Actividades registradas por funcionario')
+                self.assertContains(respuesta, 'aria-label="Estados de evidencia"')
         posiciones = [respuesta.text.index(f'<option value="{clave}"') for clave in
                       ('resultado', 'volumen', 'puntuables', 'cumplimiento', 'rechazo')]
         self.assertEqual(posiciones, sorted(posiciones))
@@ -260,7 +264,8 @@ class DashboardDelegadoPersonalTests(BaseActividades):
             descripcion='Detalle', procedencia='Vecino', respaldo=imagen_png('respaldo.png'),
             funcionario=escenario['Media'], delegacion=self.delegacion, creado_por=self.delegado)
         crear_asignacion(escenario['Cero'], self.item, objetivo=5)
-        respuesta = self.abrir()
+        respuesta = self.abrir(metrica='resultado')
+        self.assertContains(respuesta, '<option value="resultado" selected>Resultado individual (base y ajuste)</option>', html=True)
         segmento = respuesta.text.split('class="dashboard-comparacion"', 1)[1].split('</ul>', 1)[0]
         filas = segmento.split('dashboard-comparacion-fila')[1:]
         nombres = [fila.split('<strong>', 1)[1].split('</strong>', 1)[0] for fila in filas]
@@ -291,7 +296,7 @@ class DashboardDelegadoPersonalTests(BaseActividades):
         FelicitacionReclamo.objects.create(tipo='reclamo', fecha=HOY, asunto='Reclamo',
             descripcion='Detalle', procedencia='Vecino',
             funcionario=self.funcionario, delegacion=self.delegacion, creado_por=self.delegado)
-        respuesta = self.abrir(persona=self.funcionario.pk)
+        respuesta = self.abrir(persona=self.funcionario.pk, metrica='resultado')
         for etiqueta in ('Funcionario', 'Base (barra) y resultado (marca)', 'Felicit.',
                          'Reclamos', 'Ausencia', 'Resultado'):
             self.assertContains(respuesta, etiqueta)

@@ -87,7 +87,7 @@ def contexto_personal(delegado, equipo, periodo, parametros, alcance):
     identificador(parametros.get('item', ''))
     metrica = parametros.get('metrica')
     if metrica not in METRICAS:
-        metrica = 'resultado'
+        metrica = 'volumen'
     persona_pedida = identificador(parametros.get('persona', ''))
     ids = [persona.pk for persona in equipo]
     contexto = {**alcance, 'metricas': METRICAS, 'metrica': metrica,
