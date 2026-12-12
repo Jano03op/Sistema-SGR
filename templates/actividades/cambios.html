@@ -11,18 +11,16 @@
     </div>
   </div>
 
-  <form method="get" class="card">
-    <div class="acts">
-      <label>Código<input name="codigo" value="{{ codigo }}" maxlength="20" placeholder="ACT-2026-000123"></label>
-      <label>Cambio
-        <select name="accion" onchange="this.form.submit()">
-          <option value="">Todos</option>
-          {% for valor, etiqueta in acciones %}<option value="{{ valor }}"{% if accion == valor %} selected{% endif %}>{{ etiqueta }}</option>{% endfor %}
-        </select>
-      </label>
-      <button class="btn sec sm" type="submit">Buscar</button>
-      {% if codigo or accion %}<a class="btn sec sm" href="{% url 'actividades:cambios' %}">Limpiar</a>{% endif %}
-    </div>
+  <form method="get" class="card acts">
+    <label>Código<input name="codigo" value="{{ codigo }}" maxlength="20" placeholder="ACT-2026-000123"></label>
+    <label>Cambio
+      <select name="accion" onchange="this.form.submit()">
+        <option value="">Todos</option>
+        {% for valor, etiqueta in acciones %}<option value="{{ valor }}"{% if accion == valor %} selected{% endif %}>{{ etiqueta }}</option>{% endfor %}
+      </select>
+    </label>
+    <button class="btn sec sm" type="submit">Buscar</button>
+    {% if codigo or accion %}<a class="btn sec sm" href="{% url 'actividades:cambios' %}">Limpiar</a>{% endif %}
   </form>
 
   <div class="card">

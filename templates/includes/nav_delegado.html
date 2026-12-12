@@ -7,7 +7,7 @@
 <aside id="delegado-sidebar" class="delegado-sidebar" aria-label="Menú lateral">
   <div class="sidebar-top">
     <a class="brand" href="{% url 'cuentas:inicio' %}">
-      {% include 'includes/_marca.html' %}
+      {% include 'includes/_marca.html' %}{% if request.user.rol == 'Administrador' %}<small>Administrador</small>{% elif request.user.rol == 'Coordinador' %}<small>Coordinación</small>{% elif request.user.rol == 'Funcionario' %}<small>Mi ficha</small>{% endif %}
     </a>
     <button id="sidebar-collapse-btn" class="sidebar-collapse-toggle" type="button" aria-label="Alternar menú lateral" title="Alternar menú lateral">
       <svg class="nav-icon" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>

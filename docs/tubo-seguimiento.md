@@ -2,14 +2,14 @@
 
 Esta guía describe el comportamiento implementado. La primera entrega incorpora [límite diario](cupo-diario.md), guardado con o sin Tubo y retiro del listado. La ampliación aplica el [cierre semanal de cargas originales](ingreso-funcionario.md) y el [tope del 120% por ítem](limite-cumplimiento.md). La nueva decisión independiente de puntaje de los [requisitos de octubre de 2026](requerimientos-octubre-2026.md) sigue pendiente.
 
-Las solicitudes mantienen contacto, junta de vecinos, fecha límite, responsable y avances sin registrar actividades cumplidas. Solo el responsable y el delegado de su delegación pueden abrir sus detalles o fotos; los roles globales no tienen acceso a esos datos.
+Las solicitudes mantienen contacto, junta de vecinos, fecha límite, responsable y avances sin registrar actividades cumplidas. Solo el responsable y el delegado de su delegación pueden abrir sus detalles o fotos; los roles globales no tienen acceso a esos datos, pero consultan en la pestaña Tubo las filas de solo lectura y, al seleccionar una, una ficha lateral de solo lectura con los datos del compromiso (contacto, teléfono, organización, territorio, área, origen y dependencia). No ven fotos, avances ni historial, no tienen enlaces al detalle ni acciones de gestión.
 
 ## Pestañas del Tubo
 
 | Pestaña GET | Contenido |
 | --- | --- |
 | `seccion=tubo` · **Tubo** | Solicitudes y sus plazos de seguimiento. |
-| `seccion=compromisos` · **Mis compromisos** | Los compromisos (Solicitud) del alcance del rol, con fecha límite, ítem, contacto, teléfono, organización y estado (S23c). El Funcionario ve los suyos; el Delegado los de su delegación; Coordinador y Administrador ven todos. Incluye los retirados del Tubo, que solo se ven aquí. |
+| `seccion=compromisos` · **Mis compromisos** | Los compromisos (Solicitud) del alcance del rol, con fecha límite, ítem, contacto, teléfono, organización y estado (S23c). El Funcionario ve los suyos y el Delegado los de su delegación (por la pestaña del Funcionario o por el enlace «Compromisos» de la ficha de un funcionario). Coordinador y Administrador no usan esta sección (responde HTTP 400): ven las solicitudes de todas las delegaciones en la pestaña Tubo. Incluye los retirados del Tubo, que solo se ven aquí. |
 | `seccion=realizadas` · **Actividades publicadas** | Actividades con `ingresa_agenda`, con su estado de evidencia real (aprobada, pendiente, rechazada o sin evidencia) visible y filtrable; la etiqueta filtra por evidencia y el puntaje sigue exigiendo evidencia aprobada y decisión de puntaje. Es un filtro de lectura: no elimina ni modifica registros. |
 | `seccion=mis` · **Mis actividades** | Solo para Funcionario: sus actividades con o sin Tubo, sin evidencia, pendientes, rechazadas o aprobadas, dentro del período y cargo seleccionados. **Agregar actividad** abre el registro existente. |
 
@@ -31,7 +31,8 @@ Los filtros de solicitudes son independientes del período histórico y se combi
 
 | Parámetro GET | Comportamiento |
 | --- | --- |
-| `solicitud_busqueda` | Descripción o contacto contiene el texto; código completo `SOL-000001` o identificador numérico exacto. |
+| `solicitud_busqueda` | Descripción, contacto, teléfono, organización o nombre del responsable contiene el texto; código completo `SOL-000001` o identificador numérico exacto. Se aplica al escribir (mejora progresiva con `tubo-busqueda.js`; sin JavaScript queda «Aplicar»). Disponible para todos los roles. |
+| `solicitud_desde`, `solicitud_hasta` | Rango de fecha límite (AAAA-MM-DD, ambos opcionales). Una fecha inválida o un rango invertido responde HTTP 400. |
 | `solicitud_funcionario` | Responsable presente en el listado autorizado del cargo seleccionado. |
 | `solicitud_territorio` | Territorio contiene el texto. |
 | `solicitud_origen` | Uno de los dos valores de origen. |
@@ -39,7 +40,7 @@ Los filtros de solicitudes son independientes del período histórico y se combi
 
 Vacío significa todos. Un origen o responsable inválido responde HTTP 400 sin escrituras. Los paginadores conservan estos parámetros. El contexto `seguimiento` entrega `busqueda`, `territorio`, `area`, `origen`, `funcionario`, `funcionarios` y `origenes` a los roles locales; los controles de la mesa los envían por GET al servidor, no filtran solo la página visible. Las opciones de responsables proceden del listado autorizado antes de los filtros operativos, nunca de otra delegación. `realizadas` cuenta todas las solicitudes realizadas del alcance y cargo antes de los filtros operativos, no solo la página; no cambia la exigencia de evidencia aprobada.
 
-Los roles globales siguen recibiendo solo agregados: no reciben filas, responsables ni nuevos valores de texto. Los filtros privados no vacíos responden HTTP 400 para impedir sondeos de identidad mediante cantidades. El detalle, fotos, avances e historial mantienen sus permisos anteriores.
+Los roles globales reciben los totales, las filas y la ficha lateral de solo lectura descritas arriba; no reciben fotos, avances, historial, enlaces al detalle ni botones de gestión. Los filtros por búsqueda, territorio, área y origen están disponibles para todos los roles. El detalle, fotos, avances e historial mantienen sus permisos anteriores.
 
 ## Retirar un compromiso del Tubo
 

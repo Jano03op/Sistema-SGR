@@ -15,9 +15,11 @@
 <section class="card" aria-label="Grupos y permisos por perfil">
   <h2>Perfiles previstos para creación o cambio de rol</h2>
   <p class="note">Permisos asociados a cada rol disponible en el sistema.</p>
+  <div class="perfiles-grid">
   {% for grupo, permisos in form.perfiles_permisos %}
-  <h3>{{ grupo }}</h3><ul>{% for permiso in permisos %}<li>{{ permiso }}</li>{% endfor %}</ul>
+  <div class="perfil-permisos"><h3>{{ grupo }}</h3><ul>{% for permiso in permisos %}<li>{{ permiso }}</li>{% endfor %}</ul></div>
   {% endfor %}
+  </div>
 </section>
 
 {% with advertencias=form.advertencias_catalogos %}

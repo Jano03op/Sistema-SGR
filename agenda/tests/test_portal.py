@@ -108,8 +108,11 @@ class PortalTests(BaseActividades):
         respuesta = self.abrir(self.funcionario, '/agenda/perfil/')
         self.assertContains(respuesta, '<b>25%</b>', html=True)  # 1 aprobada de meta 4 en el cargo
         self.evidencia_colega.rechazar(self.delegado, 'No corresponde')
-        respuesta = self.abrir(self.delegado, '/agenda/delegado/')
-        self.assertContains(respuesta, '25%')  # el cargo comparte el resultado
+        # El resultado individual vive en el detalle autorizado del
+        # funcionario; el tablero compacto muestra solo el promedio del equipo.
+        detalle = self.abrir(self.delegado,
+                             reverse('agenda:funcionario_detalle', args=[self.funcionario.pk]))
+        self.assertContains(detalle, '25%')  # el cargo comparte el resultado
         self.assertEqual(Validacion.objects.count(), 2)
         self.assertEqual([m.__name__ for m in apps.get_app_config('agenda').get_models()], [])
 
@@ -242,7 +245,6 @@ class PortalTests(BaseActividades):
                  f'/agenda/delegado/funcionario/{self.par.pk}/': [Rol.DELEGADO],
                  '/agenda/delegaciones/': [Rol.COORDINADOR, Rol.ADMINISTRADOR],
                  f'/agenda/delegaciones/{self.delegacion.pk}/': [Rol.COORDINADOR, Rol.ADMINISTRADOR],
-                 '/agenda/administrador/': [Rol.ADMINISTRADOR],
                  '/agenda/tubo/': list(Rol.values), '/agenda/': list(Rol.values)}
         antes = self.estado_dominio()
         for usuario in [self.funcionario, self.delegado, self.coordinador, self.administrador]:
@@ -313,10 +315,20 @@ class PortalTests(BaseActividades):
             self.assertContains(respuesta, reverse('agenda:tubo'))
             self.assertContains(respuesta, reverse('cuentas:mi_cuenta'))
             self.assertContains(respuesta, reverse('cuentas:salir'))
-        respuesta = self.abrir(self.administrador, '/agenda/administrador/')
+        respuesta = self.abrir(self.administrador, '/cuentas/inicio/')
         for nombre in ['cuentas:usuarios_list', 'organizacion:delegacion_list', 'organizacion:cargo_list', 'indicadores:periodos']:
             self.assertContains(respuesta, reverse(nombre))
         self.assertNotContains(respuesta, 'acciones de negocio no implementados')
+
+    def test_panel_admin_legado_coexiste_con_el_inicio_operativo(self):
+        ruta = '/agenda/administrador/'
+        self.client.force_login(self.administrador)
+        self.assertContains(self.client.get(ruta), 'Configuración y consultas canónicas')
+        self.assertRedirects(self.client.get(reverse('agenda:inicio')), ruta, fetch_redirect_response=False)
+        self.assertContains(self.client.get(reverse('cuentas:inicio')), 'id="dos-titulo">Panel de gestión')
+        self.assertEqual(self.client.post(ruta).status_code, 405)
+        self.client.force_login(self.delegado)
+        self.assertEqual(self.client.get(ruta).status_code, 403)
 
     def test_cada_funcionario_conserva_su_propio_resultado_y_los_inactivos_no_lo_cambian(self):
         # El resultado es personal: no depende de quién hizo las actividades del cargo.
@@ -325,8 +337,14 @@ class PortalTests(BaseActividades):
             evidencia.aprobar(self.delegado)
             confirmar_puntaje(evidencia.actividad, self.delegado)
         tablero = self.abrir(self.delegado, '/agenda/delegado/')
-        self.assertContains(tablero, '<span class="sem a">75%</span>', html=True)  # propia: 3 de 4
-        self.assertContains(tablero, '<span class="sem r">0%</span>', html=True)  # el par no tiene avance propio
+        # Los resultados individuales viven en el detalle autorizado de cada
+        # funcionario; el tablero compacto conserva el promedio del equipo.
+        propia = self.abrir(self.delegado,
+                            reverse('agenda:funcionario_detalle', args=[self.funcionario.pk]))
+        self.assertContains(propia, '<span class="sem a">75%</span>', html=True)  # propia: 3 de 4
+        companera = self.abrir(self.delegado,
+                               reverse('agenda:funcionario_detalle', args=[self.par.pk]))
+        self.assertContains(companera, '<span class="sem r">0%</span>', html=True)  # el par no tiene avance propio
         self.assertContains(tablero, '<b>38%</b>', html=True)  # promedio de 75 % y 0 % = 37,5 %
         respuesta = self.abrir(self.coordinador, f'/agenda/delegaciones/{self.delegacion.pk}/')
         self.assertContains(respuesta, 'Cumplimiento por cargo')
@@ -413,9 +431,20 @@ class CalculoIndividualTests(BaseActividades):
         self.assertContains(self.abrir(self.par), '<b>0%</b>', html=True)
         self.assertContains(self.abrir(self.par), 'No hay una pauta para este cargo y período.')
         tablero = self.abrir(self.delegado, '/agenda/delegado/')
-        self.assertContains(tablero, '<span class="sem v">100%</span>', html=True)
-        self.assertContains(tablero, '<span class="sem r">0%</span>', html=True)
-        # El promedio del equipo usa los resultados individuales: (100 + 0) / 2.
+        # Los resultados individuales viven en el detalle autorizado de cada
+        # funcionario: 100 % propia; el 0 % de la compañera es legítimo (tiene
+        # registros aprobados) y la pauta ausente se declara aparte.
+        propia = self.abrir(self.delegado,
+                            reverse('agenda:funcionario_detalle', args=[self.funcionario.pk]))
+        self.assertContains(propia, '<span class="sem v">100%</span>', html=True)
+        companera = self.abrir(self.delegado,
+                               reverse('agenda:funcionario_detalle', args=[self.par.pk]))
+        self.assertContains(companera, '<span class="sem r">0%</span>', html=True)
+        self.assertContains(companera, 'No hay una pauta para este cargo y período.')
+        # El roster oficial del Dashboard distingue «Sin meta» de 0 %.
+        roster = self.abrir(self.delegado, '/agenda/delegado/dashboard/?vista=funcionarios')
+        self.assertContains(roster, 'Sin meta asignada')
+        # El promedio general conserva el cálculo individual: (100 + 0) / 2.
         self.assertContains(tablero, '<b>50%</b>', html=True)
         # Los registros aprobados de quien no tiene asignación siguen guardados.
         self.assertEqual(Actividad.objects.filter(funcionario=self.par, evidencia__estado='aprobada').count(), 4)
@@ -463,9 +492,18 @@ class CalculoIndividualTests(BaseActividades):
         self.aprobar(1, persona=self.funcionario)
         self.aprobar(2, persona=self.par)
         tablero = self.abrir(self.delegado, '/agenda/delegado/')
-        self.assertContains(tablero, '<span class="sem r">25%</span>', html=True)
-        self.assertContains(tablero, '<span class="sem v">100%</span>', html=True)
+        # Los resultados individuales viven en el detalle autorizado de cada
+        # funcionario; el tablero compacto conserva el promedio del equipo.
+        propia = self.abrir(self.delegado,
+                            reverse('agenda:funcionario_detalle', args=[self.funcionario.pk]))
+        self.assertContains(propia, '<span class="sem r">25%</span>', html=True)
+        companera = self.abrir(self.delegado,
+                               reverse('agenda:funcionario_detalle', args=[self.par.pk]))
+        self.assertContains(companera, '<span class="sem v">100%</span>', html=True)
         # El total del equipo es el promedio de los totales individuales: 62,5 → 63 %.
         self.assertContains(tablero, '<b>63%</b>', html=True)
-        self.assertContains(tablero, 'Base de su resultado 25% · ajuste personal 0 puntos')
-        self.assertContains(tablero, 'Base de su resultado 100% · ajuste personal 0 puntos')
+        # La base y el ajuste personal de cada resultado siguen declarados.
+        self.assertContains(propia, '<dd>25%</dd>', html=True)
+        self.assertContains(propia, '<dd>0 puntos</dd>', html=True)
+        self.assertContains(companera, '<dd>100%</dd>', html=True)
+        self.assertContains(companera, '<dd>0 puntos</dd>', html=True)

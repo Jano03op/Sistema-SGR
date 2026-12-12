@@ -36,6 +36,23 @@
 .revision-campo select, .revision-campo textarea { width: 100%; }
 .revision-error, .revision-form .errorlist { color: var(--bad); }
 .revision-form > button { justify-self: start; }
+.revision-cola form {
+  margin: 16px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.revision-cola form label {
+  font-size: 13px;
+  font-weight: 600;
+}
+.revision-cola form select {
+  width: 100%;
+}
+.revision-cola form button {
+  margin-top: 10px;
+  align-self: flex-start;
+}
 @media (max-width: 760px) {
   .revision-mesa { grid-template-columns: minmax(0, 1fr); }
   .revision-encabezado { align-items: flex-start; flex-direction: column; }

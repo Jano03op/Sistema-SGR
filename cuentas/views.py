@@ -12,6 +12,7 @@ from django.db.models.deletion import ProtectedError
 from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
+from django.utils.functional import SimpleLazyObject
 from django.utils import translation
 from django.views.decorators.http import require_http_methods
 
@@ -74,15 +75,27 @@ def inicio(request):
     if request.user.rol == Rol.DELEGADO:
         return render(request, plantilla, contexto_inicio_delegado(request))
     contexto = resumenes[request.user.rol](request.user)
+    if request.user.rol in (Rol.ADMINISTRADOR, Rol.COORDINADOR):
+        from .dashboard_operativo import construir_contexto
+
+        contexto['dashboard_operativo'] = construir_contexto(request.GET)
     return render(request, plantilla, contexto)
 
 
 def contexto_inicio_delegado(request):
-    """Inicio del delegado: resumen, tablero del equipo y filtro por cargo."""
+    """Inicio del delegado: bandeja compacta y filtro de período/cargo.
+
+    El contexto legado (``mesa``, ``mesa_operativa``) sigue compuesto como
+    contrato independiente, pero de forma diferida (``SimpleLazyObject``):
+    la plantilla compacta de T2 ya no lo evalúa, así que la producción no
+    repite ese trabajo de lectura; las pruebas que lo fijan lo resuelven
+    igualmente al acceder. ``inicio_operativo`` es el contexto que usa la
+    plantilla y se compone siempre.
+    """
     from indicadores.models import Periodo
     from .selectores_mesa import contexto_mesa
     contexto = resumen_delegado(request.user, request.GET)
-    contexto['mesa'] = contexto_mesa(request.user)
+    contexto['mesa'] = SimpleLazyObject(lambda: contexto_mesa(request.user))
     contexto['periodos'] = Periodo.objects.order_by('-fecha_inicio', '-pk')
     cargos = {}
     for emp in contexto['equipo']:
@@ -93,11 +106,19 @@ def contexto_inicio_delegado(request):
     elegido = request.GET.get('cargo', '')
     ids = {str(c['cargo'].pk) for c in cargos}
     if elegido not in ids:
-        elegido = str(cargos[0]['cargo'].pk) if cargos else ''
+        elegido = ''
     contexto['cargos'] = cargos
     contexto['cargo_actual'] = elegido
     contexto['equipo_cargo'] = [e for e in contexto['equipo']
-                                if str(e['funcionario'].cargo_id) == elegido]
+                                if not elegido or str(e['funcionario'].cargo_id) == elegido]
+    from .mesa_operativa_delegado import construir_mesa_operativa
+
+    contexto['mesa_operativa'] = SimpleLazyObject(
+        lambda: construir_mesa_operativa(request.user, contexto))
+    from .inicio_operativo_delegado import construir_inicio_operativo
+
+    contexto['inicio_operativo'] = construir_inicio_operativo(request.user, contexto,
+                                                              request.GET)
     return contexto
 
 

@@ -164,7 +164,7 @@ def browser_proof(origin, run, actors, item, period, headed, report):
                 expect(page).to_have_url(origin + '/cuentas/inicio/')
 
             def search(code, agenda=False):
-                destination = 'Agenda' if agenda else 'Mis actividades'
+                destination = 'Tubo' if agenda else 'Mis actividades'
                 page.locator('nav').get_by_role('link', name=destination, exact=True).click()
                 if agenda:
                     # Explicit history selection also works after the fixture period closes.

@@ -121,9 +121,9 @@ class EtiquetaOrganizacionTubo(BaseActividades):
             self.assertNotContains(detalle, privado)
 
     def test_fronteras_de_busqueda_previas_intactas(self):
-        # Las funciones globales siguen sin poder buscar (filtros privados).
+        # Las funciones globales también buscan; la búsqueda no cambia sus permisos.
         self.client.force_login(self.coordinador)
-        self.assertEqual(self.tubo(solicitud_busqueda='aromos').status_code, 400)
+        self.assertEqual(self.tubo(solicitud_busqueda='aromos').status_code, 200)
         # El funcionario solo encuentra lo suyo, no la fila del par delegacional.
         self.client.force_login(self.funcionario)
         r = self.tubo(solicitud_busqueda='vinculo')

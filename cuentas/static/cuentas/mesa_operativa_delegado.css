@@ -1,0 +1,103 @@
+/* Inicio compacto del Delegado (T2): bandeja de solo lectura con el alcance
+   del rol. Usa los tokens del sistema (tema.css/base.css); nada de colores
+   nuevos. Alcance: clases .inicio-* y .mod-* del propio inicio; ningún
+   selector global nuevo. */
+
+.mod { margin-top: 24px; }
+.mod-panel { min-width: 0; padding: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.mod-cabecera { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.mod h2 { margin: 0; font-family: var(--f-display, Georgia, serif); font-size: 23px; line-height: 1.15; }
+.mod-ayuda { margin: 5px 0 0; color: var(--muted); font-size: 13px; }
+.mod-ayuda a { color: var(--action); }
+.mod-ayuda-enlace { margin-top: 12px; }
+.mod .mod-ayuda-enlace a { color: var(--accent); }
+.mod-pie { margin-top: 14px; }
+
+/* Cabecera: título junto al selector de Período reactivo y dos accesos. */
+.inicio-hero .inicio-periodo { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+.inicio-hero .inicio-periodo select { min-width: 180px; }
+.inicio-periodo-ayuda { margin: 6px 0 0; }
+.inicio-accesos { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* Acceso primario en la terracota del sistema (--action): gana a la tinta
+   verde global de empresa.css por especificidad; hover neutro con borde
+   terracota, nunca verde brillante. */
+.delegado-shell .inicio-hero :is(.btn.primary:not(.sec):not(.bad)) {
+  background: var(--action); border: 1px solid var(--action); color: var(--accent-fg); }
+.delegado-shell .inicio-hero :is(.btn.primary:not(.sec):not(.bad)):hover:not(:disabled) {
+  background: var(--soft); border-color: var(--action); color: var(--accent); }
+
+/* Colas de revisión: pestañas con contador, estilo de botón con borde del
+   Dashboard; la elegida lleva aria-current="page". */
+.mod-pestanas { display: flex; flex-wrap: wrap; gap: .5rem; margin: 4px 0 0; }
+.mod-pestanas .mod-tab {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px;
+  padding: 7px 12px; border: 1px solid var(--control-border); border-radius: 6px;
+  color: var(--ink); text-decoration: none; }
+.mod-pestanas .mod-tab:hover { border-color: var(--accent); color: var(--accent); }
+.mod-pestanas .mod-tab[aria-current="page"] {
+  background: var(--soft); border-color: var(--accent); color: var(--accent); font-weight: 700; }
+.mod-contador {
+  min-width: 20px; padding: 0 6px; border-radius: 99px; background: var(--bg);
+  font: 700 12px/18px var(--f-mono, ui-monospace, monospace);
+  font-variant-numeric: tabular-nums; text-align: center; }
+.mod-tab-evidencia .mod-contador { color: var(--info, var(--faro-b)); }
+.mod-tab-puntaje .mod-contador { color: var(--warn); }
+.mod-tab-correccion .mod-contador { color: var(--muted); }
+
+.mod-chip { display: inline-block; padding: 4px 8px; border-radius: 99px; font-size: 12px; font-weight: 700; background: var(--soft); color: var(--action); }
+.mod-chip-warn { background: var(--warn-bg); color: var(--warn); }
+.mod-chip-bad { background: var(--bad-bg); color: var(--bad); }
+
+.mod-vacio { margin: 8px 0 0; padding: 12px; background: var(--bg); border-radius: 6px; color: var(--muted); }
+
+.mod-filas { margin: 10px 0 0; padding: 0; list-style: none; }
+.mod-filas li { display: flex; align-items: start; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.mod-filas li:last-child { border-bottom: 0; }
+.mod-filas strong { display: block; overflow-wrap: anywhere; }
+.mod-meta { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+
+[aria-labelledby="mod-compromisos-titulo"] .mod-filas > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: nowrap;
+}
+[aria-labelledby="mod-compromisos-titulo"] .mod-filas > li > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+[aria-labelledby="mod-compromisos-titulo"] .mod-filas > li > .btn { flex: none; }
+
+/* Fila inferior: dos columnas iguales alineadas arriba; apilada en pantallas angostas. */
+.mod-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; margin-top: 16px; }
+
+/* Resumen del equipo: medidor lineal y cifras breves, sin gráfico de dona. */
+.mod-medidor { margin: 12px 0 0; }
+.mod-avance { margin: 0; display: flex; align-items: baseline; gap: 8px; }
+.mod-avance b { font: 700 25px/1.15 var(--f-mono, ui-monospace, monospace); font-variant-numeric: tabular-nums; }
+.mod-avance span { color: var(--muted); font-size: 13px; }
+.mod-avance-pista { width: 100%; max-width: 420px; height: 10px; margin: 6px 0 0; background: var(--bg); border-radius: 4px; overflow: hidden; }
+.mod-avance-pista b { display: block; height: 100%; background: var(--faro-b); border-radius: 4px; }
+:root[data-theme="claro"] .mod-avance-pista { background: var(--chart-track); }
+:root[data-theme="claro"] .mod-avance-pista b { background: var(--chart-info); }
+.mod-cifras { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 12px 0 0; }
+.mod-cifras dt { font-size: 12px; color: var(--muted); }
+.mod-cifras dd { margin: 2px 0 0; font: 700 18px/1.2 var(--f-mono, ui-monospace, monospace); font-variant-numeric: tabular-nums; }
+
+.mod a:focus-visible, .mod summary:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+
+@media (max-width: 900px) {
+  .mod-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 670px) {
+  .mod-panel { padding: 12px; }
+  .mod-cifras { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  [aria-labelledby="mod-compromisos-titulo"] .mod-filas > li {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

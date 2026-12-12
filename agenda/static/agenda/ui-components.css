@@ -27,7 +27,7 @@
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
-.ui-field { display: grid; gap: 4px; font-weight: 600; }
+.ui-field { display: grid; gap: 4px; align-content: start; font-weight: 600; }
 .ui-input, .ui-field select {
   width: 100%;
   min-height: 44px;
@@ -111,6 +111,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
   gap: 16px;
+  align-items: start;
   margin-bottom: 20px;
 }
 .ui-form-grid .ui-field--full {

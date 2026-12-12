@@ -40,6 +40,15 @@ def dashboard(request):
 
 @exigir_roles(Rol.DELEGADO)
 @require_GET
+def dashboard_analitico(request):
+    from .dashboard_delegado import contexto_dashboard
+
+    return render(request, 'agenda/dashboard_delegado_analitico.html',
+                  contexto_dashboard(request.user, request.GET))
+
+
+@exigir_roles(Rol.DELEGADO)
+@require_GET
 def funcionario_detalle(request, pk):
     persona = selectores.funcionario_delegacion(request.user, pk)
     periodo = selectores.periodo_consulta(request.GET)
@@ -97,4 +106,6 @@ def retirar_compromiso(request, pk):
         messages.error(request, " ".join(error.messages))
     else:
         messages.success(request, "Compromiso retirado del Tubo. Queda visible en Mis compromisos.")
+    if request.user.rol in (Rol.COORDINADOR, Rol.ADMINISTRADOR):
+        return redirect(reverse('agenda:tubo'))
     return redirect(f"{reverse('agenda:tubo')}?seccion=compromisos")

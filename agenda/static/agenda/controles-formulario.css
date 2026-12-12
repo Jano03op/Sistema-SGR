@@ -42,3 +42,16 @@ button.sgr-visibilidad-clave .sgr-icono-clave {
   height: 1.15rem;
   pointer-events: none;
 }
+
+.sgr-campo-label-texto {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.sgr-campo-label-texto .req,
+label .req {
+  color: var(--bad);
+  font-weight: 700;
+  display: inline;
+}

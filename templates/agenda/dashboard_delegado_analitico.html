@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Dashboard del delegado · SGR{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'agenda/dashboard_delegado_analitico.css' %}?v=graficos-claro-1">
+{% if vista_agenda %}<script src="{% static 'agenda/dashboard_delegado_agenda.js' %}?v=agenda-tendencias-3" defer></script>{% endif %}
+<script src="{% static 'agenda/dashboard_delegado_metas.js' %}?v=metas-referencia-1" defer></script>
+{% endblock %}
+{% block content %}
+<div class="dashboard-analitico">
+  <header class="dashboard-cabecera">
+    <p>{{ delegacion.nombre }} · Seguimiento de solo lectura</p>
+    <h1>Dashboard del delegado</h1>
+    {% if periodo and not vista_metas %}
+    <p><strong>{{ periodo.nombre }} · {% if periodo.abierto %}Abierto{% else %}Cerrado{% endif %}</strong>
+      <span>({{ periodo.fecha_inicio|date:"d/m/Y" }} – {{ periodo.fecha_fin|date:"d/m/Y" }})</span>
+    </p>
+    {% endif %}
+    {% if vista_agenda %}
+    <p>Agenda consulta toda la delegación, sin filtro por cargo. Los períodos no vigentes muestran registros disponibles, no una foto al cierre.</p>
+    {% elif not vista_metas %}
+    <p>La consulta usa el equipo activo actual y sus asignaciones compatibles. Un período cerrado se reconstruye con los registros disponibles; no es una foto del equipo al cierre.</p>
+    {% endif %}
+  </header>
+  <nav class="dashboard-pestanas" aria-label="Contenido del dashboard">
+    {% for pestana in pestanas %}
+    <a href="{{ pestana.url }}"{% if pestana.actual %} aria-current="page"{% endif %}>{{ pestana.nombre }}</a>
+    {% endfor %}
+  </nav>
+  {% include plantilla_vista %}
+</div>
+{% endblock %}

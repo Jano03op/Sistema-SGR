@@ -30,7 +30,15 @@ class InicioConDatosTests(BaseActividades):
                                   tipo='ejecucion', beneficiario='otro', puntuar=True)  # 1 de 4 = 25 %
         for usuario in (self.funcionario, self.delegado, self.coordinador):
             with self.subTest(rol=usuario.rol):
-                self.assertContains(self.inicio(usuario), '<div class="n">25%</div>')
+                respuesta = self.inicio(usuario)
+                if usuario.rol == 'Delegado':
+                    # El inicio compacto muestra el avance del equipo como
+                    # medidor lineal, con la misma cifra canónica.
+                    self.assertContains(respuesta, '<b>25%</b>')
+                    self.assertEqual(
+                        respuesta.context['inicio_operativo']['equipo']['total'], 25)
+                else:
+                    self.assertContains(respuesta, '<div class="n">25%</div>')
 
     def test_pendientes_y_rechazadas(self):
         self.crear_evidencia()
@@ -38,8 +46,10 @@ class InicioConDatosTests(BaseActividades):
         r = self.inicio(self.funcionario)
         self.assertContains(r, '<div class="n">1</div><div class="l">Actividades por validar</div>', html=True)
         self.assertContains(r, '<div class="n">1</div><div class="l">Evidencias a corregir</div>', html=True)
+        # El delegado ya no tiene la fila de KPIs: la cifra vive en la
+        # pestaña «Por verificar» de la bandeja compacta.
         self.assertContains(self.inicio(self.delegado),
-                            '<div class="n">1</div><div class="l">Evidencias por validar</div>', html=True)
+                            '<span class="mod-contador">1</span>', html=True)
 
     def test_inicio_enlaza_funcionarios_y_lista_delegaciones_e_items(self):
         inicio = self.inicio(self.delegado)

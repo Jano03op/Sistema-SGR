@@ -1,0 +1,77 @@
+{% if semanal.semanas %}
+<div class="agenda-flujo">
+  <ul class="agenda-leyenda agenda-flujo-leyenda" aria-label="Leyenda del gráfico semanal">
+    <li class="agenda-flujo-leyenda-creadas">{{ semanal.grafico.leyenda.creadas }}</li>
+    <li class="agenda-flujo-leyenda-cerradas">{{ semanal.grafico.leyenda.cerradas }}</li>
+  </ul>
+  {# Lienzo provisto por datos_semanales: bordes de trazado en (pad_x, pad_y)–(ancho-pad_x, alto-pad_y). #}
+  <svg class="agenda-grafico-semanal" viewBox="0 0 {{ semanal.grafico.ancho }} {{ semanal.grafico.alto }}"
+       role="group" aria-label="Flujo semanal: {{ semanal.resumen }}">
+    <line class="agenda-rejilla" x1="{{ semanal.grafico.pad_x }}" y1="{{ semanal.grafico.pad_y }}"
+          x2="{{ semanal.grafico.ancho|add:'-28' }}" y2="{{ semanal.grafico.pad_y }}" />
+    <line class="agenda-base" x1="{{ semanal.grafico.pad_x }}" y1="{{ semanal.grafico.alto|add:'-20' }}"
+          x2="{{ semanal.grafico.ancho|add:'-28' }}" y2="{{ semanal.grafico.alto|add:'-20' }}" />
+    <text class="agenda-eje" x="24" y="{{ semanal.grafico.pad_y|add:'4' }}" text-anchor="end">{{ semanal.maximo }}</text>
+    <text class="agenda-eje" x="24" y="{{ semanal.grafico.alto|add:'-16' }}" text-anchor="end">0</text>
+    <polyline class="agenda-trazo agenda-trazo-cerradas" points="{{ semanal.grafico.linea_cerradas }}" />
+    {% for punto in semanal.cerradas %}
+    <g class="agenda-punto agenda-punto-cerradas" tabindex="0" role="img" aria-label="{{ punto.etiqueta }}"
+       data-semana="{{ punto.semana|date:'Y-m-d' }}" data-fecha="{{ punto.semana|date:'j/n' }}" data-valor="{{ punto.valor|stringformat:'d' }}"
+       transform="translate({{ punto.cx|stringformat:"g" }} {{ punto.cy|stringformat:"g" }})">
+      <title>{{ punto.etiqueta }}</title>
+      <circle class="agenda-zona" r="9" />
+      <circle class="agenda-marca" r="3.5" />
+      {% if punto.x > 0.8 %}
+      <g class="agenda-tooltip{% if punto.y > 0.75 %} agenda-tooltip-abajo{% endif %}">
+        <rect x="-176" y="-36" width="176" height="22" rx="4" />
+        <text x="-8" y="-21" text-anchor="end">{{ punto.etiqueta }}</text>
+      </g>
+      {% elif punto.x < 0.2 %}
+      <g class="agenda-tooltip{% if punto.y > 0.75 %} agenda-tooltip-abajo{% endif %}">
+        <rect y="-36" width="176" height="22" rx="4" />
+        <text x="8" y="-21" text-anchor="start">{{ punto.etiqueta }}</text>
+      </g>
+      {% else %}
+      <g class="agenda-tooltip{% if punto.y > 0.75 %} agenda-tooltip-abajo{% endif %}">
+        <rect x="-88" y="-36" width="176" height="22" rx="4" />
+        <text y="-21" text-anchor="middle">{{ punto.etiqueta }}</text>
+      </g>
+      {% endif %}
+    </g>
+    {% endfor %}
+    <polyline class="agenda-trazo agenda-trazo-creadas" points="{{ semanal.grafico.linea_creadas }}" />
+    {% for punto in semanal.creadas %}
+    <g class="agenda-punto agenda-punto-creadas" tabindex="0" role="img" aria-label="{{ punto.etiqueta }}"
+       data-semana="{{ punto.semana|date:'Y-m-d' }}" data-fecha="{{ punto.semana|date:'j/n' }}" data-valor="{{ punto.valor|stringformat:'d' }}"
+       transform="translate({{ punto.cx|stringformat:"g" }} {{ punto.cy|stringformat:"g" }})">
+      <title>{{ punto.etiqueta }}</title>
+      <circle class="agenda-zona" r="9" />
+      <circle class="agenda-marca" r="3.5" />
+      {% if punto.x > 0.8 %}
+      <g class="agenda-tooltip{% if punto.y > 0.75 %} agenda-tooltip-abajo{% endif %}">
+        <rect x="-176" y="-36" width="176" height="22" rx="4" />
+        <text x="-8" y="-21" text-anchor="end">{{ punto.etiqueta }}</text>
+      </g>
+      {% elif punto.x < 0.2 %}
+      <g class="agenda-tooltip{% if punto.y > 0.75 %} agenda-tooltip-abajo{% endif %}">
+        <rect y="-36" width="176" height="22" rx="4" />
+        <text x="8" y="-21" text-anchor="start">{{ punto.etiqueta }}</text>
+      </g>
+      {% else %}
+      <g class="agenda-tooltip{% if punto.y > 0.75 %} agenda-tooltip-abajo{% endif %}">
+        <rect x="-88" y="-36" width="176" height="22" rx="4" />
+        <text y="-21" text-anchor="middle">{{ punto.etiqueta }}</text>
+      </g>
+      {% endif %}
+    </g>
+    {% endfor %}
+    {% for marca in semanal.eje_x %}
+    <text class="agenda-eje" x="{{ marca.cx|stringformat:"g" }}" y="{{ semanal.grafico.alto|add:'-5' }}" text-anchor="middle">{{ marca.etiqueta }}</text>
+    {% endfor %}
+  </svg>
+  <p class="agenda-resumen">{{ semanal.resumen }}</p>
+  <p class="agenda-nota">{{ semanal.nota }}</p>
+</div>
+{% else %}
+<p class="empty">Sin semanas en el período seleccionado.</p>
+{% endif %}

@@ -51,10 +51,14 @@
     ast.setAttribute('aria-hidden', 'true');
     ast.textContent = ' *';
 
-    // Insertar el asterisco junto al texto de la etiqueta
+    // Insertar el asterisco junto al texto de la etiqueta en un contenedor común para no quebrar línea en flex column
     const texto = Array.from(label.childNodes).find(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim().length > 0);
     if (texto) {
-      texto.after(ast);
+      const wrapper = document.createElement('span');
+      wrapper.className = 'sgr-campo-label-texto';
+      texto.before(wrapper);
+      wrapper.appendChild(texto);
+      wrapper.appendChild(ast);
     } else {
       label.insertBefore(ast, label.firstChild);
     }

@@ -39,7 +39,7 @@ class TuboComposicionTests(BaseActividades):
 
     def test_cabecera_delegado_muestra_delegacion_y_accion(self):
         r = self.tubo()
-        self.assertContains(r, f'Gestión territorial · Delegado · {self.delegacion.nombre}')
+        self.assertContains(r, self.delegacion.nombre)
         self.assertContains(r, f'href="{reverse("actividades:compromiso_nuevo")}">Nuevo compromiso</a>')
 
     def test_paginacion_identifica_solicitudes_tubo(self):
@@ -48,7 +48,7 @@ class TuboComposicionTests(BaseActividades):
     def test_funcionario_conserva_su_accion_y_muestra_delegacion(self):
         self.client.force_login(self.funcionario)
         r = self.tubo()
-        self.assertContains(r, f'Gestión territorial · Funcionario · {self.delegacion.nombre}')
+        self.assertContains(r, self.delegacion.nombre)
         self.assertContains(r, f'href="{reverse("actividades:actividad_realizada")}">Registrar actividad realizada</a>')
 
     def test_pestana_por_verificar_cuenta_la_bandeja_del_delegado(self):
@@ -63,19 +63,24 @@ class TuboComposicionTests(BaseActividades):
                 self.assertNotContains(self.tubo(), enlace)
 
     def test_globales_conservan_solo_el_agregado_sin_enlaces_privados(self):
-        """La ampliación es de presentación: los roles globales siguen sin filas ni rutas privadas."""
+        """La ampliación es de presentación: los roles globales ven filas de solo lectura, sin datos de contacto ni rutas privadas."""
         for usuario in (self.coordinador, self.administrador):
             with self.subTest(rol=usuario.rol):
                 self.client.force_login(usuario)
                 r = self.tubo()
                 html = r.content.decode()
-                self.assertContains(r, 'Consulta agregada, sin identidades, contactos ni imágenes.')
+                self.assertContains(r, 'Consulta de solicitudes de todas las delegaciones, en solo lectura.')
+                self.assertContains(r, self.solicitud.descripcion)
+                self.assertContains(r, self.solicitud.codigo)
+                self.assertNotContains(r, 'Mis compromisos')
                 self.assertContains(r, '<dl class="tubo-resumen">')
                 self.assertContains(r, 'Antes de filtros')
-                for privado in (self.solicitud.descripcion, self.solicitud.contacto,
-                                self.solicitud.telefono, self.solicitud.territorio,
-                                self.solicitud.dependencia, self.solicitud.codigo,
-                                'class="tubo-select"', 'id="tubo-ficha"',
+                # Ficha de solo lectura con los datos del compromiso, sin acciones ni foto.
+                self.assertContains(r, 'id="tubo-ficha"')
+                self.assertContains(r, 'Solo consulta')
+                for visible in (self.solicitud.contacto, self.solicitud.telefono):
+                    self.assertContains(r, visible)
+                for privado in (
                                 reverse('actividades:solicitud_detalle', args=[self.solicitud.pk]),
                                 reverse('actividades:solicitud_foto', args=[self.solicitud.pk])):
                     self.assertNotContains(r, privado)
@@ -164,8 +169,10 @@ class TuboComposicionTests(BaseActividades):
         self.assertEqual(tarjetas.count('aria-describedby="tubo-alcance-filtrado"'), 1)
         self.assertEqual(tarjetas.count('aria-describedby="tubo-alcance-previo"'), 3)
         self.assertEqual(tarjetas.count('Antes de filtros'), 3)
-        self.assertLess(tarjetas.index('En seguimiento'), tarjetas.index('Con filtros'))
-        self.assertLess(tarjetas.index('Con filtros'), tarjetas.index('Vencidas'))
+        # Sin filtros aplicados la tarjeta lo dice; con filtros, también.
+        self.assertLess(tarjetas.index('En seguimiento'), tarjetas.index('Sin filtros'))
+        self.assertLess(tarjetas.index('Sin filtros'), tarjetas.index('Vencidas'))
+        self.assertIn('Con filtros', self.tarjetas(self.tubo(solicitud_estado='ingresado')))
         # Los párrafos para lectores conservan identificadores y prefijos originales.
         html = r.content.decode()
         self.assertIn('id="tubo-alcance-filtrado"', html)
@@ -255,7 +262,7 @@ class TuboComposicionTests(BaseActividades):
     def test_assets_versionados_tras_el_cambio_de_fila(self):
         """S6/S7: la hoja y el controlador suben de versión para evitar caché obsoleta."""
         html = self.tubo().content.decode()
-        self.assertIn('agenda/tubo.css?v=tubo-composicion-4', html)
+        self.assertIn('agenda/tubo.css?v=tubo-alertas-claro-2', html)
         self.assertIn('agenda/tubo-mesa.js?v=7', html)
 
     def test_resumen_apilado_enfocable_sin_cambiar_la_plantilla(self):

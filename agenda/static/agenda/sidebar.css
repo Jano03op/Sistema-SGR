@@ -1,0 +1,32 @@
+/* Barra lateral común a todos los roles (se apoya en delegado.css).
+   Orden: marca fija arriba, destinos con desplazamiento propio y pie fijo abajo.
+   Solo presentación; los tokens vienen de tema.css, así que sirve en claro y oscuro. */
+
+.delegado-shell .delegado-sidebar{overflow:hidden;gap:0}
+.delegado-shell .sidebar-top{flex:0 0 auto;padding-bottom:12px;border-bottom:1px solid var(--line)}
+
+/* Marca con la etiqueta de rol bajo el nombre. */
+.delegado-shell .sidebar-top .brand{flex-wrap:wrap;min-width:0}
+.delegado-shell .sidebar-top .brand small{flex:0 0 100%;margin:2px 0 0;padding-left:2px;
+  font:600 11px/1.2 var(--f-body);letter-spacing:.06em;text-transform:uppercase;color:var(--accent);opacity:1}
+
+/* Destinos: desplazables cuando son muchos, con barra discreta. */
+.delegado-shell .delegado-destinos{flex:1 1 auto;min-height:0;margin:0 -6px;padding:14px 6px 12px;
+  gap:18px;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;
+  scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.delegado-shell .delegado-destinos::-webkit-scrollbar{width:8px}
+.delegado-shell .delegado-destinos::-webkit-scrollbar-thumb{background:var(--line);border-radius:99px}
+.delegado-shell .delegado-destinos::-webkit-scrollbar-thumb:hover{background:var(--control-border)}
+
+/* Grupos y enlaces. */
+.delegado-shell .sidebar-group{gap:2px}
+.delegado-shell .sidebar-heading{padding:4px 10px 6px;font-size:10.5px;letter-spacing:.1em}
+.delegado-shell .sidebar-item{min-height:42px;padding:8px 10px}
+.delegado-shell .sidebar-item .delegado-label{line-height:1.25;overflow-wrap:anywhere}
+.delegado-shell .sidebar-item[aria-current="page"]{background:var(--soft);color:var(--accent)}
+
+/* Pie siempre visible. */
+.delegado-shell .sidebar-footer{flex:0 0 auto;margin-top:0;padding-top:12px}
+
+/* Contenido: respeta el ancho útil junto a la barra. */
+.delegado-shell.admin-shell .page{max-width:1180px;width:100%}
