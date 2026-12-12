@@ -262,7 +262,7 @@ class TuboComposicionTests(BaseActividades):
     def test_assets_versionados_tras_el_cambio_de_fila(self):
         """S6/S7: la hoja y el controlador suben de versión para evitar caché obsoleta."""
         html = self.tubo().content.decode()
-        self.assertIn('agenda/tubo.css?v=tubo-alertas-claro-2', html)
+        self.assertIn('agenda/tubo.css?v=tubo-rapidos-1', html)
         self.assertIn('agenda/tubo-mesa.js?v=7', html)
 
     def test_resumen_apilado_enfocable_sin_cambiar_la_plantilla(self):

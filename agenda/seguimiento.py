@@ -1,6 +1,8 @@
 """Additive operational read model; never contributes to goal calculations."""
 from datetime import date
 
+from urllib.parse import urlencode
+
 from django.core.exceptions import BadRequest
 from django.core.paginator import Paginator
 from django.db.models import Count, OuterRef, Q, Subquery
@@ -11,8 +13,13 @@ from actividades.models import Solicitud
 from actividades.alertas import cargar_configuracion, cierre_fuera_de_plazo, condiciones_plazo
 from cuentas.validadores import Rol
 
-URGENCIAS = (('vencida', 'Vencida'), ('por_vencer', 'Por vencer · hoy a 7 días'),
-             ('en_plazo', 'En plazo'), ('realizado', 'Realizado · sin alerta'))
+# «abiertas» es el término rápido de las tarjetas (S1): solo compromisos sin
+# realizar, en el mismo parámetro GET de urgencia. No agrega condiciones propias:
+# reutiliza el complemento de «realizado».
+URGENCIAS = (('abiertas', 'Abiertas · sin realizar'), ('vencida', 'Vencida'),
+             ('por_vencer', 'Por vencer · hoy a 7 días'), ('en_plazo', 'En plazo'),
+             ('realizado', 'Realizado · sin alerta'))
+RAPIDAS = ('abiertas', 'vencida', 'por_vencer', 'realizado')
 
 
 def _fecha(valor):
@@ -53,6 +60,15 @@ def validar_filtros(usuario, parametros):
     if responsable and (not responsable.isascii() or not responsable.isdecimal()
                         or len(responsable) > 9):
         raise BadRequest('Responsable de solicitud inválido.')
+
+
+def _url_urgencia(parametros, valor):
+    """URL GET que fija o retira la urgencia rápida y reinicia la paginación."""
+    pares = [(clave, item) for clave, valores in parametros.lists() for item in valores
+             if clave not in ('solicitud_urgencia', 'solicitud_pagina')]
+    if valor:
+        pares.append(('solicitud_urgencia', valor))
+    return f'?{urlencode(pares)}'
 
 
 def contexto(usuario, parametros):
@@ -118,8 +134,17 @@ def contexto(usuario, parametros):
         base = base.filter(fecha_limite__gte=desde)
     if hasta:
         base = base.filter(fecha_limite__lte=hasta)
-    if urgencia:
+    if urgencia == 'abiertas':
+        base = base.exclude(condiciones['realizado'])
+    elif urgencia:
         base = base.filter(condiciones[urgencia])
+    totales = base.aggregate(total=Count('pk'), abiertas=Count('pk', filter=~condiciones['realizado']))
+    # S1: «En seguimiento» cuenta solo compromisos abiertos (sin realizar);
+    # «total» conserva el resultado completo con los mismos filtros.
+    secundarios = (1 if (desde or hasta) else 0) + sum(bool(valor) for valor in
+                                                      (territorio, area, origen, responsable))
+    if parametros.get('cargo'):
+        secundarios += 1
     resultado = {'globales': globales, 'estado': estado, 'urgencia': urgencia,
                  'busqueda': busqueda, 'territorio': territorio, 'area': area, 'origen': origen,
                  'origenes': Solicitud.Origen.choices,
@@ -130,7 +155,10 @@ def contexto(usuario, parametros):
                              if opcion[0] != Solicitud.Estado.RETIRADO],
                  'urgencias': urgencias,
                  'configuracion': configuracion,
-                 'avisos': avisos, 'realizadas': realizadas, 'total': base.count(),
+                 'avisos': avisos, 'realizadas': realizadas, **totales,
+                 'secundarios': secundarios,
+                 'rapidas': {valor: _url_urgencia(parametros, None if urgencia == valor else valor)
+                             for valor in RAPIDAS},
                  'preservados': [(k, v) for k, valores in parametros.lists()
                                 if k not in ('solicitud_estado', 'solicitud_urgencia', 'solicitud_pagina')
                                 for v in valores]}
@@ -142,7 +170,7 @@ def contexto(usuario, parametros):
         resultado['por_estado'] = [(etiqueta, conteos.get(valor, 0))
                                    for valor, etiqueta in opciones]
         resultado['por_plazo'] = [(etiqueta, base.filter(condiciones[valor]).count())
-                                  for valor, etiqueta in urgencias]
+                                  for valor, etiqueta in urgencias if valor != 'abiertas']
         # Filas de solo lectura: sin contacto, teléfono, territorio, fotos ni enlaces al detalle.
         filas = base.select_related('funcionario__delegacion', 'item__cargo').order_by('fecha_limite', 'pk')
         resultado['pagina'] = Paginator(filas, 20).get_page(int(pagina))
