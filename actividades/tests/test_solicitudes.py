@@ -117,7 +117,8 @@ class SolicitudesTests(BaseActividades):
 
     def test_campos_obligatorios_y_cargo_incompatible_no_crean_solicitud(self):
         for cambios, error in (({"contacto": ""}, "Este campo es obligatorio."),
-                               ({"fecha_limite": ""}, "Este campo es obligatorio."),
+                               ({"telefono": ""}, "Este campo es obligatorio."),
+                               ({"fecha_limite": ""}, "Ingrese una fecha."),
                                ({"item": self.item_otro_cargo.pk}, "Escoja una opción válida.")):
             respuesta = self.client.post("/actividades/solicitudes/nueva/", self.datos(**cambios))
             self.assertContains(respuesta, error)

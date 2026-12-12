@@ -12,6 +12,7 @@ from .formularios_solicitudes import FormularioSolicitud
 FECHA_REQUERIDA = "Ingrese una fecha."
 FECHA_INVALIDA = "Ingrese una fecha válida."
 JUNTA_NO_ACEPTADA = "El ingreso actual no acepta Junta de vecinos: si corresponde, elija la organización comunal del catálogo."
+CONTACTO_REQUERIDO = "Este campo es obligatorio."
 
 
 class FormularioIngreso(forms.Form):
@@ -95,6 +96,13 @@ class FormularioIngreso(forms.Form):
             self.add_error("fecha", error)
             return datos
         self.es_futura = fecha > self.hoy
+        if self.es_futura:
+            # Una solicitud futura (compromiso en El Tubo) exige con quién se
+            # coordina: nombre y teléfono de contacto. La actividad realizada
+            # conserva su contrato previo, donde ambos son opcionales.
+            for campo in ("contacto", "telefono"):
+                if not (datos.get(campo) or "").strip():
+                    self.add_error(campo, CONTACTO_REQUERIDO)
         if self.solo_realizada and self.es_futura:
             self.add_error("fecha", "La actividad realizada no admite fechas futuras.")
             return datos
