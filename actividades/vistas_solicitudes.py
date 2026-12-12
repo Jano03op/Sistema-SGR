@@ -67,7 +67,7 @@ def compromiso_nuevo(request: HttpRequest) -> HttpResponse:
 
 def _alta_compromiso(request: HttpRequest, *, separado: bool) -> HttpResponse:
     """Usa el formulario delegado intacto y permite foto solo en el alta propia."""
-    from .asignacion_ui import contexto_cupo, localiza_opcion_vacia
+    from .asignacion_ui import acota_items_al_destinatario, contexto_cupo, localiza_opcion_vacia
 
     propio = request.user.rol == Rol.FUNCIONARIO
     datos = request.POST if request.method == "POST" else None
@@ -93,6 +93,7 @@ def _alta_compromiso(request: HttpRequest, *, separado: bool) -> HttpResponse:
         # cupo real del destinatario elegido y localiza sus options vacíos; la
         # entrada propia y la legada conservan su contexto.
         presentacion = contexto_cupo(request, form.fields["funcionario"].queryset)
+        acota_items_al_destinatario(form, presentacion.get("funcionario_cupo_id"))
         localiza_opcion_vacia(form)
         if request.method == "GET" and presentacion:
             form.initial["funcionario"] = presentacion["funcionario_cupo_id"]

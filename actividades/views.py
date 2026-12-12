@@ -76,7 +76,7 @@ def _actividad_con_evidencia_complementaria(request, pk):
 @exigir_roles(Rol.DELEGADO)
 @require_http_methods(["GET", "POST"])
 def asignar(request):
-    from .asignacion_ui import contexto_cupo, localiza_opcion_vacia
+    from .asignacion_ui import acota_items_al_destinatario, contexto_cupo, localiza_opcion_vacia
     from .formularios import FormularioAsignacion
     from .servicios import asignar_actividad
 
@@ -92,6 +92,7 @@ def asignar(request):
             return redirect("actividades:asignar")
     localiza_opcion_vacia(form)
     presentacion = contexto_cupo(request, form.fields["funcionario"].queryset)
+    acota_items_al_destinatario(form, presentacion.get("funcionario_cupo_id"))
     if request.method == "GET" and presentacion:
         form.initial["funcionario"] = presentacion["funcionario_cupo_id"]
     return render(request, "actividades/asignar.html", {"form": form, **presentacion})

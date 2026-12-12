@@ -2,6 +2,7 @@ from django.test import override_settings
 from django.urls import reverse
 
 from cuentas.validadores import Rol
+from indicadores.models import Item
 
 from actividades.tests.base import CLAVE, HOY, BaseActividades, crear_usuario
 
@@ -161,6 +162,30 @@ class AsignarUnificadoTests(BaseActividades):
         self.assertNotIn("Seleccione un funcionario para consultar su cupo.", contenido)
         # Las pestañas compartidas conservan el destinatario autorizado en la URL.
         self.assertIn("?funcionario_cupo=%d" % self.funcionario.pk, contenido)
+
+    def test_items_visibles_solo_del_cargo_del_destinatario(self):
+        """T3: al elegir responsable, el select de ítems ofrece solo su cargo."""
+        mismo_cargo = Item.objects.create(
+            nombre="Informes del cargo", cargo=self.cargo, delegacion=self.delegacion)
+        for ruta in ("actividades:asignar", "actividades:compromiso_nuevo"):
+            with self.subTest(ruta=ruta):
+                respuesta = self.client.get(reverse(ruta),
+                                            {"funcionario_cupo": self.funcionario.pk})
+                seleccion = respuesta.context["form"]["item"]
+                self.assertEqual(set(seleccion.field.queryset),
+                                 {self.item, mismo_cargo})
+                self.assertIn(str(self.item.pk), str(seleccion))
+                self.assertNotIn("Informes</option>", str(seleccion))
+
+    def test_post_invalido_de_otro_cargo_conserva_el_error(self):
+        """T3: el ítem enviado de otro cargo se conserva para mostrar el error."""
+        contenido = self.client.post(reverse("actividades:asignar"), {
+            "funcionario": self.funcionario.pk, "item": self.item_otro_cargo.pk,
+            "fecha": HOY.isoformat(), "descripcion": "Atención de prueba",
+            "accion": "",
+        }).content.decode()
+        self.assertIn("no corresponde al cargo", contenido)
+        self.assertIn('value="%d" selected' % self.item_otro_cargo.pk, contenido)
 
     def test_get_asignar_con_pk_ajeno_o_invalido_mantiene_cupo_neutro(self):
         """Un PK fabricado, ajeno o mal formado no consulta ni reporta cupo."""

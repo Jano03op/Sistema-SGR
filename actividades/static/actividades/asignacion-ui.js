@@ -15,17 +15,45 @@
   if (!marca) return;
   const valor = marca.querySelector("[data-asignacion-cupo-valor]");
   const formulario = document.querySelector(".asignacion-contenido form");
-  const funcionario = formulario ? formulario.elements.funcionario : null;
+  /* ``elements.item`` es el método de la colección, no el select homónimo:
+     se consulta por nombre para no confundirlos. */
+  const funcionario = formulario ? formulario.elements.namedItem("funcionario") : null;
+  const item = formulario ? formulario.elements.namedItem("item") : null;
+  const formularioItem = item ? item.form : null;
   const pestañas = document.querySelectorAll(".ui-segmented-tab");
   if (!valor || !funcionario || !pestañas.length) return;
 
   let ultimo = 0;
+  let elegidoItem = null;
+
+  /* T3: el servidor acota los ítems al cargo del responsable elegido. Se
+     reemplazan solo las opciones que ya validó, conservando la selección
+     previa cuando sigue siendo compatible. Nada se inyecta como HTML. */
+  function aplicaItems(documento) {
+    if (!item) return;
+    const remoto = documento.querySelector(".asignacion-contenido select[name='item']");
+    if (!remoto) return;
+    const previo = elegidoItem !== null ? elegidoItem : item.value;
+    const opciones = [...remoto.options].map((opcion) => ({
+      value: opcion.value, text: opcion.textContent, selected: opcion.selected,
+    }));
+    item.replaceChildren(...opciones.map((opcion) => {
+      const nueva = documento.createElement("option");
+      nueva.value = opcion.value;
+      nueva.textContent = opcion.text;
+      return nueva;
+    }));
+    const compatible = opciones.some((opcion) => opcion.value === previo && opcion.value !== "");
+    item.value = compatible ? previo : "";
+    elegidoItem = item.value;
+  }
 
   function aplica(documento) {
     const nuevoValor = documento.querySelector("[data-asignacion-cupo-valor]");
     if (!nuevoValor) return false;
     // Solo texto y atributos: nada de la respuesta se inyecta como HTML.
     valor.textContent = nuevoValor.textContent;
+    aplicaItems(documento);
     documento.querySelectorAll(".ui-segmented-tab").forEach((pestaña, indice) => {
       const href = pestaña.getAttribute("href");
       if (href && pestañas[indice]) pestañas[indice].setAttribute("href", href);
@@ -51,5 +79,9 @@
     }
   }
 
+  const formularioItemCambio = () => {
+    if (item) elegidoItem = item.value;
+  };
+  if (formularioItem) formularioItem.addEventListener("change", formularioItemCambio);
   funcionario.addEventListener("change", consulta);
 })();

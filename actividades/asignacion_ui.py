@@ -12,6 +12,7 @@ rutas propias y legadas conservan su contexto y su marcado.
 from django import forms
 
 from .cupos import resumen_cupo_diario
+from indicadores.models import Item
 
 ETIQUETA_VACIA = "Seleccione una opción"
 # Cota defensiva del parseo: el identificador es un entero positivo que cabe en
@@ -53,6 +54,30 @@ def contexto_cupo(request, queryset):
     if pk is None:
         return {}
     return {"cupo": resumen_cupo_diario(pk), "funcionario_cupo_id": pk}
+
+
+def acota_items_al_destinatario(form, funcionario_pk):
+    """Presenta solo los ítems del cargo del responsable elegido (T3).
+
+    La validación canónica del cargo sigue en el modelo y en el servicio: aquí
+    solo se acota la oferta visible del campo ``item`` para la misma petición.
+    Un valor ya enviado o guardado que no corresponda se conserva para que el
+    error del servidor pueda explicarse en lugar de desaparecer en silencio.
+    """
+    campos = getattr(form, "fields", {})
+    if funcionario_pk is None or "funcionario" not in campos or "item" not in campos:
+        return
+    funcionario = campos["funcionario"].queryset.filter(pk=funcionario_pk).only(
+        "cargo_id").first()
+    if funcionario is None or funcionario.cargo_id is None:
+        return
+    campo = campos["item"]
+    campo.queryset = campo.queryset.filter(cargo_id=funcionario.cargo_id)
+    elegido = pk_acotado(form.data.get("item")) if form.is_bound else None
+    if elegido is not None:
+        ajeno = Item.objects.filter(pk=elegido).exclude(cargo_id=funcionario.cargo_id).first()
+        if ajeno is not None:
+            campo.queryset = campo.queryset | Item.objects.filter(pk=ajeno.pk)
 
 
 def localiza_opcion_vacia(form):

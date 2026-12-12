@@ -13,9 +13,23 @@ const FUENTE = fs.readFileSync(__dirname + '/../static/actividades/asignacion-ui
   const NEUTRO = 'Seleccione un funcionario para consultar su cupo.';
   const REAL = '5 de 7 disponibles';
 
+  /* Select de ítems mínimo: reemplaza sus opciones con documento.createElement
+     y conserva la selección previa cuando el servidor la ofrece. */
+  function crearSelect(items, valor = '') {
+    const opciones = items.map(([v, t]) => ({ value: v, textContent: t, selected: v === valor }));
+    return {
+      value: valor,
+      options: opciones,
+      handlers: {},
+      form: null,
+      replaceChildren(...nuevas) { this.options = nuevas; },
+      addEventListener(tipo, fn) { (this.handlers[tipo] = this.handlers[tipo] || []).push(fn); },
+    };
+  }
+
   /* Página viva: píldora de cupo, formulario con su select de funcionario y las
      dos pestañas compartidas con sus href actuales. */
-  function pagina({ textoInicial = NEUTRO, hrefsIniciales = ['', ''] } = {}) {
+  function pagina({ textoInicial = NEUTRO, hrefsIniciales = ['', ''], items = null, itemInicial = '' } = {}) {
     const valor = { textContent: textoInicial };
     const pill = {
       querySelector: (selector) =>
@@ -27,16 +41,26 @@ const FUENTE = fs.readFileSync(__dirname + '/../static/actividades/asignacion-ui
       setAttribute(nombre, v) { this.attrs[nombre] = String(v); },
     }));
     const select = { value: '', handlers: {} };
-    const formulario = { elements: { funcionario: select } };
+    const item = items ? crearSelect(items, itemInicial) : null;
+    const controles = { funcionario: select, ...(item ? { item } : {}) };
+    const formulario = {
+      elements: { ...controles, namedItem: (nombre) => controles[nombre] || null },
+    };
+    if (item) {
+      item.form = {
+        addEventListener(tipo, fn) { if (tipo === 'change') select.handlers.formularioChange = fn; },
+      };
+    }
     const document = {
       querySelector: (selector) => {
         if (selector === '[data-asignacion-cupo]') return pill;
-        if (selector === 'form') return { elements: {} }; // El formulario de salida precede a la asignación.
+        if (selector === 'form') return { elements: { namedItem: () => null } }; // El formulario de salida precede a la asignación.
         if (selector === '.asignacion-contenido form') return formulario;
         return null;
       },
       querySelectorAll: (selector) =>
         selector === '.ui-segmented-tab' ? pestañas : [],
+      createElement: () => ({ value: '', textContent: '' }),
     };
     const window = { location: { pathname: '/asignar/' } };
     const pendientes = [];
@@ -47,7 +71,7 @@ const FUENTE = fs.readFileSync(__dirname + '/../static/actividades/asignacion-ui
     };
     vm.runInNewContext(FUENTE, { document, window, fetch, DOMParser });
     return {
-      valor, pestañas, select, pendientes,
+      valor, pestañas, select, item, pendientes,
       fire() { (select.handlers.change || []).forEach((fn) => fn()); },
     };
   }
@@ -60,14 +84,20 @@ const FUENTE = fs.readFileSync(__dirname + '/../static/actividades/asignacion-ui
   function respuesta() {
     return { ok: true, text: () => Promise.resolve('HTML') };
   }
-  function documentoParseado({ texto = NEUTRO, hrefs = ['', ''] } = {}) {
+  function documentoParseado({ texto = NEUTRO, hrefs = ['', ''], items = null } = {}) {
     return {
-      querySelector: (selector) =>
-        selector === '[data-asignacion-cupo-valor]' ? { textContent: texto } : null,
+      querySelector: (selector) => {
+        if (selector === '[data-asignacion-cupo-valor]') return { textContent: texto };
+        if (selector === ".asignacion-contenido select[name='item']" && items) {
+          return { options: items.map(([value, text]) => ({ value, textContent: text, selected: false })) };
+        }
+        return null;
+      },
       querySelectorAll: (selector) =>
         selector === '.ui-segmented-tab'
           ? hrefs.map((href) => ({ getAttribute: (n) => (n === 'href' ? href : null) }))
           : [],
+      createElement: () => ({ value: '', textContent: '' }),
     };
   }
 
@@ -147,6 +177,33 @@ const FUENTE = fs.readFileSync(__dirname + '/../static/actividades/asignacion-ui
     assert.ok(!/[0-9] de 7 disponibles/.test(esc.valor.textContent),
       'a network failure never invents a quota');
     assert.equal(esc.pestañas[0].attrs.href, '/asignar/', 'the tabs keep their last real hrefs');
+  }
+
+  /* T3: el servidor acota los ítems; se conserva el elegido si sigue vigente. */
+  {
+    const esc = pagina({ items: [['', 'Seleccione una opción'], ['2', 'Atención — Cargo A'], ['4', 'Otro — Cargo B']], itemInicial: '4' });
+    esc.select.value = '7';
+    esc.fire();
+    await alienta();
+    documentos.set('HTML', documentoParseado({
+      texto: REAL, items: [['', 'Seleccione una opción'], ['2', 'Atención — Cargo A']],
+    }));
+    esc.pendientes[0].resuelve(respuesta());
+    await alienta();
+    assert.equal(esc.item.options.length, 2, 'only the compatible items remain');
+    assert.equal(esc.item.value, '', 'an item from another cargo is cleared');
+  }
+
+  /* Un ítem compatible conservado por el servidor sigue elegido. */
+  {
+    const esc = pagina({ items: [['', 'Seleccione una opción'], ['2', 'Atención — Cargo A']], itemInicial: '2' });
+    esc.select.value = '7';
+    esc.fire();
+    await alienta();
+    documentos.set('HTML', documentoParseado({ texto: REAL, items: [['', 'Seleccione una opción'], ['2', 'Atención — Cargo A'], ['3', 'Informes — Cargo A']] }));
+    esc.pendientes[0].resuelve(respuesta());
+    await alienta();
+    assert.equal(esc.item.value, '2', 'a still-compatible item stays selected');
   }
 
   /* Sin marcador de cupo (pantallas propias o legadas) el realce no hace nada. */
