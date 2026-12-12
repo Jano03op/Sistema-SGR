@@ -1,0 +1,15 @@
+<ul class="agenda-leyenda" aria-label="Leyenda del gráfico">
+  {% for color, etiqueta in grafico.columnas %}<li class="agenda-color-{{ color }}">{{ etiqueta }}</li>{% endfor %}
+</ul>
+<div class="agenda-grafico">
+  {% for fila in grafico.filas %}
+  <div class="agenda-barra-fila">
+    <div><strong>{{ fila.nombre }}</strong><small class="agenda-nota">{{ fila.subtitulo }}</small></div>
+    <div class="agenda-barra" role="img" aria-label="{{ fila.accesible }}">
+      {% for segmento in fila.segmentos %}{% if segmento.valor %}<span class="agenda-color-{{ segmento.color }}" style="--cantidad: {{ segmento.valor|stringformat:'d' }}" title="{{ segmento.etiqueta }}: {{ segmento.valor }}"></span>{% endif %}{% endfor %}
+      {% if fila.resto %}<span style="--cantidad: {{ fila.resto|stringformat:'d' }}"></span>{% endif %}
+    </div>
+    <strong class="agenda-total">{{ fila.total }}</strong>
+  </div>
+  {% endfor %}
+</div>

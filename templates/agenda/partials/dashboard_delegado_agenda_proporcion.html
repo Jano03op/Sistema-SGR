@@ -1,0 +1,22 @@
+<div class="agenda-proporcion{% if compacto %} agenda-proporcion-compacta{% endif %}">
+  <div class="agenda-proporcion-cabecera">
+    <h4>{{ grafico.nombre }}</h4>
+    <strong class="agenda-total">
+      {% if grafico.espera %}{% if grafico.espera.mediana != None %}mediana {{ grafico.espera.mediana }} d · más antigua {{ grafico.espera.maximo }} d{% if grafico.espera.desconocidos %} · {{ grafico.espera.desconocidos }} sin fecha fiable{% endif %}{% elif grafico.espera.pendientes %}{{ grafico.espera.pendientes }} sin fecha fiable{% else %}sin casos{% endif %}
+      {% else %}{{ grafico.total }} compromisos del período{% endif %}
+    </strong>
+  </div>
+  {% if grafico.subtitulo %}<p class="agenda-nota">{{ grafico.subtitulo }}</p>{% endif %}
+  {% if grafico.total %}
+  <div class="agenda-barra agenda-barra-proporcion" role="img" aria-label="{{ grafico.accesible }}">
+    {% for segmento in grafico.segmentos %}{% if segmento.valor %}<span class="agenda-color-{{ segmento.color }}" style="width: {{ segmento.porcentaje }}%" title="{{ segmento.etiqueta }}: {{ segmento.valor }}">{% if not compacto and segmento.porcentaje >= 10 %}<span class="agenda-cifra">{{ segmento.valor }}</span>{% endif %}</span>{% endif %}{% endfor %}
+  </div>
+  {% elif sin_datos %}<p class="agenda-nota">{{ sin_datos }}</p>{% endif %}
+  <ul class="agenda-leyenda agenda-proporcion-leyenda">
+    {% for segmento in grafico.segmentos %}
+    <li class="agenda-color-{{ segmento.color }}">{{ segmento.etiqueta }}: <strong>{{ segmento.porcentaje }} % ({{ segmento.valor }})</strong></li>
+    {% endfor %}
+  </ul>
+  {% if grafico.nota %}<p class="agenda-nota">{{ grafico.nota }}</p>{% endif %}
+  {% if retirados %}<p class="agenda-nota">{{ retirados }} retirado{{ retirados|pluralize }} aparte.</p>{% endif %}
+</div>

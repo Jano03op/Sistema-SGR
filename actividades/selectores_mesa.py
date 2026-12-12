@@ -12,15 +12,15 @@ from .models import Actividad, CambioActividad, CorreccionActividad, Evidencia, 
 from .selectores_revision import decision_puntaje_pendiente
 
 
-def pendientes_delegado(usuario, limite=8):
-    """Devuelve (revisiones, alertas, cantidad); cada entrada contiene actividad y metadatos.
-
-    La identidad se relee; las listas están acotadas y ordenadas en SQL. Una fecha
-    desconocida se ordena después de las fechas fiables, nunca por fecha de actividad.
-    """
+def _actor(usuario):
     actor = Usuario.objects.filter(pk=getattr(usuario, 'pk', None), is_active=True, rol=Rol.DELEGADO).first()
     if not actor or not actor.delegacion_id:
         raise PermissionDenied
+    return actor
+
+
+def _consultas(actor, cargo_id=None):
+    """Devuelve (qs, decisiones) de la delegación, opcionalmente acotadas a un cargo."""
     cambios = CambioActividad.objects.filter(actividad_id=OuterRef('pk'), accion=CambioActividad.Accion.EVIDENCIA_CORREGIDA).order_by('-registrado_en', '-pk')
     entrega = CambioActividad.objects.filter(actividad_id=OuterRef('pk'), accion=CambioActividad.Accion.EVIDENCIA_ENTREGADA)
     versiones = VersionCorreccion.objects.filter(correccion__actividad_id=OuterRef('pk')).order_by('-creada_en', '-pk')
@@ -45,9 +45,22 @@ def pendientes_delegado(usuario, limite=8):
               When(_entrega=True, then=F('evidencia__subida_en')),
               default=Value(None), output_field=DateTimeField()))
           .order_by(F('_fecha_pendiente').asc(nulls_last=True), 'pk'))
+    if cargo_id is not None:
+        qs = qs.filter(funcionario__cargo_id=cargo_id)
     decisiones = qs.filter(_abierto=True).filter(
         Q(evidencia__estado=Evidencia.Estado.PENDIENTE) & (Q(_correccion__isnull=True) | ~Q(_correccion='solicitada')) |
         Q(_puntaje_pendiente=True) & (Q(_correccion__isnull=True) | ~Q(_correccion__in=['solicitada', 'enviada'])))
+    return qs, decisiones
+
+
+def pendientes_delegado(usuario, limite=8, cargo_id=None):
+    """Devuelve (revisiones, alertas, cantidad); cada entrada contiene actividad y metadatos.
+
+    La identidad se relee; las listas están acotadas y ordenadas en SQL. Una fecha
+    desconocida se ordena después de las fechas fiables, nunca por fecha de actividad.
+    Con ``cargo_id`` solo se consideran funcionarios de ese cargo.
+    """
+    qs, decisiones = _consultas(_actor(usuario), cargo_id)
     cantidad = decisiones.count()
 
     def entrada(a):

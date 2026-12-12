@@ -72,7 +72,7 @@ class MesaNavegacionTests(BaseActividades):
         evidence = self.crear_evidencia(activity)
         evidence.aprobar(self.delegado)
         self.client.force_login(self.delegado)
-        for route in ('cuentas:inicio', 'actividades:cola_validacion'):
-            with self.subTest(route=route):
-                response = self.client.get(reverse(route))
-                self.assertContains(response, 'Evidencia aprobada · puntaje pendiente')
+        response = self.client.get(reverse('actividades:cola_validacion'))
+        self.assertContains(response, 'Evidencia aprobada · puntaje pendiente')
+        self.assertNotContains(self.client.get(reverse('cuentas:inicio')),
+                               'Evidencia aprobada · puntaje pendiente')

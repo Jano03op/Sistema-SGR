@@ -1,6 +1,11 @@
 {% extends "base.html" %}
 {% load agenda_extras %}
+{% load static %}
 {% block title %}Resumen de las delegaciones · SGR{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'cuentas/dashboard_operativo.css' %}">
+{% endblock %}
 
 {% block content %}
   <div class="hero">
@@ -8,6 +13,8 @@
       <p>{% if periodo %}{{ periodo.nombre }} · {{ periodo.fecha_inicio|date:"d-m-Y" }} al {{ periodo.fecha_fin|date:"d-m-Y" }}{% else %}No hay un período abierto.{% endif %}</p></div>
     <div class="acts"><a class="btn lt" href="{% url 'agenda:delegaciones' %}">Ver detalle</a></div>
   </div>
+  {% if dashboard_operativo %}{% include "cuentas/_dashboard_operativo.html" %}{% endif %}
+
   <div class="grid g4">
     <div class="card kpi"><div class="n">{{ total|entero }}%</div><div class="l">Resultado de la organización</div></div>
     <div class="card kpi"><div class="n">{{ atrasados }}</div><div class="l">Funcionarios atrasados</div></div>

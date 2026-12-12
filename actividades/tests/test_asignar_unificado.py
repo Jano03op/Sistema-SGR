@@ -34,6 +34,14 @@ class AsignarUnificadoTests(BaseActividades):
         # La pantalla legada conserva su enlace y también ofrece la entrada separada.
         self.assertContains(respuesta, reverse("actividades:compromiso_nuevo"))
 
+    def test_compromiso_nuevo_del_delegado_permite_cambiar_de_formulario(self):
+        respuesta = self.client.get(reverse("actividades:compromiso_nuevo"))
+        self.assertEqual(respuesta.status_code, 200)
+        destino = reverse("actividades:compromiso_nuevo")
+        self.assertContains(respuesta, f'href="{reverse("actividades:asignar")}" class="ui-segmented-tab"')
+        self.assertContains(respuesta, f'href="{destino}" class="ui-segmented-tab is-active" aria-current="page"')
+        self.assertContains(respuesta, 'name="funcionario"')
+
     def test_menu_lateral_mantiene_asignar_activo_en_ambas_pantallas(self):
         for ruta in ("actividades:asignar", "actividades:solicitud_nueva"):
             with self.subTest(ruta=ruta):

@@ -1,4 +1,20 @@
 /* Approved identity. Theme only: no component layout or feedback lifecycle. */
+:root {
+  --chart-info: var(--info, var(--faro-b));
+  --chart-ok: var(--ok);
+  --chart-warn: var(--warn);
+  --chart-bad: var(--bad);
+  --chart-neutral: var(--control, var(--control-border));
+  --chart-track: var(--bg);
+}
+:root[data-theme="claro"] {
+  --chart-info: #247B8C;
+  --chart-ok: #2D8A56;
+  --chart-warn: #D48823;
+  --chart-bad: #C94444;
+  --chart-neutral: #9B938A;
+  --chart-track: #EAE3D5;
+}
 :root,:root[data-theme="claro"]{
   --bg:#F6F2EA; --surface:#FFFDF9; --ink:#1F2A33; --muted:#4A5560; --line:#E2DACB;
   --accent:#7A1B1E; --action:#7A1B1E; --accent-fg:#FFFFFF; --nav:#7A1B1E; --nav-2:#591314; --soft:#F6E9E7;

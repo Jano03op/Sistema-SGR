@@ -195,14 +195,17 @@ class KpiFestividadTests(BaseUi):
         self.assertIn('1 Nov – 15 Dic 2026', contenido)
         self.assertNotIn('Varias festividades activas', contenido)
 
-    def test_con_varias_festividades_activas_no_se_elige_una_por_las_cifras(self):
+    def test_con_varias_festividades_activas_se_visualiza_una_sola(self):
         self.client.force_login(self.administrador)
 
-        contenido = self.client.get(URL_LISTADO).content.decode()
+        respuesta = self.client.get(URL_LISTADO)
+        contenido = respuesta.content.decode()
 
-        self.assertIn('Varias festividades activas', contenido)
-        self.assertIn('2 en ventana', contenido)
-        self.assertIn('Las cifras suman todas las festividades del alcance.', contenido)
+        # Se visualiza una festividad a la vez; las cifras son solo de esa.
+        self.assertIn('Festividad activa', contenido)
+        self.assertEqual(respuesta.context['festividad_resumen'], self.festividad)
+        self.assertNotIn('Varias festividades activas', contenido)
+        self.assertNotIn('Las cifras suman todas las festividades del alcance.', contenido)
 
     def test_sin_festividades_en_ventana_lo_declara_en_vez_de_inventar_una(self):
         Festividad.objects.update(activa=False)
@@ -210,8 +213,9 @@ class KpiFestividadTests(BaseUi):
 
         contenido = self.client.get(URL_LISTADO).content.decode()
 
-        self.assertIn('Sin festividad activa', contenido)
-        self.assertIn('Ninguna festividad está en ventana hoy.', contenido)
+        # Se sigue visualizando una festividad, declarada fuera de ventana.
+        self.assertIn('Festividad visualizada', contenido)
+        self.assertIn('Inscripción cerrada', contenido)
         self.assertNotIn('Varias festividades activas', contenido)
 
     def test_el_filtro_de_festividad_define_la_tarjeta_sin_ocultar_el_alcance(self):
@@ -220,7 +224,7 @@ class KpiFestividadTests(BaseUi):
         contenido = self.client.get(
             url_listado(festividad=self.otra_festividad.pk)).content.decode()
 
-        self.assertIn('Festividad filtrada', contenido)
+        self.assertIn('Festividad activa', contenido)
         self.assertIn('Aniversario 2026', contenido)
         self.assertIn('Conteos sobre todas las delegaciones, con los filtros aplicados.',
                       contenido)

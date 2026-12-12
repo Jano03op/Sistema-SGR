@@ -2,6 +2,7 @@
 {% if request.user.rol == 'Administrador' %}
 <div class="sidebar-group">
   <span class="sidebar-heading">PRINCIPAL</span>
+  {% url 'agenda:panel_admin' as destino %}{% include "includes/_sidebar_item.html" with url=destino label="Panel" icono="resumen" ruta="agenda:panel_admin" ruta2="" prefijo="" %}
   {% url 'agenda:delegaciones' as destino %}{% include "includes/_sidebar_item.html" with url=destino label="Resumen global" icono="resumen" ruta="agenda:delegaciones" ruta2="" prefijo="" %}
   {% url 'agenda:tubo' as destino %}{% include "includes/_sidebar_item.html" with url=destino label="Tubo" icono="tubo" ruta="agenda:tubo" ruta2="" prefijo="" %}
 </div>
@@ -96,6 +97,10 @@
       <svg class="nav-icon" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10H3Z M9 20v-7h6v7"/></svg>
     </span>
     <span class="delegado-label">Inicio / Resumen</span>
+  </a>
+  <a href="{% url 'agenda:dashboard_analitico' %}" class="sidebar-item" title="Dashboard"{% if route == 'agenda:dashboard_analitico' %} aria-current="page"{% endif %}>
+    <span class="delegado-icon" aria-hidden="true"><svg class="nav-icon" viewBox="0 0 24 24"><path d="M4 20h16M7 16v-5m5 5V7m5 9V4"/></svg></span>
+    <span class="delegado-label">Dashboard</span>
   </a>
   <a href="{% url 'agenda:tubo' %}" class="sidebar-item" title="Tubo"{% if route == 'agenda:tubo' %} aria-current="page"{% endif %}>
     <span class="delegado-icon" aria-hidden="true">
