@@ -789,3 +789,45 @@
   .dashboard-agenda .agenda-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .dashboard-agenda .agenda-paneles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Use the fill palette only in light charts, leaving dark charts and text tokens intact. */
+:root[data-theme="claro"] .dashboard-analitico :is(.dashboard-evidencia-barra, .dashboard-resultado-barra, .metas-barra, .agenda-barra, .agenda-espera-barra) {
+  background: var(--chart-track);
+}
+:root[data-theme="claro"] .dashboard-analitico :is(.dashboard-evidencia-aprobadas, .dashboard-serie-ok) { --estado: var(--chart-ok); }
+:root[data-theme="claro"] .dashboard-analitico :is(.dashboard-evidencia-pendientes, .dashboard-serie-warn) { --estado: var(--chart-warn); }
+:root[data-theme="claro"] .dashboard-analitico :is(.dashboard-evidencia-rechazadas, .dashboard-serie-bad) { --estado: var(--chart-bad); }
+:root[data-theme="claro"] .dashboard-analitico :is(.dashboard-evidencia-sin-evidencia, .dashboard-serie-control) { --estado: var(--chart-neutral); }
+:root[data-theme="claro"] .dashboard-analitico .dashboard-serie-info { --estado: var(--chart-info); }
+:root[data-theme="claro"] .dashboard-analitico :is(.dashboard-resultado-base, .metas-barra-acreditadas, .agenda-espera-mediana),
+:root[data-theme="claro"] .dashboard-analitico .metas-muestra-acreditadas::before { background: var(--chart-info); }
+:root[data-theme="claro"] .dashboard-analitico .metas-barra-pendientes,
+:root[data-theme="claro"] .dashboard-analitico .metas-muestra-pendientes::before { background: var(--chart-warn); }
+:root[data-theme="claro"] .dashboard-analitico .metas-muestra-trazo::before { border-top-color: var(--chart-neutral); }
+:root[data-theme="claro"] .dashboard-analitico meter { accent-color: var(--chart-info); }
+:root[data-theme="claro"] .dashboard-analitico meter::-webkit-meter-bar {
+  background: var(--chart-track);
+  border-color: var(--chart-track);
+}
+:root[data-theme="claro"] .dashboard-analitico meter::-webkit-meter-optimum-value,
+:root[data-theme="claro"] .dashboard-analitico meter::-webkit-meter-suboptimum-value,
+:root[data-theme="claro"] .dashboard-analitico meter::-webkit-meter-even-less-good-value { background: var(--chart-info); }
+:root[data-theme="claro"] .dashboard-analitico meter::-moz-meter-bar { background: var(--chart-info); }
+
+/* --serie also supplies the text color of KPIs; override it only on chart segments and swatches. */
+:root[data-theme="claro"] .dashboard-agenda :is(.agenda-barra, .agenda-leyenda) .agenda-color-info,
+:root[data-theme="claro"] .dashboard-agenda .agenda-flujo-leyenda-creadas { --serie: var(--chart-info); }
+:root[data-theme="claro"] .dashboard-agenda :is(.agenda-barra, .agenda-leyenda) .agenda-color-ok { --serie: var(--chart-ok); }
+:root[data-theme="claro"] .dashboard-agenda :is(.agenda-barra, .agenda-leyenda) .agenda-color-warn { --serie: var(--chart-warn); }
+:root[data-theme="claro"] .dashboard-agenda :is(.agenda-barra, .agenda-leyenda) .agenda-color-bad { --serie: var(--chart-bad); }
+:root[data-theme="claro"] .dashboard-agenda :is(.agenda-barra, .agenda-leyenda) :is(.agenda-color-control, .agenda-color-muted),
+:root[data-theme="claro"] .dashboard-agenda .agenda-flujo-leyenda-cerradas { --serie: var(--chart-neutral); }
+:root[data-theme="claro"] .dashboard-analitico :is(.agenda-trazo-creadas, .metas-serie-avance) { stroke: var(--chart-info); }
+:root[data-theme="claro"] .dashboard-analitico :is(.agenda-trazo-cerradas, .agenda-punto-cerradas .agenda-marca, .metas-serie-referencia) { stroke: var(--chart-neutral); }
+:root[data-theme="claro"] .dashboard-analitico :is(.agenda-punto-creadas .agenda-marca, .metas-punto-avance) { fill: var(--chart-info); }
+:root[data-theme="claro"] .dashboard-agenda .agenda-barra-proporcion > span + span { border-inline-start: 1px solid var(--surface); }
+:root[data-theme="claro"] .dashboard-agenda .agenda-cifra {
+  color: #FFFFFF;
+  font-weight: 700;
+  text-shadow: 0 1px 2px var(--ink), 0 0 1px var(--ink);
+}

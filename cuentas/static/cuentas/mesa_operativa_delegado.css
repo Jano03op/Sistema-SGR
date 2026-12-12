@@ -80,6 +80,8 @@
 .mod-avance span { color: var(--muted); font-size: 13px; }
 .mod-avance-pista { width: 100%; max-width: 420px; height: 10px; margin: 6px 0 0; background: var(--bg); border-radius: 4px; overflow: hidden; }
 .mod-avance-pista b { display: block; height: 100%; background: var(--faro-b); border-radius: 4px; }
+:root[data-theme="claro"] .mod-avance-pista { background: var(--chart-track); }
+:root[data-theme="claro"] .mod-avance-pista b { background: var(--chart-info); }
 .mod-cifras { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 12px 0 0; }
 .mod-cifras dt { font-size: 12px; color: var(--muted); }
 .mod-cifras dd { margin: 2px 0 0; font: 700 18px/1.2 var(--f-mono, ui-monospace, monospace); font-variant-numeric: tabular-nums; }
