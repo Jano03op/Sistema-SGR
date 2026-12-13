@@ -249,11 +249,13 @@ class MetasPorCargoTests(BaseActividades):
         self.assertEqual(r.status_code, 400)
         self.assertFalse(MetaItem.objects.exists())
 
-    def test_muestra_pestanas_de_cargos_y_los_items_de_su_delegacion(self):
+    def test_el_tablero_muestra_los_cargos_y_los_items_de_su_delegacion(self):
         r = self.abrir(self.delegado, {'cargo': self.cargo.pk})
-        self.assertContains(r, 'Plantilla del cargo · Cargo demo')
+        self.assertContains(r, f'data-tablero-cargo="{self.cargo.pk}"')
+        self.assertContains(r, f'data-tablero-cargo="{self.otro_cargo.pk}"')     # card del otro cargo
+        self.assertContains(r, f'data-plantilla-cargo="{self.cargo.pk}"')
         self.assertContains(r, self.cargo.nombre)
-        self.assertContains(r, self.otro_cargo.nombre)           # pestaña de otro cargo
+        self.assertContains(r, self.otro_cargo.nombre)
         self.assertContains(r, self.item.nombre)
         self.assertContains(r, self.item2.nombre)
         self.assertNotContains(r, 'Visitas B')                    # ítem de otra delegación

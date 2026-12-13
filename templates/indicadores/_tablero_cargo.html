@@ -1,0 +1,41 @@
+<article class="mt-cargo" data-tablero-cargo="{{ c.cargo.pk }}" data-cargo="{{ c.cargo.nombre }}">
+  <header class="mt-cargo-cab">
+    <div class="mt-cargo-titulo">
+      <h3>{{ c.cargo.nombre }}</h3>
+      <p class="note">{{ c.funcionarios_total }} funcionario{{ c.funcionarios_total|pluralize }}</p>
+    </div>
+    <div class="mt-cargo-acciones">
+      <span class="mt-pill{% if c.ponderacion != 100 %} mt-pill-alerta{% endif %}">{{ c.items }} ítem{{ c.items|pluralize }} · {{ c.ponderacion }}% ponderado</span>
+      {% if delegacion %}<a class="btn sec mt-plantilla-acceso" href="{% if funcionario_ind and funcionario_ind.cargo_id == c.cargo.pk %}{% querystring cargo=c.cargo.pk periodo=periodo.pk delegacion=delegacion.pk q=None vista='plantilla' funcionario=funcionario_ind.pk %}{% else %}{% querystring cargo=c.cargo.pk periodo=periodo.pk delegacion=delegacion.pk q=None vista='plantilla' funcionario=None %}{% endif %}" data-abrir-drawer="plantilla" data-plantilla-cargo="{{ c.cargo.pk }}">Editar plantilla</a>{% endif %}
+    </div>
+  </header>
+  <div class="mt-cargo-cumplimiento mt-nivel {{ c.nivel }}">
+    <span class="mt-et">Cumplimiento ponderado del cargo</span>
+    <div class="mt-cargo-cifra">
+      <strong>{{ c.cumplimiento }}%</strong>
+      <span class="mt-barra {{ c.nivel }}" aria-hidden="true"><i style="width:{% if c.cumplimiento > 100 %}100{% else %}{{ c.cumplimiento }}{% endif %}%"></i></span>
+    </div>
+  </div>
+  <div class="mt-cargo-filas">
+    {% for f in c.filas %}
+    <a class="mt-fila" href="{% querystring cargo=c.cargo.pk periodo=periodo.pk delegacion=delegacion.pk q=busqueda funcionario=f.persona.pk vista=None %}" data-abrir-drawer="funcionario" data-fila-cargo="{{ c.cargo.pk }}" data-fila-persona="{{ f.persona.pk }}" data-fila-nombre="{{ f.persona.get_full_name }}"{% if funcionario_ind.pk == f.persona.pk %} aria-current="true"{% endif %}>
+      <span class="mt-avatar" aria-hidden="true">{{ f.iniciales }}</span>
+      <span class="mt-fila-cuerpo">
+        <span class="mt-fila-cab">
+          <strong>{{ f.persona.get_full_name }}</strong>
+          {% if f.personalizada %}<span class="mt-badge">Personalizada</span>{% endif %}
+          {% if f.ponderacion != 100 %}<span class="mt-badge mt-badge-alerta">Ponderación {{ f.ponderacion }}%</span>{% endif %}
+          <span class="mt-fila-editar" aria-hidden="true">Editar →</span>
+        </span>
+        <span class="mt-barra {{ f.nivel }}" aria-hidden="true"><i style="width:{{ f.avance_pct }}%"></i></span>
+        <span class="mt-fila-datos">
+          {% if f.metas %}<span>{{ f.metas }} meta{{ f.metas|pluralize }}</span><span>Base {{ f.base }}%</span>{% if f.delta %}<span>Final {{ f.final }}%</span>{% endif %}
+          {% else %}<span>Sin asignar</span>{% endif %}
+        </span>
+      </span>
+    </a>
+    {% empty %}
+    <p class="note">Este cargo aún no tiene funcionarios asignables.</p>
+    {% endfor %}
+  </div>
+</article>

@@ -3,34 +3,57 @@
 {% block title %}Ítems y Metas · SGR{% endblock %}
 {% block extra_head %}
 <link rel="stylesheet" href="{% static 'agenda/metas.css' %}">
-<link rel="stylesheet" href="{% static 'indicadores/items-metas.css' %}?v=metas-contraste-1">
+<link rel="stylesheet" href="{% static 'agenda/ui-components.css' %}">
+<link rel="stylesheet" href="{% static 'indicadores/items-metas.css' %}?v=metas-tablero-3">
 <script src="{% static 'indicadores/items-metas.js' %}" defer></script>
+<script src="{% static 'indicadores/metas-tablero.js' %}?v=metas-tablero-3" defer></script>
 {% endblock %}
 {% block content %}
-<div class="items-metas metas-dos-vistas" data-items-metas>
-  <header class="metas-intro">
-    <p class="note">{% if delegacion %}{{ delegacion.nombre }} · {% endif %}{% if es_admin %}Administrador{% else %}Delegado{% endif %}</p>
-    <h2>Ítems y Metas</h2>
-  </header>
-  <div class="metas-contexto">
-    {% if es_admin %}<div class="mc-fila"><span class="mc-et">Delegación</span><nav class="mc-tabs mc-chips" aria-label="Delegaciones">{% for d in delegaciones %}<a href="{% querystring delegacion=d.pk cargo=cargo.pk periodo=periodo.pk funcionario=None q=None vista=vista %}"{% if d.pk == delegacion.pk %} class="on" aria-current="true"{% endif %}>{{ d.nombre }}</a>{% empty %}<span class="vacio">No hay delegaciones activas.</span>{% endfor %}</nav></div>{% endif %}
-    <form method="get" class="metas-filtros">
+<div class="items-metas metas-tablero" data-items-metas data-metas-tablero>
+  <header class="metas-intro mt-cabecera">
+    <div class="mt-cabecera-titulo">
+      <p class="note">{% if delegacion %}{{ delegacion.nombre }} · {% endif %}{% if es_admin %}Administrador{% else %}Delegado{% endif %}</p>
+      <h2>Ítems y Metas</h2>
+    </div>
+    {% if es_admin %}<div class="mc-fila mt-delegaciones"><span class="mc-et">Delegación</span><nav class="mc-tabs mc-chips" aria-label="Delegaciones">{% for d in delegaciones %}<a href="{% querystring delegacion=d.pk cargo=cargo.pk periodo=periodo.pk funcionario=None q=None vista=None %}"{% if d.pk == delegacion.pk %} class="on" aria-current="true"{% endif %}>{{ d.nombre }}</a>{% empty %}<span class="vacio">No hay delegaciones activas.</span>{% endfor %}</nav></div>{% endif %}
+    <form method="get" class="metas-filtros mt-filtros" data-metas-filtros role="search">
       {% if es_admin and delegacion %}<input type="hidden" name="delegacion" value="{{ delegacion.pk }}">{% endif %}
-      <input type="hidden" name="vista" value="{{ vista }}">
-      <label>Período <select name="periodo" aria-label="Períodos"><option value="">Elegir período</option>{% for p in periodos %}<option value="{{ p.pk }}"{% if periodo.pk == p.pk %} selected{% endif %}>{{ p.nombre }}{% if not p.abierto %} · cerrado{% endif %}</option>{% endfor %}</select></label>
-      <label>Cargo <select name="cargo">{% for c in cargos %}<option value="{{ c.pk }}"{% if c.pk == cargo.pk %} selected{% endif %}>{{ c.nombre }}</option>{% empty %}<option value="">No hay cargos activos</option>{% endfor %}</select></label>
-      <button class="btn sec" type="submit">Aplicar</button>
+      {% if cargo %}<input type="hidden" name="cargo" value="{{ cargo.pk }}">{% endif %}
+      {% if funcionario_ind %}<input type="hidden" name="funcionario" value="{{ funcionario_ind.pk }}">{% endif %}
+      <label>Período <select name="periodo" aria-label="Períodos" data-metas-periodo><option value="">Elegir período</option>{% for p in periodos %}<option value="{{ p.pk }}"{% if periodo.pk == p.pk %} selected{% endif %}>{{ p.nombre }}{% if not p.abierto %} · cerrado{% endif %}</option>{% endfor %}</select></label>
+      <noscript><button class="btn sec" type="submit">Aplicar</button></noscript>
       {% if periodo %}<span class="note">{{ periodo.fecha_inicio|date:"d-m-Y" }} al {{ periodo.fecha_fin|date:"d-m-Y" }}{% if not periodo.abierto %} · período cerrado: solo lectura{% endif %}</span>{% endif %}
+      <label class="mt-buscador">Buscar cargo o funcionario <input type="search" name="q" value="{{ busqueda }}" placeholder="Buscar cargo o funcionario..." aria-label="Buscar cargo o funcionario" autocomplete="off" maxlength="120" data-metas-buscador></label>
     </form>
-  </div>
-  {% if not periodo %}<p class="banner">No hay un período abierto. Pide al Administrador que abra uno, o elige uno del historial.</p>{% endif %}
-  <nav class="metas-vistas" aria-label="Vistas de Metas">
-    <a href="{% querystring delegacion=delegacion.pk cargo=cargo.pk periodo=periodo.pk q=busqueda funcionario=funcionario.pk vista='funcionario' %}"{% if vista == 'funcionario' %} aria-current="page"{% endif %}>Metas por funcionario</a>
-    <a href="{% querystring delegacion=delegacion.pk cargo=cargo.pk periodo=periodo.pk q=busqueda funcionario=funcionario.pk vista='plantilla' %}"{% if vista == 'plantilla' %} aria-current="page"{% endif %}>Plantilla del cargo</a>
-  </nav>
+  </header>
+  {% if not periodo %}<p class="banner">No hay un período abierto. Pida al Administrador que abra uno, o elija uno del historial.</p>{% endif %}
+  {% if busqueda %}<p class="note mt-resultados" role="status">{% if resultados %}{{ resultados }} resultado{{ resultados|pluralize }} en la selección{% else %}No se encontraron funcionarios. Pruebe con otro nombre o apellido.{% endif %}</p>{% endif %}
+  <section class="mt-franja" aria-label="Resumen del tablero">
+    <div class="mt-franja-dato">
+      <span class="mt-et">Cumplimiento ponderado global</span>
+      <strong class="mt-nivel {{ tablero.nivel|default:'sin-datos' }}" data-tablero-cumplimiento>{{ tablero.cumplimiento }}%</strong>
+      <span class="note">Promedio de los cargos con meta</span>
+    </div>
+    <div class="mt-franja-dato">
+      <span class="mt-et">Cargos activos</span>
+      <strong data-tablero-cargos>{{ tablero.cargos_activos }}</strong>
+      <span class="note">Con funcionarios o ítems en {{ delegacion.nombre|default:"esta delegación" }}</span>
+    </div>
+    <div class="mt-franja-dato">
+      <span class="mt-et">Funcionarios con meta</span>
+      <strong data-tablero-funcionarios>{{ tablero.funcionarios_con_meta }}</strong>
+      <span class="note">Con al menos una meta asignada en el período</span>
+    </div>
+  </section>
   <p role="status" aria-live="polite" data-status></p>
-  <div id="vista-plantilla" data-workspace{% if vista != 'plantilla' %} hidden{% endif %}>{% include 'indicadores/_metas_contenido.html' %}</div>
-  <div id="vista-funcionario" data-workspace-individual{% if vista == 'plantilla' %} hidden{% endif %}>{% include 'indicadores/_individual_contenido.html' %}</div>
+  <div class="mt-grilla" data-metas-grilla aria-label="Cargos de la delegación">
+    {% for c in tablero.cargos %}{% include 'indicadores/_tablero_cargo.html' with c=c %}{% empty %}
+    <p class="note">No hay cargos activos con funcionarios o ítems en esta delegación.</p>
+    {% endfor %}
+  </div>
+  <p class="note mt-sin-resultados" data-metas-sin-resultados hidden>Ningún cargo ni funcionario coincide con la búsqueda.</p>
+  {% include 'indicadores/_drawer_plantilla.html' %}
+  {% include 'indicadores/_drawer_funcionario.html' %}
   <dialog data-panel aria-labelledby="item-panel-title"><div data-panel-content></div></dialog>
 </div>
 {% endblock %}

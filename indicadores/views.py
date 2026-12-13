@@ -18,6 +18,7 @@ from .formularios import FormularioAsignaciones, FilasMetas, ItemFormulario, Per
 from .models import Item, Periodo
 from organizacion.models import Delegacion
 from .ponderaciones import FormularioMetas, actor_de_metas, armar_filas, guardar_metas, items_del_grupo, metas_del_periodo
+from .tablero_metas import construir_tablero
 from .asignaciones import (MENSAJE_FUNCIONARIO, _alcance, leer_asignaciones,
                            guardar_asignaciones, copiar_asignaciones_iniciales)
 from agenda.cumplimiento import total_filas as _total_filas, nivel as _nivel, redondear as _redondear, porcentaje_item as _porcentaje_item
@@ -425,5 +426,6 @@ def metas(request):
         'personas_ind': personas_ind, 'filas_ind': filas_ind, 'funcionario_ind': funcionario_ind,
         'vista': vista, 'busqueda': busqueda, 'resultados': resultados, 'cumplimiento': cumplimiento,
         'referencias': referencias, 'error_referencias': error_referencias,
-        'total_ind': total_ind, 'editable_ind': bool(funcionario_ind and periodo and periodo.abierto), 'actualizado': actualizado, 'logro_ind': _redondear(_total_filas(propias.get(funcionario_ind.pk, []))) if funcionario_ind else 0},
+        'total_ind': total_ind, 'editable_ind': bool(funcionario_ind and periodo and periodo.abierto), 'actualizado': actualizado, 'logro_ind': _redondear(_total_filas(propias.get(funcionario_ind.pk, []))) if funcionario_ind else 0,
+        'tablero': construir_tablero(delegacion, periodo, seleccionado=funcionario_ind, busqueda=busqueda)},
         status=400 if error or error_referencias else 200)

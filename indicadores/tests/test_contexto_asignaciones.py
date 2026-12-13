@@ -13,7 +13,7 @@ from django.urls import reverse
 
 from indicadores.models import AsignacionMetaFuncionario, MetaItem, Periodo
 from indicadores.tests.asignaciones_fixtures import BaseAsignaciones
-from indicadores.tests.test_integracion_plantillas import enlaces, href_de, parametros
+from indicadores.tests.test_integracion_plantillas import enlaces, enlace_plantilla, href_de, parametros
 
 URL = 'indicadores:metas'
 
@@ -38,9 +38,9 @@ class ContextoAsignacionesTests(BaseAsignaciones):
 
     def test_sin_persona_no_se_elige_a_nadie_por_ella(self):
         html = self.abrir({'periodo': self.periodo.pk})
-        fichas = html.split('metas-personas')[1].split('</nav>')[0]
-        self.assertNotIn('aria-current', fichas, 'una ficha quedó marcada sin persona pedida')
-        self.assertIn('Elige una persona', html)
+        tablero = html.split('data-metas-grilla')[1].split('data-metas-sin-resultados')[0]
+        self.assertNotIn('aria-current', tablero, 'una fila quedó marcada sin persona pedida')
+        self.assertNotIn('id="metas-drawer-funcionario"', html)
         self.assertFalse(AsignacionMetaFuncionario.objects.exists())
 
     def test_persona_explicita_manda_sobre_un_cargo_viejo(self):
@@ -174,7 +174,7 @@ class ContextoAsignacionesTests(BaseAsignaciones):
     def test_plantilla_y_asignacion_conservan_la_persona_explicita(self):
         """B3: la ida y vuelta por la plantilla no pierde la persona elegida."""
         html = self.abrir({'funcionario': self.funcionario_2.pk, 'periodo': self.periodo.pk})
-        ida = href_de(html, 'Plantilla del cargo')
+        ida = enlace_plantilla(html, self.funcionario_2.cargo_id)
         self.assertIsNotNone(ida)
         self.assertEqual(parametros(ida).get('funcionario'), str(self.funcionario_2.pk))
         self.assertEqual(parametros(ida).get('cargo'), str(self.funcionario_2.cargo_id))
@@ -222,7 +222,7 @@ class ContextoAsignacionesTests(BaseAsignaciones):
         html = self.abrir({'funcionario': self.funcionario_2.pk, 'periodo': propio.pk})
         self.assertIn('10-02-2027', html)
         self.assertIn('17-05-2027', html)
-        plantilla = href_de(html, 'Plantilla del cargo')
+        plantilla = enlace_plantilla(html, self.funcionario_2.cargo_id)
         self.assertIsNotNone(plantilla)
         self.assertEqual(parametros(plantilla).get('periodo'), str(propio.pk))
         self.assertEqual(parametros(plantilla).get('funcionario'), str(self.funcionario_2.pk))
@@ -234,7 +234,7 @@ class ContextoAsignacionesTests(BaseAsignaciones):
         self.assertIn(f'funcionario={self.funcionario_2.pk}', ida_html)
         self.assertIn(f'name="periodo" value="{propio.pk}"', ida_html)
         resultado = href_de(self.abrir({'funcionario': self.funcionario_2.pk,
-                                        'periodo': propio.pk}), 'Detalle del funcionario')
+                                        'periodo': propio.pk}), 'Ver ficha')
         self.assertIsNotNone(resultado)
         self.assertEqual(parametros(resultado).get('periodo'), str(propio.pk))
 

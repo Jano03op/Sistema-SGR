@@ -5,6 +5,7 @@ cargo, uno de otra delegación y la plantilla del período abierto. Las pruebas 
 cliente HTTP autenticado del Delegado y leen lo que la página realmente ofrece.
 """
 import re
+from html import unescape
 from html.parser import HTMLParser
 
 from django.test import override_settings
@@ -16,7 +17,6 @@ from indicadores.tests.asignaciones_fixtures import BaseAsignaciones
 ASIGNACIONES = 'indicadores:metas'
 PLANTILLAS = 'indicadores:metas'
 ETIQUETA_ASIGNACIONES = 'Ver asignaciones de este cargo'
-ETIQUETA_PLANTILLA = 'Plantilla del cargo'
 ETIQUETA_COPIA = 'Completar asignaciones faltantes de esta delegación'
 
 
@@ -65,6 +65,26 @@ def absoluto(base, href):
     return href if href.startswith('/') else base + href
 
 
+def enlace_plantilla(html, cargo_pk):
+    """El enlace «Editar plantilla» de la card de ese cargo, ya desescapado."""
+    marca = f'data-plantilla-cargo="{int(cargo_pk)}"'
+    for etiqueta in re.findall(r'<a\b[^>]*>', html or ''):
+        if marca in etiqueta:
+            href = re.search(r'href="([^"]*)"', etiqueta)
+            return unescape(href.group(1)) if href else None
+    return None
+
+
+def enlace_fila(html, persona_pk):
+    """El enlace de la fila del tablero que abre el drawer de esa persona."""
+    marca = f'data-fila-persona="{int(persona_pk)}"'
+    for etiqueta in re.findall(r'<a\b[^>]*>', html or ''):
+        if marca in etiqueta:
+            href = re.search(r'href="([^"]*)"', etiqueta)
+            return unescape(href.group(1)) if href else None
+    return None
+
+
 @override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class IntegracionPlantillasTests(BaseAsignaciones):
     def abrir(self, nombre, datos=None, usuario=None):
@@ -81,7 +101,7 @@ class IntegracionPlantillasTests(BaseAsignaciones):
     def test_la_asignacion_vuelve_a_la_plantilla_de_su_cargo(self):
         html = self.abrir(ASIGNACIONES, {'funcionario': self.funcionario.pk,
                                         'periodo': self.periodo.pk})
-        href = href_de(html, ETIQUETA_PLANTILLA)
+        href = enlace_plantilla(html, self.funcionario.cargo_id)
         self.assertIsNotNone(href, 'la asignación no ofrece volver a su plantilla')
         self.assertEqual(parametros(href).get('vista'), 'plantilla')
         self.assertEqual(parametros(href).get('funcionario'), str(self.funcionario.pk))
@@ -89,16 +109,14 @@ class IntegracionPlantillasTests(BaseAsignaciones):
         self.assertEqual(parametros(href).get('cargo'), str(self.funcionario.cargo_id))
         self.assertEqual(parametros(href).get('periodo'), str(self.periodo.pk))
 
-    def test_el_filtro_de_cargo_limita_las_personas_sin_ampliar_el_alcance(self):
-        html = self.abrir(ASIGNACIONES, {'cargo': self.otro_cargo.pk,
-                                        'periodo': self.periodo.pk})
-        personas = [p for href, _ in enlaces(html) for p in [parametros(href).get('funcionario')]
-                    if p]
-        self.assertIn(str(self.funcionario_otro_cargo.pk), personas)
-        self.assertNotIn(str(self.funcionario.pk), personas)
+    def test_el_tablero_agrupa_por_cargo_sin_ampliar_el_alcance(self):
+        html = self.abrir(ASIGNACIONES, {'periodo': self.periodo.pk})
+        filas = re.findall(r'data-fila-cargo="(\d+)"[^>]*data-fila-persona="(\d+)"', html)
+        self.assertIn((str(self.funcionario.cargo_id), str(self.funcionario.pk)), filas)
+        self.assertIn((str(self.otro_cargo.pk), str(self.funcionario_otro_cargo.pk)), filas)
         # Nunca aparece alguien de otra delegación, ni siquiera con un cargo válido.
-        # Los funcionarios de la base comparten nombre: se compara el correo de la ficha.
         self.assertNotIn(self.funcionario_ajeno.email, html)
+        self.assertNotIn(f'data-fila-persona="{self.funcionario_ajeno.pk}"', html)
 
     def test_la_copia_delegacion_completa_se_ofrece_fuera_de_la_ficha_personal(self):
         # Sin funcionario elegido no hay ficha personal, y la copia masiva debe seguir ahí.

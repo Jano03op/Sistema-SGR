@@ -1,0 +1,25 @@
+<dialog class="ui-drawer mt-drawer mt-drawer-plantilla" id="metas-drawer-plantilla" data-drawer="plantilla" data-drawer-cargo="{{ cargo.pk }}" aria-labelledby="metas-drawer-plantilla-titulo"{% if vista == 'plantilla' %} open{% endif %}>
+  <div class="ui-drawer__header mt-drawer-cab">
+    <div class="mt-drawer-titulo">
+      <p class="note">Plantilla del cargo</p>
+      <h2 id="metas-drawer-plantilla-titulo">{{ cargo.nombre|default:"Sin cargo elegido" }}</h2>
+    </div>
+    <a class="ui-button mt-cerrar" href="{% querystring vista=None %}" data-cerrar-drawer aria-label="Cerrar la plantilla del cargo">×</a>
+  </div>
+  <div class="mt-drawer-barra">
+    <span class="mt-ponderacion-viva" data-ponderacion-viva>
+      <span class="note">Ponderación total en vivo</span>
+      <output data-ponderacion-salida>{{ total_peso }}%</output>
+      <span class="note" data-ponderacion-estado role="status" aria-live="polite"></span>
+    </span>
+    <div class="mt-drawer-barra-acciones">
+      {% if funcionario %}<a class="btn sec" href="{% querystring funcionario=funcionario.pk cargo=cargo.pk periodo=periodo.pk delegacion=delegacion.pk vista=None %}">Metas por funcionario</a>{% endif %}
+      {% if cargo and delegacion %}<button id="metas-nuevo-item" type="button" class="btn sec" data-open-panel="{% url 'indicadores:item_nuevo' %}?cargo={{ cargo.pk }}{% if es_admin %}&amp;delegacion={{ delegacion.pk }}{% endif %}">+ Añadir ítem</button>{% endif %}
+    </div>
+  </div>
+  <div class="ui-drawer__content mt-drawer-cuerpo" data-workspace>{% include 'indicadores/_metas_contenido.html' %}</div>
+  <footer class="mt-drawer-pie">
+    <a class="btn sec" href="{% querystring vista=None %}" data-cerrar-drawer>Cancelar</a>
+    {% if editable and filas %}<button class="btn" type="submit" form="metas-plantilla" data-guardar-plantilla>Guardar plantilla</button>{% else %}<span class="note">{% if not periodo %}Elija un período para editar la plantilla.{% elif not editable %}Período cerrado: solo lectura.{% else %}Este cargo no tiene ítems en su delegación.{% endif %}</span>{% endif %}
+  </footer>
+</dialog>

@@ -1,0 +1,42 @@
+{% if funcionario_ind %}
+<dialog class="ui-drawer mt-drawer mt-drawer-funcionario" id="metas-drawer-funcionario" data-drawer="funcionario" data-drawer-cargo="{{ cargo.pk }}" data-drawer-persona="{{ funcionario_ind.pk }}" aria-labelledby="metas-drawer-funcionario-titulo"{% if vista != 'plantilla' %} open{% endif %}>
+  <nav class="mt-drawer-nav" aria-label="Funcionarios del cargo">
+    {% if tablero.seleccion.anterior %}<a class="ui-button" href="{% querystring funcionario=tablero.seleccion.anterior.pk cargo=cargo.pk periodo=periodo.pk delegacion=delegacion.pk q=busqueda vista=None %}">‹ Anterior</a>{% else %}<span class="ui-button mt-inactivo" aria-disabled="true">‹ Anterior</span>{% endif %}
+    <span class="note" data-drawer-contador aria-live="polite">{% if tablero.seleccion %}{{ tablero.seleccion.posicion }} de {{ tablero.seleccion.total }} en {{ funcionario_ind.cargo.nombre }}{% else %}Metas del funcionario{% endif %}</span>
+    {% if tablero.seleccion.siguiente %}<a class="ui-button" href="{% querystring funcionario=tablero.seleccion.siguiente.pk cargo=cargo.pk periodo=periodo.pk delegacion=delegacion.pk q=busqueda vista=None %}">Siguiente ›</a>{% else %}<span class="ui-button mt-inactivo" aria-disabled="true">Siguiente ›</span>{% endif %}
+  </nav>
+  <div class="ui-drawer__header mt-drawer-cab">
+    <div class="mt-persona">
+      <span class="mt-avatar mt-avatar-grande" aria-hidden="true">{{ tablero.seleccion.fila.iniciales }}</span>
+      <div class="mt-persona-titulo">
+        <h2 id="metas-drawer-funcionario-titulo">{{ funcionario_ind.get_full_name }}</h2>
+        <p class="note mt-persona-badges">
+          {% if funcionario_ind.cargo %}<span class="mt-badge">{{ funcionario_ind.cargo.nombre }}</span>{% endif %}
+          {% if tablero.seleccion.fila.personalizada %}<span class="mt-badge">Personalizada</span>{% endif %}
+          {% if tablero.seleccion.fila.ponderacion != 100 %}<span class="mt-badge mt-badge-alerta">Ponderación {{ tablero.seleccion.fila.ponderacion|default:0 }}%</span>{% endif %}
+        </p>
+        <p class="mt-persona-enlaces">
+          {% if es_admin and delegacion %}<a class="mt-enlace" href="{% url 'agenda:delegacion_detalle' delegacion.pk %}?periodo={{ periodo.pk }}">Detalle de la delegación</a>{% else %}<a class="mt-enlace" href="{% url 'agenda:funcionario_detalle' funcionario_ind.pk %}?periodo={{ periodo.pk }}">Ver ficha</a>{% endif %}
+          <a class="mt-enlace" href="{% url 'organizacion:felicitacion_reclamo_list' %}?funcionario={{ funcionario_ind.pk }}&amp;periodo={{ periodo.pk }}">Felicitaciones</a>
+          <a class="mt-enlace" href="{% url 'cuentas:ausencias_list' %}?funcionario={{ funcionario_ind.pk }}&amp;periodo={{ periodo.pk }}">Ausencias</a>
+        </p>
+      </div>
+    </div>
+    <a class="ui-button mt-cerrar" href="{% querystring funcionario=None %}" data-cerrar-drawer aria-label="Cerrar las metas del funcionario">×</a>
+  </div>
+  <div class="mt-drawer-barra mt-drawer-barra-funcionario">
+    <div class="metas-resumen metas-resumen--{{ cumplimiento.nivel }}" data-cumplimiento-total>
+      <label for="cumplimiento-total">Cumplimiento total</label>
+      <output id="cumplimiento-total">{{ cumplimiento.total }}%</output>
+      <span class="note">Base <b data-cumplimiento-base>{{ logro_ind }}</b>% · <span data-cumplimiento-delta>{% if cumplimiento.delta > 0 %}+{% endif %}{{ cumplimiento.delta|floatformat:"0" }}</span> pts</span>
+    </div>
+  </div>
+  <div class="ui-drawer__content mt-drawer-cuerpo">
+    {% include 'indicadores/_individual_contenido.html' %}
+  </div>
+  <footer class="mt-drawer-pie">
+    <span class="note">Ponderación total: <strong data-total-individual>{{ total_ind }}%</strong></span>
+    {% if editable_ind %}<button class="btn" type="submit" form="metas-individual" data-guardar-todo>Guardar cambios</button>{% else %}<span class="note">Período cerrado: solo lectura.</span>{% endif %}
+  </footer>
+</dialog>
+{% endif %}
