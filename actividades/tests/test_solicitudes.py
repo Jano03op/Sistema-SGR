@@ -2,12 +2,12 @@
 import re
 from unittest.mock import patch
 
-from django.urls import reverse
+from django.urls import resolve, reverse
 
 from cuentas.validadores import Rol
 from actividades.models import Actividad
 from actividades.solicitudes import Solicitud
-from .base import BaseActividades, HOY, crear_usuario
+from .base import BaseActividades, HOY, crear_usuario, imagen_png
 
 
 class SolicitudesTests(BaseActividades):
@@ -42,6 +42,30 @@ class SolicitudesTests(BaseActividades):
             self.assertContains(detalle, texto)
         self.assertContains(self.client.get(reverse("actividades:mis_actividades")),
                             "Sin registros todavía.")
+
+    def test_delegado_puntua_el_compromiso_desde_su_ficha(self):
+        self.client.force_login(self.funcionario)
+        ficha = resolve(self.nueva()).kwargs['pk']
+        foto = reverse('actividades:solicitud_foto', args=[ficha])
+        self.assertEqual(self.client.post(foto, {'revision': 1, 'foto': imagen_png()}).status_code, 302)
+        self.client.force_login(self.delegado)
+        aprobar = reverse('actividades:solicitud_revisar', args=[ficha])
+        self.assertEqual(self.client.post(aprobar, {'revision': 2, 'accion': 'aprobar'}).status_code, 302)
+        detalle = reverse('actividades:solicitud_detalle', args=[ficha])
+        respuesta = self.client.get(detalle)
+        self.assertContains(respuesta, 'Decisión de puntaje')
+        self.assertContains(respuesta, 'name="puntuar"', count=2)
+        actividad = Solicitud.objects.get(pk=ficha).actividad
+        puntaje = reverse('actividades:revisar_puntaje', args=[actividad.pk])
+        decision = self.client.post(puntaje, {'revision': 1, 'puntuar': 'si', 'volver': detalle})
+        self.assertRedirects(decision, detalle)
+        actividad.refresh_from_db()
+        self.assertIs(actividad.puntuar, True)
+        despues = self.client.get(detalle)
+        self.assertNotContains(despues, 'name="puntuar"')
+        self.assertNotContains(despues, 'Solicitar corrección')
+        revisados = self.client.get(reverse('actividades:cola_validacion'), {'vista': 'revisados'})
+        self.assertContains(revisados, actividad.codigo)
 
     def test_alcance_y_destinatarios_al_crear(self):
         otro = crear_usuario("otro.solicitud@example.com", Rol.FUNCIONARIO,

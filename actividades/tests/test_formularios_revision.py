@@ -19,9 +19,10 @@ class FormulariosRevisionTests(BaseActividades):
         for url in (self.detalle, self.puntaje):
             with self.subTest(url=url):
                 respuesta = self.client.get(url)
-                self.assertContains(respuesta, 'Puntaje asignado a:' if url == self.detalle else 'Puntaje para')
+                self.assertContains(respuesta, 'Puntaje asignado a:')
                 self.assertContains(respuesta, self.funcionario.get_full_name())
-                self.assertContains(respuesta, 'La persona atendida no recibe el puntaje')
+                self.assertNotContains(respuesta, 'La persona atendida no recibe el puntaje')
+                self.assertNotContains(respuesta, 'revision-ayuda')
                 self.assertContains(respuesta, 'name="puntuar"', count=2)
                 self.assertNotContains(respuesta, 'name="tipo"')
                 self.assertNotContains(respuesta, 'name="beneficiario"')

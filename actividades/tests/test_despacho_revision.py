@@ -4,7 +4,7 @@ from urllib.parse import parse_qs, urlsplit
 from django.urls import reverse
 
 from cuentas.validadores import Rol
-from .base import BaseActividades, crear_usuario
+from .base import BaseActividades, HOY, crear_usuario
 
 
 class _Controles(HTMLParser):
@@ -43,17 +43,25 @@ class DespachoRevisionTests(BaseActividades):
         self.assertContains(seguimiento, 'class="revision-mesa revision-despacho"')
         self.assertNotIn(f'#{asignada.pk}</span>', respuesta.content.decode())
 
-    def test_tipo_de_registro_distingue_actividad_y_compromiso(self):
+    def test_tipo_de_registro_distingue_actividad_compromiso_y_cierre(self):
         from actividades.models import Actividad
+        from actividades.solicitudes import Solicitud
 
         actividad = self.crear_actividad(descripcion='Gestión ordinaria')
         self.crear_evidencia(actividad)
-        compromiso = self.crear_actividad(descripcion='Cierre de compromiso de beneficio', origen=Actividad.Origen.BENEFICIO)
+        cierre = self.crear_actividad(descripcion='Cierre de compromiso de beneficio', origen=Actividad.Origen.BENEFICIO)
+        self.crear_evidencia(cierre)
+        compromiso = self.crear_actividad(descripcion='Compromiso del Tubo')
         self.crear_evidencia(compromiso)
+        Solicitud.objects.create(funcionario=self.funcionario, creador=self.funcionario, item=self.item,
+                                 descripcion='Compromiso del Tubo', contacto='Vecina',
+                                 fecha_limite=HOY, estado=Solicitud.Estado.REALIZADO,
+                                 actividad=compromiso, revision=2)
         respuesta = self.client.get(self.cola, {'actividad': compromiso.pk})
         fila = respuesta.content.decode().split('class="revision-filas"', 1)[1].split('</section>', 1)[0]
-        self.assertIn('<span class="revision-tipo revision-tipo--compromiso">Compromiso</span>', fila)
         self.assertIn('<span class="revision-tipo">Actividad</span>', fila)
+        self.assertIn('<span class="revision-tipo revision-tipo--cierre">Cierre</span>', fila)
+        self.assertIn('<span class="revision-tipo revision-tipo--compromiso">Compromiso</span>', fila)
         ficha = respuesta.content.decode().split('<article id="revision-detalle"', 1)[1]
         self.assertIn('revision-tipo revision-tipo--compromiso', ficha)
         self.assertIn('>Compromiso</span>', ficha)
@@ -125,7 +133,8 @@ class DespachoRevisionTests(BaseActividades):
         self.assertContains(respuesta, 'Falta contacto')
         self.assertContains(respuesta, 'Faltan el nombre y el teléfono de contacto.')
         self.assertContains(respuesta, 'Puntaje asignado a:')
-        self.assertContains(respuesta, 'Seleccione una decisión')
+        self.assertNotContains(respuesta, 'revision-ayuda')
+        self.assertNotContains(respuesta, 'La persona atendida no recibe el puntaje')
         controles = {i['value']: i for i in _Controles(respuesta).valores('input', 'puntuar') if 'value' in i}
         self.assertIn('disabled', controles['si'])
         self.assertNotIn('disabled', controles['no'])

@@ -669,6 +669,7 @@ def cola_validacion(request):
                 puntaje_pendiente=decision_puntaje_pendiente()),
             pk=int(seleccion), funcionario__delegacion_id=request.user.delegacion_id)
         correccion = actividad.correccion_activa
+        actividad.es_compromiso = hasattr(actividad, 'solicitud_origen')
         abierto = Periodo.objects.filter(abierto=True, fecha_inicio__lte=actividad.fecha, fecha_fin__gte=actividad.fecha).exists()
         complementaria = _contexto_evidencia_complementaria(actividad)
         if vista == 'revisados':
@@ -717,7 +718,11 @@ def revisar_puntaje(request, pk):
             return HttpResponse('La corrección está pendiente.', status=409)
         raise Http404
 
-    form = RevisionPuntaje(request.POST or None, initial={'revision': actividad.revision_puntaje})
+    inicial = {'revision': actividad.revision_puntaje}
+    if actividad.puntuar is not None and not hasattr(actividad, 'puntaje_pendiente'):
+        # La vista individual de una decisión guardada parte de la elección actual.
+        inicial['puntuar'] = 'si' if actividad.puntuar else 'no'
+    form = RevisionPuntaje(request.POST or None, initial=inicial)
     contexto = {'actividad': actividad, 'modo': 'puntaje',
                 **_contexto_evidencia_complementaria(actividad)}
     if request.method == 'POST' and form.is_valid():
@@ -746,6 +751,10 @@ def revisar_puntaje(request, pk):
             form.add_error(None, error)
             return render(request, 'actividades/revision_individual.html', {'form': form, **contexto}, status=409)
         messages.success(request, 'Decisión de puntaje registrada.')
+        volver = request.POST.get('volver', '')
+        if volver.startswith('/') and not volver.startswith('//'):
+            # Retorno interno a la ficha de origen (por ejemplo, un compromiso del Tubo).
+            return redirect(volver)
         if request.POST.get('mesa') == '1':
             from django.core import signing
 

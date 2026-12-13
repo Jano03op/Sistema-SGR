@@ -19,12 +19,32 @@ from .permisos import exigir_roles
 from .ingreso import registrar_compromiso
 
 
+def _form_puntaje_solicitud(solicitud, request):
+    """Formulario de puntaje para el Delegado en la ficha del compromiso.
+
+    Reutiliza la decisión de la mesa cuando la evidencia aprobada aún no tiene
+    puntaje y la actividad no espera corrección; el POST vuelve a esta ficha.
+    """
+    from .forms import RevisionPuntaje
+
+    actividad = solicitud.actividad
+    evidencia = getattr(actividad, 'evidencia', None) if actividad is not None else None
+    if evidencia is None:
+        return None
+    if evidencia.estado != "aprobada" or actividad.puntuar is not None:
+        return None
+    if actividad.correccion_activa is not None:
+        return None
+    return RevisionPuntaje(initial={"revision": actividad.revision_puntaje})
+
+
 def contexto_detalle(request: HttpRequest, solicitud: Solicitud) -> dict[str, object]:
     """Build the detail context after the request has passed its visibility checks."""
     inicial = {"revision": solicitud.revision, "estado": solicitud.estado,
                "funcionario": solicitud.funcionario_id, "item": solicitud.item_id}
     editable = solicitud.estado not in ("por_verificar", "realizado")
     puntuable = revision_historica = False
+    form_puntaje = None
     if solicitud.actividad_id:
         from .models import Actividad
         from .selectores_revision import revision_historica_pendiente
@@ -33,7 +53,10 @@ def contexto_detalle(request: HttpRequest, solicitud: Solicitud) -> dict[str, ob
         puntuable = Actividad.puntuables(actividad).exists()
         if solicitud.actividad.puntuar is True and not puntuable:
             revision_historica = actividad.filter(revision_historica_pendiente()).exists()
+        if request.user.rol == Rol.DELEGADO:
+            form_puntaje = _form_puntaje_solicitud(solicitud, request)
     return {"solicitud": solicitud, "puntuable": puntuable, "revision_historica": revision_historica,
+            "form_puntaje": form_puntaje, "volver_tubo": request.path,
             "cierre_fuera_de_plazo": cierre_fuera_de_plazo(solicitud),
             "movimientos": solicitud.movimientos.select_related("actor"),
             "editable": editable, "es_delegado": request.user.rol == Rol.DELEGADO,
@@ -92,6 +115,10 @@ def _alta_compromiso(request: HttpRequest, *, separado: bool) -> HttpResponse:
         # T2 (S1/S5): la pestaña delegada separada comparte la píldora con el
         # cupo real del destinatario elegido y localiza sus options vacíos; la
         # entrada propia y la legada conservan su contexto.
+        # La presentación refinada (contacto, teléfono y ayuda de descripción)
+        # se limita a esta pestaña; no cambia el formulario legado ni el propio.
+        form.fields["descripcion"].widget.attrs["placeholder"] = (
+            "Detalla el trabajo a realizar y consideraciones para la evidencia...")
         presentacion = contexto_cupo(request, form.fields["funcionario"].queryset)
         acota_items_al_destinatario(form, presentacion.get("funcionario_cupo_id"))
         localiza_opcion_vacia(form)

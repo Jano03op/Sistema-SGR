@@ -67,7 +67,8 @@ class ConfirmacionesDelPuntajeTests(BaseActividades):
         cliente = Client()
         cliente.force_login(self.delegado)
         url = reverse('actividades:revisar_puntaje', args=[actividad.pk])
-        self.assertContains(cliente.get(url), 'name="tipo"')
+        self.assertNotContains(cliente.get(url), 'name="tipo"')
+        self.assertNotContains(cliente.get(url), 'name="beneficiario"')
         datos = {'revision': 1, 'puntuar': 'si', 'tipo': 'ejecucion', 'beneficiario': 'otro'}
         self.assertEqual(cliente.post(url, datos).status_code, 302)
         self.assertEqual(self.cuenta(), 1)
@@ -133,8 +134,8 @@ class CapturaYRevisionPublicasTests(BaseActividades):
         from actividades.models import Actividad
         return Actividad.aprobadas_de(self.funcionario, self.item, self.periodo).count()
 
-    def test_registro_sin_declaracion_y_revision_con_confirmaciones(self) -> None:
-        """El cliente que omite criterios no puede guardar una decisión favorable."""
+    def test_registro_sin_declaracion_y_revision_solo_con_la_decision(self) -> None:
+        """Sin los parámetros antiguos, «Puntúa» confirma la gestión elegible."""
         cliente = Client()
         cliente.force_login(self.funcionario)
         with patch('django.utils.timezone.localdate', return_value=HOY):
@@ -149,15 +150,10 @@ class CapturaYRevisionPublicasTests(BaseActividades):
         cliente.force_login(self.delegado)
         url = reverse('actividades:revisar_puntaje', args=[actividad.pk])
         respuesta = cliente.get(url)
-        self.assertContains(respuesta, 'Decisión de puntaje')
-        self.assertContains(respuesta, 'name="tipo"')
-        self.assertContains(respuesta, 'name="beneficiario"')
-        self.assertEqual(cliente.post(url, {'revision': 1, 'puntuar': 'si'}).status_code, 409)
-        actividad.refresh_from_db()
-        self.assertIsNone(actividad.puntuar)
-        self.assertEqual(actividad.revision_puntaje, 1)
-        self.assertEqual(cliente.post(url, {'revision': 1, 'puntuar': 'si',
-            'tipo': 'ejecucion', 'beneficiario': 'otro'}).status_code, 302)
+        self.assertContains(respuesta, 'Puntúa o no puntúa')
+        self.assertNotContains(respuesta, 'name="tipo"')
+        self.assertNotContains(respuesta, 'name="beneficiario"')
+        self.assertEqual(cliente.post(url, {'revision': 1, 'puntuar': 'si'}).status_code, 302)
         self.assertEqual(self.cuenta(), 1)
         historial = cliente.get(reverse('actividades:historial_actividad', args=[resolve(url).kwargs['pk']]))
         self.assertContains(historial, 'Decidió puntaje')

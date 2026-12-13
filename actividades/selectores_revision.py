@@ -4,8 +4,16 @@ from django.db.models.functions import Coalesce, Greatest
 
 from indicadores.models import Periodo
 from .models import Actividad, CambioActividad, CorreccionActividad, Evidencia, Validacion, VersionCorreccion
+from .solicitudes import Solicitud
 
 from .validadores import ATENCION_NO_DELEGADA, CONTACTO_NO_VACIO, EJECUCION
+
+
+def compromisos_del_tubo() -> 'Exists':
+    """Anota ``es_compromiso``: la actividad nació de una solicitud del Tubo."""
+    from django.db.models import Exists, OuterRef
+
+    return Exists(Solicitud.objects.filter(actividad_id=OuterRef('pk')))
 
 
 def revision_historica_pendiente() -> Q:
@@ -65,6 +73,7 @@ def bandeja_revisados(usuario):
                     evidencia__estado=Evidencia.Estado.APROBADA, puntuar__isnull=False)
             .select_related('funcionario', 'item', 'evidencia')
             .annotate(
+                es_compromiso=compromisos_del_tubo(),
                 fecha_decision=Subquery(decisiones.values('registrado_en')),
                 fecha_aprobacion=Subquery(aprobaciones.values('registrada_en')),
                 espera_correccion=Exists(correcciones))
@@ -92,6 +101,7 @@ def bandeja_revision(usuario, estado=''):
     actividades = (Actividad.objects.filter(funcionario__delegacion_id=usuario.delegacion_id)
         .select_related('funcionario', 'item', 'evidencia')
         .annotate(periodo_abierto=Exists(periodos),
+                  es_compromiso=compromisos_del_tubo(),
                   tiene_correccion=Exists(correcciones),
                   espera_correccion=Exists(correcciones.filter(estado='solicitada')),
                   correccion_enviada=Exists(correcciones.filter(estado='enviada')))

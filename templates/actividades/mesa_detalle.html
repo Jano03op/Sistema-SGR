@@ -4,7 +4,7 @@
     <h2>{{ actividad.descripcion }}</h2>
   </div>
     <div class="revision-detalle-acciones">
-    <span class="revision-tipo{% if actividad.origen == 'beneficio' %} revision-tipo--compromiso{% endif %}"{% if actividad.origen == 'beneficio' %} title="Constancia de cierre de un compromiso de beneficio"{% else %} title="Actividad registrada por el funcionario"{% endif %}>{% if actividad.origen == 'beneficio' %}Compromiso{% else %}Actividad{% endif %}</span>
+    <span class="revision-tipo{% if actividad.es_compromiso %} revision-tipo--compromiso{% elif actividad.origen == 'beneficio' %} revision-tipo--cierre{% endif %}"{% if actividad.es_compromiso %} title="Compromiso del Tubo convertido en actividad"{% elif actividad.origen == 'beneficio' %} title="Constancia de cierre de un compromiso de beneficio"{% else %} title="Actividad registrada por el funcionario"{% endif %}>{% if actividad.es_compromiso %}Compromiso{% elif actividad.origen == 'beneficio' %}Cierre{% else %}Actividad{% endif %}</span>
     <span class="ui-status">Evidencia · {% if actividad.evidencia %}{{ actividad.evidencia.get_estado_display }}{% else %}Sin adjunto{% endif %}</span>
     <a class="ui-button ui-button--text" href="{% url 'actividades:historial_actividad' actividad.pk %}" data-drawer-trigger="revision-historial">Ver historial</a>
   </div>
@@ -62,9 +62,9 @@
   {% if form %}{% include "actividades/_revision_puntaje_form.html" with mesa=True %}{% endif %}
   {% elif actividad.puntuar != None %}
   <div class="revision-aviso"><strong>Decisión guardada: {% if actividad.puntuar %}Puntúa{% else %}No puntúa{% endif %}</strong>
-    <p>Los criterios de la gestión ya no se revisan; no se muestran nuevas confirmaciones.</p>
+    <p>Solo puede corregirla mientras el período siga abierto. El cambio queda en el historial y recalcula las metas del período.</p>
   </div>
-  {% if abierto %}<a class="ui-button ui-button--text" href="{% url 'actividades:revisar_puntaje' actividad.pk %}">Revisar decisión guardada</a>{% endif %}
+  {% if abierto %}<a class="ui-button ui-button--text" href="{% url 'actividades:revisar_puntaje' actividad.pk %}">Cambiar decisión guardada</a>{% endif %}
   {% elif form %}{% include "actividades/_revision_puntaje_form.html" with mesa=True %}{% else %}<p>Pendiente o no disponible para esta actividad.</p>{% endif %}
   {% endif %}
 </section>

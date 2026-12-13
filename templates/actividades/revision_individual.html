@@ -1,14 +1,18 @@
 {% extends "base.html" %}
 {% load static %}
-{% block title %}{% if modo == 'puntaje' %}Revisar puntaje{% else %}Revisar evidencia{% endif %} · SGR{% endblock %}
+{% block title %}{% if modo == 'puntaje' %}{% if actividad.puntuar != None %}Cambiar decisión guardada{% else %}Revisar puntaje{% endif %}{% else %}Revisar evidencia{% endif %} · SGR{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="{% static 'agenda/ui-components.css' %}?v=revision-saas-2"><link rel="stylesheet" href="{% static 'agenda/delegado_revision.css' %}"><script src="{% static 'agenda/revision.js' %}" defer></script>{% endblock %}
 {% block content %}
 {% if modo == 'puntaje' %}
-<a class="ui-button ui-button--text" href="{% url 'actividades:cola_validacion' %}">← Revisión</a>
+<a class="ui-button ui-button--text" href="{% url 'actividades:cola_validacion' %}">← Volver a Revisión</a>
 <div class="ui-panel revision-panel revision-detalle">
-  <header class="revision-encabezado"><h1>Revisar puntaje</h1><span class="mono">{{ actividad.codigo }}</span></header>
+  <header class="revision-encabezado"><h1>{% if actividad.puntuar != None %}Cambiar decisión guardada{% else %}Revisar puntaje{% endif %}</h1><span class="mono">{{ actividad.codigo }}</span></header>
   <p>{{ actividad.descripcion }}</p>
   <p>Contacto: {{ actividad.contacto|default:"Sin nombre" }} · Teléfono: {{ actividad.telefono|default:"Sin teléfono" }}</p>
+  {% if actividad.puntuar != None %}
+  <p class="revision-aviso"><strong>Decisión registrada: {% if actividad.puntuar %}Puntúa{% else %}No puntúa{% endif %}</strong>
+  <br>Al guardar, la decisión anterior queda en el historial de la actividad y las metas del período se recalculan. Si el período está cerrado no podrá cambiarla.</p>
+  {% endif %}
   {% include "actividades/_revision_puntaje_form.html" %}
 </div>
 {% elif modo == 'evidencia' %}

@@ -84,6 +84,26 @@ class RevisadosTests(BaseActividades):
         respuesta = self.client.get(self.cola, {'vista': 'revisados', 'periodo': otro.pk})
         self.assertEqual(len(respuesta.context['pagina']), 0)
 
+    def test_cambiar_decision_guardada_partiendo_de_la_actual(self):
+        actividad = self.decidida(resultado='no')
+        actividad.refresh_from_db()
+        url = reverse('actividades:revisar_puntaje', args=[actividad.pk])
+        formulario = self.client.get(url)
+        self.assertContains(formulario, 'Cambiar decisión guardada')
+        self.assertContains(formulario, 'Decisión registrada: No puntúa')
+        self.assertContains(formulario, 'checked', count=1)
+        self.assertContains(formulario, 'Volver a Revisión')
+        revision = actividad.revision_puntaje
+        self.assertEqual(self.client.post(url, {'revision': revision,
+                                                'puntuar': 'si'}).status_code, 302)
+        actividad.refresh_from_db()
+        self.assertIs(actividad.puntuar, True)
+        self.assertEqual(actividad.revision_puntaje, revision + 1)
+        decisiones = [c for c in actividad.cambios.all() if c.accion == 'puntaje']
+        self.assertEqual(len(decisiones), 2)
+        ficha = self.client.get(self.cola, {'actividad': actividad.pk})
+        self.assertContains(ficha, 'Decisión guardada: Puntúa')
+
     def test_historial_de_validaciones_sigue_en_el_encabezado(self):
         respuesta = self.client.get(self.cola, {'vista': 'revisados'})
         self.assertContains(respuesta, reverse('actividades:historial_validaciones'))
