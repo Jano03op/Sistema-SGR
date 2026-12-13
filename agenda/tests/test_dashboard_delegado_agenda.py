@@ -33,7 +33,7 @@ class DashboardDelegadoAgendaTests(BaseActividades):
         })
 
     def indicador(self, respuesta, etiqueta, valor):
-        self.assertRegex(respuesta.text, rf'<dt>{escape(etiqueta)}</dt>\s*<dd(?: class="[\w -]+")?>{escape(str(valor))}</dd>')
+        self.assertRegex(respuesta.text, rf'<dt>{escape(etiqueta)}</dt>\s*<dd(?: class="[\w -]+")?>(?:<a [^>]*>)?{escape(str(valor))}(?:</a>)?</dd>')
 
     def grafico(self, respuesta, etiqueta, *segmentos):
         datos = '; '.join(f'{nombre} {valor}' for nombre, valor in segmentos)
@@ -65,12 +65,13 @@ class DashboardDelegadoAgendaTests(BaseActividades):
         self.assertContains(respuesta, f'<a href="?vista=agenda&amp;periodo={self.periodo.pk}" aria-current="page">Agenda</a>', html=True)
         self.assertContains(respuesta, '<input type="hidden" name="vista" value="agenda">', html=True)
         self.assertNotContains(respuesta, 'name="cargo"')
-        inicio = reverse('cuentas:inicio')
-        self.assertContains(respuesta, f'href="{inicio}#mod-resolver-titulo"')
-        self.assertContains(self.client.get(inicio), 'id="mod-resolver-titulo"')
+        revision = reverse('actividades:cola_validacion')
+        self.assertContains(respuesta, f'href="{revision}?estado=evidencia"')
+        self.assertContains(respuesta, f'href="{revision}?estado=puntaje"')
+        self.assertContains(respuesta, f'href="{revision}"')
         self.assertContains(respuesta, 'data-metas-reactivo')
-        self.assertContains(respuesta, '<a class="btn sec" href="?vista=agenda">Limpiar filtros</a>', html=True)
-        self.assertNotContains(respuesta, '<table')
+        self.assertNotContains(respuesta, 'aria-label="Limpiar filtros"')
+        self.assertNotContains(respuesta, 'name="cargo"')
         self.assertContains(respuesta, 'class="empty"')
         tubo = reverse('agenda:tubo') + f'?periodo={self.periodo.pk}'
         self.assertContains(respuesta, f'href="{tubo}"')
@@ -90,7 +91,7 @@ class DashboardDelegadoAgendaTests(BaseActividades):
         respuesta = self.abrir()
         texto = respuesta.text
         orden = ('Creadas vs. cerradas por semana', 'Compromisos abiertos por plazo y estado',
-                 'Tiempo en espera por etapa', 'Top 5 organizaciones comunitarias',
+                 'Tiempo en espera por etapa', 'Origen y organizaciones',
                  'Compromisos por estado y decisión')
         posiciones = [texto.index(nombre) for nombre in orden]
         self.assertEqual(posiciones, sorted(posiciones))
@@ -191,7 +192,7 @@ class DashboardDelegadoAgendaTests(BaseActividades):
         self.assertContains(respuesta, 'Externa comunidad: <strong>25 % (2)</strong>')
         self.assertContains(respuesta, 'Interna municipal: <strong>50 % (4)</strong>')
         self.assertContains(respuesta, '1 retirado aparte')
-        self.assertLess(texto.index('Top 5 organizaciones comunitarias'),
+        self.assertLess(texto.index('Origen y organizaciones'),
                         texto.index('aria-label="Por origen:'))
         self.assertNotContains(respuesta, 'Estado del período')
         self.assertNotContains(respuesta, 'Descripción privada')

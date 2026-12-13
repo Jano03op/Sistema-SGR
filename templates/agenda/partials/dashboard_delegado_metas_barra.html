@@ -1,5 +1,5 @@
 {% if fila.barra %}
-<span class="metas-barra" role="img" aria-label="Meta cubierta: {{ fila.cubierto }} de {{ fila.meta }}. Por revisar: {{ fila.pendientes|default_if_none:'no disponible' }} (no acreditan aún). Ritmo de referencia: {{ fila.referencia }}."
+<span class="metas-barra metas-barra--{{ fila.nivel }}" role="img" aria-label="Meta cubierta: {{ fila.cubierto }} de {{ fila.meta }}. Por revisar: {{ fila.pendientes|default_if_none:'no disponible' }} (no acreditan aún). Ritmo de referencia: {{ fila.referencia }}."
       style="--acreditadas: {{ fila.barra.acreditadas|stringformat:'d' }}%; --pendientes: {{ fila.barra.pendientes|default_if_none:0|stringformat:'d' }}%; --referencia: {{ fila.barra.referencia|stringformat:'d' }}%">
   <span class="metas-barra-acreditadas"></span><span class="metas-barra-pendientes"></span><span class="metas-barra-referencia"></span>
 </span>

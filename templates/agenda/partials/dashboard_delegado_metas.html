@@ -1,42 +1,14 @@
-<section class="dashboard-metas" aria-labelledby="dashboard-titulo-metas">
-  <form method="get" class="dashboard-filtros dashboard-panel" data-metas-reactivo aria-label="Filtros de ítems y metas">
-    <label for="dashboard-periodo">Período
-      <select id="dashboard-periodo" name="periodo">
-        {% if not periodo %}<option value="">Sin período abierto</option>{% endif %}
-        {% for opcion in periodos %}
-        <option value="{{ opcion.pk }}"{% if opcion.pk == periodo.pk %} selected{% endif %}>{{ opcion.nombre }} · {% if opcion.abierto %}Abierto{% else %}Cerrado{% endif %}</option>
-        {% endfor %}
-      </select>
-    </label>
-    <label for="dashboard-cargo">Cargo
-      <select id="dashboard-cargo" name="cargo">
-        <option value="">Todos los cargos</option>
-        {% for opcion in metas.cargos %}
-        <option value="{{ opcion.pk }}"{% if opcion.pk == metas.cargo.pk %} selected{% endif %}>{{ opcion.nombre }}</option>
-        {% endfor %}
-      </select>
-    </label>
-    <noscript><button type="submit" class="btn sec">Aplicar filtros</button></noscript>
-    <a class="btn sec" href="?">Limpiar filtros</a>
-  </form>
-  {% if periodo %}
-  <p class="metas-alcance"><strong>{{ periodo.nombre }} · {% if periodo.abierto %}Abierto{% else %}Cerrado{% endif %}</strong>
-    · {{ periodo.fecha_inicio|date:"d/m/Y" }} – {{ periodo.fecha_fin|date:"d/m/Y" }}
-    · {{ metas.cargo.nombre|default:"Todos los cargos" }}
-  </p>
-  {% endif %}
-  <p class="metas-alcance">La consulta usa el equipo activo actual y sus asignaciones compatibles. Un período cerrado se reconstruye con los registros disponibles; no es una foto del equipo al cierre.</p>
+{% comment %}
+Ítems y metas sin tarjetas duplicadas: los filtros de período y cargo viven en el
+encabezado y las explicaciones en el panel Metodología. El detalle del ítem agrupa
+asignaciones y curva de ritmo en mini-pestañas.
+{% endcomment %}
+<section class="dashboard-metas" aria-label="Ítems y metas">
   {% if metas.filtros_descartados %}
   <p role="status">Algunos filtros ya no están disponibles para este alcance y no se aplicaron.</p>
   {% endif %}
 
-  <header class="metas-intro">
-    <h2 id="dashboard-titulo-metas">¿Qué metas necesitan seguimiento?</h2>
-    <p>Localiza la brecha por ítem, revisa el avance y abre la ficha del funcionario.</p>
-  </header>
-
   {% if periodo %}
-  <p class="metas-alcance">Resumen de todos los ítems para el período y el cargo seleccionados.</p>
   <dl class="metas-kpis metas-resumen" aria-label="Resumen de metas del equipo">
     <div>
       <dt>Asignaciones bajo el ritmo</dt>
@@ -45,7 +17,7 @@
     </div>
     <div>
       <dt>Evidencias por revisar</dt>
-      <dd class="metas-info">{{ metas.total.pendientes|default_if_none:"—" }}</dd>
+      <dd class="{% if metas.total.pendientes %}metas-pendiente{% else %}metas-neutro{% endif %}">{{ metas.total.pendientes|default_if_none:"—" }}</dd>
       <dd class="metas-caption">Pendientes en el alcance actual</dd>
     </div>
     <div><dt>Funcionarios sin meta</dt><dd>{{ metas.sin_meta_total }}</dd><dd class="metas-caption">No cuentan como 0 %</dd></div>
@@ -69,6 +41,7 @@
           <input type="hidden" name="periodo" value="{{ periodo.pk }}">
           {% if metas.cargo %}<input type="hidden" name="cargo" value="{{ metas.cargo.pk }}">{% endif %}
           {% if metas.solo_brecha %}<input type="hidden" name="solo_brecha" value="1">{% endif %}
+          {% if metas.item %}<input type="hidden" name="item" value="{{ metas.item.pk }}">{% endif %}
           <label for="metas-orden">Ordenar por</label>
           <select name="orden" id="metas-orden">
             {% for clave, nombre in metas.ordenes.items %}
@@ -84,36 +57,22 @@
           <a href="{{ fila.url }}"{% if fila.item == metas.item %} aria-current="true"{% endif %} class="metas-prioridad">
             <span class="metas-fila-cabecera">
               <strong class="metas-prioridad-nombre">{{ fila.item.nombre }}</strong>
-              {% if fila.brecha is not None %}<span class="metas-brecha">+{{ fila.brecha }} para alcanzar el ritmo</span>{% endif %}
+              {% if fila.brecha is not None %}<span class="metas-brecha">+{{ fila.brecha }} para el ritmo</span>{% endif %}
             </span>
-            <span class="metas-alcance">{{ fila.avance }}/{{ fila.meta }} acreditadas · {{ fila.pendientes|default_if_none:"—" }} por revisar ·
+            <span class="metas-alcance">{{ fila.avance }}/{{ fila.meta }} acreditadas{% if fila.pct != None %} ({{ fila.pct }}%){% endif %}{% if fila.extra %} <span class="metas-extra">+{{ fila.extra }}% extra</span>{% endif %} · {{ fila.pendientes|default_if_none:"—" }} por revisar ·
               {% if fila.bajo_ritmo is not None %}{{ fila.bajo_ritmo }}/{{ fila.asignaciones }}{% else %}—{% endif %} bajo el ritmo</span>
             {% include "agenda/partials/dashboard_delegado_metas_barra.html" with fila=fila only %}
           </a>
         </li>
         {% endfor %}
       </ul>
-      <ul class="metas-leyenda">
-        <li class="metas-muestra-acreditadas">Acreditadas</li>
-        <li class="metas-muestra-pendientes">Por revisar (no acreditan aún)</li>
+      <ul class="metas-leyenda metas-leyenda-semaforo" aria-label="Semáforo de avance">
+        <li class="metas-muestra-rojo">&lt;50%</li>
+        <li class="metas-muestra-ambar">50–79%</li>
+        <li class="metas-muestra-verde">≥80%</li>
+        <li class="metas-muestra-pendientes">Por revisar (neutro)</li>
         <li class="metas-muestra-referencia">Ritmo de referencia</li>
       </ul>
-      <details class="metas-fechas">
-        <summary>Ver ítems como tabla</summary>
-        <div class="dashboard-tabla" role="region" aria-label="Prioridades por ítem" tabindex="0">
-          <table>
-            <thead><tr><th scope="col">Ítem</th><th scope="col">Acreditadas</th><th scope="col">Meta</th>
-              <th scope="col">Brecha al corte</th><th scope="col">Por revisar</th><th scope="col">Faltan al cierre</th></tr></thead>
-            <tbody>
-              {% for fila in metas.items %}
-              <tr><th scope="row"><a href="{{ fila.url }}">{{ fila.item.nombre }}</a></th>
-                <td>{{ fila.avance }}</td><td>{{ fila.meta }}</td><td>{{ fila.brecha|default_if_none:"—" }}</td>
-                <td>{{ fila.pendientes|default_if_none:"—" }}</td><td>{{ fila.falta }}</td></tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-      </details>
       {% else %}
       <p>No hay metas asignadas para este período y cargo.</p>
       {% endif %}
@@ -128,130 +87,91 @@
       <dl class="metas-kpis metas-kpis-detalle">
         <div><dt>Avance / meta</dt><dd>{{ metas.detalle.avance }}/{{ metas.detalle.meta }}</dd></div>
         <div><dt>Brecha al corte</dt><dd class="metas-brecha">{{ metas.detalle.brecha|default_if_none:"—" }}</dd></div>
-        <div><dt>Por revisar</dt><dd class="metas-info">{{ metas.detalle.pendientes|default_if_none:"—" }}</dd></div>
+        <div><dt>Por revisar</dt><dd class="{% if metas.detalle.pendientes %}metas-pendiente{% else %}metas-neutro{% endif %}">{{ metas.detalle.pendientes|default_if_none:"—" }}</dd></div>
       </dl>
-      <p class="metas-nota">El ritmo es una referencia de días hábiles calculada por asignación, no el puntaje oficial de SGR.
-        {% if metas.revision_url %}La <a href="{{ metas.revision_url }}">cola general de validación</a> abarca más que este ítem y filtro.{% else %}No hay un conteo de la cola de revisión para este período.{% endif %}</p>
-      {% with grafico=metas.reconstruccion %}
-      {% if grafico %}
-      <figure class="metas-trayectoria">
-        <figcaption><strong>Reconstrucción por fecha de actividad</strong></figcaption>
-        <ul class="metas-leyenda">
-          <li class="metas-muestra-acreditadas">Avance acreditado</li>
-          {% if grafico.trazo_referencia %}<li class="metas-muestra-trazo">Ritmo de referencia</li>{% endif %}
-        </ul>
-        <svg viewBox="-8 -8 416 116" preserveAspectRatio="none" role="img" aria-labelledby="metas-grafico-titulo metas-grafico-descripcion">
-          <title id="metas-grafico-titulo">Evolución al {{ grafico.corte|date:"d/m/Y" }}</title>
-          <desc id="metas-grafico-descripcion">{{ metas.detalle.avance }} créditos acumulados al corte. Referencia: {{ metas.detalle.referencia|default_if_none:"no disponible" }}.</desc>
-          <path class="metas-serie-base" d="M 0 0 V {{ grafico.alto }} H {{ grafico.ancho }}"/>
-          <line class="metas-serie-corte" x1="{{ grafico.x_corte }}" x2="{{ grafico.x_corte }}" y1="0" y2="{{ grafico.alto }}"/>
-          {% if grafico.trazo_referencia %}<path class="metas-serie-referencia" d="{{ grafico.trazo_referencia }}"/>{% endif %}
-          <path class="metas-serie-avance" d="{{ grafico.trazo }}{% if grafico.filas %} H {{ grafico.x_corte }}{% endif %}"/>
-          {% if grafico.x_corte == 0 and not grafico.filas %}
-          <circle class="metas-punto-avance" cx="0" cy="{{ grafico.alto }}" r="3"/>
-          {% endif %}
-        </svg>
-        <p class="metas-trayectoria-fechas"><span>{{ grafico.inicio|date:"d/m/Y" }}</span><span>{{ grafico.fin|date:"d/m/Y" }}</span></p>
-        <p class="metas-corte"><strong>Corte: {{ grafico.corte|date:"d/m/Y" }}</strong> · {{ metas.detalle.avance }} acreditadas · ref. {{ metas.detalle.referencia|default_if_none:"—" }}.</p>
-        <p class="metas-alcance">Usa los créditos actuales y la fecha registrada de cada actividad. No es un historial de estados ni una proyección.</p>
-      </figure>
-      <details class="metas-fechas">
-        <summary>Ver avance por fecha como tabla</summary>
-        <div class="dashboard-tabla" role="region" aria-label="Créditos por fecha de actividad" tabindex="0">
-          <table>
-            <thead><tr><th scope="col">Fecha</th><th scope="col">Acreditadas</th><th scope="col">Acumuladas</th></tr></thead>
-            <tbody>
-              {% for fecha, acreditadas, acumuladas in grafico.filas %}
-              <tr><th scope="row">{{ fecha|date:"d/m/Y" }}</th><td>{{ acreditadas }}</td><td>{{ acumuladas }}</td></tr>
-              {% empty %}
-              <tr><td colspan="3">Sin créditos registrados al corte.</td></tr>
-              {% endfor %}
-            </tbody>
-          </table>
+
+      <div class="metas-detalle-pestanas" role="group" aria-label="Detalle del ítem seleccionado">
+        <input type="radio" name="metas-detalle" id="metas-detalle-asignaciones" class="metas-detalle-radio" checked>
+        <input type="radio" name="metas-detalle" id="metas-detalle-curva" class="metas-detalle-radio">
+        <div class="metas-detalle-controles">
+          <label class="metas-detalle-etiqueta" for="metas-detalle-asignaciones">Asignaciones ({{ metas.asignaciones|length }})</label>
+          <label class="metas-detalle-etiqueta" for="metas-detalle-curva">Curva de ritmo</label>
         </div>
-      </details>
-      {% else %}
-      <p>No hay evolución disponible antes del inicio del período.</p>
-      {% endif %}
-      {% endwith %}
+
+        <div class="metas-detalle-panel metas-detalle-asignaciones">
+          <form method="get" class="metas-solo-brecha" data-metas-reactivo aria-label="Filtrar asignaciones del ítem">
+            <input type="hidden" name="periodo" value="{{ periodo.pk }}">
+            {% if metas.cargo %}<input type="hidden" name="cargo" value="{{ metas.cargo.pk }}">{% endif %}
+            <input type="hidden" name="orden" value="{{ metas.orden }}">
+            <input type="hidden" name="item" value="{{ metas.item.pk }}">
+            <label><input type="checkbox" name="solo_brecha" value="1"{% if metas.solo_brecha %} checked{% endif %}> Solo con brecha</label>
+            <noscript><button type="submit" class="btn sec">Filtrar asignaciones</button></noscript>
+          </form>
+          <div class="metas-asignaciones{% if metas.asignaciones|length > 6 %} metas-asignaciones-extensas{% endif %}"{% if metas.asignaciones|length > 6 %} role="region" aria-label="Asignaciones de {{ metas.item.nombre }}" tabindex="0"{% endif %}>
+            {% for fila in metas.asignaciones %}
+            <article class="metas-asignacion">
+              <div class="metas-fila-cabecera">
+                <h4><a href="{% url 'agenda:funcionario_detalle' fila.persona.pk %}?periodo={{ periodo.pk }}">{{ fila.persona.get_full_name }}</a>
+                  {% if fila.ausentes > 0 %}<span class="metas-ausencia">{{ fila.ausentes }} días hábiles de ausencia</span>{% endif %}</h4>
+                <strong>{{ fila.avance }}/{{ fila.meta }} acreditadas</strong>{% if fila.pct != None %} ({{ fila.pct }}%){% endif %}{% if fila.extra %} <span class="metas-extra">+{{ fila.extra }}% extra</span>{% endif %}
+              </div>
+              {% include "agenda/partials/dashboard_delegado_metas_barra.html" with fila=fila only %}
+              <div class="metas-fila-cabecera metas-alcance">
+                <span>Meta {% if fila.meta_original != fila.meta %}{{ fila.meta_original }} → {% endif %}{{ fila.meta }} · ref. {{ fila.referencia|default_if_none:"—" }} · faltan {{ fila.falta }} al cierre</span>
+                <span><strong class="metas-brecha">{% if fila.brecha is not None %}+{{ fila.brecha }} para el ritmo{% else %}Ritmo no disponible{% endif %}</strong> · {{ fila.pendientes|default_if_none:"—" }} por revisar</span>
+              </div>
+            </article>
+            {% empty %}
+            <p>No hay asignaciones con brecha al corte.</p>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="metas-detalle-panel metas-detalle-curva">
+          {% with grafico=metas.reconstruccion %}
+          {% if grafico %}
+          <figure class="metas-trayectoria">
+            <figcaption><strong>Reconstrucción por fecha de actividad</strong>
+              <span class="metas-corte-sub">Corte al {{ grafico.corte|date:"d/m/Y" }} · ref. {{ metas.detalle.referencia|default_if_none:"—" }}</span></figcaption>
+            <ul class="metas-leyenda">
+              <li class="metas-muestra-acreditadas">Avance acreditado</li>
+              {% if grafico.trazo_referencia %}<li class="metas-muestra-trazo">Ritmo de referencia</li>{% endif %}
+            </ul>
+            <svg viewBox="-8 -8 416 116" preserveAspectRatio="none" role="img" aria-labelledby="metas-grafico-titulo metas-grafico-descripcion">
+              <title id="metas-grafico-titulo">Evolución al {{ grafico.corte|date:"d/m/Y" }}</title>
+              <desc id="metas-grafico-descripcion">{{ metas.detalle.avance }} créditos acumulados al corte. Referencia: {{ metas.detalle.referencia|default_if_none:"no disponible" }}.</desc>
+              <path class="metas-serie-base" d="M 0 0 V {{ grafico.alto }} H {{ grafico.ancho }}"/>
+              <line class="metas-serie-corte" x1="{{ grafico.x_corte }}" x2="{{ grafico.x_corte }}" y1="0" y2="{{ grafico.alto }}"/>
+              {% if grafico.trazo_referencia %}<path class="metas-serie-referencia" d="{{ grafico.trazo_referencia }}"/>{% endif %}
+              <path class="metas-serie-avance metas-serie-avance--{{ metas.detalle.nivel }}" d="{{ grafico.trazo }}{% if grafico.filas %} H {{ grafico.x_corte }}{% endif %}"/>
+              {% if grafico.x_corte == 0 and not grafico.filas %}
+              <circle class="metas-punto-avance" cx="0" cy="{{ grafico.alto }}" r="3"/>
+              {% endif %}
+            </svg>
+            <p class="metas-trayectoria-fechas"><span>{{ grafico.inicio|date:"d/m/Y" }}</span><span>{{ grafico.fin|date:"d/m/Y" }}</span></p>
+          </figure>
+          {% else %}
+          <p>No hay evolución disponible antes del inicio del período.</p>
+          {% endif %}
+          {% endwith %}
+        </div>
+      </div>
     </section>
     {% endif %}
   </div>
 
-  {% if metas.item %}
-  <section class="dashboard-panel" aria-labelledby="dashboard-funcionarios">
-    <div class="metas-fila-cabecera">
-      <h3 id="dashboard-funcionarios">Asignaciones · {{ metas.item.nombre }}</h3>
-      <form method="get" data-metas-reactivo>
-        <input type="hidden" name="periodo" value="{{ periodo.pk }}">
-        {% if metas.cargo %}<input type="hidden" name="cargo" value="{{ metas.cargo.pk }}">{% endif %}
-        <input type="hidden" name="orden" value="{{ metas.orden }}">
-        <input type="hidden" name="item" value="{{ metas.item.pk }}">
-        <label><input type="checkbox" name="solo_brecha" value="1"{% if metas.solo_brecha %} checked{% endif %}> Solo con brecha</label>
-        <noscript><button type="submit" class="btn sec">Filtrar asignaciones</button></noscript>
-      </form>
-    </div>
-    <div class="metas-asignaciones{% if metas.asignaciones|length > 6 %} metas-asignaciones-extensas{% endif %}"{% if metas.asignaciones|length > 6 %} role="region" aria-labelledby="dashboard-funcionarios" tabindex="0"{% endif %}>
-      {% for fila in metas.asignaciones %}
-      <article class="metas-asignacion">
-        <div class="metas-fila-cabecera">
-          <h4><a href="{% url 'agenda:funcionario_detalle' fila.persona.pk %}?periodo={{ periodo.pk }}">{{ fila.persona.get_full_name }}</a>
-            {% if fila.ausentes > 0 %}<span class="metas-ausencia">{{ fila.ausentes }} días hábiles de ausencia</span>{% endif %}</h4>
-          <strong>{{ fila.avance }}/{{ fila.meta }} acreditadas</strong>
-        </div>
-        {% include "agenda/partials/dashboard_delegado_metas_barra.html" with fila=fila only %}
-        <div class="metas-fila-cabecera metas-alcance">
-          <span>Meta {% if fila.meta_original != fila.meta %}{{ fila.meta_original }} → {% endif %}{{ fila.meta }} · ref. {{ fila.referencia|default_if_none:"—" }} · faltan {{ fila.falta }} al cierre</span>
-          <span><strong class="metas-brecha">{% if fila.brecha is not None %}+{{ fila.brecha }} para el ritmo{% else %}Ritmo no disponible{% endif %}</strong> · {{ fila.pendientes|default_if_none:"—" }} por revisar</span>
-        </div>
-      </article>
-      {% empty %}
-      <p>No hay asignaciones con brecha al corte.</p>
-      {% endfor %}
-    </div>
-    {% if metas.asignaciones %}
-    <details class="metas-fechas">
-      <summary>Ver asignaciones como tabla</summary>
-      <div class="dashboard-tabla" role="region" aria-labelledby="dashboard-funcionarios" tabindex="0">
-        <table>
-          <caption>{{ metas.item.nombre }} · {{ periodo.nombre }}</caption>
-          <thead><tr><th scope="col">Funcionario</th><th scope="col">Cargo</th><th scope="col">Meta ajustada</th>
-            <th scope="col">Acreditadas</th><th scope="col">Faltan</th><th scope="col">Días hábiles de ausencia</th>
-            <th scope="col">Brecha al corte</th><th scope="col">Por revisar</th></tr></thead>
-          <tbody>
-            {% for fila in metas.asignaciones %}
-            <tr>
-              <th scope="row"><a href="{% url 'agenda:funcionario_detalle' fila.persona.pk %}?periodo={{ periodo.pk }}">{{ fila.persona.get_full_name }}</a></th>
-              <td>{{ fila.persona.cargo.nombre|default:"Sin cargo" }}</td><td>{{ fila.meta }}</td><td>{{ fila.avance }}</td><td>{{ fila.falta }}</td><td>{{ fila.ausentes }}</td>
-              <td>{{ fila.brecha|default_if_none:"—" }}</td><td>{{ fila.pendientes|default_if_none:"—" }}</td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-    </details>
-    {% endif %}
-  </section>
-  {% endif %}
-
+  {% if metas.sin_meta %}
   <details class="dashboard-panel">
     <summary>Funcionarios sin meta ({{ metas.sin_meta|length }})</summary>
-    <p>Sin asignación para el alcance consultado. No se contabilizan como 0 % de avance.</p>
-    {% if metas.sin_meta %}
     <ul>
       {% for fila in metas.sin_meta %}
       <li><a href="{% url 'agenda:funcionario_detalle' fila.persona.pk %}?periodo={{ periodo.pk }}">{{ fila.persona.get_full_name }}</a> · {{ fila.persona.cargo.nombre|default:"Sin cargo" }}{% if fila.ausentes > 0 %} · {{ fila.ausentes }} días hábiles de ausencia{% endif %}</li>
       {% endfor %}
     </ul>
-    {% endif %}
   </details>
-  <details class="dashboard-panel">
-    <summary>Cómo se calculan las brechas</summary>
-    <p>Las barras muestran la parte cubierta de cada meta ajustada. Los excedentes se cuentan como acreditados, pero no cubren la brecha de otra asignación. No es el puntaje ponderado de SGR.</p>
-    <p>Las ausencias se cuentan de lunes a viernes dentro del período, según los registros disponibles.</p>
-  </details>
+  {% endif %}
   {% else %}
-  <p>No hay un período abierto. Selecciona un período registrado para consultar sus metas.</p>
+  <p>No hay un período abierto. Seleccione un período registrado para consultar sus metas.</p>
   {% endif %}
 
   <p class="dashboard-enlaces">

@@ -18,6 +18,36 @@ VISTAS = {
 }
 
 
+def _cabecera(vista, periodo, periodos, alcance, construido):
+    """Datos de presentación del encabezado compartido; no altera ninguna lectura."""
+    abiertos = list(Periodo.objects.filter(abierto=True).values_list('pk', flat=True)[:2])
+    periodo_por_defecto = abiertos[0] if len(abiertos) == 1 else None
+    personal = construido.get('personal') or {}
+    seleccionada = personal.get('seleccionada')
+    conservar = []
+    # ``Limpiar`` solo aparece ante un filtro distinto del valor por defecto;
+    # elegir a una persona o cambiar la métrica no es filtrar.
+    filtros_activos = bool(alcance['cargo']) or (
+        periodo is not None and periodo.pk != periodo_por_defecto)
+    if vista == 'funcionarios':
+        if seleccionada:
+            conservar.append({'nombre': 'persona', 'valor': seleccionada['persona'].pk})
+        if personal.get('metrica'):
+            conservar.append({'nombre': 'metrica', 'valor': personal['metrica']})
+    destino = {} if vista == 'metas' else {'vista': vista}
+    return {
+        'vista': vista,
+        'periodos': periodos,
+        'periodo': periodo,
+        'periodo_por_defecto': periodo_por_defecto,
+        'cargos': alcance['cargos'],
+        'cargo': alcance['cargo'],
+        'filtros_activos': filtros_activos,
+        'url_limpiar': '?' + urlencode(destino),
+        'conservar': conservar,
+    }
+
+
 def contexto_dashboard(usuario, parametros):
     delegado = actor_activo(usuario, Rol.DELEGADO)
     periodo = periodo_consulta(parametros)
@@ -46,13 +76,16 @@ def contexto_dashboard(usuario, parametros):
         if cargo and clave != 'agenda':
             destino['cargo'] = cargo.pk
         pestanas.append({'nombre': nombre, 'actual': clave == vista, 'url': '?' + urlencode(destino)})
+    periodos = Periodo.objects.order_by('-fecha_inicio', '-pk')
+    construido = construir(delegado, equipo, periodo, parametros, alcance)
     return {
         'vista_agenda': vista == 'agenda',
         'vista_metas': vista == 'metas',
         'delegacion': delegado.delegacion,
         'periodo': periodo,
-        'periodos': Periodo.objects.order_by('-fecha_inicio', '-pk'),
+        'periodos': periodos,
         'pestanas': pestanas,
         'plantilla_vista': plantilla,
-        **construir(delegado, equipo, periodo, parametros, alcance),
+        **construido,
+        'cabecera': _cabecera(vista, periodo, periodos, alcance, construido),
     }

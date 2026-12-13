@@ -5,6 +5,137 @@
   min-width: 0;
 }
 
+.dashboard-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: .5rem 1rem;
+}
+
+.dashboard-cabecera-titulo {
+  min-width: 0;
+}
+
+.dashboard-cabecera-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: .5rem .75rem;
+  min-width: 0;
+}
+
+.dashboard-analitico .dashboard-cabecera-filtros label {
+  display: grid;
+  gap: .2rem;
+  min-width: 0;
+  font-size: .875rem;
+}
+
+.dashboard-analitico .dashboard-cabecera-filtros select {
+  min-height: 44px;
+  max-width: 100%;
+}
+
+.dashboard-analitico .dashboard-cabecera-filtros .btn.sec,
+.dashboard-metodologia-abrir {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 7px 12px;
+  border: 1px solid var(--control, var(--control-border));
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.dashboard-metodologia-abrir {
+  border-color: var(--line);
+  color: var(--muted);
+  font: inherit;
+  font-size: .875rem;
+  cursor: pointer;
+}
+
+.dashboard-analitico .dashboard-cabecera-filtros .btn.sec:hover,
+.dashboard-metodologia-abrir:hover {
+  background: var(--soft);
+  color: var(--ink);
+}
+
+/* Panel Metodología: cajón lateral nativo sobre el mismo sistema de tokens. */
+.dashboard-metodologia {
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  width: min(100%, 34rem);
+  max-width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  padding: 0;
+  border: 0;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.dashboard-metodologia[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.dashboard-metodologia::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+.dashboard-metodologia-cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.dashboard-metodologia-cabecera h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-metodologia-cabecera .btn.sec {
+  flex-shrink: 0;
+  white-space: nowrap;
+  border: 1px solid var(--control, var(--control-border));
+}
+
+.dashboard-metodologia-cuerpo {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-metodologia-cuerpo h3 {
+  margin: 1.1rem 0 .35rem;
+  font-size: 1rem;
+}
+
+.dashboard-metodologia-cuerpo h3:first-child {
+  margin-block-start: 0;
+}
+
+.dashboard-metodologia-cuerpo p {
+  margin-block: .35rem .75rem;
+}
+
+.dashboard-metodologia-cuerpo .metas-nota {
+  padding: .55rem .7rem;
+  border-left: 3px solid var(--info, var(--faro-b));
+  border-radius: .3rem;
+  background: color-mix(in srgb, var(--info, var(--faro-b)) 9%, var(--surface));
+  font-size: .875rem;
+}
+
 .dashboard-analitico :is(.dashboard-filtros, .dashboard-enlaces) {
   display: flex;
   flex-wrap: wrap;
@@ -284,22 +415,65 @@
   text-align: end;
   font-variant-numeric: tabular-nums;
 }
-.dashboard-persona-resultado, .dashboard-persona-operativo {
+/* Franja de 4 métricas compactas: sin barras, solo cifra y subtexto. */
+.dashboard-persona-franja {
   display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: .5rem;
+  margin: .75rem 0;
+  padding: .6rem;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
 }
-.dashboard-persona-resultado { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.dashboard-persona-franja > div { min-width: 0; }
+.dashboard-persona-franja dt {
+  color: var(--muted);
+  font-size: .8rem;
+}
+.dashboard-persona-franja dd {
+  margin: .15rem 0 0;
+  font: 750 1.0625rem/1.25 ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-persona-franja dd.dashboard-persona-subtitulo {
+  margin: .1rem 0 0;
+  font: inherit;
+  font-size: .8rem;
+  color: var(--muted);
+}
+
+/* Embudo de conversión en una línea, sin barra. */
+.dashboard-conversion-linea {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .15rem .4rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-conversion-flecha { color: var(--muted); }
+
+/* Perfil operativo: contadores en línea, sin barras. */
+.dashboard-perfil-linea {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .15rem .6rem;
+  margin-block: .35rem;
+}
+.dashboard-perfil-titulo {
+  font-size: .875rem;
+  font-weight: 650;
+}
+.dashboard-persona-perfil .dashboard-evidencia-leyenda {
+  margin-block: 0;
+  font-size: .875rem;
+}
+
 .dashboard-persona-resultado dt, .dashboard-persona-subtitulo {
   color: var(--muted);
   font-size: .8rem;
 }
-.dashboard-persona-resultado dd {
-  margin: .2rem 0 0;
-  font: 700 1.0625rem/1.25 ui-monospace, monospace;
-}
-.dashboard-persona-operativo { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.dashboard-persona-operativo h5 { margin: .35rem 0; font-size: .92rem; }
-.dashboard-persona .dashboard-conversion-barra > span { flex: 0 0 var(--avance); }
 .dashboard-persona .dashboard-serie-control { --estado: var(--control, var(--control-border)); }
 .dashboard-persona .dashboard-serie-ok { --estado: var(--ok); }
 .dashboard-persona .dashboard-serie-info { --estado: var(--info, var(--faro-b)); }
@@ -308,8 +482,8 @@
 .dashboard-persona .dashboard-evidencia-leyenda { margin-block: .45rem; }
 
 @media (max-width: 42rem) {
-  .dashboard-persona-operativo {
-    grid-template-columns: minmax(0, 1fr);
+  .dashboard-persona-franja {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .dashboard-analitico .dashboard-persona-grid {
@@ -351,7 +525,7 @@
   outline-offset: 2px;
 }
 
-.dashboard-cabecera > :is(h1, p) { margin-block: 0 .35rem; }
+.dashboard-cabecera-titulo > :is(h1, p) { margin-block: 0 .35rem; }
 
 .dashboard-metas {
   --metas-info: var(--info, #17618c);
@@ -360,7 +534,6 @@
 }
 
 :root[data-theme="oscuro"] .dashboard-metas { --metas-info: var(--info, #86cafa); }
-.dashboard-metas > .dashboard-filtros { margin-block: 0 .65rem; }
 .dashboard-metas form .btn.sec {
   min-height: 44px;
   border-color: var(--metas-control);
@@ -495,19 +668,7 @@
   border-top: 2px dashed var(--metas-control);
 }
 
-.dashboard-metas .metas-nota, .dashboard-metas .metas-corte {
-  padding: .55rem .7rem;
-  border-radius: .3rem;
-  font-size: .875rem;
-}
-.dashboard-metas .metas-nota {
-  border-left: 3px solid var(--metas-info);
-  background: color-mix(in srgb, var(--metas-info) 9%, var(--surface));
-}
-.dashboard-metas .metas-corte { background: var(--soft); }
-.dashboard-metas summary { cursor: pointer; font-weight: 650; }
-.dashboard-metas details[open] > summary { margin-bottom: .65rem; }
-.metas-fechas, .metas-trayectoria { margin: .75rem 0 0; }
+.metas-trayectoria { margin: .75rem 0 0; }
 .metas-trayectoria svg {
   display: block;
   width: 100%;
@@ -535,6 +696,58 @@
 
 .metas-asignaciones { display: grid; gap: .45rem; margin-top: .5rem; }
 .metas-asignaciones-extensas { max-height: 420px; overflow-y: auto; padding: 4px 6px 4px 4px; }
+
+/* Mini-pestañas del detalle: radios nativos que degradan sin JS. */
+.metas-detalle-pestanas { margin-block-start: .75rem; }
+.metas-detalle-radio {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  opacity: 0;
+}
+.metas-detalle-controles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+  margin-block-end: .65rem;
+}
+.metas-detalle-etiqueta {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: .35rem .8rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--ink);
+  font-size: .875rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.metas-detalle-etiqueta:hover { border-color: var(--metas-control); }
+#metas-detalle-asignaciones:checked ~ .metas-detalle-controles label[for="metas-detalle-asignaciones"],
+#metas-detalle-curva:checked ~ .metas-detalle-controles label[for="metas-detalle-curva"] {
+  border-color: var(--accent);
+  background: var(--soft);
+  color: var(--accent);
+}
+#metas-detalle-asignaciones:focus-visible ~ .metas-detalle-controles label[for="metas-detalle-asignaciones"],
+#metas-detalle-curva:focus-visible ~ .metas-detalle-controles label[for="metas-detalle-curva"] {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.metas-detalle-panel { display: none; }
+#metas-detalle-asignaciones:checked ~ .metas-detalle-asignaciones,
+#metas-detalle-curva:checked ~ .metas-detalle-curva { display: block; }
+.metas-solo-brecha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .35rem .75rem;
+  margin-block: .35rem 0;
+}
+.dashboard-metas .metas-solo-brecha label { font-size: .875rem; }
 :is(.metas-prioridades, .metas-asignaciones-extensas) {
   padding-block: .5rem;
   scroll-padding-block: .5rem;
@@ -830,4 +1043,107 @@
   color: #FFFFFF;
   font-weight: 700;
   text-shadow: 0 1px 2px var(--ink), 0 0 1px var(--ink);
+}
+
+/* Detalle individual: avance a la izquierda y la columna derecha apilada
+   (conversión encima de perfil operativo) para equilibrar alturas. */
+.dashboard-analitico .dashboard-persona-grid > .dashboard-persona-card:nth-child(1) {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+}
+.dashboard-analitico .dashboard-persona-grid > .dashboard-persona-card:nth-child(2) {
+  grid-column: 2;
+  grid-row: 1;
+}
+.dashboard-analitico .dashboard-persona-grid > .dashboard-persona-card:nth-child(3) {
+  grid-column: 2;
+  grid-row: 2;
+}
+@media (max-width: 760px) {
+  .dashboard-analitico .dashboard-persona-grid > .dashboard-persona-card {
+    grid-column: auto !important;
+    grid-row: auto !important;
+  }
+}
+
+/* KPIs accionables de Agenda. */
+.dashboard-agenda .agenda-kpis dd a {
+  color: var(--accent);
+  font-weight: 700;
+  text-decoration: none;
+  border-bottom: 1px dotted currentColor;
+}
+.dashboard-agenda .agenda-kpis dd a:hover { text-decoration: underline; }
+.dashboard-agenda .agenda-kpis dd a:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Subtítulo del gráfico de ritmo. */
+.metas-corte-sub {
+  display: block;
+  color: var(--muted);
+  font-size: .8125rem;
+  font-weight: 400;
+}
+
+/* Semáforo institucional SGR (0–120 %): rojo <50, ámbar 50–79, verde ≥80. */
+.dashboard-analitico {
+  --sgr-danger: var(--bad);
+  --sgr-amber: var(--warn);
+  --sgr-ok: var(--ok);
+  --sgr-border-strong: var(--control-border, var(--line));
+}
+.dashboard-analitico .metas-barra--rojo .metas-barra-acreditadas,
+.dashboard-analitico .metas-leyenda .metas-muestra-rojo::before { background: var(--sgr-danger) !important; }
+.dashboard-analitico .metas-barra--ambar .metas-barra-acreditadas,
+.dashboard-analitico .metas-leyenda .metas-muestra-ambar::before { background: var(--sgr-amber) !important; }
+.dashboard-analitico .metas-barra--verde .metas-barra-acreditadas,
+.dashboard-analitico .metas-leyenda .metas-muestra-verde::before { background: var(--sgr-ok) !important; }
+.dashboard-analitico .metas-barra-pendientes,
+.dashboard-analitico .metas-leyenda .metas-muestra-pendientes::before {
+  background: var(--muted) !important;
+  opacity: .35;
+}
+.dashboard-analitico .metas-serie-avance--rojo { stroke: var(--sgr-danger) !important; }
+.dashboard-analitico .metas-serie-avance--ambar { stroke: var(--sgr-amber) !important; }
+.dashboard-analitico .metas-serie-avance--verde { stroke: var(--sgr-ok) !important; }
+
+/* Leyenda compacta del semáforo. */
+.dashboard-analitico .metas-leyenda-semaforo { gap: .35rem .9rem; }
+.dashboard-analitico .metas-leyenda-semaforo li::before {
+  width: .55rem;
+  height: .55rem;
+  border-radius: 50%;
+}
+.dashboard-analitico .metas-leyenda-semaforo .metas-muestra-referencia::before {
+  width: 2px;
+  height: .8rem;
+  border-radius: 0;
+}
+
+/* Sobre-cumplimiento visible junto al porcentaje. */
+.dashboard-analitico .metas-extra {
+  border-radius: 999px;
+  background: var(--ok-bg);
+  color: var(--sgr-ok);
+  font-size: .72rem;
+  font-weight: 700;
+  padding: .05rem .4rem;
+}
+
+/* Ceros neutros; ámbar solo con pendientes reales. */
+.dashboard-analitico .metas-pendiente { color: var(--sgr-amber); font-weight: 600; }
+.dashboard-analitico .metas-neutro { color: var(--muted); }
+
+/* Scrollbar delgado en la cola de prioridades. */
+.dashboard-analitico .metas-prioridades {
+  scrollbar-width: thin;
+  scrollbar-color: var(--sgr-border-strong) transparent;
+}
+.dashboard-analitico .metas-prioridades::-webkit-scrollbar { width: 6px; }
+.dashboard-analitico .metas-prioridades::-webkit-scrollbar-track { background: transparent; }
+.dashboard-analitico .metas-prioridades::-webkit-scrollbar-thumb {
+  background: var(--sgr-border-strong);
+  border-radius: 999px;
 }

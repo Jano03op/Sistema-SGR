@@ -1,31 +1,19 @@
 <section class="dashboard-agenda" aria-label="Agenda">
-  {% if periodos %}
-  <form method="get" class="dashboard-filtros dashboard-panel" aria-label="Período de Agenda" data-metas-reactivo>
-    <input type="hidden" name="vista" value="agenda">
-    <label>Período
-      <select name="periodo">
-        {% if not periodo %}<option value="" selected>Selecciona un período</option>{% endif %}
-        {% for opcion in periodos %}
-        <option value="{{ opcion.pk }}"{% if opcion == periodo %} selected{% endif %}>{{ opcion.nombre }} · {% if opcion.abierto %}Abierto{% else %}Cerrado{% endif %}</option>
-        {% endfor %}
-      </select>
-    </label>
-    <noscript><button type="submit" class="btn sec">Aplicar período</button></noscript>
-    <a class="btn sec" href="?vista=agenda">Limpiar filtros</a>
-  </form>
-  {% endif %}
   {% if periodo %}
   <dl class="agenda-kpis" aria-label="Indicadores operativos de Agenda">
     <div>
-      <dt>Por verificar</dt><dd{% if agenda.evidencias > 0 %} class="agenda-color-info"{% endif %}>{{ agenda.evidencias|default_if_none:'—' }}</dd>
+      <dt>Por verificar</dt>
+      <dd{% if agenda.evidencias > 0 %} class="agenda-color-info"{% endif %}><a href="{% url 'actividades:cola_validacion' %}?estado=evidencia">{{ agenda.evidencias|default_if_none:'—' }}</a></dd>
       <dd class="agenda-nota">Evidencia esperando decisión del Delegado</dd>
     </div>
     <div>
-      <dt>Puntaje pendiente</dt><dd{% if agenda.puntajes > 0 %} class="agenda-color-warn"{% endif %}>{{ agenda.puntajes|default_if_none:'—' }}</dd>
+      <dt>Puntaje pendiente</dt>
+      <dd{% if agenda.puntajes > 0 %} class="agenda-color-warn"{% endif %}><a href="{% url 'actividades:cola_validacion' %}?estado=puntaje">{{ agenda.puntajes|default_if_none:'—' }}</a></dd>
       <dd class="agenda-nota">Realizados/aprobados sin decisión de meta</dd>
     </div>
     <div>
-      <dt>Compromisos vencidos</dt><dd{% if agenda.vencidos > 0 %} class="agenda-color-bad"{% endif %}>{{ agenda.vencidos|default_if_none:'—' }}</dd>
+      <dt>Compromisos vencidos</dt>
+      <dd{% if agenda.vencidos > 0 %} class="agenda-color-bad"{% endif %}><a href="{% url 'agenda:tubo' %}?periodo={{ periodo.pk }}">{{ agenda.vencidos|default_if_none:'—' }}</a></dd>
       <dd class="agenda-nota">Solo abiertos (excluye Realizados y Retirados)</dd>
     </div>
     <div>
@@ -40,14 +28,17 @@
     </section>
     <section class="dashboard-panel" aria-labelledby="agenda-plazos">
       <h3 id="agenda-plazos">Compromisos abiertos por plazo y estado</h3>
-      <p class="agenda-nota">Solo compromisos abiertos, agrupados por fecha límite y estado registrado.</p>
+      {% if not agenda.plazos_total %}
+      <p class="agenda-nota">Sin compromisos abiertos en este período.</p>
+      <p><a href="{% url 'agenda:tubo' %}?periodo={{ periodo.pk }}">Ver en El Tubo →</a></p>
+      {% else %}
       <p><a href="{% url 'agenda:tubo' %}?periodo={{ periodo.pk }}">Ver en El Tubo →</a></p>
       {% include 'agenda/partials/dashboard_delegado_agenda_barras.html' with grafico=agenda.plazos only %}
+      {% endif %}
     </section>
     <section class="dashboard-panel" aria-labelledby="agenda-esperas">
       <h3 id="agenda-esperas">Tiempo en espera por etapa</h3>
-      <p class="agenda-nota">Días desde el inicio documentado de la etapa actual. Antigüedad no significa vencimiento.</p>
-      <p><a href="{% url 'cuentas:inicio' %}#mod-resolver-titulo">Ir a bandeja en Inicio →</a></p>
+      <p><a href="{% url 'actividades:cola_validacion' %}">Ir a Revisión →</a></p>
       {% if agenda.vigente %}
       <div class="agenda-grafico">
         {% for etapa in agenda.esperas_medias %}
@@ -72,7 +63,7 @@
       {% endif %}
     </section>
     <section class="dashboard-panel" aria-labelledby="agenda-organizaciones">
-      <h3 id="agenda-organizaciones">Top 5 organizaciones comunitarias</h3>
+      <h3 id="agenda-organizaciones">Origen y organizaciones</h3>
       {% include 'agenda/partials/dashboard_delegado_agenda_proporcion.html' with grafico=agenda.origen compacto='1' retirados=agenda.retirados only %}
       {% if agenda.organizaciones %}
       <p class="agenda-nota">{{ agenda.total_orgs }} organizaciones distintas con compromisos vinculados por catálogo en este período.</p>
@@ -96,8 +87,8 @@
   </div>
   <section class="dashboard-panel agenda-ancha" aria-labelledby="agenda-trabajo">
     <h3 id="agenda-trabajo">Compromisos por estado y decisión</h3>
-    {% include 'agenda/partials/dashboard_delegado_agenda_proporcion.html' with grafico=agenda.tendencias.trabajo sin_datos='Sin compromisos con fecha límite en el período seleccionado.' only %}
-    {% include 'agenda/partials/dashboard_delegado_agenda_proporcion.html' with grafico=agenda.tendencias.decisiones sin_datos='Sin compromisos realizados en el período.' only %}
+    {% include 'agenda/partials/dashboard_delegado_agenda_proporcion.html' with grafico=agenda.tendencias.trabajo sin_datos='Sin compromisos con fecha límite en el período seleccionado.' ocultar_nota='1' only %}
+    {% include 'agenda/partials/dashboard_delegado_agenda_proporcion.html' with grafico=agenda.tendencias.decisiones sin_datos='Sin compromisos realizados en el período.' ocultar_nota='1' ocultar_espera='1' only %}
   </section>
   {% else %}
   <p>No hay un período seleccionado.</p>

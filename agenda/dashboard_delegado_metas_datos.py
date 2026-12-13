@@ -69,6 +69,15 @@ def resumen(filas, ritmo, revisar):
                  pendientes=sum(f['pendientes'] for f in filas) if revisar else None)
     # Porcentajes enteros; pendientes es ancho adicional, no un total acumulado.
     meta = total['meta']
+    if meta:
+        pct = 100 * total['avance'] // meta
+        total['pct'] = pct
+        total['nivel'] = 'rojo' if pct < 50 else 'ambar' if pct < 80 else 'verde'
+        total['extra'] = max(0, pct - 100)
+    else:
+        total['pct'] = None
+        total['nivel'] = ''
+        total['extra'] = None
     total['barra'] = {
         'acreditadas': 100 * total['cubierto'] // meta,
         'pendientes': 100 * sum(min(f['pendientes'], f['falta']) for f in filas) // meta if revisar else None,

@@ -28,16 +28,18 @@ class DashboardDelegadoAnaliticoTests(BaseActividades):
             self.assertContains(response, caption)
         self.assertNotContains(response, 'id="dashboard-item"')
         self.assertContains(response, '<noscript><button type="submit" class="btn sec">Aplicar filtros</button></noscript>', html=True)
-        self.assertContains(response, '<a class="btn sec" href="?">Limpiar filtros</a>', html=True)
+        # S1: el encabezado muestra Limpiar solo con un filtro distinto al valor por defecto.
+        self.assertContains(response, '<a class="btn sec" href="?" aria-label="Limpiar filtros">Limpiar</a>', html=True)
         self.assertContains(response, 'name="orden"')
-        self.assertContains(response, '<summary>Ver ítems como tabla</summary>', html=True)
-        self.assertContains(response, '<summary>Ver asignaciones como tabla</summary>', html=True)
+        self.assertNotContains(response, 'como tabla')
         self.assertNotContains(response, '<details open')
-        self.assertRegex(response.text, r'class="metas-serie-avance" d="M 0 100 H [1-9][0-9]*"')
+        self.assertContains(response, 'Asignaciones (1)')
+        self.assertContains(response, 'Curva de ritmo')
+        self.assertRegex(response.text, r'class="metas-serie-avance metas-serie-avance--(rojo|ambar|verde)" d="M 0 100 H [1-9][0-9]*"')
         self.assertContains(response, 'class="metas-serie-referencia"')
         self.assertContains(response, 'class="metas-serie-corte"')
         cola = reverse('actividades:cola_validacion') + '?estado=evidencia'
-        self.assertContains(response, '<div><dt>Por revisar</dt><dd class="metas-info">0</dd></div>', html=True)
+        self.assertContains(response, '<div><dt>Por revisar</dt><dd class="metas-neutro">0</dd></div>', html=True)
         self.assertContains(response, f'<p class="metas-nota">El ritmo es una referencia de días hábiles calculada por asignación, no el puntaje oficial de SGR. La <a href="{cola}">cola general de validación</a> abarca más que este ítem y filtro.</p>', html=True)
         self.assertNotContains(response, '0 días hábiles de ausencia')
         self.assertContains(response, f'<input type="hidden" name="item" value="{self.item.pk}">', html=True)
@@ -56,6 +58,40 @@ class DashboardDelegadoAnaliticoTests(BaseActividades):
         self.assertContains(response, 'No hay asignaciones con brecha al corte.')
         self.assertNotContains(response, 'class="metas-asignacion"')
         self.assertContains(response, f'?periodo={self.periodo.pk}&amp;orden=cierre&amp;item={self.item.pk}&amp;solo_brecha=1')
+
+    def test_header_and_views_drop_redundant_prose_but_keep_controls(self):
+        crear_asignacion(self.funcionario, self.item, objetivo=4)
+        self.client.force_login(self.delegado)
+        for vista in ('metas', 'funcionarios', 'agenda'):
+            with self.subTest(vista=vista):
+                respuesta = self.client.get(self.dashboard_url,
+                                            {} if vista == 'metas' else {'vista': vista})
+                self.assertContains(respuesta, self.delegacion.nombre)
+                self.assertNotContains(respuesta, 'Seguimiento de solo lectura')
+                self.assertContains(respuesta, 'Dashboard del delegado')
+                self.assertNotRegex(respuesta.text,
+                                    r'<strong>[^<]+ · (?:Abierto|Cerrado)</strong>\s*<span>\(')
+                self.assertNotContains(respuesta, 'equipo activo actual')
+                self.assertNotContains(respuesta, 'no es una foto del equipo al cierre')
+                self.assertContains(respuesta, 'aria-current="page"')
+                self.assertContains(respuesta, 'class="btn sec"')
+        metas = self.client.get(self.dashboard_url)
+        self.assertContains(metas, 'aria-label="Ítems y metas"')
+        self.assertContains(metas, 'No cuentan como 0 %')
+        self.assertNotContains(metas, 'aria-label="Limpiar filtros"')
+        self.assertContains(self.client.get(self.dashboard_url, {'cargo': self.cargo.pk}),
+                            '<a class="btn sec" href="?" aria-label="Limpiar filtros">Limpiar</a>', html=True)
+        self.assertContains(metas, 'data-metodologia-abrir="dashboard-metodologia"')
+        self.assertContains(metas, '<dialog class="dashboard-metodologia" id="dashboard-metodologia"')
+        self.assertContains(metas, 'Cómo se calculan las brechas')
+        for texto in ('¿Qué metas necesitan seguimiento?', 'Localiza la brecha',
+                      'Resumen de todos los ítems', '· Todos los cargos',
+                      'Sin asignación para el alcance consultado'):
+            self.assertNotContains(metas, texto)
+        personal = self.client.get(self.dashboard_url, {'vista': 'funcionarios'})
+        self.assertNotContains(personal, 'Orden de mayor a menor')
+        agenda = self.client.get(self.dashboard_url, {'vista': 'agenda'})
+        self.assertNotContains(agenda, 'agrupados por fecha límite')
 
     def test_anonymous_request_requires_login(self):
         response = self.client.get(self.dashboard_url)
@@ -112,8 +148,10 @@ class DashboardDelegadoAnaliticoTests(BaseActividades):
         self.assertContains(response, '4/8 acreditadas')
         self.assertContains(response, 'Meta 12 → 7 · ref.')
         self.assertContains(response, '5 días hábiles de ausencia')
-        self.assertContains(response, '<td>7</td><td>1</td><td>6</td><td>5</td>', html=True)
-        self.assertContains(response, '<td>1</td><td>3</td><td>0</td><td>0</td>', html=True)
+        self.assertContains(response, '<strong>1/7 acreditadas</strong>', html=True)
+        self.assertContains(response, '<strong>3/1 acreditadas</strong>', html=True)
+        self.assertContains(response, 'faltan 6 al cierre')
+        self.assertContains(response, 'faltan 0 al cierre')
 
     def test_priority_selection_keeps_other_items_and_matches_current_assignment_totals(self):
         colega = crear_usuario('informes@example.com', Rol.FUNCIONARIO, self.delegacion, self.otro_cargo)
@@ -124,12 +162,12 @@ class DashboardDelegadoAnaliticoTests(BaseActividades):
         item_url = f'?periodo={self.periodo.pk}&amp;orden=brecha&amp;item={self.item.pk}'
         sibling_url = f'?periodo={self.periodo.pk}&amp;orden=brecha&amp;item={self.item_otro_cargo.pk}'
         self.assertContains(response, 'aria-label="Resumen de metas del equipo"', status_code=200)
-        self.assertContains(response, '<p class="metas-alcance">Resumen de todos los ítems para el período y el cargo seleccionados.</p>', html=True)
+        self.assertNotContains(response, 'Resumen de todos los ítems para el período y el cargo seleccionados.')
         self.assertContains(response, f'href="{item_url}" aria-current="true"')
         self.assertContains(response, f'href="{sibling_url}"')
         self.assertContains(response, f'<h3 id="dashboard-item-detalle">{self.item.nombre}</h3>', html=True)
         self.assertContains(response, '0/4 acreditadas', count=2)
-        self.assertContains(response, '<summary>Cómo se calculan las brechas</summary>', html=True)
+        self.assertContains(response, '<h3>Cómo se calculan las brechas</h3>', html=True)
 
     def test_activity_date_reconstruction_matches_current_credits_for_selected_item(self):
         colega = crear_usuario('informes@example.com', Rol.FUNCIONARIO, self.delegacion, self.otro_cargo)
@@ -152,10 +190,9 @@ class DashboardDelegadoAnaliticoTests(BaseActividades):
         response = self.client.get(self.dashboard_url, {'item': self.item.pk})
         self.assertContains(response, 'Reconstrucción por fecha de actividad', status_code=200)
         self.assertContains(response, 'No es un historial de estados ni una proyección.')
-        self.assertContains(response, '<tr><th scope="row">01/10/2026</th><td>1</td><td>1</td></tr>', html=True)
-        self.assertContains(response, '<tr><th scope="row">08/10/2026</th><td>1</td><td>2</td></tr>', html=True)
-        self.assertNotContains(response, '<th scope="row">09/10/2026</th>', html=True)
-        self.assertNotContains(response, '<th scope="row">02/10/2026</th>', html=True)
+        # Sin tabla: la reconstrucción solo usa fechas reales con créditos acreditados.
+        self.assertEqual(response.context['metas']['reconstruccion']['filas'],
+                         [(date(2026, 10, 1), 1, 1), (date(2026, 10, 8), 1, 2)])
 
     def test_closed_period_filters_links_and_distinguishes_zero_from_no_goal(self):
         cerrado = Periodo.objects.create(nombre='Período anterior', fecha_inicio=date(2026, 9, 1),
@@ -172,11 +209,11 @@ class DashboardDelegadoAnaliticoTests(BaseActividades):
         })
         self.assertEqual(response.status_code, 200)
         self.assertTrue('Cerrado' in response.text, 'Falta indicar que el período está cerrado.')
-        self.assertContains(response, 'equipo activo actual')
+        self.assertContains(response, 'no es una foto del equipo al cierre')
         self.assertContains(response, f'<h3 id="dashboard-item-detalle">{self.item.nombre}</h3>', html=True)
         self.assertContains(response, '0/0 acreditadas')
         self.assertNotContains(response, reverse('actividades:cola_validacion') + '?estado=evidencia')
-        self.assertContains(response, '<td>0</td><td>0</td><td>0</td><td>22</td>', html=True)
+        self.assertContains(response, '<span class="metas-ausencia">22 días hábiles de ausencia</span>', html=True)
         self.assertContains(response, '<summary>Funcionarios sin meta (1)</summary>', html=True)
         self.assertNotContains(response, self.item_otro_cargo.nombre)
         for persona in (self.funcionario, sin_meta):

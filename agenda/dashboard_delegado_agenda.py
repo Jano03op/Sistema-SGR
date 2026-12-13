@@ -149,6 +149,9 @@ def contexto_agenda(delegado, _equipo, periodo, _parametros, _alcance):
     from .dashboard_delegado_agenda_tendencias import datos_tendencias  # importe tardío: evita el ciclo
     hoy = timezone.localdate()
     vigente = periodo.abierto and periodo.fecha_inicio <= hoy <= periodo.fecha_fin
-    return {'agenda': {'vigente': vigente, **datos_compromisos(delegado, periodo, hoy, vigente),
+    compromisos = datos_compromisos(delegado, periodo, hoy, vigente)
+    return {'agenda': {'vigente': vigente, **compromisos,
+                       # Suma de los tramos ya calculados; no altera ninguna regla.
+                       'plazos_total': sum(fila['total'] for fila in compromisos['plazos']['filas']),
                        **datos_revision(delegado, periodo, hoy, vigente),
                        'tendencias': datos_tendencias(delegado, periodo, hoy, vigente)}}

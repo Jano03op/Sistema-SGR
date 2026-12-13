@@ -31,7 +31,8 @@ class DashboardDelegadoPersonalTests(BaseActividades):
         metas = self.client.get(self.url, parametros)
         self.assertContains(metas, f'href="?vista=funcionarios&amp;{alcance}"')
         personal = self.abrir(**parametros)
-        self.assertContains(personal, '<h2 id="dashboard-personal">Funcionarios</h2>', html=True)
+        self.assertNotContains(personal, '<h2 id="dashboard-personal">Funcionarios</h2>')
+        self.assertContains(personal, 'aria-label="Funcionarios"')
         self.assertContains(personal, f'href="?{alcance}"')
         self.assertContains(personal, 'aria-current="page"')
         self.assertContains(personal, '<input type="hidden" name="vista" value="funcionarios">', html=True)
@@ -62,17 +63,21 @@ class DashboardDelegadoPersonalTests(BaseActividades):
             self.assertContains(volumen, f'<li class="dashboard-evidencia-{etiqueta.lower().replace(" ", "-")}">{etiqueta}</li>', html=True)
         self.assertContains(volumen, 'aria-label="Aprobadas: 2; Pendientes: 1; Rechazadas: 1; Sin evidencia: 1"')
         self.assertContains(volumen, 'class="dashboard-evidencia-aprobadas" style="--cantidad: 2"')
-        for texto in ('Disponibilidad y calidad', 'Avance por meta asignada', 'Conversión de actividades',
-                      'Perfil operativo', '1 de 1 acreditadas', '5 (100 %)', '2 (40 %)', '1 (20 %)'):
+        for texto in ('Resultado individual', 'Ausencias', 'Rechazo de evidencia',
+                      'Felicitaciones / Reclamos', 'Avance por meta asignada', 'Conversión de actividades',
+                      'Perfil operativo', '1 de 1 acreditadas',
+                      '5 Registradas', '2 Evidencia aprobada', '1 Puntúan (20 %)'):
             self.assertContains(volumen, texto)
-        self.assertContains(volumen, '<dt>Base de metas</dt><dd>100 %</dd>', html=True)
-        self.assertContains(volumen, '<dt>Ajuste</dt><dd>0 puntos</dd>', html=True)
+        self.assertNotContains(volumen, 'Disponibilidad y calidad')
+        self.assertContains(volumen, '<dd class="dashboard-persona-subtitulo">Base 100 % · 0 pts</dd>', html=True)
         self.assertContains(volumen, '<details class="dashboard-personal-tabla">')
-        self.assertContains(volumen, '<summary>Ver todos los números como tabla</summary>', html=True)
+        self.assertContains(volumen, '<summary>Desglose por funcionario</summary>', html=True)
         self.assertLess(volumen.text.index('aria-label="Estados de evidencia"'),
                         volumen.text.index('class="dashboard-comparacion"'))
         self.assertContains(volumen, 'data-metas-reactivo', count=2)
-        self.assertContains(volumen, '<a class="btn sec" href="?vista=funcionarios">Limpiar filtros</a>', html=True)
+        # Elegir persona o métrica no es un filtro: Limpiar solo aparece con filtros
+        # distintos del valor por defecto.
+        self.assertNotContains(volumen, 'aria-label="Limpiar filtros"')
 
     def test_compromisos_por_fecha_limite_hoy_no_esta_vencido_y_retirados_no_suman(self):
         estado = Solicitud.Estado
@@ -124,10 +129,10 @@ class DashboardDelegadoPersonalTests(BaseActividades):
         self.assertContains(respuesta, 'id="dashboard-persona-contexto"', count=1)
         self.assertContains(respuesta, f'<input type="hidden" name="persona" value="{self.funcionario.pk}">', html=True)
         self.assertNotContains(respuesta, '<details open')
-        self.assertContains(respuesta, '<dt>Resultado</dt><dd>10 %</dd>', html=True)
-        for texto in ('Meta ajustada: 0', 'Días hábiles de ausencia: 22 · 0 de 22 días hábiles disponibles',
-                      'Felicitaciones: 1 · Reclamos: 0'):
-            self.assertContains(respuesta, texto, count=1)
+        self.assertContains(respuesta, '<dt>Resultado individual</dt><dd>10 %</dd>', html=True)
+        for texto in ('Meta ajustada: 0', '<dd>22 días</dd>', '0 de 22 días hábiles disponibles',
+                      '<dt>Felicitaciones / Reclamos</dt><dd>1 / 0</dd>'):
+            self.assertContains(respuesta, texto, html=True, count=1)
         for texto in ('Vacaciones', 'Asunto privado', 'Detalle privado',
                       reverse('agenda:funcionario_detalle', args=[colega.pk])):
             self.assertNotContains(respuesta, texto)
@@ -136,7 +141,8 @@ class DashboardDelegadoPersonalTests(BaseActividades):
         self.assertEqual(self.client.get(perfil).status_code, 200)
         sin_meta = self.abrir(**filtros, persona=colega.pk)
         self.assertContains(sin_meta, 'Sin meta asignada; no equivale a 0 %.')
-        self.assertContains(sin_meta, 'Días hábiles de ausencia: 0 · 22 de 22 días hábiles disponibles')
+        self.assertContains(sin_meta, '22 de 22 días hábiles disponibles')
+        self.assertContains(sin_meta, '<dd>0 días</dd>', html=True)
         self.assertNotContains(sin_meta, f'href="{perfil}"')
 
     def test_ordena_por_metrica_con_empates_estables_y_tasas_ausentes_al_final(self):

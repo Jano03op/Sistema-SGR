@@ -1,32 +1,11 @@
-<section class="dashboard-personal" aria-labelledby="dashboard-personal">
-  <h2 id="dashboard-personal">Funcionarios</h2>
-  <form method="get" class="dashboard-filtros dashboard-panel" aria-label="Filtros de funcionarios" data-metas-reactivo>
-    <input type="hidden" name="vista" value="funcionarios">
-    {% if personal.seleccionada %}
-    <input type="hidden" name="persona" value="{{ personal.seleccionada.persona.pk }}">
-    {% endif %}
-    <label>Período
-      <select name="periodo">
-        {% if not periodo %}<option value="">Sin período abierto</option>{% endif %}
-        {% for opcion in periodos %}
-        <option value="{{ opcion.pk }}"{% if opcion.pk == periodo.pk %} selected{% endif %}>{{ opcion.nombre }} · {% if opcion.abierto %}Abierto{% else %}Cerrado{% endif %}</option>
-        {% endfor %}
-      </select>
-    </label>
-    <label>Cargo
-      <select name="cargo">
-        <option value="">Todos los cargos</option>
-        {% for opcion in personal.cargos %}
-        <option value="{{ opcion.pk }}"{% if opcion.pk == personal.cargo.pk %} selected{% endif %}>{{ opcion.nombre }}</option>
-        {% endfor %}
-      </select>
-    </label>
-    <input type="hidden" name="metrica" value="{{ personal.metrica }}">
-    <noscript><button type="submit" class="btn sec">Aplicar filtros</button></noscript>
-    <a class="btn sec" href="?vista=funcionarios">Limpiar filtros</a>
-  </form>
+{% comment %}
+Funcionarios sin tarjeta de filtros duplicada: período y cargo viven en el encabezado.
+Las barras de progreso se reservan para la comparativa superior y para el avance por
+meta asignada; el resto se resume en métricas y contadores en línea.
+{% endcomment %}
+<section class="dashboard-personal" aria-label="Funcionarios">
   {% if personal.filtros_descartados %}
-  <p>Algunos filtros ya no están disponibles para este alcance y no se aplicaron.</p>
+  <p role="status">Algunos filtros ya no están disponibles para este alcance y no se aplicaron.</p>
   {% endif %}
 
   {% if personal.persona_descartada %}
@@ -52,7 +31,6 @@
         <noscript><button type="submit" class="btn sec">Aplicar</button></noscript>
       </form>
     </header>
-    <p>Orden de mayor a menor según la métrica elegida; los valores sin datos aparecen al final. Selecciona un nombre para ver su contexto.</p>
     {% if personal.metrica == 'resultado' %}
     {% include 'agenda/partials/dashboard_delegado_personal_resultado.html' %}
     {% else %}
@@ -94,11 +72,8 @@
     </ul>
     {% endif %}
     <details class="dashboard-personal-tabla">
-      <summary>Ver todos los números como tabla</summary>
-      <h4 id="dashboard-personal-matriz">Desglose de actividades y compromisos</h4>
-      <p>La evidencia aprobada no implica que la actividad puntúe. La tasa de rechazo solo usa evidencias aprobadas o rechazadas.</p>
-      <p>Los compromisos retirados no entran en la tasa de realización. Solo el período abierto vigente muestra vencimientos activos; en otros períodos los compromisos sin cerrar aparecen como abiertos.</p>
-      <div class="dashboard-tabla" role="region" aria-labelledby="dashboard-personal-matriz" tabindex="0">
+      <summary>Desglose por funcionario</summary>
+      <div class="dashboard-tabla" role="region" aria-label="Desglose de actividades y compromisos · {{ periodo.nombre }}" tabindex="0">
         <table>
           <caption>Actividades por fecha de actividad; compromisos por fecha límite · {{ periodo.nombre }}</caption>
           <thead>
@@ -135,22 +110,28 @@
       <h3 id="dashboard-persona-nombre">{{ fila.persona.get_full_name }} · {{ fila.persona.cargo.nombre|default:"Sin cargo" }}</h3>
       <a href="{% url 'agenda:funcionario_detalle' fila.persona.pk %}?periodo={{ periodo.pk }}">Ver ficha oficial de {{ fila.persona.get_full_name }}</a>
     </header>
+    <dl class="dashboard-persona-franja" aria-label="Resumen individual">
+      <div>
+        <dt>Resultado individual</dt>
+        <dd>{% if fila.tiene_meta %}{{ fila.resultado }} %{% else %}Sin meta{% endif %}</dd>
+        <dd class="dashboard-persona-subtitulo">{% if fila.tiene_meta %}Base {{ fila.base_resultado }} % · {{ fila.reconocimiento.delta }} pts{% else %}Sin base de metas{% endif %}</dd>
+      </div>
+      <div>
+        <dt>Ausencias</dt>
+        <dd>{{ fila.ausentes }} días</dd>
+        <dd class="dashboard-persona-subtitulo">{{ fila.disponibles }} de {{ fila.habiles }} días hábiles disponibles</dd>
+      </div>
+      <div>
+        <dt>Rechazo de evidencia</dt>
+        <dd>{% if fila.decididas %}{{ fila.rechazo }} %{% else %}Sin decisiones{% endif %}</dd>
+        <dd class="dashboard-persona-subtitulo">{% if fila.decididas %}{{ fila.rechazadas }} de {{ fila.decididas }}{% else %}Sin evidencias decididas{% endif %}</dd>
+      </div>
+      <div>
+        <dt>Felicitaciones / Reclamos</dt>
+        <dd>{{ fila.reconocimiento.felicitaciones }} / {{ fila.reconocimiento.reclamos }}</dd>
+      </div>
+    </dl>
     <div class="dashboard-persona-grid">
-      <section class="dashboard-persona-card">
-        <h4>Disponibilidad y calidad</h4>
-        <p>Días hábiles de ausencia: {{ fila.ausentes }} · {{ fila.disponibles }} de {{ fila.habiles }} días hábiles disponibles</p>
-        {% if fila.habiles %}<meter aria-label="Días hábiles disponibles" max="{{ fila.habiles|stringformat:'d' }}" value="{{ fila.disponibles|stringformat:'d' }}"></meter>{% endif %}
-        <p>Rechazo de evidencia: {% if fila.decididas %}{{ fila.rechazadas }} de {{ fila.decididas }} ({{ fila.rechazo }} %){% else %}Sin decisiones{% endif %}</p>
-      </section>
-      <section class="dashboard-persona-card">
-        <h4>Resultado individual</h4>
-        <p>Felicitaciones: {{ fila.reconocimiento.felicitaciones }} · Reclamos: {{ fila.reconocimiento.reclamos }}</p>
-        <dl class="dashboard-persona-resultado">
-          <div><dt>Base de metas</dt><dd>{% if fila.tiene_meta %}{{ fila.base_resultado }} %{% else %}Sin meta{% endif %}</dd></div>
-          <div><dt>Ajuste</dt><dd>{{ fila.reconocimiento.delta }} puntos</dd></div>
-          <div><dt>Resultado</dt><dd>{% if fila.tiene_meta %}{{ fila.resultado }} %{% else %}Sin base{% endif %}</dd></div>
-        </dl>
-      </section>
       <section class="dashboard-persona-card">
         <h4>Avance por meta asignada</h4>
         {% if fila.tiene_meta %}
@@ -165,43 +146,30 @@
       </section>
       <section class="dashboard-persona-card">
         <h4>Conversión de actividades</h4>
-        <p>Las cifras se comparan con el total registrado. Aprobar evidencia no asigna puntaje.</p>
-        {% for color, etapa, cantidad, porcentaje in fila.conversion %}
-        <p><strong>{{ etapa }}</strong> · {{ cantidad }}{% if fila.volumen %} ({{ porcentaje }} %){% endif %}</p>
-        {% if fila.volumen %}<div class="dashboard-evidencia-barra dashboard-conversion-barra" aria-hidden="true"><span class="dashboard-serie-{{ color }}" style="--avance: {{ porcentaje|stringformat:'d' }}%"></span></div>{% endif %}
-        <p class="dashboard-persona-subtitulo">
-          {% if color == 'control' %}{{ fila.pendientes }} pendientes · {{ fila.rechazadas }} rechazadas · {{ fila.sin_evidencia }} sin evidencia
-          {% elif color == 'ok' %}{{ fila.puntaje_pendiente }} con decisión de puntaje pendiente
-          {% else %}Solo cuentan las actividades acreditadas para una meta asignada.{% endif %}
+        <p class="dashboard-conversion-linea">
+          <span>{{ fila.volumen }} Registradas</span>
+          <span class="dashboard-conversion-flecha" aria-hidden="true">→</span>
+          <span>{{ fila.aprobadas }} Evidencia aprobada</span>
+          <span class="dashboard-conversion-flecha" aria-hidden="true">→</span>
+          <span>{{ fila.puntuables }} Puntúan{% if fila.volumen %} ({{ fila.conversion.2.3 }} %){% endif %}</span>
         </p>
-        {% endfor %}
+        {% if fila.puntaje_pendiente %}
+        <p class="dashboard-persona-subtitulo">{{ fila.puntaje_pendiente }} con decisión de puntaje pendiente</p>
+        {% endif %}
       </section>
       <section class="dashboard-persona-card dashboard-persona-perfil">
         <h4>Perfil operativo</h4>
-        <div class="dashboard-persona-operativo">
-          {% for titulo, total, segmentos in fila.perfil %}
-          <section>
-            <h5>{{ titulo }}</h5>
-            {% if total %}
-            <div class="dashboard-evidencia-barra" aria-hidden="true">
-              {% for color, etiqueta, cantidad in segmentos %}
-              {% if cantidad %}<span class="dashboard-serie-{{ color }}" style="--cantidad: {{ cantidad|stringformat:'d' }}"></span>{% endif %}
-              {% endfor %}
-            </div>
-            {% endif %}
-            <ul class="dashboard-evidencia-leyenda">
-              {% for color, etiqueta, cantidad in segmentos %}
-              <li class="dashboard-serie-{{ color }}">{{ etiqueta }}: {{ cantidad }}</li>
-              {% endfor %}
-            </ul>
-            {% if forloop.first %}
-            <p class="dashboard-persona-subtitulo">{{ total }} no retirados · Retirados: {{ fila.retirados }}{% if personal.mostrar_vencidos %} · Abiertos vencidos: {{ fila.vencidos }}{% endif %}. El cierre se compara con la fecha registrada de la actividad vinculada.</p>
-            {% else %}
-            <p class="dashboard-persona-subtitulo">{{ total }} actividades por fecha de actividad.</p>
-            {% endif %}
-          </section>
-          {% endfor %}
+        {% for titulo, total, segmentos in fila.perfil %}
+        <div class="dashboard-perfil-linea">
+          <span class="dashboard-perfil-titulo">{{ titulo }}</span>
+          <ul class="dashboard-evidencia-leyenda">
+            {% for color, etiqueta, cantidad in segmentos %}
+            <li class="dashboard-serie-{{ color }}">{{ etiqueta }}: {{ cantidad }}</li>
+            {% endfor %}
+          </ul>
         </div>
+        {% endfor %}
+        {% if fila.retirados %}<p class="dashboard-persona-subtitulo">{{ fila.no_retirados }} no retirados · Retirados: {{ fila.retirados }}{% if personal.mostrar_vencidos %} · Abiertos vencidos: {{ fila.vencidos }}{% endif %}</p>{% endif %}
       </section>
     </div>
     <details class="dashboard-personal-tabla dashboard-persona-tabla">
@@ -237,6 +205,6 @@
   {% elif periodo %}
   <p>No hay funcionarios activos en este alcance.</p>
   {% else %}
-  <p>No hay un período abierto. Selecciona un período registrado para consultar sus actividades y compromisos.</p>
+  <p>No hay un período abierto. Seleccione un período registrado para consultar sus actividades y compromisos.</p>
   {% endif %}
 </section>

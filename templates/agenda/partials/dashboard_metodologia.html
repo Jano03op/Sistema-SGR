@@ -1,0 +1,43 @@
+{% comment %}
+Explicaciones que antes vivían dentro de las tarjetas (S2). Se concentran en un único
+panel nativo que se abre desde el encabezado; no repite datos del período consultado.
+{% endcomment %}
+<dialog class="dashboard-metodologia" id="dashboard-metodologia" aria-labelledby="dashboard-metodologia-titulo">
+  <div class="dashboard-metodologia-cabecera">
+    <h2 id="dashboard-metodologia-titulo">Metodología del dashboard</h2>
+    <button type="button" class="btn sec" data-metodologia-cerrar>Cerrar</button>
+  </div>
+  <div class="dashboard-metodologia-cuerpo">
+    <h3>Ritmo y créditos actuales</h3>
+    <p class="metas-nota">El ritmo es una referencia de días hábiles calculada por asignación, no el puntaje oficial de SGR.
+      {% if metas %}{% if metas.revision_url %}La <a href="{{ metas.revision_url }}">cola general de validación</a> abarca más que este ítem y filtro.{% else %}No hay un conteo de la cola de revisión para este período.{% endif %}{% endif %}</p>
+    <p>Use los créditos actuales y la fecha registrada de cada actividad. No es un historial de estados ni una proyección.</p>
+
+    <h3>Cómo se calculan las brechas</h3>
+    <p>Las barras muestran la parte cubierta de cada meta ajustada. Los excedentes se cuentan como acreditados, pero no cubren la brecha de otra asignación. No es el puntaje ponderado de SGR.</p>
+    <p>Las ausencias se cuentan de lunes a viernes dentro del período, según los registros disponibles.</p>
+    {% if metas.estado_periodo == 'cerrado' or metas.estado_periodo == 'reconstruccion' %}
+    <p>Período no vigente: la consulta se reconstruye con los registros disponibles; no es una foto del equipo al cierre.</p>
+    {% endif %}
+
+    <h3>Agenda y compromisos</h3>
+    <p>Entradas y cierres observados por semana; no es un inventario del pendiente histórico.</p>
+    <p>Por verificar se cuenta dentro de En proceso. Los compromisos abiertos por plazo excluyen Realizados y Retirados.</p>
+    <p>La evidencia aprobada no es una decisión: solo el puntaje explícito cuenta.</p>
+    <p>La espera en cada etapa se mide desde el inicio documentado de la etapa actual; antigüedad no significa vencimiento.</p>
+
+    <h3>Comparaciones y resultado individual</h3>
+    <p>La barra muestra el cumplimiento base y la marca el resultado tras el ajuste de felicitaciones y reclamos (escala 0–120). Quienes no tienen meta asignada van al final; «Sin meta» no equivale a 0 %.</p>
+
+    <h3>Conversión de actividades</h3>
+    <p>Las cifras se comparan con el total registrado. Aprobar evidencia no asigna puntaje.</p>
+    <p>Solo cuentan las actividades acreditadas para una meta asignada.</p>
+
+    <h3>Evidencia y puntaje</h3>
+    <p>La evidencia aprobada no implica que la actividad puntúe. La tasa de rechazo solo usa evidencias aprobadas o rechazadas.</p>
+
+    <h3>Compromisos retirados y vencimientos</h3>
+    <p>Los compromisos retirados no entran en la tasa de realización. Solo el período abierto vigente muestra vencimientos activos; en otros períodos los compromisos sin cerrar aparecen como abiertos.</p>
+    <p>El cierre se compara con la fecha registrada de la actividad vinculada.</p>
+  </div>
+</dialog>

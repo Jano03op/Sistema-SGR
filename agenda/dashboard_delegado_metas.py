@@ -28,6 +28,15 @@ ORDENES = {'brecha': 'Brecha al corte', 'evidencias': 'Evidencias por revisar',
            'cierre': 'Faltan para el cierre'}
 
 
+def _semaforo_pct(avance, meta):
+    """Porcentaje entero y nivel del semáforo institucional (0–120 %) para una fila."""
+    if not meta:
+        return None, '', None
+    pct = 100 * avance // meta
+    nivel = 'rojo' if pct < 50 else 'ambar' if pct < 80 else 'verde'
+    return pct, nivel, max(0, pct - 100)
+
+
 def contexto_metas(delegado, equipo, periodo, parametros, alcance):
     item_pedido = identificador(parametros.get('item', ''))
     orden = parametros.get('orden', 'brecha')
@@ -51,6 +60,8 @@ def contexto_metas(delegado, equipo, periodo, parametros, alcance):
                      'meta_original': originales[par], 'meta': meta, 'avance': avance,
                      'falta': max(0, meta - avance), 'cubierto': min(meta, avance),
                      'referencia': referencia, 'brecha': max(0, referencia - avance) if ritmo else None,
+                     'pct': _semaforo_pct(avance, meta)[0], 'nivel': _semaforo_pct(avance, meta)[1],
+                     'extra': _semaforo_pct(avance, meta)[2],
                      'pendientes': pendientes[par] if revisar else None, 'ausentes': dias - disponibles}
             datos.update(resumen([datos], ritmo, revisar))
             todas.append(datos)

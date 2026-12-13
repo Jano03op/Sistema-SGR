@@ -2,7 +2,7 @@
   <div class="agenda-proporcion-cabecera">
     <h4>{{ grafico.nombre }}</h4>
     <strong class="agenda-total">
-      {% if grafico.espera %}{% if grafico.espera.mediana != None %}mediana {{ grafico.espera.mediana }} d · más antigua {{ grafico.espera.maximo }} d{% if grafico.espera.desconocidos %} · {{ grafico.espera.desconocidos }} sin fecha fiable{% endif %}{% elif grafico.espera.pendientes %}{{ grafico.espera.pendientes }} sin fecha fiable{% else %}sin casos{% endif %}
+      {% if grafico.espera and not ocultar_espera %}{% if grafico.espera.mediana != None %}mediana {{ grafico.espera.mediana }} d · más antigua {{ grafico.espera.maximo }} d{% if grafico.espera.desconocidos %} · {{ grafico.espera.desconocidos }} sin fecha fiable{% endif %}{% elif grafico.espera.pendientes %}{{ grafico.espera.pendientes }} sin fecha fiable{% else %}sin casos{% endif %}
       {% else %}{{ grafico.total }} compromisos del período{% endif %}
     </strong>
   </div>
@@ -17,6 +17,6 @@
     <li class="agenda-color-{{ segmento.color }}">{{ segmento.etiqueta }}: <strong>{{ segmento.porcentaje }} % ({{ segmento.valor }})</strong></li>
     {% endfor %}
   </ul>
-  {% if grafico.nota %}<p class="agenda-nota">{{ grafico.nota }}</p>{% endif %}
+  {% if grafico.nota and not ocultar_nota %}<p class="agenda-nota">{{ grafico.nota }}</p>{% endif %}
   {% if retirados %}<p class="agenda-nota">{{ retirados }} retirado{{ retirados|pluralize }} aparte.</p>{% endif %}
 </div>

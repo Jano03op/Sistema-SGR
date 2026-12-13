@@ -1,0 +1,33 @@
+{% comment %}
+Filtros del dashboard en el encabezado (S1): período inline y, cuando la pestaña maneja
+cargos, también cargo. Recarga automática con el mecanismo reactivo existente y Limpiar
+solo cuando hay un filtro distinto al valor por defecto.
+{% endcomment %}
+{% if cabecera %}
+<form method="get" class="dashboard-cabecera-filtros" data-metas-reactivo aria-label="Filtros del dashboard">
+  <input type="hidden" name="vista" value="{{ cabecera.vista }}">
+  {% for oculto in cabecera.conservar %}
+  <input type="hidden" name="{{ oculto.nombre }}" value="{{ oculto.valor }}">
+  {% endfor %}
+  <label for="dashboard-periodo">Período
+    <select id="dashboard-periodo" name="periodo">
+      {% if not cabecera.periodo %}<option value="">Sin período abierto</option>{% endif %}
+      {% for opcion in cabecera.periodos %}
+      <option value="{{ opcion.pk }}"{% if opcion.pk == cabecera.periodo.pk %} selected{% endif %}>{{ opcion.nombre }} · {% if opcion.abierto %}Abierto{% else %}Cerrado{% endif %}</option>
+      {% endfor %}
+    </select>
+  </label>
+  {% if cabecera.cargos %}
+  <label for="dashboard-cargo">Cargo
+    <select id="dashboard-cargo" name="cargo">
+      <option value="">Todos los cargos</option>
+      {% for opcion in cabecera.cargos %}
+      <option value="{{ opcion.pk }}"{% if opcion.pk == cabecera.cargo.pk %} selected{% endif %}>{{ opcion.nombre }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  {% endif %}
+  <noscript><button type="submit" class="btn sec">Aplicar filtros</button></noscript>
+  {% if cabecera.filtros_activos %}<a class="btn sec" href="{{ cabecera.url_limpiar }}" aria-label="Limpiar filtros">Limpiar</a>{% endif %}
+</form>
+{% endif %}

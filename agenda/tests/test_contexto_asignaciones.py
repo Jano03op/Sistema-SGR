@@ -13,7 +13,7 @@ from indicadores.tests.test_integracion_plantillas import enlaces, href_de, para
 ASIGNACIONES = 'indicadores:metas'
 DETALLE_PERSONAL = 'agenda:funcionario_detalle'
 RESUMEN_NOMINAL = 'agenda:delegacion_detalle'
-ETIQUETA_RESULTADO = 'Detalle del funcionario'
+ETIQUETA_RESULTADO = 'Ver ficha'
 ETIQUETA_ASIGNACION = 'Metas'  # L26b: el detalle ofrece Metas como única vista de asignaciones y metas
 ETIQUETA_METAS = 'Metas'
 
