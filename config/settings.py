@@ -53,7 +53,16 @@ INSTALLED_APPS = [
     'indicadores',
     'organizacion',
     'beneficios',
+    'api_movil',
 ]
+
+# API de la app móvil del Funcionario (api_movil). Orígenes separados por comas;
+# sin la variable se usan los de la app Android y del desarrollo con Vite.
+if os.environ.get('DJANGO_MOVIL_ORIGENES', '').strip():
+    MOVIL_ORIGENES_PERMITIDOS = [
+        origen.strip() for origen in os.environ['DJANGO_MOVIL_ORIGENES'].split(',') if origen.strip()
+    ]
+MOVIL_TOKEN_HORAS = int(os.environ.get('DJANGO_MOVIL_TOKEN_HORAS', '12'))
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',

@@ -14,6 +14,10 @@
 !indicadores/**
 !organizacion/
 !organizacion/**
+!beneficios/
+!beneficios/**
+!api_movil/
+!api_movil/**
 !templates/
 !templates/**
 !static/

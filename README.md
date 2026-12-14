@@ -67,3 +67,4 @@ por sí sola no configura esa decodificación.
 - [Guía del equipo](docs/guia-equipo.md) · [copia Word](docs/guia-equipo.docx).
 - [Requisitos de octubre](docs/requerimientos-octubre-2026.md) · [Beneficios para infancias](docs/beneficios-festividades.md).
 - [Arquitectura 4+1](docs/evaluacion-2/arquitectura.md) · [plan de pruebas](docs/evaluacion-2/plan-pruebas.md).
+- [API móvil para la app Android del Funcionario](docs/api-movil.md) (`/api/movil/v1/`, también cómo actualizar la EC2).

@@ -13,4 +13,5 @@ urlpatterns = [
     path('organizacion/', include('organizacion.urls')),
     path('indicadores/', include('indicadores.urls')),
     path('beneficios/', include('beneficios.urls')),
+    path('api/movil/v1/', include('api_movil.urls')),
 ]

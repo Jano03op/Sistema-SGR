@@ -30,7 +30,7 @@ Desde la raíz del checkout, tras revisión semántica de todos los archivos del
 commit seleccionado y confirmación por el operador de HEAD:
 
 ```sh
-git archive --format=tar HEAD manage.py requirements.txt requirements-deploy.txt .dockerignore config cuentas actividades agenda indicadores organizacion templates deploy/aws/Dockerfile deploy/aws/nginx.conf.example > source.tar
+git archive --format=tar HEAD manage.py requirements.txt requirements-deploy.txt .dockerignore config cuentas actividades agenda indicadores organizacion beneficios api_movil templates deploy/aws/Dockerfile deploy/aws/nginx.conf.example > source.tar
 python deploy/aws/validate_release.py source.tar
 sha256sum source.tar
 ```
