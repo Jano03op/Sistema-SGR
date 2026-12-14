@@ -69,3 +69,11 @@ CSRF_COOKIE_SECURE = True
 SECURE_SSL_REDIRECT = True
 # Solo Nginx local debe poder llegar a Gunicorn y sobrescribir esta cabecera.
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+# HSTS (ISO 27002 8.24 / 8.20): el navegador recordará usar solo HTTPS.
+# Se parte con 1 hora para validar el certificado y luego se sube a 1 año.
+SECURE_HSTS_SECONDS = int(os.environ.get('DJANGO_HSTS_SECONDS', '3600'))
+SECURE_HSTS_INCLUDE_SUBDOMAINS = False
+SECURE_HSTS_PRELOAD = False
+# Caché compartida entre workers de Gunicorn para el límite de intentos de acceso.
+CACHES = {'default': {'BACKEND': 'django.core.cache.backends.db.DatabaseCache',
+                      'LOCATION': 'sgr_cache'}}

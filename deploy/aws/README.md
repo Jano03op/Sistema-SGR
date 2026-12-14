@@ -174,6 +174,9 @@ Solo tras éxito y confirmación de DB nueva vacía, ejecutar UNA VEZ migracione
 ```sh
 docker run --rm --network sgr-private --env-file "$APP_ENV_FILE" \
   sgr-app:academic python manage.py migrate --noinput
+# Tabla de caché compartida (límite de intentos de acceso, settings_ec2.CACHES)
+docker run --rm --network sgr-private --env-file "$APP_ENV_FILE" \
+  sgr-app:academic python manage.py createcachetable
 docker run --rm --env-file "$APP_ENV_FILE" \
   -v /srv/sgr/static:/app/staticfiles \
   sgr-app:academic python manage.py collectstatic --noinput

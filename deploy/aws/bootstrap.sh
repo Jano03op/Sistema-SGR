@@ -131,6 +131,7 @@ phase=application
 printf 'phase: application\n'
 docker build -f /srv/sgr/source/deploy/aws/Dockerfile -t sgr-app:academic /srv/sgr/source
 docker run --rm --network sgr-private --env-file /etc/sgr/app.env sgr-app:academic python manage.py migrate --noinput
+docker run --rm --network sgr-private --env-file /etc/sgr/app.env sgr-app:academic python manage.py createcachetable
 docker run --rm --network sgr-private --env-file /etc/sgr/app.env \
     -v /srv/sgr/static:/app/staticfiles:Z sgr-app:academic python manage.py collectstatic --noinput
 docker run -d --name sgr-app --restart unless-stopped --network sgr-private \
