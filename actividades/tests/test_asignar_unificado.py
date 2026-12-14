@@ -1,3 +1,6 @@
+from pathlib import Path
+from unittest.mock import patch
+
 from django.test import override_settings
 from django.urls import reverse
 
@@ -17,10 +20,10 @@ class AsignarUnificadoTests(BaseActividades):
         respuesta = self.client.get(reverse("actividades:asignar"))
         self.assertEqual(respuesta.status_code, 200)
         self.assertContains(respuesta, "Actividad del período")
-        self.assertContains(respuesta, "Solicitud territorial / El Tubo")
+        self.assertContains(respuesta, "Compromiso / El Tubo")
         self.assertContains(respuesta, 'class="ui-segmented-tab is-active" aria-current="page"')
         self.assertContains(respuesta, 'class="ui-panel ui-panel--form"')
-        self.assertContains(respuesta, 'class="ui-form-grid asignacion-grilla"')
+        self.assertContains(respuesta, 'class="asignacion-grilla"')
         self.assertContains(respuesta, reverse("actividades:asignar"))
         # T1: la pestaña de entrada separada apunta a Nuevo compromiso.
         self.assertContains(respuesta, reverse("actividades:compromiso_nuevo"))
@@ -29,7 +32,7 @@ class AsignarUnificadoTests(BaseActividades):
         respuesta = self.client.get(reverse("actividades:solicitud_nueva"))
         self.assertEqual(respuesta.status_code, 200)
         self.assertContains(respuesta, "Actividad del período")
-        self.assertContains(respuesta, "Solicitud territorial / El Tubo")
+        self.assertContains(respuesta, "Compromiso / El Tubo")
         self.assertContains(respuesta, 'class="ui-segmented-tab is-active" aria-current="page"')
         self.assertContains(respuesta, 'class="ui-panel ui-panel--form"')
         self.assertContains(respuesta, 'class="ui-form-grid"')
@@ -86,10 +89,12 @@ class AsignarUnificadoTests(BaseActividades):
                         contenido.index("ui-segmented-tabs"))
 
     def test_asignar_presentacion_unificada_centrada(self):
-        """S2/S3/S4: contenedor centrado, grilla 2 columnas, labels limpios."""
+        """S2/S3/S4: contenedor centrado, filas 3/2/1, labels limpios."""
         contenido = self._contenido("actividades:asignar")
         self.assertIn('class="asignacion-contenido"', contenido)
-        self.assertIn('class="ui-form-grid asignacion-grilla"', contenido)
+        self.assertIn('class="asignacion-grilla"', contenido)
+        self.assertIn('class="asignacion-fila asignacion-fila--3"', contenido)
+        self.assertIn('class="asignacion-fila asignacion-fila--2"', contenido)
         self.assertIn('class="ui-panel ui-panel--form"', contenido)
         # S3: tildes corregidas sin tocar Python; asterisco solo en requeridos.
         self.assertIn("Ítem *</label>", contenido)
@@ -103,6 +108,71 @@ class AsignarUnificadoTests(BaseActividades):
         # S4: ícono de la organización alineado dentro del input público.
         self.assertIn('class="vinculo-organizacion"', contenido)
         self.assertIn("vinculo-organizacion-icono", contenido)
+        # Solo el título de sección conserva «(opcional)».
+        self.assertIn("Vínculo comunal <span class=\"asignacion-opcional\">(opcional)</span>", contenido)
+        self.assertIn('<label for="vinculo-organizacion">Organización comunal</label>', contenido)
+        self.assertNotIn("Organización comunal (opcional)", contenido)
+
+    def test_estilos_de_ancho_compartido_y_colapso_movil(self):
+        css = Path('actividades/static/actividades/asignacion-ui.css').read_text(encoding='utf-8')
+        self.assertIn('.asignacion-contenido { width: 100%; max-width: 56rem;', css)
+        self.assertIn('.asignacion-nav { width: 100%; max-width: 56rem;', css)
+        self.assertIn('@media (max-width: 899px)', css)
+        self.assertIn('.asignacion-fila--2, .asignacion-fila--3 { grid-template-columns: minmax(0, 1fr); }', css)
+
+    def test_titulo_y_pestana_cambian_segun_el_modo(self):
+        periodo = self._contenido("actividades:asignar")
+        compromiso = self._contenido("actividades:compromiso_nuevo")
+        self.assertIn("<h1>Asignar actividad</h1>", periodo)
+        self.assertIn("<h1>Ingresar compromiso</h1>", compromiso)
+        self.assertIn("Compromiso / El Tubo", periodo)
+        self.assertNotIn("Solicitud territorial / El Tubo", periodo)
+        self.assertIn('class="ui-segmented-tabs asignacion-nav"', periodo)
+        self.assertLess(periodo.index("<h1>Asignar actividad</h1>"),
+                        periodo.index("ui-segmented-tabs"))
+
+    def test_actividad_incluye_contacto_y_accion_corta_con_placeholders(self):
+        contenido = self._contenido("actividades:asignar")
+        self.assertIn('name="contacto"', contenido)
+        self.assertIn('name="telefono"', contenido)
+        self.assertIn('for="id_contacto">Persona de contacto</label>', contenido)
+        self.assertIn('for="id_telefono">Teléfono</label>', contenido)
+        self.assertIn('<input type="text" name="accion"', contenido)
+        self.assertIn('placeholder="Ej: Visita en terreno, entrega de oficio, coordinación vecinal..."', contenido)
+        self.assertIn('placeholder="Detalla el trabajo a realizar y consideraciones para la evidencia..."', contenido)
+
+    def test_asignar_guarda_contacto_telefono_y_accion(self):
+        with patch('django.utils.timezone.localdate', return_value=HOY):
+            respuesta = self.client.post(reverse("actividades:asignar"), {
+                "funcionario": self.funcionario.pk, "item": self.item.pk,
+                "fecha": HOY.isoformat(), "contacto": "Vecina Demo",
+                "telefono": "912345678", "accion": "Visita en terreno",
+                "descripcion": "Atención de prueba",
+            })
+        self.assertEqual(respuesta.status_code, 302)
+        from actividades.models import Actividad
+        actividad = Actividad.objects.get(descripcion="Atención de prueba")
+        self.assertEqual((actividad.contacto, actividad.telefono, actividad.accion),
+                         ("Vecina Demo", "912345678", "Visita en terreno"))
+
+    def test_datos_adicionales_cerrados_por_defecto_y_abiertos_con_errores(self):
+        contenido = self._contenido("actividades:compromiso_nuevo")
+        self.assertIn('<details class="asignacion-datos">', contenido)
+        self.assertIn("Datos adicionales (opcionales)", contenido)
+        respuesta = self.client.post(reverse("actividades:compromiso_nuevo"), {
+            "funcionario": self.funcionario.pk, "item": "",
+            "fecha_limite": HOY.isoformat(), "contacto": "Vecina Demo",
+            "descripcion": "Compromiso con error", "area_persona": "Barrio Norte",
+        })
+        rerender = respuesta.content.decode()
+        self.assertIn('<details class="asignacion-datos" open>', rerender)
+        self.assertIn('value="Barrio Norte"', rerender)
+        self.assertIn('class="asignacion-fila asignacion-fila--2"', rerender)
+
+    def test_compromiso_usa_cancelar_y_mantiene_su_destino(self):
+        contenido = self._contenido("actividades:compromiso_nuevo")
+        self.assertIn(f'<a class="ui-button ui-button--text" href="{reverse("agenda:tubo")}">Cancelar</a>', contenido)
+        self.assertNotIn("Volver a El Tubo", contenido)
 
     def test_asignar_orden_de_botones_secundario_izquierda_primario_derecha(self):
         """S2: Cancelar a la izquierda y Asignar actividad (primario) a la derecha."""
@@ -130,12 +200,14 @@ class AsignarUnificadoTests(BaseActividades):
         contenido = self._contenido("actividades:solicitud_nueva")
         self.assertIn("ui-panel ui-panel--form", contenido)
         self.assertIn("ui-segmented-tabs", contenido)
+        self.assertNotIn("Detalla el trabajo a realizar", contenido)
         self.assertNotIn("data-asignacion-cupo", contenido)
         self.assertNotIn("vinculo-organizacion-icono", contenido)
         self.client.force_login(self.funcionario)
         propio = self._contenido("actividades:compromiso_nuevo")
         self.assertIn("ingreso-titulo", propio)
         self.assertNotIn("data-asignacion-cupo", propio)
+        self.assertNotIn("Detalla el trabajo a realizar", propio)
 
     # ------------------------------------------------------------------
     # T2 (S1/S5-S6): cupo real del destinatario y option vacío localizado.

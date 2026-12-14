@@ -27,7 +27,7 @@ Autocompletado visible del vínculo comunal (T2, S2) con dos modos:
   {{ form.organizacion_id }}
   {{ form.contacto_persona_id }}
   <p{% if icono_organizacion %} class="vinculo-organizacion"{% endif %}>
-    <label for="vinculo-organizacion">Organización comunal (opcional)</label>
+    <label for="vinculo-organizacion">Organización comunal{% if not omitir_opcional %} (opcional){% endif %}</label>
     {% if icono_organizacion %}<span class="vinculo-organizacion-icono" aria-hidden="true">{% include "actividades/partials/ingreso_icono.html" with icono='organizacion' only %}</span>
     {% endif %}<input type="text" id="vinculo-organizacion" list="vinculo-lista-organizaciones"
            autocomplete="off" value="{{ nombre_organizacion|default:'' }}">
@@ -37,7 +37,7 @@ Autocompletado visible del vínculo comunal (T2, S2) con dos modos:
   <p role="alert">{{ form.organizacion_id.errors|striptags }}</p>
   {% endif %}
   <p id="vinculo-contacto-bloque" hidden>
-    <label for="vinculo-contacto">Persona de contacto de esa organización (opcional)</label>
+    <label for="vinculo-contacto">Persona de contacto de esa organización{% if not omitir_opcional %} (opcional){% endif %}</label>
     <input type="text" id="vinculo-contacto" list="vinculo-lista-contactos"
            autocomplete="off" value="{{ nombre_contacto|default:'' }}">
     <datalist id="vinculo-lista-contactos"></datalist>

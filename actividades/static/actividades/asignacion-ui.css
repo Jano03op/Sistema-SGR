@@ -4,6 +4,7 @@
 
 /* Contenedor centrado de lectura (S2), ancho máximo compartido por ambas pestañas. */
 .asignacion-contenido { width: 100%; max-width: 56rem; margin-inline: auto; }
+.asignacion-nav { width: 100%; max-width: 56rem; margin-inline: auto; }
 
 /* Encabezado común (S1): título a la izquierda, píldora de cupo a la derecha. */
 .asignacion-cabecera { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
@@ -14,15 +15,28 @@
 .asignacion-cupo-valor { display: block; font-weight: 600; }
 .asignacion-cupo-nota { display: block; font-size: 12px; color: var(--muted); }
 
-/* Grilla limpia de 2 columnas para campos cortos (S2/S4); ui-field--full ocupa la fila. */
-.asignacion-grilla { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-@media (max-width: 640px) {
-  .asignacion-grilla { grid-template-columns: 1fr; }
+/* Filas explícitas: 3 cortos, 2 medios y descripción completa (S2). */
+.asignacion-grilla { display: grid; gap: 16px; }
+.asignacion-fila { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.asignacion-fila--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.asignacion-fila--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 899px) {
+  .asignacion-fila--2, .asignacion-fila--3 { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Datos adicionales plegados; se abren solos con valores o errores. */
+.asignacion-datos { margin-top: 20px; border-top: 1px solid var(--line); }
+.asignacion-datos summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 10px 0; cursor: pointer; list-style: none; font-size: 15px; font-weight: 600; }
+.asignacion-datos summary::-webkit-details-marker { display: none; }
+.asignacion-datos summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.asignacion-chevron { width: 9px; height: 9px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); transition: transform .15s ease; }
+.asignacion-datos[open] .asignacion-chevron { transform: rotate(225deg); }
+.asignacion-datos .asignacion-grilla { padding-top: 4px; }
+@media (prefers-reduced-motion: reduce) { .asignacion-chevron { transition: none; } }
 
 /* Sección de vínculo comunal con separador sutil (S3), sin <fieldset> nativo. */
 .asignacion-seccion { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 16px; }
-.asignacion-seccion h2 { font-size: 15px; margin-bottom: 8px; }
+.asignacion-seccion h2 { font-size: 15px; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
 .asignacion-opcional { font-size: 13px; font-weight: 400; color: var(--muted); }
 
 /* S4: ícono de la organización alineado dentro del input de búsqueda público.

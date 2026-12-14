@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% load static %}
-{% block title %}{% if compromiso_separado and not compromiso_propio %}Asignar actividad{% elif compromiso_separado %}Nuevo compromiso{% else %}Ingresar solicitud futura{% endif %} · SGR{% endblock %}
+{% block title %}{% if compromiso_separado and not compromiso_propio %}Ingresar compromiso{% elif compromiso_separado %}Nuevo compromiso{% else %}Ingresar solicitud futura{% endif %} · SGR{% endblock %}
 {% block extra_head %}
   <link rel="stylesheet" href="{% static 'agenda/ui-components.css' %}?v=ui-3">
   {% if compromiso_separado and not compromiso_propio %}
-  <link rel="stylesheet" href="{% static 'actividades/asignacion-ui.css' %}?v=asignacion-ui-2">
+  <link rel="stylesheet" href="{% static 'actividades/asignacion-ui.css' %}?v=asignacion-ui-3">
   <script src="{% static 'actividades/vinculos-comunales.js' %}" defer></script>
   {% comment %} T2 (S1): mejora progresiva del cupo del destinatario. {% endcomment %}
   <script src="{% static 'actividades/asignacion-ui.js' %}?v=asignacion-ui-1" defer></script>

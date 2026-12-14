@@ -61,10 +61,18 @@ class FormularioAsignacion(forms.ModelForm):
 
     class Meta:
         model = Actividad
-        fields = ["funcionario", "item", "fecha", "descripcion", "accion"]
-        widgets = {"fecha": forms.DateInput(attrs={"type": "date"}),
-                   "accion": forms.Textarea(attrs={"rows": 2}),
-                   "descripcion": forms.Textarea(attrs={"rows": 3})}
+        fields = ["funcionario", "item", "fecha", "contacto", "telefono",
+                  "accion", "descripcion"]
+        widgets = {
+            "fecha": forms.DateInput(attrs={"type": "date"}),
+            "accion": forms.TextInput(attrs={
+                "placeholder": "Ej: Visita en terreno, entrega de oficio, coordinación vecinal..."}),
+            "contacto": forms.TextInput(attrs={"placeholder": "Nombre de la persona atendida"}),
+            "telefono": forms.TextInput(attrs={"placeholder": "Teléfono de contacto"}),
+            "descripcion": forms.Textarea(attrs={
+                "rows": 3,
+                "placeholder": "Detalla el trabajo a realizar y consideraciones para la evidencia..."}),
+        }
 
     def __init__(self, *args, delegado, **kwargs):
         from .selectores import funcionarios_asignables, items_asignables
@@ -76,6 +84,8 @@ class FormularioAsignacion(forms.ModelForm):
         # delegación y el nombre solo no basta para elegir el correcto.
         self.fields["item"].label_from_instance = (
             lambda item: f"{item.nombre} — {item.cargo.nombre}")
+        self.fields["contacto"].label = "Persona de contacto"
+        self.fields["telefono"].label = "Teléfono"
 
     def clean_funcionario(self):
         funcionario = self.cleaned_data.get("funcionario")

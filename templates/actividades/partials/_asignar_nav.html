@@ -11,7 +11,7 @@ existe saldo real con dueño; sin él la salida es neutra. ``funcionario_cupo_id
 <header class="asignacion-cabecera">
   <div>
     <span class="tag">Delegación · Asignación</span>
-    <h1>Asignar actividad</h1>
+    <h1>{% if modo == 'solicitud' %}Ingresar compromiso{% else %}Asignar actividad{% endif %}</h1>
     <p>Asigne tareas directas al equipo o ingrese compromisos vecinales para seguimiento en El Tubo.</p>
   </div>
   <p class="asignacion-cupo" data-asignacion-cupo>
@@ -30,13 +30,13 @@ existe saldo real con dueño; sin él la salida es neutra. ``funcionario_cupo_id
 </div>
 {% endif %}
 
-<nav class="ui-segmented-tabs" aria-label="Modalidad de asignación">
+<nav class="ui-segmented-tabs{% if cabecera %} asignacion-nav{% endif %}" aria-label="Modalidad de asignación">
   <a href="{% url 'actividades:asignar' %}{% if funcionario_cupo_id %}?funcionario_cupo={{ funcionario_cupo_id }}{% endif %}" class="ui-segmented-tab{% if modo == 'periodo' %} is-active{% endif %}"{% if modo == 'periodo' %} aria-current="page"{% endif %}>
     <span class="tab-title">📅 Actividad del período</span>
     <span class="tab-desc">Cumplimiento del trimestre actual con foto de evidencia</span>
   </a>
   <a href="{% url 'actividades:compromiso_nuevo' %}{% if funcionario_cupo_id %}?funcionario_cupo={{ funcionario_cupo_id }}{% endif %}" class="ui-segmented-tab{% if modo == 'solicitud' %} is-active{% endif %}"{% if modo == 'solicitud' %} aria-current="page"{% endif %}>
-    <span class="tab-title">📋 Solicitud territorial / El Tubo</span>
+    <span class="tab-title">📋 Compromiso / El Tubo</span>
     <span class="tab-desc">Compromiso vecinal o futuro sin foto inmediata</span>
   </a>
 </nav>

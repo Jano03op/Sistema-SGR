@@ -25,38 +25,60 @@ elegidos siguen viniendo del mismo BoundFields.
         </div>
       {% endif %}
 
-      <div class="ui-form-grid asignacion-grilla">
+      <div class="asignacion-grilla">
         {% if modo == 'periodo' %}
+        <div class="asignacion-fila asignacion-fila--3">
           {% include "actividades/partials/asignacion_campo.html" with campo=form.funcionario only %}
           {% include "actividades/partials/asignacion_campo.html" with campo=form.item etiqueta="Ítem" only %}
           {% include "actividades/partials/asignacion_campo.html" with campo=form.fecha ayuda="Debe pertenecer a un período abierto." only %}
-          {% include "actividades/partials/asignacion_campo.html" with campo=form.accion etiqueta="Acción" ancho=1 only %}
-          {% include "actividades/partials/asignacion_campo.html" with campo=form.descripcion etiqueta="Descripción" ancho=1 only %}
+        </div>
+        <div class="asignacion-fila asignacion-fila--2">
+          {% include "actividades/partials/asignacion_campo.html" with campo=form.contacto only %}
+          {% include "actividades/partials/asignacion_campo.html" with campo=form.telefono only %}
+        </div>
+        <div class="asignacion-fila">
+          {% include "actividades/partials/asignacion_campo.html" with campo=form.accion etiqueta="Acción" only %}
+        </div>
+        <div class="asignacion-fila">
+          {% include "actividades/partials/asignacion_campo.html" with campo=form.descripcion etiqueta="Descripción" only %}
+        </div>
         {% else %}
+        <div class="asignacion-fila asignacion-fila--3">
           {% if form.funcionario %}{% include "actividades/partials/asignacion_campo.html" with campo=form.funcionario only %}{% endif %}
           {% include "actividades/partials/asignacion_campo.html" with campo=form.item etiqueta="Ítem" only %}
           {% include "actividades/partials/asignacion_campo.html" with campo=form.fecha_limite ayuda="Puede superar el período actual." only %}
+        </div>
+        <div class="asignacion-fila asignacion-fila--2">
           {% include "actividades/partials/asignacion_campo.html" with campo=form.contacto only %}
           {% include "actividades/partials/asignacion_campo.html" with campo=form.telefono only %}
-          {% include "actividades/partials/asignacion_campo.html" with campo=form.descripcion etiqueta="Descripción" ancho=1 only %}
+        </div>
+        <div class="asignacion-fila">
+          {% include "actividades/partials/asignacion_campo.html" with campo=form.descripcion etiqueta="Descripción" only %}
+        </div>
         {% endif %}
       </div>
 
       {% if modo == 'solicitud' %}
-      <section class="asignacion-seccion" aria-labelledby="asignacion-datos-adicionales">
-        <h2 id="asignacion-datos-adicionales">Datos adicionales <span class="asignacion-opcional">(opcionales)</span></h2>
-        <div class="ui-form-grid asignacion-grilla">
-          {% include "actividades/partials/asignacion_campo.html" with campo=form.territorio only %}
-          {% include "actividades/partials/asignacion_campo.html" with campo=form.origen only %}
-          {% include "actividades/partials/asignacion_campo.html" with campo=form.area_persona only %}
-          {% include "actividades/partials/asignacion_campo.html" with campo=form.dependencia only %}
+      <details class="asignacion-datos"{% if form.territorio.value or form.origen.value or form.area_persona.value or form.dependencia.value or form.territorio.errors or form.origen.errors or form.area_persona.errors or form.dependencia.errors %} open{% endif %}>
+        <summary>Datos adicionales (opcionales)<span class="asignacion-chevron" aria-hidden="true"></span></summary>
+        <div class="asignacion-grilla">
+          <div class="asignacion-fila asignacion-fila--2">
+            {% include "actividades/partials/asignacion_campo.html" with campo=form.territorio only %}
+            {% include "actividades/partials/asignacion_campo.html" with campo=form.origen only %}
+          </div>
+          <div class="asignacion-fila">
+            {% include "actividades/partials/asignacion_campo.html" with campo=form.area_persona only %}
+          </div>
+          <div class="asignacion-fila">
+            {% include "actividades/partials/asignacion_campo.html" with campo=form.dependencia only %}
+          </div>
         </div>
-      </section>
+      </details>
       {% endif %}
 
       <section class="asignacion-seccion">
         <h2>Vínculo comunal <span class="asignacion-opcional">(opcional)</span></h2>
-        {% include "actividades/partials/vinculos_comunales.html" with icono_organizacion=1 nombre_organizacion=form.instance.organizacion_nombre nombre_contacto=form.instance.contacto_persona.nombre %}
+        {% include "actividades/partials/vinculos_comunales.html" with icono_organizacion=1 omitir_opcional=1 nombre_organizacion=form.instance.organizacion_nombre nombre_contacto=form.instance.contacto_persona.nombre %}
       </section>
 
       <div class="acts ui-form-actions">
@@ -64,7 +86,7 @@ elegidos siguen viniendo del mismo BoundFields.
         <a class="ui-button ui-button--text" href="{% url 'cuentas:inicio' %}">Cancelar</a>
         <button class="ui-button ui-button--primary" type="submit">Asignar actividad</button>
         {% else %}
-        <a class="ui-button ui-button--text" href="{% url 'agenda:tubo' %}">Volver a El Tubo</a>
+        <a class="ui-button ui-button--text" href="{% url 'agenda:tubo' %}">Cancelar</a>
         <button class="ui-button ui-button--primary" type="submit">Ingresar compromiso</button>
         {% endif %}
       </div>

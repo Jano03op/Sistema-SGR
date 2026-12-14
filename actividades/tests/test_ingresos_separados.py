@@ -178,7 +178,7 @@ class DisenoCompromisoSeparado(BaseVistas):
         respuesta = self.client.get(url("compromiso_nuevo"))
         self.assertEqual(respuesta.status_code, 200)
         self.assertTemplateUsed(respuesta, 'actividades/partials/asignacion_form.html')
-        self.assertContains(respuesta, 'class="ui-form-grid asignacion-grilla"')
+        self.assertContains(respuesta, 'class="asignacion-grilla"')
         self.assertNotContains(respuesta, 'id="ingreso-resumen"')
         self.assertContains(respuesta, "Cupo diario")
         self.assertContains(respuesta, "name=\"funcionario\"")
