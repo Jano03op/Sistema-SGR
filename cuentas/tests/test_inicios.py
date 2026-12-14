@@ -37,6 +37,8 @@ class InicioConDatosTests(BaseActividades):
                     self.assertContains(respuesta, '<b>25%</b>')
                     self.assertEqual(
                         respuesta.context['inicio_operativo']['equipo']['total'], 25)
+                elif usuario.rol == 'Coordinador':
+                    self.assertContains(respuesta, '<dt>Resultado global</dt><dd>25 %</dd>', html=True)
                 else:
                     self.assertContains(respuesta, '<div class="n">25%</div>')
 
