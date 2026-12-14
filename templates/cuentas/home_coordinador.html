@@ -15,7 +15,7 @@
   <div class="hero">
     <div><span class="tag">Coordinación</span><h2>Resumen de las delegaciones</h2>
       <p>{% if periodo %}{{ periodo.nombre }} · {{ periodo.fecha_inicio|date:"d-m-Y" }} al {{ periodo.fecha_fin|date:"d-m-Y" }}{% else %}No hay un período abierto.{% endif %}</p></div>
-    <div class="acts">
+    <div class="acts coordinator-acts">
       {% if dashboard_operativo %}<button type="button" class="btn lt dos-metodologia" data-dialogo="dos-metodologia" aria-haspopup="dialog">? Metodología</button>{% endif %}
       <a class="btn lt" href="{% url 'agenda:delegaciones' %}">Ver delegaciones →</a>
     </div>

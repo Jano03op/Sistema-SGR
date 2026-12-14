@@ -10,7 +10,7 @@ el semáforo oficial en el cumplimiento y un modal <dialog> de metodología.
 <section class="dos dos--coordinador" aria-label="Seguimiento operativo">
   <dialog id="dos-metodologia" class="dos-dialogo" aria-labelledby="dos-metodologia-titulo">
     <h3 id="dos-metodologia-titulo">Metodología</h3>
-    <p>{{ dashboard_operativo.nota_cumplimiento }}</p>
+    <p>El cumplimiento promedia los resultados individuales. Una persona sin meta no equivale a 0 %. La barra se llena al 100 %; el excedente se indica aparte, hasta el 120 %.</p>
     <p>El resultado global corresponde a toda la organización en el período abierto. Los demás indicadores muestran el alcance seleccionado.</p>
     <p>Actividades del período según su estado registrado. Cada estado abre su desglose agregado dentro del panel.</p>
     {% if dashboard_operativo.organizaciones %}<p>{{ dashboard_operativo.organizaciones.nota }}</p>{% endif %}
@@ -103,10 +103,10 @@ el semáforo oficial en el cumplimiento y un modal <dialog> de metodología.
             <span class="dos-track" aria-hidden="true"><b class="dos-actual" style="--dos-w: {{ fila.ancho }}%"></b></span>
             {% endif %}
             {% if dashboard_operativo.comparando and fila.previo != None %}
-            <span class="dos-track" aria-hidden="true"><b class="dos-previo" style="--dos-w: {{ fila.ancho_previo }}%"></b></span>
+            <span class="dos-track" aria-hidden="true"><b class="dos-previo" style="--dos-w: {% if coordinador %}{{ fila.previo|ancho_barra }}{% else %}{{ fila.ancho_previo }}{% endif %}%"></b></span>
             {% endif %}
           </span>
-          <span class="dos-nums">{{ fila.total|entero }} %{% if dashboard_operativo.comparando and fila.previo != None %}<br>{{ fila.previo|entero }} %{% endif %}{% if coordinador %}{% with excedente=fila.total|excedente %}{% if excedente %} <b class="dos-extra">{{ excedente }}</b>{% endif %}{% endwith %}{% endif %}</span>
+          <span class="dos-nums">{{ fila.total|entero }} %{% if coordinador %}{% with excedente=fila.total|excedente %}{% if excedente %} <b class="dos-extra">{{ excedente }}</b>{% endif %}{% endwith %}{% endif %}{% if dashboard_operativo.comparando and fila.previo != None %}<br>{{ fila.previo|entero }} %{% endif %}</span>
         </a>
         {% empty %}
         <p class="dos-vacio">Sin delegaciones.</p>
@@ -141,10 +141,10 @@ el semáforo oficial en el cumplimiento y un modal <dialog> de metodología.
       </header>
       <div class="dos-plot">
         {% for fila in dashboard_operativo.filas_evidencias %}
-        <a class="dos-fila" href="{{ fila.url_detalle }}" aria-label="Actividades {{ fila.nombre|lower }} en {{ dashboard_operativo.periodo.nombre }}: {{ fila.cantidad }}. Ver el desglose agregado.">
+        <a class="dos-fila" href="{{ fila.url_detalle }}" aria-label="Actividades {{ fila.nombre|lower }} en {{ dashboard_operativo.periodo.nombre }}: {{ fila.cantidad }}.{% if coordinador and dashboard_operativo.comparando and fila.previo != None %} En {{ dashboard_operativo.previo.nombre }}: {{ fila.previo }}.{% endif %} Ver el desglose agregado.">
           <span class="dos-rotulo">{{ fila.nombre }}</span>
           <span class="dos-track" aria-hidden="true"><b class="dos-seg-{{ fila.color }}" style="--dos-w: {{ fila.ancho }}%"></b></span>
-          <span class="dos-nums">{{ fila.cantidad }}</span>
+          <span class="dos-nums">{{ fila.cantidad }}{% if coordinador and dashboard_operativo.comparando and fila.previo != None %}<small class="dos-comparado">{{ fila.previo }} anterior</small>{% endif %}</span>
         </a>
         {% endfor %}
       </div>
