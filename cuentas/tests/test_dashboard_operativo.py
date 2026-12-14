@@ -87,10 +87,13 @@ class PanelOperativoTests(BaseActividades):
         for usuario in (self.administrador, self.coordinador):
             with self.subTest(rol=usuario.rol):
                 r = self.inicio(usuario)
-                self.assertContains(r, 'Panel de gestión')
                 self.assertContains(r, TITULO)
                 self.assertContains(r, self.periodo.nombre)
                 self.assertNotContains(r, 'Panel operativo compartido por el inicio')
+        # El Administrador conserva su doble encabezado; el Coordinador usa el
+        # encabezado del propio inicio (S1): sin «Seguimiento operativo / Panel de gestión».
+        self.assertContains(self.inicio(self.administrador), 'Panel de gestión')
+        self.assertNotContains(self.inicio(self.coordinador), 'Panel de gestión')
 
     def test_otros_roles_y_anonimo_no_ven_el_panel(self):
         for usuario in (self.delegado, self.funcionario):

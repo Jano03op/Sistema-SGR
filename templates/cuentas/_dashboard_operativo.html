@@ -1,8 +1,23 @@
-{% load agenda_extras %}
+{% load agenda_extras coordinator_dashboard %}
 {% comment %}
 Panel operativo compartido por el inicio de Administrador y Coordinador.
 Cifras de la agenda; filtros y detalle por vínculos GET.
+Con la marca «coordinador» (T1) el panel pierde su doble encabezado,
+autoenvía los filtros al cambiarlos, usa la franja compacta de 5 indicadores,
+el semáforo oficial en el cumplimiento y un modal <dialog> de metodología.
 {% endcomment %}
+{% if coordinador %}
+<section class="dos dos--coordinador" aria-label="Seguimiento operativo">
+  <dialog id="dos-metodologia" class="dos-dialogo" aria-labelledby="dos-metodologia-titulo">
+    <h3 id="dos-metodologia-titulo">Metodología</h3>
+    <p>{{ dashboard_operativo.nota_cumplimiento }}</p>
+    <p>El resultado global corresponde a toda la organización en el período abierto. Los demás indicadores muestran el alcance seleccionado.</p>
+    <p>Actividades del período según su estado registrado. Cada estado abre su desglose agregado dentro del panel.</p>
+    {% if dashboard_operativo.organizaciones %}<p>{{ dashboard_operativo.organizaciones.nota }}</p>{% endif %}
+    {% if dashboard_operativo.comparando %}<p>{{ dashboard_operativo.nota_comparacion }}</p>{% endif %}
+    <form method="dialog"><button class="dos-plain">Cerrar</button></form>
+  </dialog>
+{% else %}
 <section class="dos" aria-labelledby="dos-titulo">
   <div class="dos-hero">
     <div>
@@ -11,8 +26,9 @@ Cifras de la agenda; filtros y detalle por vínculos GET.
       <p class="dos-help">Compara delegaciones y revisa los registros detrás de cada indicador.</p>
     </div>
   </div>
+{% endif %}
   {% if dashboard_operativo.hay_periodos %}
-  <form method="get" action="{% url 'cuentas:inicio' %}" class="dos-filtros" aria-label="Filtros del panel operativo">
+  <form method="get" action="{% url 'cuentas:inicio' %}" class="dos-filtros" aria-label="Filtros del panel operativo"{% if coordinador %} data-dos-auto{% endif %}>
     <label>Período
       <select name="periodo">
         {% for opcion in dashboard_operativo.opciones_periodos %}
@@ -41,40 +57,62 @@ Cifras de la agenda; filtros y detalle por vínculos GET.
         {% endfor %}
       </select>
     </label>
+    {% if coordinador %}
+    {% if dashboard_operativo.filtros_activos %}<a class="dos-plain dos-enlace" href="{% url 'cuentas:inicio' %}">Limpiar</a>{% endif %}
+    <noscript><button type="submit" class="dos-plain">Actualizar filtros</button></noscript>
+    {% else %}
     <button type="submit" class="dos-plain">Aplicar</button>
     <a class="dos-plain dos-enlace" href="{% url 'cuentas:inicio' %}">Restablecer</a>
+    {% endif %}
   </form>
   {% if dashboard_operativo.periodo %}
   <p class="dos-subline" role="status">{{ dashboard_operativo.periodo.nombre }} · {% if dashboard_operativo.cerrado %}Cerrado{% else %}En curso{% endif %}{% if dashboard_operativo.comparando %} · Comparación: {{ dashboard_operativo.previo.nombre }}{% endif %}</p>
+  {% if coordinador %}
+  <dl class="dos-stats dos-franja" aria-label="Indicadores del alcance elegido">
+    <div class="dos-stat"><dt>Resultado global</dt><dd>{{ total|entero }} %</dd></div>
+    <div class="dos-stat"><dt>Delegaciones / Funcionarios</dt><dd>{{ dashboard_operativo.filas_delegaciones|length }} / {{ dashboard_operativo.funcionarios }}</dd></div>
+    <div class="dos-stat"><dt>Actividades registradas</dt><dd>{{ dashboard_operativo.conteos.total }}</dd></div>
+    <div class="dos-stat"><dt>Evidencias pendientes</dt><dd>{{ dashboard_operativo.conteos.pendientes }}</dd></div>
+    <div class="dos-stat"><dt>Organizaciones vinculadas</dt><dd>{{ dashboard_operativo.organizaciones.vinculadas_total }}</dd></div>
+  </dl>
+  {% else %}
   <dl class="dos-stats" aria-label="Cifras del alcance elegido">
     <div class="dos-stat"><dt>Actividades registradas</dt><dd>{{ dashboard_operativo.conteos.total }}</dd></div>
     <div class="dos-stat"><dt>Evidencias pendientes</dt><dd>{{ dashboard_operativo.conteos.pendientes }}</dd></div>
     <div class="dos-stat"><dt>Organizaciones vinculadas</dt><dd>{{ dashboard_operativo.organizaciones.vinculadas_total }}</dd></div>
     <div class="dos-stat"><dt>Funcionarios sin meta</dt><dd>{{ dashboard_operativo.sin_meta }}</dd></div>
   </dl>
+  {% endif %}
   <div class="dos-grid">
     <section class="dos-panel" aria-labelledby="dos-cumpl-titulo">
       <header>
         <h3 id="dos-cumpl-titulo">Cumplimiento por delegación</h3>
+        {% if not coordinador %}
         <p class="dos-help">{{ dashboard_operativo.nota_cumplimiento }}</p>
         {% if dashboard_operativo.comparando %}<p class="dos-help">{{ dashboard_operativo.nota_comparacion }}</p>{% endif %}
+        {% endif %}
       </header>
       <div class="dos-plot">
         {% for fila in dashboard_operativo.filas_delegaciones %}
         <a class="dos-fila" href="{{ fila.url }}" aria-label="{{ fila.nombre }}: {{ fila.total|entero }} %{% if dashboard_operativo.comparando and fila.previo != None %}, comparación {{ fila.previo|entero }} %{% endif %}. Ver las personas de la delegación.">
           <span class="dos-rotulo">{{ fila.nombre }}</span>
           <span class="dos-dual">
+            {% if coordinador %}
+            <span class="dos-track" aria-hidden="true"><b class="{{ fila.total|semaforo }}" style="--dos-w: {{ fila.total|ancho_barra }}%"></b></span>
+            {% else %}
             <span class="dos-track" aria-hidden="true"><b class="dos-actual" style="--dos-w: {{ fila.ancho }}%"></b></span>
+            {% endif %}
             {% if dashboard_operativo.comparando and fila.previo != None %}
             <span class="dos-track" aria-hidden="true"><b class="dos-previo" style="--dos-w: {{ fila.ancho_previo }}%"></b></span>
             {% endif %}
           </span>
-          <span class="dos-nums">{{ fila.total|entero }} %{% if dashboard_operativo.comparando and fila.previo != None %}<br>{{ fila.previo|entero }} %{% endif %}</span>
+          <span class="dos-nums">{{ fila.total|entero }} %{% if dashboard_operativo.comparando and fila.previo != None %}<br>{{ fila.previo|entero }} %{% endif %}{% if coordinador %}{% with excedente=fila.total|excedente %}{% if excedente %} <b class="dos-extra">{{ excedente }}</b>{% endif %}{% endwith %}{% endif %}</span>
         </a>
         {% empty %}
         <p class="dos-vacio">Sin delegaciones.</p>
         {% endfor %}
       </div>
+      {% if not coordinador %}
       <details>
         <summary>Ver datos como tabla</summary>
         <div class="dos-tw"><table>
@@ -94,11 +132,12 @@ Cifras de la agenda; filtros y detalle por vínculos GET.
           </tbody>
         </table></div>
       </details>
+      {% endif %}
     </section>
     <section class="dos-panel" aria-labelledby="dos-ev-titulo">
       <header>
         <h3 id="dos-ev-titulo">Estado de evidencias</h3>
-        <p class="dos-help">Actividades del período según su estado registrado. Cada estado abre su desglose agregado dentro del panel.</p>
+        {% if not coordinador %}<p class="dos-help">Actividades del período según su estado registrado. Cada estado abre su desglose agregado dentro del panel.</p>{% endif %}
       </header>
       <div class="dos-plot">
         {% for fila in dashboard_operativo.filas_evidencias %}
@@ -109,6 +148,7 @@ Cifras de la agenda; filtros y detalle por vínculos GET.
         </a>
         {% endfor %}
       </div>
+      {% if not coordinador %}
       <details>
         <summary>Ver datos como tabla</summary>
         <div class="dos-tw"><table>
@@ -121,19 +161,24 @@ Cifras de la agenda; filtros y detalle por vínculos GET.
           </tbody>
         </table></div>
       </details>
+      {% endif %}
     </section>
     <section class="dos-panel dos-panel-completo" aria-labelledby="dos-org-titulo">
       <header>
         <h3 id="dos-org-titulo">Cobertura comunitaria</h3>
-        <p class="dos-help">Organizaciones del catálogo con actividad vinculada. Cada organización cuenta una sola vez por período mediante su vínculo del catálogo, nunca por el texto del contacto.</p>
+        {% if not coordinador %}<p class="dos-help">Organizaciones del catálogo con actividad vinculada. Cada organización cuenta una sola vez por período mediante su vínculo del catálogo, nunca por el texto del contacto.</p>{% endif %}
       </header>
-      <p class="dos-nota">{{ dashboard_operativo.organizaciones.nota }}</p>
+      {% if not coordinador %}<p class="dos-nota">{{ dashboard_operativo.organizaciones.nota }}</p>{% endif %}
       <div class="dos-org">
         {% for fila in dashboard_operativo.organizaciones.filas %}
         <div class="dos-org-fila">
           <strong>{{ fila.nombre }}</strong>
           <div class="dos-pila">
+            {% if coordinador and fila.vinculadas == 0 %}
+            <span class="dos-org-vacio">Sin organizaciones vinculadas en el período</span>
+            {% else %}
             <a class="dos-pila-vinculo" href="{{ fila.url_vinculo }}" aria-label="Organizaciones con actividad vinculada en {{ fila.nombre }}: {{ fila.vinculadas }}. Ver el listado acotado.">{{ fila.vinculadas }} con vínculo</a>
+            {% endif %}
             {% if fila.url_sin_vinculo != None %}
             <a class="dos-pila-sin" href="{{ fila.url_sin_vinculo }}" aria-label="Organizaciones del catálogo activo sin actividad vinculada en {{ fila.nombre }}: {{ fila.sin_vinculo }}. Ver el listado acotado.">{{ fila.sin_vinculo }} sin vínculo</a>
             {% endif %}
@@ -147,6 +192,7 @@ Cifras de la agenda; filtros y detalle por vínculos GET.
         <p class="dos-vacio">Sin delegaciones.</p>
         {% endfor %}
       </div>
+      {% if not coordinador %}
       <details>
         <summary>Ver datos como tabla</summary>
         <div class="dos-tw"><table>
@@ -163,6 +209,7 @@ Cifras de la agenda; filtros y detalle por vínculos GET.
           </tbody>
         </table></div>
       </details>
+      {% endif %}
     </section>
     <section class="dos-panel dos-panel-completo" aria-labelledby="dos-per-titulo">
       <h3 id="dos-per-titulo">{% if dashboard_operativo.delegacion_id %}Personas de la delegación{% else %}Detalle por personas{% endif %}</h3>
@@ -182,7 +229,7 @@ Cifras de la agenda; filtros y detalle por vínculos GET.
         </tbody>
       </table></div>
       {% else %}
-      <p class="dos-help">Elige una delegación en el gráfico para ver el detalle de las personas.</p>
+      <p class="dos-help">{% if coordinador %}Seleccione{% else %}Elige{% endif %} una delegación en el gráfico para ver el detalle de las personas.</p>
       {% endif %}
     </section>
     {% if dashboard_operativo.detalle_org %}
@@ -222,9 +269,9 @@ Cifras de la agenda; filtros y detalle por vínculos GET.
     {% endif %}
   </div>
   {% else %}
-  <p class="dos-vacio dos-subline" role="status">No hay un período abierto. Elige un período cerrado en el filtro para ver sus cifras.</p>
+  <p class="dos-vacio dos-subline" role="status">No hay un período abierto. {% if coordinador %}Seleccione{% else %}Elige{% endif %} un período cerrado en el filtro para ver sus cifras.</p>
   {% endif %}
   {% else %}
-  <p class="dos-vacio dos-subline">No hay períodos registrados. Crea un período para ver las cifras del panel.</p>
+  <p class="dos-vacio dos-subline">No hay períodos registrados. {% if coordinador %}Cuando se registre un período, aquí podrá consultar sus cifras.{% else %}Crea un período para ver las cifras del panel.{% endif %}</p>
   {% endif %}
 </section>
