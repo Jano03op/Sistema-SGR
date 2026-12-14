@@ -197,5 +197,14 @@ if modo_correo == 'smtp':
 
 PASSWORD_RESET_TIMEOUT = 3600
 
+# Sesión de jornada (ISO 27002 8.5 / 7.7): 8 horas y cierre con el navegador,
+# en lugar de los 14 días por defecto, por el uso de equipos municipales compartidos.
+SESSION_COOKIE_AGE = 8 * 60 * 60
+SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+
+# Límite de intentos fallidos de acceso (cuentas.limite_acceso).
+SGR_LOGIN_MAX_INTENTOS = 5
+SGR_LOGIN_BLOQUEO_SEGUNDOS = 15 * 60
+
 # Quien llega sin sesión a una pantalla protegida va al acceso real (antes iba a /accounts/login/, que no existe).
 LOGIN_URL = 'cuentas:login'
