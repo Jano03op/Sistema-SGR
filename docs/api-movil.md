@@ -22,8 +22,7 @@ de las actividades.
 | `POST sesion/` `{"correo", "clave"}` | Inicia sesión → `201 {token, expira, funcionario}`. `401 credenciales`; `403 cuenta_inactiva / rol_no_permitido / contrasena_temporal / sin_capacidad`. |
 | `DELETE sesion/` | Cierra sesión (revoca el token). `204`. |
 | `GET perfil/` | Datos de la persona. |
-| `GET actividades/` | Últimas 200 actividades propias con estado `sin_evidencia / revision / aprobada / rechazada` y motivo de rechazo. |
-| `POST actividades/` (multipart: `item`, `fecha`, `descripcion`, `accion`, `foto`) | Registra una actividad realizada con su foto. `400` con `campos`, `403 ausencia`, `409` conflicto. |
+| `GET actividades/` | Últimas 200 actividades propias con estado `sin_evidencia / revision / aprobada / rechazada` y motivo de rechazo. Solo lectura: la app no crea actividades (`POST` → `405`); se registran en la web. |
 | `POST actividades/<id>/evidencia/` (multipart: `foto`) | Sube la foto de una actividad propia sin evidencia. `404` si no corresponde. |
 | `GET items/` | Ítems activos del cargo y la delegación. |
 | `GET cabecera/` | Delegados activos de la delegación. |

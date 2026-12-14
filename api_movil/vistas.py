@@ -11,8 +11,6 @@ from django.db import IntegrityError, OperationalError
 from django.http import HttpResponse, JsonResponse
 
 from actividades.formularios import FormularioEntrega
-from actividades.formularios_ingreso import FormularioActividadRealizada
-from actividades.ingreso import registrar_actividad
 from actividades.models import Actividad, Evidencia
 from actividades.servicios import entregar_evidencia
 from cuentas.formularios import FormularioDeAcceso
@@ -133,31 +131,12 @@ def perfil(request):
 
 # ─── Actividades y evidencias ────────────────────────────────────────────────
 
-@endpoint('GET', 'POST')
+@endpoint('GET')
 def actividades(request):
-    usuario = request.usuario_movil
-    if request.method == 'GET':
-        consulta = (Actividad.objects.filter(funcionario=usuario)
-                    .select_related('item', 'evidencia').order_by('-fecha', '-pk')[:200])
-        return JsonResponse({'actividades': [actividad_json(a) for a in consulta]})
-
-    bloqueo = _bloqueo_por_ausencia(usuario)
-    if bloqueo:
-        return bloqueo
-    datos = request.POST.copy()
-    datos.pop('accion_guardado', None)  # La app no publica en el Tubo.
-    formulario = FormularioActividadRealizada(datos, request.FILES or None, funcionario=usuario)
-    if not formulario.is_valid():
-        return error('Revise los datos de la actividad.', 400, campos=_errores_formulario(formulario))
-    try:
-        destino = formulario.destino.save(commit=False)
-        actividad = registrar_actividad(destino, formulario.cleaned_data.get('foto'))
-    except ValidationError as excepcion:
-        return error(' '.join(excepcion.messages), 400)
-    except (IntegrityError, OperationalError):
-        return error('El registro cambió mientras se guardaba. Intente nuevamente.', 409)
-    actividad = Actividad.objects.select_related('item', 'evidencia').get(pk=actividad.pk)
-    return JsonResponse(actividad_json(actividad), status=201)
+    """Solo lectura: la app sube evidencias; las actividades se crean en la web."""
+    consulta = (Actividad.objects.filter(funcionario=request.usuario_movil)
+                .select_related('item', 'evidencia').order_by('-fecha', '-pk')[:200])
+    return JsonResponse({'actividades': [actividad_json(a) for a in consulta]})
 
 
 @endpoint('POST')

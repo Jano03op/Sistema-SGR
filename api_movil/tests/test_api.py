@@ -149,29 +149,12 @@ class Actividades(BaseApi):
         self.assertEqual(respuesta.status_code, 400)
         self.assertIn('foto', respuesta.json()['campos'])
 
-    def test_registrar_actividad_realizada_con_foto(self):
+    def test_la_app_no_puede_crear_actividades(self):
         datos = {'fecha': HOY.isoformat(), 'item': self.item.pk,
                  'descripcion': 'Visita a sede vecinal (demo)', 'accion': 'Levantamiento',
                  'foto': imagen_png()}
         respuesta = self.client.post(url('actividades'), datos, **self.token())
-        self.assertEqual(respuesta.status_code, 201, respuesta.content)
-        actividad = Actividad.objects.get()
-        self.assertEqual(actividad.funcionario, self.funcionario)
-        self.assertEqual(respuesta.json()['estado'], 'revision')
-        self.assertTrue(respuesta.json()['codigo'])
-
-    def test_registrar_aplica_las_reglas_de_la_web(self):
-        cabecera = self.token()
-        futura = {'fecha': (HOY + timedelta(days=1)).isoformat(), 'item': self.item.pk,
-                  'descripcion': 'Futura (demo)'}
-        respuesta = self.client.post(url('actividades'), futura, **cabecera)
-        self.assertEqual(respuesta.status_code, 400)
-        self.assertIn('fecha', respuesta.json()['campos'])
-        ajeno = {'fecha': HOY.isoformat(), 'item': self.item_otra_delegacion.pk,
-                 'descripcion': 'Ítem ajeno (demo)'}
-        respuesta = self.client.post(url('actividades'), ajeno, **cabecera)
-        self.assertEqual(respuesta.status_code, 400)
-        self.assertIn('item', respuesta.json()['campos'])
+        self.assertEqual(respuesta.status_code, 405)
         self.assertFalse(Actividad.objects.exists())
 
     def test_items_y_cabecera_de_su_delegacion(self):
