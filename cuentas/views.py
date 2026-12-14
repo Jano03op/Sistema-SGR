@@ -21,6 +21,7 @@ from .formularios import (
     FormularioEditarUsuario,
 )
 from .models import Usuario
+from . import limite_acceso
 from .permisos import exigir_administrador
 from .servicios import (
     ConflictoUsuario, cambiar_contrasena_propia, crear_usuario, editar_usuario,
@@ -34,7 +35,24 @@ class VistaDeAcceso(LoginView):
     authentication_form = FormularioDeAcceso
     next_page = reverse_lazy("cuentas:inicio")
 
+    MENSAJE_BLOQUEO = ("Demasiados intentos fallidos. Espere 15 minutos "
+                       "o recupere su contraseña.")
+
+    def post(self, request, *args, **kwargs):
+        # ISO 27002 8.5: se rechaza antes de autenticar (y de calcular el hash).
+        if limite_acceso.esta_bloqueado(request, request.POST.get("username")):
+            form = self.get_form()
+            form.errors.clear()
+            form.add_error(None, self.MENSAJE_BLOQUEO)
+            return self.render_to_response(self.get_context_data(form=form), status=429)
+        return super().post(request, *args, **kwargs)
+
+    def form_invalid(self, form):
+        limite_acceso.registrar_fallo(self.request, self.request.POST.get("username"))
+        return super().form_invalid(form)
+
     def form_valid(self, form):
+        limite_acceso.limpiar(self.request, self.request.POST.get("username"))
         # Django rota la sesión anónima, pero no un reingreso de la misma cuenta.
         self.request.session.cycle_key()
         return super().form_valid(form)
