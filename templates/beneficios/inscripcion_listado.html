@@ -84,7 +84,7 @@
   </section>
 
   <div class="beneficios-barra">
-    <p class="beneficios-barra-alcance">Mostrando datos: <strong>{{ alcance_resumen }}</strong></p>
+    <p class="beneficios-barra-alcance">Conteos sobre {{ alcance_resumen }}{% if hay_filtros %}, con los filtros aplicados{% endif %}.</p>
   </div>
 
   <form method="get" class="beneficios-filtros" aria-label="Búsqueda y filtros de las inscripciones">

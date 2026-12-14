@@ -1,5 +1,6 @@
 """Presentation data at the public delegate dashboard, with a fixed local day."""
 from datetime import date
+import re
 from unittest.mock import patch
 
 from django.urls import reverse
@@ -98,6 +99,30 @@ class DashboardMetasDatosTests(BaseActividades):
         self.assertEqual(metas['revision_url'], reverse('actividades:cola_validacion') + '?estado=evidencia')
         self.assertEqual(self.metas(item=doble.pk)['item'], self.item)
         self.assertTrue(self.metas(item=self.item_otra_delegacion.pk)['filtros_descartados'])
+
+    def test_sorting_the_priority_list_preserves_the_selected_item(self):
+        otro = crear_usuario('otro-orden@example.com', Rol.FUNCIONARIO, self.delegacion,
+                             self.otro_cargo)
+        crear_asignacion(otro, self.item_otro_cargo, objetivo=20)
+        crear_asignacion(self.funcionario, self.item, objetivo=4)
+        url = reverse('agenda:dashboard_analitico')
+        with patch('django.utils.timezone.localdate', return_value=date(2026, 10, 5)):
+            self.assertEqual(self.client.get(url, {'orden': 'cierre'}).context['metas']['item'],
+                             self.item_otro_cargo)
+            inicial = self.client.get(url, {'item': self.item.pk})
+            self.assertEqual(inicial.status_code, 200)
+            self.assertEqual(inicial.context['metas']['item'], self.item)
+            formulario, = [form for form in re.findall(r'<form\b[^>]*>.*?</form>',
+                                                       inicial.content.decode(), re.S)
+                           if 'id="metas-orden"' in form]
+            params = dict(re.findall(r'<input type="hidden" name="([^"]+)" value="([^"]*)"',
+                                     formulario))
+            params['orden'] = 'cierre'
+            ordenada = self.client.get(url, params)
+        self.assertEqual(ordenada.status_code, 200)
+        self.assertEqual(ordenada.context['metas']['orden'], 'cierre')
+        self.assertEqual(ordenada.context['metas']['items'][0]['item'], self.item_otro_cargo)
+        self.assertEqual(ordenada.context['metas']['item'], self.item)
 
     def test_zero_data_and_noncurrent_queue(self):
         crear_asignacion(self.funcionario, self.item, objetivo=4)
