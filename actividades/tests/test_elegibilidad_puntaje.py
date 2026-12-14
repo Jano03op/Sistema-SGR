@@ -64,12 +64,15 @@ class ElegibilidadTests(BaseActividades):
                 self.assertEqual(self.cuenta(), 1)
                 actividad.refresh_from_db()
                 self.assertEqual(actividad.revision_puntaje, 1)  # la decisión no se registró
-        for revision in [{'tipo': ''}, {'beneficiario': ''},
-                         {'tipo': 'preparacion'}, {'beneficiario': 'delegado'}]:
+        for revision, mensaje in [
+                ({'tipo': ''}, 'confirme ejecución final'),
+                ({'beneficiario': ''}, 'confirme ejecución final'),
+                ({'tipo': 'preparacion'}, 'excluida del puntaje'),
+                ({'beneficiario': 'delegado'}, 'excluida del puntaje')]:
             with self.subTest(revision=revision):
                 actividad = self.aprobada()
                 historial = list(actividad.cambios.values())
-                with self.assertRaisesMessage(ValidationError, 'confirme ejecución final'):
+                with self.assertRaisesMessage(ValidationError, mensaje):
                     self.revisar(actividad, **revision)
                 actividad.refresh_from_db()
                 self.assertIsNone(actividad.puntuar)
@@ -111,9 +114,9 @@ class ElegibilidadTests(BaseActividades):
         self.assertContains(respuesta, f'actividad={actividad.pk}&amp;')
         self.assertContains(self.client.get(reverse('actividades:cola_validacion'), {'actividad': actividad.pk}), url)
         pagina = self.client.get(url)
-        self.assertContains(pagina, 'Decisión de puntaje')
-        self.assertContains(pagina, 'name="tipo"')
-        self.assertContains(pagina, 'name="beneficiario"')
+        self.assertContains(pagina, 'Puntúa o no puntúa')
+        self.assertNotContains(pagina, 'name="tipo"')
+        self.assertNotContains(pagina, 'name="beneficiario"')
         datos = {'revision': 1, 'puntuar': 'si', 'tipo': 'ejecucion', 'beneficiario': 'otro'}
         self.assertEqual(self.client.post(url, datos).status_code, 302)
         self.assertEqual(self.cuenta(), 1)
@@ -166,9 +169,9 @@ class ElegibilidadTests(BaseActividades):
         self.client.force_login(self.delegado)
         url = reverse('actividades:revisar_puntaje', args=[actividad.pk])
         pagina = self.client.get(url)
-        self.assertContains(pagina, 'Decisión de puntaje')
-        self.assertContains(pagina, 'name="tipo"')
-        self.assertContains(pagina, 'name="beneficiario"')
+        self.assertContains(pagina, 'Puntúa o no puntúa')
+        self.assertNotContains(pagina, 'name="tipo"')
+        self.assertNotContains(pagina, 'name="beneficiario"')
         self.assertEqual(self.client.post(url, {'revision': 1, 'puntuar': 'si', 'tipo': 'ejecucion', 'beneficiario': 'otro'}).status_code, 302)
         self.assertEqual(self.cuenta(), 1)
         actividad.refresh_from_db()
@@ -215,9 +218,9 @@ class ElegibilidadTests(BaseActividades):
             self.assertContains(cola, f'actividad={actividad.pk}&amp;')
             url = reverse('actividades:revisar_puntaje', args=[actividad.pk])
             pagina = self.client.get(url)
-            self.assertContains(pagina, 'Decisión de puntaje')
-            self.assertContains(pagina, 'name="tipo"')
-            self.assertContains(pagina, 'name="beneficiario"')
+            self.assertContains(pagina, 'Puntúa o no puntúa')
+            self.assertNotContains(pagina, 'name="tipo"')
+            self.assertNotContains(pagina, 'name="beneficiario"')
             actividad.refresh_from_db()
             self.assertEqual((actividad.tipo_declarado, actividad.beneficiario_declarado), ('', ''))
             self.assertEqual(self.client.post(url, {'revision': 1, 'puntuar': 'si', 'tipo': 'ejecucion', 'beneficiario': 'otro'}).status_code, 302)
@@ -247,7 +250,7 @@ class ElegibilidadTests(BaseActividades):
         actividad = next(a for a in cola.context['pagina'] if a.descripcion == 'Solicitud propia')
         self.assertContains(cola, f'actividad={actividad.pk}&amp;')
         self.assertContains(self.client.get(reverse('actividades:revisar_puntaje', args=[actividad.pk])),
-                            'Decisión de puntaje')
+                            'Puntúa o no puntúa')
         self.assertEqual(self.cuenta(), 0)
 
     def test_conteos_mixtos_y_tope_de_ciento_veinte(self):
@@ -336,7 +339,7 @@ class ElegibilidadTests(BaseActividades):
         self.client.force_login(self.delegado)
         url = reverse('actividades:revisar_puntaje', args=[actividad.pk])
         pagina = self.client.get(url)
-        self.assertContains(pagina, 'Decisión de puntaje')
+        self.assertContains(pagina, 'Puntúa o no puntúa')
         self.assertNotContains(pagina, 'Declaración:')
         self.assertEqual(self.client.post(url, {'revision': 1, 'tipo': 'preparacion',
             'beneficiario': 'delegado', 'puntuar': 'si'}).status_code, 409)

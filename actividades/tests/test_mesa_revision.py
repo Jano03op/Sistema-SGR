@@ -119,8 +119,7 @@ class MesaRevisionTests(BaseActividades):
         respuesta = self.client.post(url, {'revision': 1, 'tipo': 'preparacion',
             'beneficiario': 'otro', 'puntuar': 'si', 'mesa': '1'})
         self.assertContains(respuesta, 'Esta gestión está excluida del puntaje.', status_code=409)
-        self.assertContains(respuesta, '<option value="preparacion" selected>', status_code=409)
-        self.assertContains(respuesta, '<option value="otro" selected>', status_code=409)
+        self.assertNotContains(respuesta, '<select', status_code=409)
         self.assertContains(respuesta, 'value="si"', status_code=409)
         self.assertContains(respuesta, 'name="mesa" value="1"', status_code=409)
         self.assertEqual(respuesta.context['form']['puntuar'].value(), 'si')

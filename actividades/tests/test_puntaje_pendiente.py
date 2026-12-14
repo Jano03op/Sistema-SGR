@@ -31,7 +31,8 @@ class PuntajePendienteTests(BaseActividades):
                 respuesta = self.client.get(self.cola(actividad))
                 self.assertEqual(respuesta.context['pagina'].paginator.count, 3)
                 self.assertContains(respuesta, 'Revisión de puntaje pendiente')
-                self.assertContains(respuesta, 'name="tipo"')
+                self.assertContains(respuesta, 'name="puntuar"')
+                self.assertNotContains(respuesta, 'name="tipo"')
                 self.assertEqual(Actividad.objects.filter(pk=actividad.pk).values().get(), antes)
                 self.assertEqual(list(actividad.cambios.values()), historial)
         mesa = self.client.get(reverse('cuentas:inicio')).context['mesa']
