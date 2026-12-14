@@ -15,6 +15,7 @@
 <script src="{% static 'agenda/feedback.js' %}" defer></script>
 <link rel="stylesheet" href="{% static 'agenda/controles-formulario.css' %}?v=cf-2">
 <script src="{% static 'agenda/controles-formulario.js' %}?v=cf-2" defer></script>
+{% block shell_head %}
 {% if request.user.is_authenticated and not request.user.contrasena_temporal %}
 <link rel="stylesheet" href="{% static 'agenda/delegado.css' %}?v=delegado-sin-rojo-3">
 <link rel="stylesheet" href="{% static 'agenda/sidebar.css' %}?v=sidebar-1">
@@ -26,9 +27,10 @@
 {% if request.user.is_authenticated and not request.user.contrasena_temporal %}
 <link rel="stylesheet" href="{% static 'agenda/empresa.css' %}?v=empresa-2">
 {% endif %}
+{% endblock %}
 {% block extra_head %}{% endblock %}
 </head>
-<body{% if request.user.is_authenticated and not request.user.contrasena_temporal %} class="delegado-shell{% if request.user.rol == 'Administrador' or request.user.rol == 'Coordinador' %} admin-shell{% endif %}"{% endif %}>
+<body{% block body_attrs %}{% if request.user.is_authenticated and not request.user.contrasena_temporal %} class="delegado-shell{% if request.user.rol == 'Administrador' or request.user.rol == 'Coordinador' %} admin-shell{% endif %}"{% endif %}{% endblock %}>
 {# La navegación refleja la identidad autenticada, no valores arbitrarios de sesión. #}
 {% block nav %}
   {% if request.user.is_authenticated and not request.user.contrasena_temporal %}

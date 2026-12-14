@@ -36,6 +36,22 @@ class EsqueletoPublicoTests(TestCase):
         self.assertTemplateUsed(respuesta, "includes/nav_publico.html")
         self.assertContains(respuesta, 'href="/login/"')
 
+    def test_login_con_sesion_mantiene_barra_publica_sin_barra_lateral(self):
+        usuario = get_user_model().objects.create_user(
+            email='admin-nav@example.com', first_name='Ana', last_name='Prueba',
+            rol='Administrador', password='Cedro!Cauce-45_luna',
+        )
+        self.client.force_login(usuario)
+
+        respuesta = self.client.get(reverse('cuentas:login'))
+
+        self.assertTemplateUsed(respuesta, 'includes/nav_publico.html')
+        self.assertContains(respuesta, '<body>', count=1)
+        self.assertContains(respuesta, '<nav class="nav">', count=1)
+        for recurso in ('delegado.css', 'sidebar.css', 'delegado.js', 'admin.css', 'empresa.css'):
+            self.assertNotContains(respuesta, f'/static/agenda/{recurso}')
+        self.assertEqual(self.client.session['_auth_user_id'], str(usuario.pk))
+
     def test_login_ofrece_formulario_funcional_con_csrf(self):
         respuesta = self.client.get("/login/")
         self.assertContains(respuesta, 'name="csrfmiddlewaretoken"')

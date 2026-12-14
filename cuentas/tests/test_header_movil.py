@@ -51,12 +51,12 @@ class HeaderMovilTests(BaseActividades):
         self.assertIn('Cerrar menú de navegación', html)
         self.assertIn('id="delegado-menu-capa"', html)
         self.assertIn('id="delegado-cuenta-movil"', html)
-        css = CSS.read_text()
+        css = CSS.read_text(encoding='utf-8')
         self.assertRegex(css, r'\.delegado-menu-btn\s*\{[^}]*min-width: 44px')
         self.assertRegex(css, r'\.delegado-menu-btn\s*\{[^}]*min-height: 44px')
 
     def test_cabecera_compacta_de_una_linea(self):
-        css = CSS.read_text()
+        css = CSS.read_text(encoding='utf-8')
         movil = bloque(css, MOVIL)
         self.assertRegex(movil, r'\.delegado-header\s*\{[^}]*position: sticky')
         self.assertRegex(movil, r'\.delegado-header-main\s*\{[^}]*min-height: 44px')
@@ -74,7 +74,7 @@ class HeaderMovilTests(BaseActividades):
         Sólo fija el contrato de la hoja (contenedores sin wrap y píldora
         que cede ancho): el alto real de la cabecera se verifica en navegador.
         """
-        movil = bloque(CSS.read_text(), MOVIL)
+        movil = bloque(CSS.read_text(encoding='utf-8'), MOVIL)
         self.assertRegex(movil, r'\.delegado-header \.me\s*\{[^}]*flex-wrap: nowrap')
         self.assertRegex(movil, r'\.delegado-header \.me\s*\{[^}]*flex: 0 0 auto')
         self.assertRegex(movil, r'\.header-right\s*\{[^}]*flex-wrap: nowrap')
@@ -82,7 +82,7 @@ class HeaderMovilTests(BaseActividades):
         self.assertNotRegex(movil, r'\.delegado-header \.me\s*\{[^}]*flex-wrap: wrap')
 
     def test_angosto_conserva_disparador_y_periodo_accesibles(self):
-        css = CSS.read_text()
+        css = CSS.read_text(encoding='utf-8')
         angosto = bloque(css, ANGOSTO)
         self.assertRegex(angosto, r'\.delegado-menu-btn\s*\{[^}]*padding: 0')
         self.assertRegex(angosto, r'\.delegado-menu-btn-rotulo\s*\{[^}]*display: none')
@@ -101,7 +101,7 @@ class HeaderMovilTests(BaseActividades):
         self.assertIn('class="header-periodo-pill" title="Período actual de gestión"', html)
 
     def test_cajon_fuera_del_flujo_desplazable_con_javascript(self):
-        movil = bloque(CSS.read_text(), MOVIL)
+        movil = bloque(CSS.read_text(encoding='utf-8'), MOVIL)
         self.assertRegex(
             movil, r'html\.delegado-js [^{]*\.delegado-sidebar[^{]*\{[^}]*position: fixed')
         self.assertRegex(
@@ -119,7 +119,7 @@ class HeaderMovilTests(BaseActividades):
         # La clase que sólo activa el cajón se marca antes de pintar el menú.
         self.assertLess(html.index("classList.add('delegado-js')"),
                         html.index('id="delegado-sidebar"'))
-        css = CSS.read_text()
+        css = CSS.read_text(encoding='utf-8')
         base = css.split(MOVIL)[0]
         self.assertRegex(base, r'\.delegado-menu-btn[^{]*\{\s*display: none')
         movil = bloque(css, MOVIL)
@@ -128,7 +128,7 @@ class HeaderMovilTests(BaseActividades):
         self.assertRegex(movil, r'\.delegado-sidebar[^{]*\{[^}]*overflow-x: hidden')
 
     def test_escritorio_conserva_riel_y_preferencia_colapsada(self):
-        css = CSS.read_text()
+        css = CSS.read_text(encoding='utf-8')
         riel = bloque(css, ESCRITORIO)
         self.assertIn('--sidebar-w: 68px', riel)
         self.assertIn('delegado-collapsed .delegado-sidebar:hover', riel)
@@ -139,7 +139,7 @@ class HeaderMovilTests(BaseActividades):
         self.assertIn('Destinos principales, lateral', html)
 
     def test_respeta_movimiento_reducido(self):
-        self.assertRegex(CSS.read_text(),
+        self.assertRegex(CSS.read_text(encoding='utf-8'),
                          r'@media \(prefers-reduced-motion: reduce\)[^{]*\{[^}]*transition: none')
 
     def test_controles_de_cuenta_y_periodo_siguen_accesibles(self):
@@ -161,5 +161,5 @@ class HeaderMovilTests(BaseActividades):
         html = self.render().content.decode()
         # Al cambiar la hoja o el comportamiento móvil se sube esta versión
         # junto con docs/mesa-delegado-navegacion.md.
-        self.assertIn('agenda/delegado.css?v=delegado-movil-2', html)
+        self.assertIn('agenda/delegado.css?v=delegado-sin-rojo-3', html)
         self.assertIn('agenda/delegado.js?v=delegado-movil-2', html)
