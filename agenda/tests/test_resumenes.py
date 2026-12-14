@@ -123,10 +123,8 @@ class ResumenTests(BaseActividades):
         self.assertEqual(datos[self.par.pk][2].strip(), '25%')
         # El resultado individual solo cambia para quien tiene el registro.
         self.assertIn('35%', datos[self.funcionario.pk][3])
-        self.assertIn('base 25%', datos[self.funcionario.pk][3])
-        self.assertIn('ajuste 10 puntos', datos[self.funcionario.pk][3])
-        self.assertIn('25%', datos[self.par.pk][3])
-        self.assertIn('ajuste 0 puntos', datos[self.par.pk][3])
+        self.assertIn('Base 25% · +10 pts', datos[self.funcionario.pk][3])
+        self.assertEqual(datos[self.par.pk][3], '25%')
         # Las tarjetas de cargo y delegación promedian resultados individuales: 25 %.
         self.assertContains(respuesta, '<span class="sem r">25%</span>', html=True)
 
@@ -148,8 +146,9 @@ class ResumenTests(BaseActividades):
                 for direccion in ['asc', 'desc']:
                     respuesta = self.abrir(self.coordinador, ruta, {'orden': campo, 'direccion': direccion, 'periodo': self.periodo.pk})
                     self.assertEqual(respuesta.status_code, 200)
-                    self.assertContains(respuesta, f'value="{campo}" selected')
-                    self.assertContains(respuesta, f'value="{direccion}" selected')
+                    self.assertContains(respuesta, f'name="orden" value="{campo}"')
+                    self.assertContains(respuesta, f'name="direccion" value="{direccion}"')
+                    self.assertContains(respuesta, f'value="{campo}:{direccion}" data-orden="{campo}" data-direccion="{direccion}" selected')
                     self.assertContains(respuesta, f'value="{self.periodo.pk}" selected')
                     ids = re.findall(fr'data-{atributo}="(\d+)"', respuesta.content.decode())
                     self.assertEqual(len(ids), len(set(ids)))

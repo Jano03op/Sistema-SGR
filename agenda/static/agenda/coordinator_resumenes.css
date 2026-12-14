@@ -1,0 +1,116 @@
+/* Capa de presentación propia del Coordinador para la grilla y el detalle de
+   delegaciones (S2–S5). Los tokens, la tipografía y los controles de formulario
+   siguen siendo los compartidos de SGR; no duplica nada del dashboard. */
+
+/* Encabezado compacto: título a la izquierda; Período, un único orden combinado
+   y Metodología a la derecha, con recarga automática vía coordinator_resumenes.js. */
+.resumenes .resumen-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  align-items: center;
+  justify-content: space-between;
+}
+.resumenes .resumen-cabecera > div:first-child { display: grid; gap: 4px; }
+.resumenes .resumen-orden { display: grid; gap: 8px; justify-items: end; }
+.resumenes .resumen-orden .resumen-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: end;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+.resumenes .resumen-orden .resumen-filtros label {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.resumenes .resumen-orden .resumen-periodo {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* Bordes completos y consistentes en todas las tarjetas (S2): nunca un borde
+   parcial o cortado; hover y foco resaltan la tarjeta entera. */
+.resumenes .resumen-zona,
+.resumenes .resumen-zona:hover,
+.resumenes .resumen-zona:focus-visible {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.resumenes .resumen-zona:hover,
+.resumenes .resumen-zona:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 2px 8px var(--line);
+}
+.resumenes .resumen-zona:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Distintivo neutro reservado a la delegación inactiva (S2). */
+.resumenes .resumen-estado {
+  padding: 2px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* Metodología (S2/S3): un único diálogo nativo por página, con tokens de tema. */
+.resumenes .resumen-metodologia {
+  width: min(560px, calc(100vw - 32px));
+  max-height: min(70vh, 640px);
+  padding: 20px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.resumenes .resumen-metodologia::backdrop { background: rgb(0 0 0 / 55%); }
+.resumenes .resumen-metodologia-cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.resumenes .resumen-metodologia-cabecera .btn.sec { flex-shrink: 0; white-space: nowrap; }
+.resumenes .resumen-metodologia-cabecera h2 { margin: 0; overflow-wrap: anywhere; font-size: 18px; }
+.resumenes .resumen-metodologia-cuerpo {
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* Cumplimiento por cargo (S3): tarjeta marcada resaltada y pill para volver a
+   ver todos los cargos. El botón interno usa los controles existentes (.btn). */
+.resumenes .resumen-cargo-seleccionada { background: var(--soft); border-radius: 8px; }
+.resumenes .resumen-pill {
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 0 16px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+.resumenes .resumen-pill:hover { background: var(--soft); }
+
+@media (max-width: 700px) {
+  .resumenes .resumen-cabecera { align-items: flex-start; flex-direction: column; }
+  .resumenes .resumen-orden { justify-items: start; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .resumenes .resumen-pill { transition: none; }
+}
