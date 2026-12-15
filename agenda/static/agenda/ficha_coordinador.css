@@ -1,0 +1,140 @@
+/* Ficha resumen del Coordinador (T2, S2–S6): presentación local sobre los tokens
+   compartidos de SGR. Reutiliza .card, .grid, .tw, .sem y .cum del sistema; aquí
+   solo viven la cabecera compacta, el medidor, los badges y las listas propias.
+   Modo claro y oscuro: solo variables de tema.css, nunca colores fijos. */
+
+.ficha { display: grid; gap: 16px; }
+.ficha > *, .ficha .card { min-inline-size: 0; }
+.ficha h2 { font-size: 16px; }
+
+/* Encabezado (S2): identidad a la izquierda; selector de Período y rango a la
+   derecha, con recarga automática vía ficha_coordinador.js y botón sin JS. */
+.ficha-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.ficha-cabecera-identidad { display: grid; gap: 8px; min-width: 0; }
+.ficha-ruta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; font-size: 13px; }
+.ficha-ruta a { margin: 0; }
+.ficha-identidad { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.ficha-identidad-datos { display: grid; gap: 4px; min-width: 0; }
+.ficha-identidad-datos h1 { font-size: 24px; overflow-wrap: anywhere; }
+.ficha-identidad-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.ficha-cabecera-periodo { display: grid; gap: 4px; margin-inline-start: auto; }
+.ficha-periodo { display: flex; gap: 12px; align-items: end; }
+.ficha-periodo label { display: grid; gap: 4px; color: var(--muted); font-size: 13px; }
+.ficha-periodo select { min-height: 44px; min-width: 180px; }
+
+/* Badges neutros y de estado (S2/S5). */
+.ficha-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ficha-badge-ok { border-color: var(--ok); color: var(--ok); background: var(--ok-bg); }
+.ficha-badge-bad { border-color: var(--bad); color: var(--bad); background: var(--bad-bg); }
+
+/* Medidor compacto (S3): barra de progreso con semáforo oficial 0–120 % y
+   badge de excedente; el valor mostrado nunca engaña con geometría recortada. */
+.ficha-medidor { display: grid; gap: 8px; }
+.ficha-medidor-num { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ficha-medidor-num > .sem { font-family: var(--f-display); font-size: 36px; line-height: 1.1; }
+.ficha-extra {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--ok-bg);
+  color: var(--ok);
+  font: 700 12px/1.4 var(--f-mono, ui-monospace, monospace);
+}
+.ficha-medidor-pista { display: block; height: 12px; background: var(--bg); border-radius: 999px; overflow: hidden; }
+.ficha-medidor-lleno { display: block; height: 100%; border-radius: 999px; }
+.ficha .dos-seg-ok { background: var(--ok); }
+.ficha .dos-seg-warn { background: var(--warn); }
+.ficha .dos-seg-bad { background: var(--bad); }
+
+/* Referencias del resumen y KPIs 2×2 (S3). */
+.ficha-dl { display: grid; gap: 6px; margin: 12px 0 0; }
+.ficha-dl > div { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.ficha-dl dt { color: var(--muted); font-size: 13px; }
+.ficha-dl dd { margin: 0; font-weight: 700; font-family: var(--f-mono, ui-monospace, monospace); }
+.ficha-kpi-grid {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.ficha-kpi-grid li {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 13px;
+}
+.ficha-kpi-num { font-family: var(--f-mono, ui-monospace, monospace); font-size: 22px; font-weight: 700; }
+
+/* Tabla de ítems y metas (S4) y estados vacíos honestos. */
+.ficha .tw:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.ficha table caption { padding-bottom: 6px; color: var(--muted); text-align: left; font-size: 13px; }
+.ficha table .ficha-medidor-pista { min-inline-size: 80px; block-size: 7px; margin-block-end: 3px; }
+.ficha th, .ficha td { padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.ficha-completa { color: var(--ok); font-weight: 700; }
+.ficha-vacio {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  color: var(--muted);
+}
+
+/* Ausencias y felicitaciones (S5): listas compactas de una línea por registro. */
+.ficha-lista { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.ficha-lista li {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.ficha-lista li.ficha-vacio { border-style: dashed; background: none; }
+.ficha-desglose { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.ficha-desglose li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 8px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.ficha-desglose li:last-child { border-bottom: 0; padding-bottom: 0; }
+.ficha-desglose b, .ficha-dl b { font-family: var(--f-mono, ui-monospace, monospace); }
+.ficha-ajuste { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+.ficha-gestion { display: inline-block; margin-top: 10px; font-size: 13px; }
+
+/* Compacto y de una columna en pantallas angostas (S2/S3/S5). */
+@media (max-width: 700px) {
+  .ficha-cabecera { flex-direction: column; align-items: stretch; }
+  .ficha-cabecera-periodo { margin-inline-start: 0; }
+  .ficha-periodo { flex-wrap: wrap; }
+  .ficha-periodo select { min-width: 0; flex: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ficha * { transition: none; }
+}
