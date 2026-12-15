@@ -49,13 +49,13 @@ Contrato de ``contexto['agenda']['tendencias']``:
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 
-from django.db.models import Count
+from django.db.models import BooleanField, Case, Count, Value, When
 from django.db.models.functions import TruncDate, TruncWeek
 
-from actividades.models import CorreccionActividad
+from actividades.models import Actividad, CorreccionActividad, Evidencia
+from actividades.selectores_revision import revision_historica_pendiente
 
 from .dashboard_delegado_agenda import ESTADO, dias_espera, fila_barra, mediana
-from .decisiones_compromisos import clasificar_decisiones
 from .selectores import compromisos_de
 
 
@@ -174,16 +174,32 @@ def datos_trabajo(cohort):
 
 
 def datos_decisiones(pks, hoy, vigente):
-    datos = clasificar_decisiones(pks)
-    conteos, entradas = datos['conteos'], datos['entradas']
-    mediciones, desconocidos = defaultdict(list), Counter()
-    for clave in ('a_corregir', 'por_decidir'):
-        for entrada in entradas[clave]:
-            dias = dias_espera(entrada, hoy)
-            if dias is None:
-                desconocidos[clave] += 1
-            else:
-                mediciones[clave].append(dias)
+    activas = {fila['actividad_id']: fila['solicitada_en'] for fila in CorreccionActividad.objects.filter(
+        actividad_id__in=pks, estado__in=('solicitada', 'enviada')).values('actividad_id', 'solicitada_en')}
+    historica = Case(When(revision_historica_pendiente(), then=Value(True)),
+                     default=Value(False), output_field=BooleanField())
+    filas = (Actividad.objects.filter(pk__in=pks).order_by().annotate(historica=historica)
+             .values_list('pk', 'puntuar', 'historica', 'evidencia__estado', 'evidencia__validada_en'))
+    conteos, mediciones, desconocidos = Counter(), defaultdict(list), Counter()
+    for pk, puntuar, sin_confirmar, estado_evidencia, aprobada_en in filas.iterator():
+        # La edad pendiente solo arranca en una aprobación documentada: la fecha de
+        # una validación rechazada no es el inicio de la espera por puntaje.
+        if estado_evidencia != Evidencia.Estado.APROBADA:
+            aprobada_en = None
+        if pk in activas:
+            clave, entrada = 'a_corregir', activas[pk]
+        elif puntuar is False:
+            clave, entrada = 'rechazado', None
+        elif puntuar is True and not sin_confirmar:
+            clave, entrada = 'aprobado', None
+        else:
+            clave, entrada = 'por_decidir', aprobada_en
+        conteos[clave] += 1
+        dias = dias_espera(entrada, hoy)
+        if dias is None:
+            desconocidos[clave] += 1
+        else:
+            mediciones[clave].append(dias)
     espera = {'mediana': mediana(mediciones['a_corregir'] + mediciones['por_decidir']),
               'maximo': max(mediciones['a_corregir'] + mediciones['por_decidir'], default=None),
               'desconocidos': desconocidos['a_corregir'] + desconocidos['por_decidir'],

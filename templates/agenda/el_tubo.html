@@ -1,7 +1,7 @@
 {% extends "agenda/base_agenda.html" %}
 {% load static paginacion %}
 {% block title %}El Tubo · SGR{% endblock %}
-{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'agenda/tubo.css' %}?v=tubo-ficha-1"><link rel="stylesheet" href="{% static 'agenda/tubo_decisiones.css' %}?v=1"><script src="{% static 'agenda/tubo-mesa.js' %}?v=8" defer></script><script src="{% static 'agenda/tubo-busqueda.js' %}?v=1" defer></script>{% endblock %}
+{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'agenda/tubo.css' %}?v=tubo-ficha-1"><script src="{% static 'agenda/tubo-mesa.js' %}?v=8" defer></script><script src="{% static 'agenda/tubo-busqueda.js' %}?v=1" defer></script>{% endblock %}
 {% block agenda_content %}
 <section class="agenda-tubo">
 <header class="tubo-cabecera">
@@ -22,7 +22,6 @@
   <p id="tubo-alcance-filtrado" class="tubo-solo-lectores">Resultados con los filtros de seguimiento; total del alcance autorizado, no solo de esta página. La tarjeta En seguimiento cuenta solo compromisos abiertos.</p>
   <p id="tubo-alcance-previo" class="tubo-solo-lectores">Antes de filtrar estado y plazo y demás filtros de seguimiento, incluidos búsqueda, responsable y campos municipales; cargo y alcance autorizados, no solo esta página.</p>
 </section>
-{% include 'agenda/partials/tubo_decisiones.html' with decisiones=seguimiento.decisiones_puntaje only %}
 {% endif %}
 <nav class="tubo-tabs" aria-label="Sección de trabajo"><a href="?seccion=tubo"{% if seccion == 'tubo' %} aria-current="page"{% endif %}>Tubo</a>{% if request.user.rol == 'Funcionario' %}<a href="?seccion=compromisos"{% if seccion == 'compromisos' %} aria-current="page"{% endif %}>Mis compromisos</a>{% endif %}{% if es_delegado %}<a href="{% url 'actividades:cola_validacion' %}?estado=evidencia">Por verificar · {{ pendientes_verificacion }}</a>{% endif %}</nav>
 <form method="get" class="tubo-filtros" aria-label="Filtros del Tubo">
