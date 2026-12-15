@@ -7,7 +7,7 @@ negocio nueva. La única multiplicación permitida es de presentación: el filtr
 ``puntos`` formatea el conteo del desglose usando las constantes canónicas de
 ``agenda.reconocimientos`` para que la plantilla no repita números fijos.
 """
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from django import template
 
@@ -47,3 +47,19 @@ def puntos(cantidad, tipo):
         return '0 pts'
     total = constante * Decimal(str(cantidad or 0))
     return '0 pts' if not total else f'{total:+} pts'
+
+
+@register.filter
+def trazo_dona(valor):
+    """Longitud del arco SVG en la escala visual 0–100 % (tope en 100).
+
+    Recibe el porcentaje ya redondeado con ``agenda.cumplimiento.redondear`` y solo
+    decide la geometría: sobre 100 % el arco queda completo y el excedente se declara
+    con el badge «+X% extra», sin recortar el resultado mostrado.
+    """
+    try:
+        numero = int(Decimal(str(valor)))
+    except (InvalidOperation, TypeError, ValueError):
+        numero = 0
+    porcentaje = max(0, min(numero, 100))
+    return format(Decimal(porcentaje) * Decimal('263.9') / Decimal('100'), '.2f')

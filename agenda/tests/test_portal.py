@@ -428,8 +428,14 @@ class CalculoIndividualTests(BaseActividades):
         self.aprobar(4, persona=self.par)
         self.assertContains(self.abrir(self.funcionario), '<b>100%</b>', html=True)
         # Sin fila propia no hay base personal: la plantilla del cargo no la reemplaza.
-        self.assertContains(self.abrir(self.par), '<b>0%</b>', html=True)
-        self.assertContains(self.abrir(self.par), 'No hay una pauta para este cargo y período.')
+        # La ficha compartida muestra un estado vacío honesto, no un 0 % medido.
+        perfil_par = self.abrir(self.par)
+        self.assertEqual(perfil_par.context['total'], 0)
+        self.assertEqual(perfil_par.context['reconocimiento']['base'], 0)
+        self.assertContains(
+            perfil_par,
+            'Sin metas personales asignadas en el período seleccionado: no cuenta como 0%')
+        self.assertNotContains(perfil_par, '<b>0%</b>', html=True)
         tablero = self.abrir(self.delegado, '/agenda/delegado/')
         # Los resultados individuales viven en el detalle autorizado de cada
         # funcionario: 100 % propia. Sin asignación, el cálculo sigue en cero

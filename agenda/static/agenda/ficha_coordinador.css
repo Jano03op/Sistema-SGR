@@ -3,7 +3,7 @@
    solo viven la cabecera compacta, el medidor, los badges y las listas propias.
    Modo claro y oscuro: solo variables de tema.css, nunca colores fijos. */
 
-.ficha { display: grid; gap: 16px; }
+.ficha { --text-muted: var(--muted); display: grid; gap: 16px; }
 .ficha > *, .ficha .card { min-inline-size: 0; }
 .ficha h2 { font-size: 16px; }
 
@@ -85,10 +85,73 @@
   font-size: 13px;
 }
 .ficha-kpi-num { font-family: var(--f-mono, ui-monospace, monospace); font-size: 22px; font-weight: 700; }
-.ficha-kpi-num.ficha-kpi-neutro { color: var(--text-muted, var(--muted)); }
+.ficha-kpi-num.ficha-kpi-neutro { color: var(--text-muted); }
 .ficha-kpi-num.num-ok { color: var(--ok); }
 .ficha-kpi-num.num-warn { color: var(--warn); }
 .ficha-kpi-num.num-bad { color: var(--bad); }
+
+
+/* Dona SVG accesible (T3): semáforo oficial 0–120 % con arco visual al 100 %. */
+.ficha-dona { position: relative; inline-size: 168px; block-size: 168px; margin-block: 8px; }
+.ficha-dona-svg { display: block; inline-size: 100%; block-size: 100%; }
+.ficha-dona-pista { stroke: var(--line); }
+.ficha-dona-arco { transition: stroke-dasharray .2s ease; }
+.ficha-dona-arco.dos-seg-ok { stroke: var(--ok); }
+.ficha-dona-arco.dos-seg-warn { stroke: var(--warn); }
+.ficha-dona-arco.dos-seg-bad { stroke: var(--bad); }
+.ficha-dona-centro {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  text-align: center;
+}
+.ficha-dona-centro > .sem { font-family: var(--f-display); font-size: 30px; line-height: 1.1; }
+
+/* Ficha compacta de identidad dentro del resumen del propio funcionario. */
+.ficha-identidad-compacta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.ficha-identidad-compacta > div { display: grid; gap: 2px; min-inline-size: 0; }
+.ficha-identidad-compacta b { overflow-wrap: anywhere; }
+
+/* KPIs clickeables en Mi cumplimiento. */
+.ficha-kpi-card { padding: 0; }
+.ficha-kpi-link {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  color: inherit;
+  text-decoration: none;
+  border-radius: 8px;
+}
+.ficha-kpi-link:hover,
+.ficha-kpi-link:focus-visible { background: var(--soft); }
+
+/* Regla de reconocimientos en tooltip/details accesible. */
+.ficha-titulo-ayuda { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ficha-regla { font-size: 12px; color: var(--muted); }
+.ficha-regla summary {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 22px;
+  block-size: 22px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  cursor: pointer;
+  font-weight: 700;
+  list-style: none;
+}
+.ficha-regla summary::-webkit-details-marker { display: none; }
+.ficha-regla p { max-inline-size: 56ch; margin-top: 6px; }
 
 /* Barra de accesos del Delegado (S2/S5): pestañas en línea, sin caja pesada;
    foco visible con el token de SGR y apilado en pantallas angostas. */
@@ -98,6 +161,8 @@
 /* Tabla de ítems y metas (S4) y estados vacíos honestos. */
 /* Columnas numéricas de la pauta: encabezados y celdas alineados a la derecha. */
 .ficha .ficha-num { text-align: right; font-variant-numeric: tabular-nums; }
+.ficha td.ficha-num, .ficha th.ficha-num { padding-inline-start: 16px; }
+.ficha td.ficha-num .mini { display: block; }
 .ficha .tw:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .ficha table caption { padding-bottom: 6px; color: var(--muted); text-align: left; font-size: 13px; }
 .ficha table .ficha-medidor-pista { min-inline-size: 80px; block-size: 7px; margin-block-end: 3px; }

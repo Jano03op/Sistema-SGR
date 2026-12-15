@@ -1,0 +1,34 @@
+{% load agenda_extras ficha_coordinador coordinator_dashboard %}
+<div class="card" aria-labelledby="ficha-reconocimientos-titulo">
+  <div class="ficha-titulo-ayuda">
+    <h2 id="ficha-reconocimientos-titulo">Felicitaciones y reclamos</h2>
+    <details class="ficha-regla">
+      <summary aria-label="Explicación de la regla de felicitaciones y reclamos">i</summary>
+      <p>Cada felicitación suma 10 puntos y cada reclamo resta 30, con límite de 0 a 120. No cambia el resultado del cargo ni el de los compañeros.</p>
+    </details>
+  </div>
+  <ul class="ficha-desglose">
+    <li><span>Base propia</span><b>{% if filas_meta %}{{ reconocimiento.base|entero }}%{% else %}Sin pauta personal{% endif %}</b></li>
+    <li><span>Felicitaciones ({{ reconocimiento.felicitaciones }} × +10 pts)</span><b>{{ reconocimiento.felicitaciones|puntos:'felicitacion' }}</b></li>
+    <li><span>Reclamos ({{ reconocimiento.reclamos }} × -30 pts)</span><b>{{ reconocimiento.reclamos|puntos:'reclamo' }}</b></li>
+    <li><span>Resultado individual (0–120%)</span>{% if filas_meta %}{% include "agenda/partials/ficha_coordinador_semaforo.html" with pct=reconocimiento.puntaje %}{% else %}<b>Sin pauta personal</b>{% endif %}</li>
+  </ul>
+  <p class="ficha-ajuste">Ajuste neto del período: {% if reconocimiento.delta %}<span class="ficha-badge{% if reconocimiento.delta > 0 %} ficha-badge-ok{% elif reconocimiento.delta < 0 %} ficha-badge-bad{% endif %}">{% if reconocimiento.delta > 0 %}+{% endif %}{{ reconocimiento.delta|entero }} pts</span>{% else %}<span class="ficha-badge">0 pts</span>{% endif %}</p>
+  {% if filas_meta and reconocimiento.recortado %}<p class="mini">El límite de 0 a 120 cambió el resultado: sin tope serían {{ reconocimiento.sin_tope|entero }}%.</p>{% endif %}
+  {% if reconocimiento.minimo_felicitaciones is not None or reconocimiento.maximo_reclamos is not None %}
+  <p class="mini">Ítems de felicitaciones y reclamos{% if reconocimiento.periodo %} del período {{ reconocimiento.periodo.nombre }}{% endif %}: {% if reconocimiento.minimo_felicitaciones is not None %}{{ reconocimiento.felicitaciones }} de {{ reconocimiento.minimo_felicitaciones }} felicitaciones ({% if reconocimiento.ref_felicitaciones.alcanzada %}mínimo alcanzado{% else %}bajo el mínimo{% endif %}){% endif %}{% if reconocimiento.minimo_felicitaciones is not None and reconocimiento.maximo_reclamos is not None %} · {% endif %}{% if reconocimiento.maximo_reclamos is not None %}{{ reconocimiento.reclamos }} de {{ reconocimiento.maximo_reclamos }} reclamos ({% if reconocimiento.ref_reclamos.excedida %}máximo excedido{% else %}dentro del máximo{% endif %}){% endif %}. Las metas comparan cantidades y no cambian el puntaje.</p>
+  {% endif %}
+  {% if ver_registros != False %}
+  {% if registros_reconocimiento %}<p class="mini">Últimos registros del período</p>
+  <ul class="ficha-lista">
+    {% for registro in registros_reconocimiento %}<li>
+      <span class="mini">{{ registro.fecha|date:"d-m-Y" }}</span>
+      <span><b>{{ registro.get_tipo_display }}</b> · {{ registro.asunto }}{% if not registro.puntua %} <span class="ficha-badge">No puntúa</span>{% endif %}</span>
+    </li>{% endfor %}
+  </ul>
+  {% elif enlace_reconocimiento != 'ver' %}<ul class="ficha-lista"><li class="ficha-vacio">No registra felicitaciones ni reclamos en el período seleccionado.</li></ul>{% endif %}
+  <a class="ficha-gestion" href="{% url 'organizacion:felicitacion_reclamo_list' %}?funcionario={{ persona.pk }}{% if periodo %}&amp;periodo={{ periodo.pk }}{% endif %}">{% if enlace_reconocimiento == 'ver' %}Ver felicitaciones y reclamos →{% else %}Gestionar felicitaciones y reclamos →{% endif %}</a>
+  {% else %}
+  <p class="ficha-vacio">El detalle de felicitaciones y reclamos del período no está disponible para su consulta.</p>
+  {% endif %}
+</div>

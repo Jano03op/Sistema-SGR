@@ -1,0 +1,23 @@
+{% load agenda_extras %}
+<div class="card" aria-labelledby="ficha-cumplimiento-titulo">
+  <h2 id="ficha-cumplimiento-titulo">Cumplimiento del período</h2>
+  {% if filas_meta %}
+  <p class="eyebrow">{{ etiqueta_resultado|default:"Resultado individual final (0–120%)" }}</p>
+  {% include "agenda/partials/ficha_funcionario_dona.html" with pct=reconocimiento.puntaje %}
+  {% else %}
+  <p class="ficha-vacio">Sin metas personales asignadas en el período seleccionado.</p>
+  {% endif %}
+  <dl class="ficha-dl">
+    <div><dt>Base de metas</dt><dd>{% if filas_meta %}{{ reconocimiento.base|entero }}%{% else %}Sin pauta personal{% endif %}</dd></div>
+    <div><dt>{{ etiqueta_cargo|default:"Cumplimiento del cargo" }}</dt><dd>{% if cumplimiento_cargo is not None %}{{ cumplimiento_cargo|entero }}%{% else %}Sin datos en el período{% endif %}</dd></div>
+  </dl>
+  {% if mostrar_identidad %}
+  <div class="ficha-identidad-compacta">
+    <span class="avatar sm" aria-hidden="true">{{ persona|iniciales }}</span>
+    <div>
+      <b>{{ persona.get_full_name|default:persona.email }}</b>
+      <span class="mini">Delegación: {{ delegacion.nombre|default:'Sin delegación' }} · Cargo en pauta: {{ persona.cargo.nombre|default:'Sin cargo' }}</span>
+    </div>
+  </div>
+  {% endif %}
+</div>

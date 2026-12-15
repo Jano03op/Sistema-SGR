@@ -1,0 +1,11 @@
+{% load agenda_extras coordinator_dashboard ficha_coordinador %}{% with valor=pct|entero %}
+<div class="ficha-dona" role="meter" aria-label="{{ etiqueta_medidor|default:'Resultado individual final del período' }}" aria-valuemin="0" aria-valuemax="120" aria-valuenow="{{ valor }}">
+  <svg class="ficha-dona-svg" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+    <circle class="ficha-dona-pista" cx="50" cy="50" r="42" fill="none" stroke-width="10"/>
+    <circle class="ficha-dona-arco {{ valor|semaforo }}" cx="50" cy="50" r="42" fill="none" stroke-width="10" stroke-linecap="round" stroke-dasharray="{{ valor|trazo_dona }} 263.9" transform="rotate(-90 50 50)"/>
+  </svg>
+  <div class="ficha-dona-centro">
+    {% include "agenda/partials/ficha_coordinador_semaforo.html" with pct=valor %}{% with extra=valor|excedente %}{% if extra %}<b class="ficha-extra">{{ extra }}</b>{% endif %}{% endwith %}
+  </div>
+</div>
+{% endwith %}

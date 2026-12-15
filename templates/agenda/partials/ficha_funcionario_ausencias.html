@@ -1,0 +1,15 @@
+{% load agenda_extras ficha_coordinador %}
+<div class="card" aria-labelledby="ficha-ausencias-titulo">
+  <h2 id="ficha-ausencias-titulo">Ausencias del período</h2>
+  {% if ver_ausencias != False %}
+  <p><b>{{ dias_ausencia }}</b> días hábiles registrados {% if ajuste_metas %}<span class="ficha-badge ficha-badge-ok">Ajuste proporcional aplicado</span>{% else %}<span class="ficha-badge">Sin ajuste en metas</span>{% endif %}</p>
+  <ul class="ficha-lista">
+    {% for ausencia in ausencias_periodo %}<li>
+      <b>{{ ausencia.tipo|motivo_ausencia:motivos_ausencia }}</b>
+      <span class="mini">{{ ausencia.inicio|date:"d-m-Y" }} al {{ ausencia.fin|date:"d-m-Y" }} · {{ ausencia.dias_habiles }} días hábiles</span>
+    </li>{% empty %}<li class="ficha-vacio">No registra ausencias en el período seleccionado.</li>{% endfor %}
+  </ul>
+  {% else %}
+  <p class="ficha-vacio">El detalle de ausencias del período no está disponible para su consulta.</p>
+  {% endif %}
+</div>

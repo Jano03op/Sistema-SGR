@@ -57,7 +57,7 @@ Endpoints keep their contracts/access; employee sees only own operational data.
 ## Tasks
 - T1 [S1–S4] canonical read context, additive filters and security; employee scope tests — worker + parent — 19 focused tests green (pending commit); Risk: item 2 (employee-private rows)
 - T2 [S1,S3,S4] operational home template/assets — worker — pending
-- T3 [S2–S4] evaluation template reusing shared ficha components and employee self-profile — worker — pending
+- T3 [S2–S4] evaluation template reusing shared ficha components and employee self-profile — worker + parent — pending commit (tests green)
 - T4 [S1–S4] sidebar, avatar initials, integration, independent checks, browser and regression comparison — parent — 13bf525 (initials/nav done; final verification pending); Risk: item 3 (shared initials/nav)
 
 ## Log
@@ -111,3 +111,6 @@ Alinea esta vista con el mismo diseño moderno de la **Ficha resumen del funcion
 
 ### L2
 T1 backend complete: new `cuentas/inicio_funcionario.py` canonical helper composes shared ficha, quota, own activities and deadlines; `agenda:perfil` exposes same ficha payload for self; optional `estado`/`periodo` on `mis_actividades`; own Tubo grouped urgent filter uses existing valid query params; 19 new focused tests green plus 13 existing search/filter regressions. T4 initials/nav: single `Usuario.iniciales` property; topbar, account card, all file avatars and indicators use it; `Inicio` and `Mi cumplimiento` added under PRINCIPAL. 26 focused tests green. Pre-existing unrelated failures remain in `test_reconocimientos_integracion` (2) and `test_seguimiento` detail; see earlier feature notes. No UI home/progress yet.
+
+### L3 (T3 progress view)
+T3 extracted reusable ficha partials (`periodo`, `dona`, `cumplimiento`, `kpis`, `metas`, `ausencias`, `reconocimientos`) and `ficha_funcionario_base` now composes them; `agenda:perfil` uses the same partials with title Mi cumplimiento, one-row auto-submit period selector, SVG donut official thresholds 0–120 and 100 cap/extra badge, clickable KPI cards with neutral zeros, numeric right alignment, one Metas del período table, employee identity and absence/recognition panels. Removed old period card, Consultar, tutorial copy and Mis actividades stack. New public UI contract tests: RED 37 failures/8 errors, GREEN 16 passed; broader perfil/shared suite 130 ran, 128 passed with only the two pre-existing dashboard-assertion failures in `test_reconocimientos_integracion`. Shared ficha and Delegate/Coordinator tests stayed green. No endpoints or computations changed. Commit pending after final integration.

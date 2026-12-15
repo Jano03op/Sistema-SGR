@@ -59,18 +59,27 @@ class ResultadoIndividualTests(BaseActividades):
         return respuesta
 
     def assert_individual(self, respuesta, base, felicitaciones, reclamos, puntaje):
+        def puntos(cantidad, valor):
+            total = cantidad * valor
+            return '0 pts' if not total else f'{total:+} pts'
+
         self.assertContains(
-            respuesta, f'<dt>Base propia del funcionario</dt><dd>{base}%</dd>', html=True)
-        self.assertContains(
-            respuesta,
-            f'<dt>Felicitaciones del período</dt><dd>{felicitaciones} × 10 puntos</dd>',
-            html=True)
-        self.assertContains(
-            respuesta, f'<dt>Reclamos del período</dt><dd>{reclamos} × -30 puntos</dd>',
-            html=True)
+            respuesta, f'<li><span>Base propia</span><b>{base}%</b></li>', html=True)
         self.assertContains(
             respuesta,
-            f'<dt>Resultado individual (límite 0–120)</dt><dd><b>{puntaje}%</b></dd>',
+            f'<li><span>Felicitaciones ({felicitaciones} × +10 pts)</span>'
+            f'<b>{puntos(felicitaciones, 10)}</b></li>',
+            html=True)
+        self.assertContains(
+            respuesta,
+            f'<li><span>Reclamos ({reclamos} × -30 pts)</span>'
+            f'<b>{puntos(reclamos, -30)}</b></li>',
+            html=True)
+        nivel = 'v' if puntaje >= 80 else 'a' if puntaje >= 50 else 'r'
+        self.assertContains(
+            respuesta,
+            f'<li><span>Resultado individual (0–120%)</span>'
+            f'<span class="sem {nivel}">{puntaje}%</span></li>',
             html=True)
 
     def test_felicitacion_y_reclamo_sobre_la_base_del_cargo(self):
@@ -145,8 +154,17 @@ class ResultadoIndividualTests(BaseActividades):
         self.reclamo()
         Usuario.objects.filter(pk=self.funcionario.pk).update(delegacion=self.otra_delegacion)
         self.funcionario.refresh_from_db()
-        # Ya en otra delegación, el registro anterior de Norte no se le atribuye.
-        self.assert_individual(self.abrir('agenda:perfil'), 0, 0, 0, 0)
+        # Ya en otra delegación, el registro anterior de Norte no se le atribuye;
+        # sin asignación vigente, la ficha compartida muestra el vacío honesto.
+        perfil = self.abrir('agenda:perfil')
+        self.assertEqual(perfil.context['total'], 0)
+        esperado = {'base': 0, 'felicitaciones': 0, 'reclamos': 0, 'puntaje': 0}
+        self.assertEqual(
+            {clave: perfil.context['reconocimiento'][clave] for clave in esperado}, esperado)
+        self.assertContains(perfil, 'Sin pauta personal')
+        self.assertContains(
+            perfil, 'Sin metas personales asignadas en el período seleccionado: no cuenta como 0%')
+        self.assertNotContains(perfil, '<b>0%</b>')
         tablero = self.abrir('agenda:dashboard', self.delegado)
         self.assertNotContains(tablero, self.funcionario.get_full_name())
         self.assertContains(self.abrir('agenda:dashboard', self.delegado_ajeno),
