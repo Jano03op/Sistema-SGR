@@ -41,7 +41,7 @@
 <div class="sidebar-group">
   <span class="sidebar-heading">PRINCIPAL</span>
   {% url 'cuentas:inicio' as destino %}{% include "includes/_sidebar_item.html" with url=destino label="Tablero" icono="resumen" ruta="cuentas:inicio" ruta2="" prefijo="" %}
-  {% url 'agenda:delegaciones' as destino %}{% include "includes/_sidebar_item.html" with url=destino label="Delegaciones" icono="delegaciones" ruta="agenda:delegaciones" ruta2="agenda:delegacion_detalle" prefijo="" %}
+  {% url 'agenda:delegaciones' as destino %}{% include "includes/_sidebar_item.html" with url=destino label="Delegaciones" icono="delegaciones" ruta="agenda:delegaciones" ruta2="agenda:delegacion_detalle" prefijo="agenda:ficha_coordinador" %}
   {% url 'agenda:tubo' as destino %}{% include "includes/_sidebar_item.html" with url=destino label="Tubo" icono="tubo" ruta="agenda:tubo" ruta2="" prefijo="" %}
 </div>
 

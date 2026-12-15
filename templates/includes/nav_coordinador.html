@@ -4,7 +4,7 @@
   <a class="brand" href="{% url 'cuentas:inicio' %}">{% include "includes/_marca.html" %}<small>Coordinación</small></a>
   <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="nav-principal" data-nav-toggle>Menú</button>
   <a class="l{% if route == 'cuentas:inicio' %} on{% endif %}" href="{% url 'cuentas:inicio' %}"{% if route == 'cuentas:inicio' %} aria-current="page"{% endif %}>Tablero</a>
-  <a class="l{% if route == 'agenda:delegaciones' or route == 'agenda:delegacion_detalle' %} on{% endif %}" href="{% url 'agenda:delegaciones' %}"{% if route == 'agenda:delegaciones' or route == 'agenda:delegacion_detalle' %} aria-current="page"{% endif %}>Delegaciones</a>
+  <a class="l{% if route == 'agenda:delegaciones' or route == 'agenda:delegacion_detalle' or route == 'agenda:ficha_coordinador' %} on{% endif %}" href="{% url 'agenda:delegaciones' %}"{% if route == 'agenda:delegaciones' or route == 'agenda:delegacion_detalle' or route == 'agenda:ficha_coordinador' %} aria-current="page"{% endif %}>Delegaciones</a>
   <a class="l{% if 'organizacion:delegacion_' in route %} on{% endif %}" href="{% url 'organizacion:delegacion_list' %}"{% if 'organizacion:delegacion_' in route %} aria-current="page"{% endif %}>Catálogo de delegaciones</a>
   <a class="l{% if 'organizacion:comunitaria_' in route %} on{% endif %}" href="{% url 'organizacion:comunitaria_list' %}"{% if 'organizacion:comunitaria_' in route %} aria-current="page"{% endif %}>Organizaciones comunitarias</a>
   <a class="l{% if 'organizacion:felicitacion_reclamo_' in route %} on{% endif %}" href="{% url 'organizacion:felicitacion_reclamo_list' %}"{% if 'organizacion:felicitacion_reclamo_' in route %} aria-current="page"{% endif %}>Felicitaciones y reclamos</a>
