@@ -79,7 +79,7 @@ class ResumenTests(BaseActividades):
         self.assertEqual(datos[self.par.pk][2], '0%')  # sin avance propio
         # (25 + 0) / 2 = 12,5 → 13 %: la tarjeta de cargo y la de delegación, no 25 %.
         self.assertContains(detalle, '<span class="sem r">13%</span>', html=True, count=2)
-        self.assertContains(detalle, f'<h3>{self.cargo.nombre}</h3>')
+        self.assertContains(detalle, f'<span class="resumen-cargo-nombre">{self.cargo.nombre}</span>', html=True)
         global_ = self.abrir(self.coordinador, '/agenda/delegaciones/', {'periodo': self.periodo.pk})
         self.assertContains(global_, '<span class="sem r">13%</span>', html=True)
 

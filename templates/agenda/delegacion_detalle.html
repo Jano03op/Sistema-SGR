@@ -1,12 +1,12 @@
 {% extends "agenda/base_agenda.html" %}
 {% load static agenda_extras %}
-{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'agenda/resumenes.css' %}?v=resumenes-v3">{% if request.user.rol == 'Coordinador' %}<link rel="stylesheet" href="{% static 'agenda/coordinator_resumenes.css' %}?v=coordinador-1"><script src="{% static 'agenda/coordinator_resumenes.js' %}?v=coordinador-1" defer></script>{% endif %}{% endblock %}
+{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'agenda/resumenes.css' %}?v=resumenes-v3">{% if request.user.rol == 'Coordinador' %}<link rel="stylesheet" href="{% static 'agenda/coordinator_resumenes.css' %}?v=coordinador-2"><script src="{% static 'agenda/coordinator_resumenes.js' %}?v=coordinador-2" defer></script>{% endif %}{% endblock %}
 {% block title %}Resumen de delegación · SGR{% endblock %}
 {% block agenda_content %}
 <div class="resumenes">
 {% if request.user.rol == 'Coordinador' %}<header class="resumen-cabecera">
   <div><a class="volver" href="{% url 'agenda:delegaciones' %}{% if periodo %}?periodo={{ periodo.pk }}{% endif %}">← Delegaciones</a>
-  <h1>{{ delegacion.nombre }}</h1><p>Personal activo{% if not delegacion.activa %} · Inactiva{% endif %}</p></div>
+  <h1>{{ delegacion.nombre }}</h1><p class="resumen-subtitulo">Personal activo{% if not delegacion.activa %} · Inactiva{% endif %} · {% include "agenda/partials/coordinator_periodo.html" %}</p></div>
   {% include "agenda/partials/coordinator_orden.html" %}
 </header>{% else %}<header class="resumen-cabecera">
   <a class="volver" href="{% url 'agenda:delegaciones' %}{% if periodo %}?periodo={{ periodo.pk }}{% endif %}">← Delegaciones</a>
@@ -26,17 +26,24 @@
 <section aria-labelledby="resumen-cargos-titulo">
   <h2 id="resumen-cargos-titulo">Cumplimiento por cargo</h2>
   <div class="resumen-cargos">{% for cargo in zona.cargos %}
-    <div class="resumen-cargo"{% if request.user.rol == 'Coordinador' %} data-cargo-tarjeta="{{ cargo.nombre }}"{% endif %}>
-      <div><h3>{{ cargo.nombre }}</h3><p>{{ cargo.numero }} {% if request.user.rol == 'Coordinador' %}funcionario{{ cargo.numero|pluralize }} activo{{ cargo.numero|pluralize }}{% else %}funcionarios activos{% endif %}</p></div>
+    {% if request.user.rol == 'Coordinador' %}
+    <button type="button" class="resumen-cargo" data-cargo-filtro="{{ cargo.nombre }}" aria-pressed="false">
+      <span><span class="resumen-cargo-nombre">{{ cargo.nombre }}</span>
+        <span class="resumen-cargo-dotacion">{{ cargo.numero }} funcionario{{ cargo.numero|pluralize }} activo{{ cargo.numero|pluralize }}</span></span>
       {% include "agenda/partials/semaforo.html" with pct=cargo.total %}
-{% if request.user.rol == 'Coordinador' %}      <button type="button" class="btn sec sm" data-cargo-filtro="{{ cargo.nombre }}" aria-pressed="false">Filtrar por {{ cargo.nombre }}</button>{% endif %}
+    </button>
+    {% else %}
+    <div class="resumen-cargo">
+      <div><h3>{{ cargo.nombre }}</h3><p>{{ cargo.numero }} funcionarios activos</p></div>
+      {% include "agenda/partials/semaforo.html" with pct=cargo.total %}
     </div>
+    {% endif %}
   {% empty %}<p class="resumen-vacio">Sin personal activo.</p>{% endfor %}</div>
-  {% if request.user.rol == 'Coordinador' %}<button type="button" class="resumen-pill" data-cargo-limpiar hidden>Ver todos los cargos</button>{% endif %}
 </section>
 {% endfor %}
 <section aria-labelledby="resumen-personas-titulo">
 <h2 id="resumen-personas-titulo">Funcionarios activos</h2>
+{% if request.user.rol == 'Coordinador' %}<button type="button" class="resumen-pill" data-cargo-limpiar hidden>Ver todos los cargos</button>{% endif %}
 <div class="resumen-tabla" role="region" aria-label="Conteos por funcionario" tabindex="0">
 <table><caption>Actividades personales del período seleccionado · resultado propio del funcionario y ajuste personal</caption>
 <thead><tr><th scope="col">Nombre</th><th scope="col">Cargo</th><th scope="col">Cumplimiento del cargo</th><th scope="col">Resultado individual</th><th scope="col">Actividades</th><th scope="col">Aprobadas</th><th scope="col">En revisión</th><th scope="col">Rechazadas</th><th scope="col">Sin evidencia</th></tr></thead>

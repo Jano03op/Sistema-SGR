@@ -35,19 +35,16 @@
 
   // Cumplimiento por cargo (S3): la tarjeta marcada destaca y filtra la tabla
   // de funcionarios; el pill revierte hacia todos los cargos.
-  const primera = document.querySelector('[data-cargo-filtro]');
+  const tarjetas = document.querySelectorAll('[data-cargo-filtro]');
   const tabla = document.querySelector('.resumen-tabla');
-  if (!primera || !tabla) return;
+  if (!tarjetas.length || !tabla) return;
   const pill = document.querySelector('[data-cargo-limpiar]');
   const filas = Array.from(tabla.querySelectorAll('tr[data-persona]'));
   let activo = null;
 
   function aplicar() {
-    for (const tarjeta of document.querySelectorAll('[data-cargo-tarjeta]')) {
-      const marcada = tarjeta.dataset.cargoTarjeta === activo;
-      tarjeta.classList.toggle('resumen-cargo-seleccionada', marcada);
-      const boton = tarjeta.querySelector('[data-cargo-filtro]');
-      if (boton) boton.setAttribute('aria-pressed', String(marcada));
+    for (const tarjeta of tarjetas) {
+      tarjeta.setAttribute('aria-pressed', String(tarjeta.dataset.cargoFiltro === activo));
     }
     for (const fila of filas) {
       const cargo = fila.querySelector('[data-cargo]');
@@ -56,7 +53,7 @@
     if (pill) pill.hidden = !activo;
   }
 
-  for (const boton of document.querySelectorAll('[data-cargo-filtro]')) {
+  for (const boton of tarjetas) {
     boton.addEventListener('click', () => {
       activo = activo === boton.dataset.cargoFiltro ? null : boton.dataset.cargoFiltro;
       aplicar();
@@ -68,15 +65,6 @@
       activo = null;
       aplicar();
       seleccionado?.focus();
-    });
-  }
-  // El clic en cualquier parte de la tarjeta marca el cargo (S3); el botón
-  // interno manda y no se dispara dos veces.
-  for (const tarjeta of document.querySelectorAll('[data-cargo-tarjeta]')) {
-    tarjeta.addEventListener('click', ({ target }) => {
-      if (target.closest('button, a')) return;
-      const boton = tarjeta.querySelector('[data-cargo-filtro]');
-      if (boton) boton.click();
     });
   }
 })();

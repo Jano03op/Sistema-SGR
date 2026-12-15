@@ -85,7 +85,9 @@ class PresentacionCoordinadorTests(BaseActividades):
     def test_la_cobertura_sin_organizaciones_vinculadas_muestra_estado_vacio(self):
         self.preparar_cumplimiento()
         r = self.inicio()
-        self.assertContains(r, 'Sin organizaciones vinculadas en el período')
+        self.assertContains(r, 'Sin organizaciones vinculadas en el período', count=1)
+        self.assertNotContains(r, 'class="dos-org-fila"')
+        self.assertContains(self.inicio(self.administrador), 'class="dos-org-fila"')
         # Nunca una píldora celeste con ancho para un cero real.
         self.assertNotContains(r, 'dos-pila-vinculo')
         self.crear_actividad(organizacion=self.organizacion)

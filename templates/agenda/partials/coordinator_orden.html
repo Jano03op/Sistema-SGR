@@ -18,8 +18,6 @@
     <noscript><button type="submit" class="btn sec">Actualizar período</button></noscript>
   </form>
   <button type="button" class="btn sec" data-metodologia-abrir="resumen-metodologia" aria-haspopup="dialog"><span aria-hidden="true">?</span>&nbsp;Metodología</button>
-  {% if periodo %}<p class="resumen-periodo">{{ periodo.fecha_inicio|date:"d-m-Y" }} al {{ periodo.fecha_fin|date:"d-m-Y" }}{% if not periodo.abierto %} · Período cerrado{% endif %}</p>
-  {% else %}<p class="banner">No hay un período abierto. Seleccione uno del historial.</p>{% endif %}
 </div>
 <dialog class="resumen-metodologia" id="resumen-metodologia" aria-labelledby="resumen-metodologia-titulo">
   <div class="resumen-metodologia-cabecera">

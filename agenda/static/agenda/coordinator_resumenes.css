@@ -12,10 +12,15 @@
   justify-content: space-between;
 }
 .resumenes .resumen-cabecera > div:first-child { display: grid; gap: 4px; }
-.resumenes .resumen-orden { display: grid; gap: 8px; justify-items: end; }
+.resumenes .resumen-orden {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  margin-inline-start: auto;
+}
+.resumenes .resumen-orden > [data-metodologia-abrir] { flex: none; }
 .resumenes .resumen-orden .resumen-filtros {
   display: flex;
-  flex-wrap: wrap;
   gap: 12px;
   align-items: end;
   padding: 0;
@@ -25,11 +30,6 @@
 .resumenes .resumen-orden .resumen-filtros label {
   display: grid;
   gap: 4px;
-  color: var(--muted);
-  font-size: 13px;
-}
-.resumenes .resumen-orden .resumen-periodo {
-  margin: 0;
   color: var(--muted);
   font-size: 13px;
 }
@@ -91,12 +91,29 @@
   font-size: 14px;
 }
 
-/* Cumplimiento por cargo (S3): tarjeta marcada resaltada y pill para volver a
-   ver todos los cargos. El botón interno usa los controles existentes (.btn). */
-.resumenes .resumen-cargo-seleccionada { background: var(--soft); border-radius: 8px; }
+/* The card is the only control, with a native pressed state. */
+.resumenes .resumen-cargo[data-cargo-filtro] {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.resumenes .resumen-cargo-nombre { display: block; font-weight: 700; overflow-wrap: anywhere; }
+.resumenes .resumen-cargo-dotacion { display: block; margin-top: 4px; color: var(--muted); font-size: 13px; }
+.resumenes .resumen-cargo[data-cargo-filtro] > .sem { flex: none; }
+.resumenes .resumen-cargo[data-cargo-filtro]:hover,
+.resumenes .resumen-cargo[data-cargo-filtro][aria-pressed="true"] { border-color: var(--accent); background: var(--soft); }
+.resumenes :is(.resumen-cargo[data-cargo-filtro], .resumen-pill):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .resumenes .resumen-pill {
   min-height: 44px;
-  margin-top: 8px;
+  margin: 0 0 8px;
   padding: 0 16px;
   border: 1px solid var(--accent);
   border-radius: 999px;
@@ -109,7 +126,8 @@
 
 @media (max-width: 700px) {
   .resumenes .resumen-cabecera { align-items: flex-start; flex-direction: column; }
-  .resumenes .resumen-orden { justify-items: start; }
+  .resumenes .resumen-orden { flex-wrap: wrap; margin-inline-start: 0; }
+  .resumenes .resumen-orden .resumen-filtros { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) {
   .resumenes .resumen-pill { transition: none; }

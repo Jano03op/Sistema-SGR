@@ -1,11 +1,11 @@
 {% extends "agenda/base_agenda.html" %}
 {% load static agenda_extras %}
-{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'agenda/resumenes.css' %}?v=resumenes-v3">{% if request.user.rol == 'Coordinador' %}<link rel="stylesheet" href="{% static 'agenda/coordinator_resumenes.css' %}?v=coordinador-1"><script src="{% static 'agenda/coordinator_resumenes.js' %}?v=coordinador-1" defer></script>{% endif %}{% endblock %}
+{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'agenda/resumenes.css' %}?v=resumenes-v3">{% if request.user.rol == 'Coordinador' %}<link rel="stylesheet" href="{% static 'agenda/coordinator_resumenes.css' %}?v=coordinador-2"><script src="{% static 'agenda/coordinator_resumenes.js' %}?v=coordinador-2" defer></script>{% endif %}{% endblock %}
 {% block title %}Delegaciones · SGR{% endblock %}
 {% block agenda_content %}
 <div class="resumenes">
 {% if request.user.rol == 'Coordinador' %}<header class="resumen-cabecera">
-  <div><h1>Delegaciones</h1><p>Personal activo · actividades del período</p></div>
+  <div><h1>Delegaciones</h1><p class="resumen-subtitulo">Personal activo · actividades del período · {% include "agenda/partials/coordinator_periodo.html" %}</p></div>
   {% include "agenda/partials/coordinator_orden.html" %}
 </header>{% else %}<header class="resumen-cabecera"><h1>Delegaciones</h1><p>Personal activo · actividades del período</p></header>
 {% include "agenda/partials/resumen_orden.html" %}{% endif %}

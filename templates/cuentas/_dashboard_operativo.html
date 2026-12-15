@@ -169,6 +169,9 @@ el semáforo oficial en el cumplimiento y un modal <dialog> de metodología.
         {% if not coordinador %}<p class="dos-help">Organizaciones del catálogo con actividad vinculada. Cada organización cuenta una sola vez por período mediante su vínculo del catálogo, nunca por el texto del contacto.</p>{% endif %}
       </header>
       {% if not coordinador %}<p class="dos-nota">{{ dashboard_operativo.organizaciones.nota }}</p>{% endif %}
+      {% if coordinador and dashboard_operativo.organizaciones.vinculadas_total == 0 %}
+      <p class="dos-vacio dos-cobertura-vacia">Sin organizaciones vinculadas en el período</p>
+      {% else %}
       <div class="dos-org">
         {% for fila in dashboard_operativo.organizaciones.filas %}
         <div class="dos-org-fila">
@@ -192,6 +195,7 @@ el semáforo oficial en el cumplimiento y un modal <dialog> de metodología.
         <p class="dos-vacio">Sin delegaciones.</p>
         {% endfor %}
       </div>
+      {% endif %}
       {% if not coordinador %}
       <details>
         <summary>Ver datos como tabla</summary>

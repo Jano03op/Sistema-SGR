@@ -134,6 +134,18 @@ class CoordinatorResumenesUITests(BaseActividades):
         self.assertContains(respuesta, 'agenda/coordinator_resumenes.css')
         self.assertContains(respuesta, 'agenda/coordinator_resumenes.js')
 
+    def test_fechas_junto_al_subtitulo_y_metodologia_en_la_barra(self):
+        rango = f'{self.periodo.fecha_inicio:%d-%m-%Y} al {self.periodo.fecha_fin:%d-%m-%Y}'
+        for respuesta in (self.grid(), self.detalle()):
+            html = respuesta.content.decode()
+            self.assertRegex(html, rf'<p class="resumen-subtitulo">Personal activo[^<]+{rango}</p>')
+            self.assertEqual(html.count(rango), 1)
+            barra = html.split('<div class="resumen-orden">', 1)[1].split('</div>', 1)[0]
+            self.assertIn('name="periodo"', barra)
+            self.assertIn('data-resumen-orden', barra)
+            self.assertIn('data-metodologia-abrir', barra)
+            self.assertNotIn(rango, barra)
+
     def test_orden_combinado_y_enlaces_antiguos_en_grilla(self):
         self.aprobar_propia()  # A: 25 %, 1 funcionario y 1 actividad; B y C: sin personal.
         a, b, c = self.delegacion.pk, self.otra_delegacion.pk, self.inactiva.pk
@@ -177,19 +189,17 @@ class CoordinatorResumenesUITests(BaseActividades):
 
     def test_cargo_singular_y_filtro_interactivo(self):
         respuesta = self.detalle()
-        self.assertContains(respuesta, '<h3>Cargo demo</h3>')
-        self.assertContains(respuesta, '<p>2 funcionarios activos</p>')
+        self.assertContains(respuesta, '<span class="resumen-cargo-nombre">Cargo demo</span>')
+        self.assertContains(respuesta, '<span class="resumen-cargo-dotacion">2 funcionarios activos</span>')
         self.par.is_active = False
         self.par.save(update_fields=['is_active'])
         respuesta = self.detalle()
-        self.assertContains(respuesta, '<p>1 funcionario activo</p>')
+        self.assertContains(respuesta, '<span class="resumen-cargo-dotacion">1 funcionario activo</span>')
         self.assertNotContains(respuesta, '1 funcionarios activos')
-        # Tarjeta marcable con su botón y pill para volver a ver todos los cargos.
-        self.assertContains(respuesta, 'data-cargo-tarjeta="Cargo demo"')
-        self.assertContains(respuesta, 'data-cargo-filtro="Cargo demo"', count=1)
-        self.assertContains(respuesta, 'aria-pressed="false"')
-        self.assertContains(respuesta, 'data-cargo-limpiar hidden')
-        self.assertContains(respuesta, 'Ver todos los cargos')
+        self.assertContains(respuesta, '<button type="button" class="resumen-cargo" data-cargo-filtro="Cargo demo" aria-pressed="false">', count=1)
+        self.assertNotContains(respuesta, 'Filtrar por Cargo demo')
+        html = respuesta.content.decode()
+        self.assertRegex(html, r'id="resumen-personas-titulo">Funcionarios activos</h2>\s*<button[^>]*data-cargo-limpiar hidden>Ver todos los cargos</button>\s*<div class="resumen-tabla"')
         # La tabla declara el cargo de cada fila para el filtro interactivo.
         self.assertContains(respuesta, '<span data-cargo="Cargo demo">')
 
@@ -227,6 +237,5 @@ class ContratosEstaticosTests(SimpleTestCase):
         for fragmento in ('data-resumenes-reactivo', 'requestSubmit', 'showModal',
                           'data-metodologia-abrir', 'data-metodologia-cerrar',
                           'data-cargo-filtro', 'data-cargo-limpiar', 'tr[data-persona]',
-                          "querySelector('[data-cargo]')", 'aria-pressed',
-                          'resumen-cargo-seleccionada'):
+                          "querySelector('[data-cargo]')", 'aria-pressed'):
             self.assertIn(fragmento, js)
