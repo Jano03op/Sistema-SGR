@@ -15,7 +15,7 @@
 
 <div class="mcu">
   <section class="card mcu-id" aria-labelledby="cuenta-titulo">
-    <span class="mcu-av" aria-hidden="true">{{ usuario.first_name|slice:":1" }}{{ usuario.last_name|slice:":1" }}</span>
+    <span class="mcu-av" aria-hidden="true">{{ usuario.iniciales }}</span>
     <h3 id="cuenta-titulo">{{ usuario.get_full_name }}</h3>
     <span class="mcu-mail">{{ usuario.email }}</span>
     <span class="rolepill" style="background:var(--soft);color:var(--accent)">{{ usuario.get_rol_display }}</span>

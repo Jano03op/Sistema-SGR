@@ -4,7 +4,7 @@
 <div class="me">
   {% include "includes/_tema.html" %}
   {% campana_alertas %}
-  <span class="av">{{ request.user.first_name|slice:":2"|upper }}</span>
+  <span class="av">{{ request.user.iniciales }}</span>
   <span>{{ request.user.get_full_name }}</span>
   <span class="rolepill">{{ request.user.rol }}</span>
   <a class="perfil" href="{% url 'cuentas:mi_cuenta' %}">Mi perfil</a>

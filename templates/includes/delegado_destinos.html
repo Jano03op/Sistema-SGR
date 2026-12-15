@@ -73,6 +73,7 @@
 {% elif request.user.rol == 'Funcionario' %}
 <div class="sidebar-group">
   <span class="sidebar-heading">PRINCIPAL</span>
+  {% url 'cuentas:inicio' as destino %}{% include "includes/_sidebar_item.html" with url=destino label="Inicio" icono="resumen" ruta="cuentas:inicio" ruta2="" prefijo="" %}
   {% url 'agenda:perfil' as destino %}{% include "includes/_sidebar_item.html" with url=destino label="Mi cumplimiento" icono="perfil" ruta="agenda:perfil" ruta2="" prefijo="" %}
   {% url 'agenda:tubo' as destino %}{% include "includes/_sidebar_item.html" with url=destino label="Tubo" icono="tubo" ruta="agenda:tubo" ruta2="" prefijo="" %}
 </div>

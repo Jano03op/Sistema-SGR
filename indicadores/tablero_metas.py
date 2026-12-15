@@ -40,11 +40,8 @@ SIN_CONTEOS = {'felicitaciones': 0, 'reclamos': 0}
 
 
 def iniciales(persona):
-    """Iniciales del avatar de la card; solo presentación."""
-    letras = ''.join(parte[:1] for parte in (persona.first_name, persona.last_name) if parte)
-    if letras:
-        return letras.upper()
-    return (persona.email or '?')[:1].upper()
+    """Iniciales del avatar de la card; misma función que el resto del sistema."""
+    return persona.iniciales
 
 
 def _resumen_asignaciones(personas, periodo):
