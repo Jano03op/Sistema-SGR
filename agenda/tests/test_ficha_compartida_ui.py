@@ -109,6 +109,13 @@ class PlantillaCompartidaTests(FichaCompartidaBase):
         self.assertTrue(any(f'periodo={self.periodo.pk}' in atributos for atributos in enlaces),
                         'el breadcrumb del Delegado debe preservar el período activo')
 
+    def test_las_fichas_comienzan_con_el_documento_html_sin_comentarios_visibles(self):
+        for ficha in (self.ficha_delegado, self.ficha_coordinador):
+            with self.subTest(rol=ficha.__name__):
+                respuesta = ficha()
+                self.assertTrue(respuesta.content.lstrip().startswith(b'<!DOCTYPE html>'))
+                self.assertNotContains(respuesta, '{# Ficha')
+
     def test_el_menu_lateral_marca_el_destino_de_cada_rol(self):
         delegado = self.ficha_delegado().content.decode()
         coordinador = self.ficha_coordinador().content.decode()

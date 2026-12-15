@@ -1,6 +1,3 @@
-{# Ficha del funcionario compartida por ambos roles (T2, S1/S3/S5): el cuerpo es
-   único (mismo selector canónico de T1) y los envoltorios por rol solo aportan
-   breadcrumb (S1) y, en el Delegado, la barra de accesos (S2). #}
 {% extends "agenda/base_agenda.html" %}
 {% load static agenda_extras coordinator_dashboard ficha_coordinador %}
 {% block title %}Ficha resumen · {{ persona.get_full_name }} · SGR{% endblock %}
