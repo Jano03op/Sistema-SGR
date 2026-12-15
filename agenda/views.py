@@ -7,10 +7,12 @@ from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
 
 from actividades.permisos import exigir_roles
+from cuentas.models import Ausencia, Usuario
 from cuentas.validadores import Rol
 from organizacion.models import Delegacion
 
-from . import selectores, resumenes
+from . import resumenes, selectores
+from . import ficha_coordinador as ficha_funcionario
 from .presentacion import render_agenda
 
 
@@ -54,6 +56,25 @@ def funcionario_detalle(request, pk):
     periodo = selectores.periodo_consulta(request.GET)
     return render_agenda(request, 'agenda/funcionario_detalle.html', periodo,
                          selectores.perfil(persona, periodo))
+
+
+@exigir_roles(Rol.COORDINADOR)
+@require_GET
+def ficha_coordinador(request, delegacion_id, funcionario_id):
+    """Ficha resumen de solo lectura del funcionario (T1): exclusiva del Coordinador.
+
+    La delegación de la ruta acota la persona: un funcionario de otra delegación
+    (o alguien de otro rol) no existe aquí y responde 404, sin revelar la causa del
+    desajuste. La ruta, el legado del Delegado y la plantilla se mantienen intactos.
+    """
+    persona = get_object_or_404(Usuario.objects.select_related('cargo', 'delegacion'),
+                                pk=funcionario_id, delegacion_id=delegacion_id,
+                                rol=Rol.FUNCIONARIO)
+    periodo = selectores.periodo_consulta(request.GET)
+    contexto = ficha_funcionario.ficha(persona, periodo, actor=request.user)
+    # Etiquetas de los motivos para la presentación (T2 mapea el tipo crudo).
+    contexto['motivos_ausencia'] = dict(Ausencia.Motivo.choices)
+    return render_agenda(request, 'agenda/ficha_coordinador.html', periodo, contexto)
 
 
 @exigir_roles(Rol.COORDINADOR, Rol.ADMINISTRADOR)

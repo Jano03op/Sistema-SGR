@@ -159,12 +159,29 @@ def equipo_delegacion(delegacion_id, periodo):
     return {'equipo': equipo, 'total': promedio(e['total'] for e in equipo)}
 
 
+def habiles_del_periodo(periodo):
+    """Ordinales de los días hábiles del período; vacío sin período definido."""
+    if periodo is None:
+        return set()
+    inicio, fin = periodo.fecha_inicio.toordinal(), periodo.fecha_fin.toordinal()
+    return {dia for dia in range(inicio, fin + 1) if date.fromordinal(dia).weekday() < 5}
+
+
+def habiles_de_ausencia(fecha_inicio, dias, habiles, periodo):
+    """Días hábiles de una ausencia recortados al período.
+
+    ``dias`` cuenta días calendario, incluido el de inicio; el recorte nunca
+    sale del período ni cuenta dos veces un mismo día hábil."""
+    desde = fecha_inicio.toordinal()
+    return habiles.intersection(range(max(periodo.fecha_inicio.toordinal(), desde),
+                                       min(periodo.fecha_fin.toordinal() + 1, desde + dias)))
+
+
 def disponibilidad_por_funcionario(funcionarios, periodo):
     """Proporción disponible solo para personas del alcance con ausencias hábiles."""
     if not funcionarios or periodo is None:
         return {}
-    inicio, fin = periodo.fecha_inicio.toordinal(), periodo.fecha_fin.toordinal()
-    habiles = {dia for dia in range(inicio, fin + 1) if date.fromordinal(dia).weekday() < 5}
+    habiles = habiles_del_periodo(periodo)
     if not habiles:
         return {}
 
@@ -173,9 +190,7 @@ def disponibilidad_por_funcionario(funcionarios, periodo):
     ).order_by().values_list('funcionario_id', 'fecha_inicio', 'dias')
     descontados = defaultdict(set)
     for funcionario_id, fecha_inicio, dias in ausencias:
-        desde = fecha_inicio.toordinal()
-        # «dias» cuenta días calendario, incluido el de inicio.
-        coincidencias = habiles.intersection(range(max(inicio, desde), min(fin + 1, desde + dias)))
+        coincidencias = habiles_de_ausencia(fecha_inicio, dias, habiles, periodo)
         if coincidencias:
             descontados[funcionario_id].update(coincidencias)
     return {pk: (len(habiles) - len(dias), len(habiles)) for pk, dias in descontados.items()}
