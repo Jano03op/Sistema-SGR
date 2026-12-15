@@ -19,6 +19,8 @@
 .inicio-f-info summary::-webkit-details-marker { display: none; }
 .inicio-f-info summary:hover { border-color: var(--accent); color: var(--accent); }
 .inicio-f-info-texto { position: absolute; z-index: 10; inset-inline-end: 0; top: calc(100% + 6px); width: min(260px, 80vw); margin: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); box-shadow: 0 6px 18px rgba(0, 0, 0, .18); font-size: 12px; line-height: 1.4; }
+/* El shell oculta los párrafos de .hero; al abrir el details, el texto debe mostrarse. */
+.delegado-shell .inicio-f-hero .inicio-f-info[open] .inicio-f-info-texto { display: block; }
 
 .inicio-f-ingresos { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 .inicio-f .inicio-f-btn { min-height: 44px; white-space: normal; }
@@ -80,7 +82,6 @@
 @media (max-width: 700px) {
   .inicio-f-hero-acciones { justify-content: flex-start; }
   .inicio-f-ingresos { justify-content: flex-start; }
-  .inicio-f-info-texto { inset-inline-start: 0; inset-inline-end: auto; }
 }
 @media (max-width: 560px) {
   .inicio-f-acciones { grid-template-columns: minmax(0, 1fr); }

@@ -153,6 +153,17 @@ class InicioFuncionarioUiTests(BaseActividades):
             'Límite diario compartido entre actividades y compromisos de El Tubo')
         self.assertFalse(CupoDiario.objects.exists())
 
+    def test_el_tooltip_del_cupo_no_queda_oculto_por_el_tema_del_encabezado(self):
+        # El shell oculta los párrafos del hero; el texto del details debe
+        # recuperar display al abrirse o el botón «i» parece no hacer nada.
+        hoja = (Path(settings.BASE_DIR) / 'cuentas/static/cuentas/inicio_funcionario.css'
+                ).read_text(encoding='utf-8')
+        self.assertRegex(
+            hoja,
+            r'\.delegado-shell\s+\.inicio-f-hero\s+\.inicio-f-info\[open\]\s+'
+            r'\.inicio-f-info-texto\s*\{[^}]*display\s*:\s*block',
+        )
+
     def test_botones_de_ingreso_habilitados_con_etiquetas_y_urls_canonicas(self):
         respuesta = self.inicio()
         raiz = leer(respuesta.content.decode())
