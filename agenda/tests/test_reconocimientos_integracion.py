@@ -82,7 +82,12 @@ class ResultadoIndividualTests(BaseActividades):
         # 80 + 10 − 30 = 60: la felicitación y el reclamo se suman sobre la misma base.
         self.assert_individual(self.abrir('agenda:perfil'), 80, 1, 1, 60)
         detalle = self.abrir('agenda:funcionario_detalle', self.delegado, args=[self.funcionario.pk])
-        self.assert_individual(detalle, 80, 1, 1, 60)
+        esperado = {'base': 80, 'felicitaciones': 1, 'reclamos': 1, 'puntaje': 60}
+        self.assertEqual({clave: detalle.context['reconocimiento'][clave] for clave in esperado}, esperado)
+        self.assertContains(detalle, '<li><span>Base propia</span><b>80%</b></li>', html=True)
+        self.assertContains(detalle, '<li><span>Felicitaciones (1 × +10 pts)</span><b>+10 pts</b></li>', html=True)
+        self.assertContains(detalle, '<li><span>Reclamos (1 × -30 pts)</span><b>-30 pts</b></li>', html=True)
+        self.assertContains(detalle, '<span class="sem a">60%</span>', html=True)
 
     def test_cada_reclamo_resta_treinta_y_el_piso_es_cero(self):
         self.base_cargo(8)

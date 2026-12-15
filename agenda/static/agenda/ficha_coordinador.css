@@ -85,8 +85,19 @@
   font-size: 13px;
 }
 .ficha-kpi-num { font-family: var(--f-mono, ui-monospace, monospace); font-size: 22px; font-weight: 700; }
+.ficha-kpi-num.ficha-kpi-neutro { color: var(--text-muted, var(--muted)); }
+.ficha-kpi-num.num-ok { color: var(--ok); }
+.ficha-kpi-num.num-warn { color: var(--warn); }
+.ficha-kpi-num.num-bad { color: var(--bad); }
+
+/* Barra de accesos del Delegado (S2/S5): pestañas en línea, sin caja pesada;
+   foco visible con el token de SGR y apilado en pantallas angostas. */
+.ficha-nav { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ficha-nav a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 /* Tabla de ítems y metas (S4) y estados vacíos honestos. */
+/* Columnas numéricas de la pauta: encabezados y celdas alineados a la derecha. */
+.ficha .ficha-num { text-align: right; font-variant-numeric: tabular-nums; }
 .ficha .tw:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .ficha table caption { padding-bottom: 6px; color: var(--muted); text-align: left; font-size: 13px; }
 .ficha table .ficha-medidor-pista { min-inline-size: 80px; block-size: 7px; margin-block-end: 3px; }

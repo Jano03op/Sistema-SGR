@@ -2,8 +2,13 @@
 
 Solo traduce datos ya calculados por el selector del backend (T1): etiqueta el
 motivo de una ausencia con el catálogo del modelo cuando el contexto no trae el
-diccionario ``motivos_ausencia``, y nunca introduce cálculos ni alcance nuevos.
+diccionario ``motivos_ausencia``, y nunca introduce alcance ni aritmética de
+negocio nueva. La única multiplicación permitida es de presentación: el filtro
+``puntos`` formatea el conteo del desglose usando las constantes canónicas de
+``agenda.reconocimientos`` para que la plantilla no repita números fijos.
 """
+from decimal import Decimal
+
 from django import template
 
 register = template.Library()
@@ -24,3 +29,21 @@ def motivo_ausencia(tipo, motivos=None):
         return Ausencia.Motivo(tipo).label
     except ValueError:
         return tipo
+
+
+@register.filter
+def puntos(cantidad, tipo):
+    """Valor del desglose en puntos con unidad y signo: N × constante canónica.
+
+    Multiplica el conteo real por ``PUNTOS_FELICITACION`` o ``PUNTOS_RECLAMO`` de
+    ``agenda.reconocimientos`` (nunca números fijos en la plantilla); el ajuste
+    neto sigue viniendo calculado de T1. Cero queda sin signo: «0 pts».
+    """
+    from agenda.reconocimientos import PUNTOS_FELICITACION, PUNTOS_RECLAMO
+
+    constantes = {'felicitacion': PUNTOS_FELICITACION, 'reclamo': PUNTOS_RECLAMO}
+    constante = constantes.get(tipo)
+    if constante is None:
+        return '0 pts'
+    total = constante * Decimal(str(cantidad or 0))
+    return '0 pts' if not total else f'{total:+} pts'

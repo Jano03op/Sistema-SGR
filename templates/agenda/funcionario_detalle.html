@@ -1,10 +1,20 @@
-{% extends "agenda/base_agenda.html" %}
+{# Ficha del funcionario para el Delegado (T2, S1/S2/S5): envoltorio sobre la
+   misma base compartida; conserva su ruta legada, el breadcrumb «← Mi delegación»
+   y la barra de accesos directos del funcionario. #}
+{% extends "agenda/ficha_funcionario_base.html" %}
 {% block title %}Detalle de funcionario · SGR{% endblock %}
-{% block agenda_content %}
+{% block ficha_ruta %}
 <a class="volver" href="{% url 'cuentas:inicio' %}{% if periodo %}?periodo={{ periodo.pk }}{% endif %}">← Mi delegación</a>
-{% include "agenda/partials/cabecera.html" with titulo=persona.get_full_name subtitulo=persona.cargo.nombre %}
-<div class="card acts"><a class="btn sec" href="{% url 'indicadores:metas' %}?cargo={{ persona.cargo_id }}{% if periodo %}&amp;periodo={{ periodo.pk }}{% endif %}&amp;funcionario={{ persona.pk }}">Metas</a><a class="btn sec" href="{% url 'organizacion:felicitacion_reclamo_list' %}?funcionario={{ persona.pk }}{% if periodo %}&amp;periodo={{ periodo.pk }}{% endif %}">Felicitaciones y reclamos</a><a class="btn sec" href="{% url 'actividades:historial_validaciones' %}?funcionario={{ persona.pk }}">Actividades</a><a class="btn sec" href="{% url 'agenda:tubo' %}?funcionario={{ persona.pk }}{% if periodo %}&amp;periodo={{ periodo.pk }}{% endif %}&amp;seccion=compromisos">Compromisos</a></div>
-{% include "agenda/partials/conteos.html" %}
-{% include "agenda/partials/reconocimiento.html" with recon=reconocimiento %}
-{% include "agenda/partials/metas.html" %}
+{% endblock %}
+{% block ficha_navegacion %}
+<nav class="ficha-nav" aria-label="Accesos directos del funcionario">
+  {% url 'indicadores:metas' as ruta_metas %}
+  {% url 'organizacion:felicitacion_reclamo_list' as ruta_reconocimiento %}
+  {% url 'actividades:historial_validaciones' as ruta_actividades %}
+  {% url 'agenda:tubo' as ruta_compromisos %}
+  <a class="btn sec" href="{{ ruta_metas }}?cargo={{ persona.cargo_id }}{% if periodo %}&amp;periodo={{ periodo.pk }}{% endif %}&amp;funcionario={{ persona.pk }}"{% if request.path == ruta_metas %} aria-current="page"{% endif %}>Metas</a>
+  <a class="btn sec" href="{{ ruta_reconocimiento }}?funcionario={{ persona.pk }}{% if periodo %}&amp;periodo={{ periodo.pk }}{% endif %}"{% if request.path == ruta_reconocimiento %} aria-current="page"{% endif %}>Felicitaciones y reclamos</a>
+  <a class="btn sec" href="{{ ruta_actividades }}?funcionario={{ persona.pk }}{% if periodo %}&amp;periodo={{ periodo.pk }}{% endif %}"{% if request.path == ruta_actividades %} aria-current="page"{% endif %}>Actividades</a>
+  <a class="btn sec" href="{{ ruta_compromisos }}?funcionario={{ persona.pk }}{% if periodo %}&amp;periodo={{ periodo.pk }}{% endif %}&amp;seccion=compromisos"{% if request.path == ruta_compromisos %} aria-current="page"{% endif %}>Compromisos</a>
+</nav>
 {% endblock %}
