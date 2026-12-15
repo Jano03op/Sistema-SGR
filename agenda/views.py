@@ -1,14 +1,15 @@
 """Vistas de lectura; toda mutación permanece en Actividades e Indicadores."""
 from django.contrib import messages
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
 
 from actividades.permisos import exigir_roles
-from cuentas.models import Ausencia, Usuario
+from cuentas.models import Usuario
 from cuentas.validadores import Rol
+from organizacion.felicitaciones_reclamos import actor_vigente
 from organizacion.models import Delegacion
 
 from . import resumenes, selectores
@@ -52,10 +53,18 @@ def dashboard_analitico(request):
 @exigir_roles(Rol.DELEGADO)
 @require_GET
 def funcionario_detalle(request, pk):
+    """Conserva el alcance de la ficha y protege las nuevas listas detalladas."""
     persona = selectores.funcionario_delegacion(request.user, pk)
     periodo = selectores.periodo_consulta(request.GET)
-    return render_agenda(request, 'agenda/funcionario_detalle.html', periodo,
-                         selectores.perfil(persona, periodo))
+    ver_ausencias = bool(persona.delegacion_id and persona.delegacion.activa)
+    try:
+        actor_registros = actor_vigente(request.user, escritura=False)
+    except PermissionDenied:
+        actor_registros = None
+    ver_registros = bool(actor_registros and actor_registros.delegacion_id == persona.delegacion_id)
+    contexto = ficha_funcionario.ficha(persona, periodo, actor=actor_registros or request.user,
+                                        ver_ausencias=ver_ausencias, ver_registros=ver_registros)
+    return render_agenda(request, 'agenda/funcionario_detalle.html', periodo, contexto)
 
 
 @exigir_roles(Rol.COORDINADOR)
@@ -72,8 +81,6 @@ def ficha_coordinador(request, delegacion_id, funcionario_id):
                                 rol=Rol.FUNCIONARIO)
     periodo = selectores.periodo_consulta(request.GET)
     contexto = ficha_funcionario.ficha(persona, periodo, actor=request.user)
-    # Etiquetas de los motivos para la presentación (T2 mapea el tipo crudo).
-    contexto['motivos_ausencia'] = dict(Ausencia.Motivo.choices)
     return render_agenda(request, 'agenda/ficha_coordinador.html', periodo, contexto)
 
 

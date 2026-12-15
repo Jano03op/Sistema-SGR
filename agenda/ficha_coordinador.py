@@ -86,20 +86,26 @@ def cumplimiento_cargo_de(persona, periodo):
     return promedio(total_filas(filas) for filas in propias.values())
 
 
-def ficha(persona, periodo, *, actor):
+def motivos_ausencia():
+    """Etiquetas de los motivos de ausencia para la presentación (T2 mapea el tipo crudo)."""
+    return dict(Ausencia.Motivo.choices)
+
+
+def ficha(persona, periodo, *, actor, ver_ausencias=True, ver_registros=True):
     """Payload canónico de la ficha resumen (T1, S1–S6); sin aritmética propia."""
     datos = selectores.perfil(persona, periodo)
-    ausencias, dias_ausencia = ausencias_de(persona.pk, periodo)
+    ausencias, dias_ausencia = ausencias_de(persona.pk, periodo) if ver_ausencias else ([], 0)
     metas = filas_meta_de(persona, periodo, datos['filas'])
     return {
-        'persona': persona,
+        **datos,
         'delegacion': persona.delegacion,
         'filas_meta': metas,
-        'conteos': datos['conteos'],
-        'reconocimiento': datos['reconocimiento'],
         'cumplimiento_cargo': cumplimiento_cargo_de(persona, periodo),
         'ausencias_periodo': ausencias,
         'dias_ausencia': dias_ausencia,
         'ajuste_metas': dias_ausencia > 0 and bool(metas),
-        'registros_reconocimiento': registros_de(actor, persona, periodo),
+        'registros_reconocimiento': registros_de(actor, persona, periodo) if ver_registros else [],
+        'ver_ausencias': ver_ausencias,
+        'ver_registros': ver_registros,
+        'motivos_ausencia': motivos_ausencia(),
     }
