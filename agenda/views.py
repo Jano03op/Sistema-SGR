@@ -29,8 +29,8 @@ def inicio(request):
 @require_GET
 def perfil(request):
     periodo = selectores.periodo_consulta(request.GET)
-    return render_agenda(request, 'agenda/perfil.html', periodo,
-                         selectores.perfil(request.user, periodo))
+    contexto = ficha_funcionario.ficha(request.user, periodo, actor=request.user)
+    return render_agenda(request, 'agenda/perfil.html', periodo, contexto)
 
 
 @exigir_roles(Rol.DELEGADO)

@@ -93,9 +93,16 @@ def contexto(usuario, parametros):
         funcionarios = Usuario.objects.filter(pk__in=base.values('funcionario_id')).order_by(
             'first_name', 'last_name', 'pk')
         if responsable and (not responsable.isascii() or not responsable.isdecimal()
-                            or len(responsable) > 9
-                            or not funcionarios.filter(pk=int(responsable)).exists()):
+                            or len(responsable) > 9):
             raise BadRequest('Responsable de solicitud inválido.')
+        if responsable:
+            permitido = funcionarios.filter(pk=int(responsable)).exists()
+            # El propio Funcionario puede filtrarse a sí mismo aunque todavía no
+            # tenga filas en su alcance: el resultado vacío es un cero legítimo.
+            if not permitido and usuario.rol == Rol.FUNCIONARIO and int(responsable) == usuario.pk:
+                permitido = True
+            if not permitido:
+                raise BadRequest('Responsable de solicitud inválido.')
     configuracion = cargar_configuracion()
     condiciones = condiciones_plazo(configuracion, hoy=timezone.localdate())
     urgencias = tuple((valor, f'Por vencer · hoy a {configuracion.dias_anticipacion} días'
