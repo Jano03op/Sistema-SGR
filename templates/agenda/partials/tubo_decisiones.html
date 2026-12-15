@@ -1,0 +1,16 @@
+<section class="tubo-decisiones" aria-labelledby="tubo-decisiones-titulo">
+  <header class="tubo-decisiones-cabecera">
+    <h2 id="tubo-decisiones-titulo">Decisión de puntaje de compromisos realizados</h2>
+    <p class="tubo-decisiones-total">Total de realizados: <strong class="tubo-decisiones-total-cifra">{{ decisiones.total }}</strong></p>
+  </header>
+  <p class="tubo-decisiones-nota">Solo compromisos realizados del período seleccionado y filtros activos. La evidencia presentada no sustituye la decisión de puntaje; los pendientes se excluyen.</p>
+  <ul class="tubo-decisiones-lista" aria-label="Conteo por decisión de puntaje">
+    {% for categoria in decisiones.categorias %}
+    <li class="tubo-decision tubo-decision-{{ categoria.clave }}{% if not categoria.total %} tubo-decision-cero{% endif %}">
+      <span class="tubo-decision-marca" aria-hidden="true"></span>
+      <span class="tubo-decision-etiqueta">{{ categoria.etiqueta }}</span>
+      <strong class="tubo-decision-cifra">{{ categoria.total }}</strong>
+    </li>
+    {% endfor %}
+  </ul>
+</section>

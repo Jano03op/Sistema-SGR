@@ -205,4 +205,8 @@ def contexto(usuario, parametros):
                 (usuario.rol == Rol.DELEGADO or solicitud.funcionario_id == usuario.pk)
                 and cierre_fuera_de_plazo(solicitud)
             )
+    from .decisiones_compromisos import decisiones_puntaje_tubo
+    from .selectores import periodo_consulta
+    resultado['decisiones_puntaje'] = decisiones_puntaje_tubo(
+        base, periodo_consulta(parametros))
     return resultado
