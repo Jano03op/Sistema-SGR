@@ -1,16 +1,19 @@
 {% extends "agenda/base_agenda.html" %}
 {% load static agenda_extras %}
-{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'agenda/resumenes.css' %}?v=resumenes-v3">{% endblock %}
+{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'agenda/resumenes.css' %}?v=resumenes-v3">{% if request.user.rol == 'Coordinador' %}<link rel="stylesheet" href="{% static 'agenda/coordinator_resumenes.css' %}?v=coordinador-2"><script src="{% static 'agenda/coordinator_resumenes.js' %}?v=coordinador-2" defer></script>{% endif %}{% endblock %}
 {% block title %}Delegaciones · SGR{% endblock %}
 {% block agenda_content %}
 <div class="resumenes">
-<header class="resumen-cabecera"><h1>Delegaciones</h1><p>Personal activo · actividades del período</p></header>
-{% include "agenda/partials/resumen_orden.html" %}
+{% if request.user.rol == 'Coordinador' %}<header class="resumen-cabecera">
+  <div><h1>Delegaciones</h1><p class="resumen-subtitulo">Personal activo · actividades del período · {% include "agenda/partials/coordinator_periodo.html" %}</p></div>
+  {% include "agenda/partials/coordinator_orden.html" %}
+</header>{% else %}<header class="resumen-cabecera"><h1>Delegaciones</h1><p>Personal activo · actividades del período</p></header>
+{% include "agenda/partials/resumen_orden.html" %}{% endif %}
 <div class="resumen-grid">
 {% for zona in resumen %}
 <a data-delegacion="{{ zona.delegacion.pk }}" class="resumen-zona" href="{% url 'agenda:delegacion_detalle' zona.delegacion.pk %}{% if periodo %}?periodo={{ periodo.pk }}{% endif %}">
-  <header><h2>{{ zona.delegacion.nombre }}</h2><span class="resumen-estado">{% if zona.delegacion.activa %}Activa{% else %}Inactiva{% endif %}</span></header>
-  <div class="resumen-cifras"><p><strong>{{ zona.numero }}</strong> funcionarios activos</p><p><strong>{{ zona.conteos.total }}</strong> actividades</p></div>
+  <header><h2>{{ zona.delegacion.nombre }}</h2>{% if request.user.rol == 'Coordinador' %}{% if not zona.delegacion.activa %}<span class="resumen-estado">Inactiva</span>{% endif %}{% else %}<span class="resumen-estado">{% if zona.delegacion.activa %}Activa{% else %}Inactiva{% endif %}</span>{% endif %}</header>
+  <div class="resumen-cifras"><p><strong>{{ zona.numero }}</strong> {% if request.user.rol == 'Coordinador' %}funcionario{{ zona.numero|pluralize }} activo{{ zona.numero|pluralize }}{% else %}funcionarios activos{% endif %}</p><p><strong>{{ zona.conteos.total }}</strong> actividades</p></div>
   <dl class="resumen-estados">
     <div><dt>Aprobadas</dt><dd>{{ zona.conteos.aprobadas }}</dd></div>
     <div><dt>En revisión</dt><dd>{{ zona.conteos.pendientes }}</dd></div>

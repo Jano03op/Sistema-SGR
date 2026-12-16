@@ -1,0 +1,8 @@
+{% extends "agenda/ficha_funcionario_base.html" %}
+{% block ficha_ruta %}
+<nav class="ficha-ruta" aria-label="Ruta de la ficha">
+  <a class="volver" href="{% url 'agenda:delegaciones' %}{% if periodo %}?periodo={{ periodo.pk }}{% endif %}">← Delegaciones</a>
+  <span aria-hidden="true">/</span>
+  <a href="{% url 'agenda:delegacion_detalle' delegacion.pk %}{% if periodo %}?periodo={{ periodo.pk }}{% endif %}">{{ delegacion.nombre }}</a>
+</nav>
+{% endblock %}

@@ -1,0 +1,10 @@
+<form method="get" action="" class="ficha-periodo" data-ficha-reactivo aria-label="Selector de período de la ficha">
+  <label for="ficha-periodo">Período
+    <select name="periodo" id="ficha-periodo" data-ficha-periodo>
+      {% if not periodo and periodos %}<option value="" selected>Seleccione un período</option>{% endif %}
+      {% for p in periodos %}<option value="{{ p.pk }}"{% if periodo.pk == p.pk %} selected{% endif %}>{{ p.nombre }}{% if not p.abierto %} · cerrado{% endif %}</option>{% empty %}<option value="">Sin períodos registrados</option>{% endfor %}
+    </select>
+  </label>
+  <noscript><button type="submit" class="btn sec">Actualizar período</button></noscript>
+</form>
+<p class="mini">{% if periodo %}{{ periodo.fecha_inicio|date:"d-m-Y" }} al {{ periodo.fecha_fin|date:"d-m-Y" }}{% if not periodo.abierto %} · Período cerrado{% endif %}{% else %}No hay un período abierto. Seleccione uno del historial.{% endif %}</p>

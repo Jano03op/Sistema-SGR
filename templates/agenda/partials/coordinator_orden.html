@@ -1,0 +1,31 @@
+{% load coordinator_order %}
+{% coordinator_order campos_orden orden direccion as opciones %}
+<div class="resumen-orden">
+  <form method="get" class="resumen-filtros" data-resumenes-reactivo aria-label="Filtros del resumen">
+    <label for="resumen-periodo">Período
+      <select id="resumen-periodo" name="periodo">
+        <option value=""{% if not periodo %} selected{% endif %}>Período abierto</option>
+        {% for p in periodos %}<option value="{{ p.pk }}"{% if periodo.pk == p.pk %} selected{% endif %}>{{ p.nombre }}{% if not p.abierto %} · cerrado{% endif %}</option>{% endfor %}
+      </select>
+    </label>
+    <input type="hidden" name="orden" value="{{ orden }}">
+    <input type="hidden" name="direccion" value="{{ direccion }}">
+    <label for="resumen-orden">Ordenar por
+      <select id="resumen-orden" data-resumen-orden disabled>
+        {% for opcion in opciones %}<option value="{{ opcion.campo }}:{{ opcion.sentido }}" data-orden="{{ opcion.campo }}" data-direccion="{{ opcion.sentido }}"{% if opcion.elegida %} selected{% endif %}>{{ opcion.etiqueta }}</option>{% endfor %}
+      </select>
+    </label>
+    <noscript><button type="submit" class="btn sec">Actualizar período</button></noscript>
+  </form>
+  <button type="button" class="btn sec" data-metodologia-abrir="resumen-metodologia" aria-haspopup="dialog"><span aria-hidden="true">?</span>&nbsp;Metodología</button>
+</div>
+<dialog class="resumen-metodologia" id="resumen-metodologia" aria-labelledby="resumen-metodologia-titulo">
+  <div class="resumen-metodologia-cabecera">
+    <h2 id="resumen-metodologia-titulo">Metodología del resumen</h2>
+    <button type="button" class="btn sec" data-metodologia-cerrar>Cerrar</button>
+  </div>
+  <div class="resumen-metodologia-cuerpo">
+    <p>Conteos personales de funcionarios activos en el período seleccionado: estados actuales de evidencia, no decisiones históricas. Total = aprobadas + en revisión + rechazadas + sin evidencia.</p>
+    <p>El cumplimiento se comparte por cargo; no es una puntuación individual. La delegación muestra el promedio canónico de sus funcionarios activos por cargo, no la proporción de sus actividades aprobadas. Las aprobaciones históricas de personal inactivo siguen aportando al avance del cargo.</p>
+  </div>
+</dialog>

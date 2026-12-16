@@ -1,0 +1,134 @@
+/* Capa de presentación propia del Coordinador para la grilla y el detalle de
+   delegaciones (S2–S5). Los tokens, la tipografía y los controles de formulario
+   siguen siendo los compartidos de SGR; no duplica nada del dashboard. */
+
+/* Encabezado compacto: título a la izquierda; Período, un único orden combinado
+   y Metodología a la derecha, con recarga automática vía coordinator_resumenes.js. */
+.resumenes .resumen-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  align-items: center;
+  justify-content: space-between;
+}
+.resumenes .resumen-cabecera > div:first-child { display: grid; gap: 4px; }
+.resumenes .resumen-orden {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  margin-inline-start: auto;
+}
+.resumenes .resumen-orden > [data-metodologia-abrir] { flex: none; }
+.resumenes .resumen-orden .resumen-filtros {
+  display: flex;
+  gap: 12px;
+  align-items: end;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+.resumenes .resumen-orden .resumen-filtros label {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* Bordes completos y consistentes en todas las tarjetas (S2): nunca un borde
+   parcial o cortado; hover y foco resaltan la tarjeta entera. */
+.resumenes .resumen-zona,
+.resumenes .resumen-zona:hover,
+.resumenes .resumen-zona:focus-visible {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.resumenes .resumen-zona:hover,
+.resumenes .resumen-zona:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 2px 8px var(--line);
+}
+.resumenes .resumen-zona:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Distintivo neutro reservado a la delegación inactiva (S2). */
+.resumenes .resumen-estado {
+  padding: 2px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* Metodología (S2/S3): un único diálogo nativo por página, con tokens de tema. */
+.resumenes .resumen-metodologia {
+  width: min(560px, calc(100vw - 32px));
+  max-height: min(70vh, 640px);
+  padding: 20px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.resumenes .resumen-metodologia::backdrop { background: rgb(0 0 0 / 55%); }
+.resumenes .resumen-metodologia-cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.resumenes .resumen-metodologia-cabecera .btn.sec { flex-shrink: 0; white-space: nowrap; }
+.resumenes .resumen-metodologia-cabecera h2 { margin: 0; overflow-wrap: anywhere; font-size: 18px; }
+.resumenes .resumen-metodologia-cuerpo {
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* The card is the only control, with a native pressed state. */
+.resumenes .resumen-cargo[data-cargo-filtro] {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.resumenes .resumen-cargo-nombre { display: block; font-weight: 700; overflow-wrap: anywhere; }
+.resumenes .resumen-cargo-dotacion { display: block; margin-top: 4px; color: var(--muted); font-size: 13px; }
+.resumenes .resumen-cargo[data-cargo-filtro] > .sem { flex: none; }
+.resumenes .resumen-cargo[data-cargo-filtro]:hover,
+.resumenes .resumen-cargo[data-cargo-filtro][aria-pressed="true"] { border-color: var(--accent); background: var(--soft); }
+.resumenes :is(.resumen-cargo[data-cargo-filtro], .resumen-pill):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.resumenes .resumen-pill {
+  min-height: 44px;
+  margin: 0 0 8px;
+  padding: 0 16px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+.resumenes .resumen-pill:hover { background: var(--soft); }
+
+@media (max-width: 700px) {
+  .resumenes .resumen-cabecera { align-items: flex-start; flex-direction: column; }
+  .resumenes .resumen-orden { flex-wrap: wrap; margin-inline-start: 0; }
+  .resumenes .resumen-orden .resumen-filtros { flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .resumenes .resumen-pill { transition: none; }
+}

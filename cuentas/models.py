@@ -61,6 +61,11 @@ class Usuario(AbstractUser):
             ),
         ]
 
+    @property
+    def iniciales(self):
+        letras = ''.join(parte[:1] for parte in (self.first_name, self.last_name) if parte)
+        return letras.upper() or (self.email or '?')[:1].upper()
+
     def normalizar_identidad(self):
         self.email = normalizar_correo(self.email)
         self.first_name = normalizar_nombre(self.first_name, "first_name")

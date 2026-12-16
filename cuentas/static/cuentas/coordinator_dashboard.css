@@ -1,0 +1,41 @@
+/* Presentación del tablero del Coordinador (T1, S1).
+   Solo el inicio del Coordinador carga esta hoja; el Administrador sigue con
+   dashboard_operativo.css. Todas las reglas quedan acotadas a .dos--coordinador
+   y usan los tokens del sistema (tema.css/base.css); nada de colores nuevos. */
+.delegado-shell .hero .coordinator-acts .btn.lt,
+.dos--coordinador .dos-filtros .dos-enlace {
+  background: var(--surface); color: var(--ink); border: 1px solid var(--control-border);
+}
+.delegado-shell .hero .coordinator-acts .btn.lt:hover,
+.dos--coordinador .dos-filtros .dos-enlace:hover { background: var(--bg); }
+.delegado-shell .hero .coordinator-acts .btn.lt:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* Franja compacta única de 5 indicadores. */
+.dos--coordinador .dos-franja { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+
+/* Semáforo oficial: sin celeste fuera del semáforo. */
+.dos--coordinador .dos-pila-vinculo { background: var(--ok); border-color: var(--ok); }
+.dos--coordinador .dos-org-vacio { display: inline-block; padding: 4px 8px; border: 1px dashed var(--control-border); border-radius: 4px; color: var(--muted); font-size: 13px; }
+.dos--coordinador .dos-fila { grid-template-columns: minmax(76px, .8fr) minmax(0, 1.6fr) minmax(64px, auto); }
+.dos--coordinador .dos-extra { display: block; width: max-content; margin: 2px 0 0 auto; padding: 2px 5px; border-radius: 6px; background: var(--ok-bg); color: var(--ok); font: 700 11px/1.2 var(--f-mono, ui-monospace, monospace); }
+.dos--coordinador .dos-comparado { display: block; }
+
+/* Metodología en un modal nativo <dialog>. */
+.dos--coordinador .dos-dialogo { width: min(560px, calc(100% - 32px)); padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); }
+.dos--coordinador .dos-dialogo::backdrop { background: rgb(0 0 0 / .45); }
+.dos--coordinador .dos-dialogo h3 { margin: 0 0 10px; font-size: 17px; }
+.dos--coordinador .dos-dialogo p { margin: 0 0 8px; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.dos--coordinador .dos-dialogo form { margin-top: 12px; text-align: right; }
+
+@media (max-width: 1050px) {
+  .dos--coordinador .dos-filtros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dos--coordinador .dos-franja { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .dos--coordinador .dos-franja .dos-stat:nth-child(4) { border-left: 0; }
+  .dos--coordinador .dos-franja .dos-stat:nth-child(n + 4) { border-top: 1px solid var(--line); }
+}
+@media (max-width: 480px) {
+  .dos--coordinador .dos-franja { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dos--coordinador .dos-franja .dos-stat:nth-child(4) { border-left: 1px solid var(--line); }
+  .dos--coordinador .dos-franja .dos-stat:nth-child(odd) { border-left: 0; }
+  .dos--coordinador .dos-franja .dos-stat:nth-child(n + 3) { border-top: 1px solid var(--line); }
+}

@@ -127,15 +127,11 @@ def contexto_inicio_delegado(request):
 # Las importaciones van dentro de cada función para no crear ciclos entre aplicaciones.
 
 def resumen_funcionario(usuario):
-    from actividades.cupos import resumen_cupo_diario
     from agenda import selectores
-    from .models import ausencia_activa
+    from .inicio_funcionario import construir_inicio_funcionario
+
     periodo = selectores.periodo_consulta({})
-    datos = selectores.perfil(usuario, periodo)
-    ausencia = ausencia_activa(usuario)
-    return {"periodo": periodo, "total": datos["total"], "filas": datos["filas"],
-            "conteos": datos["conteos"], "cupo_diario": resumen_cupo_diario(usuario.pk),
-            "ausencia_activa": ausencia}
+    return construir_inicio_funcionario(usuario, periodo)
 
 
 def resumen_delegado(usuario, parametros=None):

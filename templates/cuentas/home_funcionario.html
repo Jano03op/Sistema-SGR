@@ -1,49 +1,120 @@
 {% extends "base.html" %}
-{% load agenda_extras %}
-{% block title %}Mi ficha personal · SGR{% endblock %}
+{% load static agenda_extras coordinator_dashboard inicio_funcionario %}
+{% block title %}Inicio · SGR{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'cuentas/inicio_funcionario.css' %}?v=inicio-funcionario-3">{% endblock %}
 
 {% block content %}
-  <div class="hero">
-    <div><span class="tag">Funcionario</span><h2>Mi ficha personal</h2>
-      <p>{% if periodo %}{{ periodo.nombre }} · {{ periodo.fecha_inicio|date:"d-m-Y" }} al {{ periodo.fecha_fin|date:"d-m-Y" }}{% else %}No hay un período abierto.{% endif %}</p></div>
-    <div class="acts">
-      {% if ausencia_activa %}
-        <a class="btn lt" href="{% url 'actividades:registrar' %}" style="opacity: 0.85;" title="Ver detalle de ausencia">Ausencia activa ({{ ausencia_activa.get_motivo_display }})</a>
-      {% else %}
-        <a class="btn lt" href="{% url 'actividades:actividad_realizada' %}">Registrar actividad</a>
-      {% endif %}
+{% with inicio=inicio_funcionario %}
+<section class="inicio-f" aria-labelledby="inicio-f-titulo">
+  <header class="hero inicio-f-hero">
+    <div class="inicio-f-hero-titulo">
+      <h1 id="inicio-f-titulo">Inicio</h1>
+      <p class="inicio-f-hero-meta">
+        <span>{{ inicio.fecha|date:"d-m-Y" }}</span>
+        <span aria-hidden="true">·</span>
+        {% if inicio.periodo %}
+          <span>{{ inicio.periodo.nombre }}</span>
+          <span>{{ inicio.periodo.fecha_inicio|date:"d-m-Y" }} al {{ inicio.periodo.fecha_fin|date:"d-m-Y" }}</span>
+          {% if not inicio.periodo.abierto %}<span>Período cerrado</span>{% endif %}
+        {% else %}
+          <span>No hay un período abierto.</span>
+        {% endif %}
+      </p>
     </div>
-  </div>
-  <div class="card">
-    <div class="sec-h"><h3>Límite diario: {{ cupo_diario.limite }} registros</h3></div>
-    <p>{% if cupo_diario.restantes == 1 %}Te queda 1 registro hoy.{% else %}Te quedan {{ cupo_diario.restantes }} de {{ cupo_diario.limite }} registros hoy.{% endif %} Las solicitudes del Tubo también consumen cupo.</p>
-  </div>
-  {% if ausencia_activa %}
-    <div class="banner bad" style="padding: 14px 18px; border-radius: 8px; font-size: 14px; line-height: 1.5;">
-      <strong>Ausencia justificada activa ({{ ausencia_activa.get_motivo_display }}):</strong>
-      Período desde el <strong>{{ ausencia_activa.fecha_inicio|date:"d/m/Y" }}</strong> hasta el <strong>{{ ausencia_activa.fecha_fin|date:"d/m/Y" }}</strong>.
-      El registro de actividades se encuentra bloqueado mientras dure este período. Podrá volver a ingresar actividades a partir del <strong>{{ ausencia_activa.fecha_reincorporacion|date:"d/m/Y" }}</strong> (en {{ ausencia_activa.dias_restantes|add:1 }} día(s)).
-      {% if ausencia_activa.observaciones %}<div style="margin-top:4px; font-style:italic; opacity: 0.9;">Detalle: {{ ausencia_activa.observaciones }}</div>{% endif %}
+
+    <div class="inicio-f-hero-acciones">
+      <div class="inicio-f-cupo">
+        <span class="inicio-f-cupo-texto">{{ inicio.cupo.texto }}</span>
+        <span class="inicio-f-puntos" aria-hidden="true">{% for usado in inicio.cupo|puntos_cupo %}<i class="inicio-f-punto{% if usado %} inicio-f-punto-usado{% endif %}"></i>{% endfor %}</span>
+        {% if inicio.cupo.mostrar_tooltip %}
+        <details class="inicio-f-info">
+          <summary aria-label="Información del cupo diario compartido">i</summary>
+          <p class="inicio-f-info-texto">{{ inicio.cupo.tooltip }}</p>
+        </details>
+        {% endif %}
+      </div>
+
+      <div class="inicio-f-ingresos">
+        {% if inicio.ingresos.compromiso.deshabilitado %}
+        <button type="button" class="btn sec inicio-f-btn inicio-f-btn-sec" disabled title="{{ inicio.ingresos.compromiso.tooltip }}">{{ inicio.ingresos.compromiso.etiqueta }}</button>
+        {% else %}
+        <a class="btn sec inicio-f-btn inicio-f-btn-sec" href="{{ inicio.ingresos.compromiso.url }}">{{ inicio.ingresos.compromiso.etiqueta }}</a>
+        {% endif %}
+        {% if inicio.ingresos.actividad.deshabilitado %}
+        <button type="button" class="btn inicio-f-btn inicio-f-btn-primario" disabled title="{{ inicio.ingresos.actividad.tooltip }}">{{ inicio.ingresos.actividad.etiqueta }}</button>
+        {% else %}
+        <a class="btn inicio-f-btn inicio-f-btn-primario" href="{{ inicio.ingresos.actividad.url }}">{{ inicio.ingresos.actividad.etiqueta }}</a>
+        {% endif %}
+      </div>
     </div>
+  </header>
+
+  {% if inicio.ausencia_activa %}
+  <div class="inicio-f-ausencia" id="inicio-f-ausencia" role="status">
+    <p><strong>Ausencia justificada activa ({{ inicio.ausencia_activa.get_motivo_display }}):</strong>
+      Desde el {{ inicio.ausencia_activa.fecha_inicio|date:"d/m/Y" }} hasta el {{ inicio.ausencia_activa.fecha_fin|date:"d/m/Y" }}.
+      El registro de actividades y compromisos está bloqueado durante este período.
+      Podrá reincorporarse el {{ inicio.ausencia_activa.fecha_reincorporacion|date:"d/m/Y" }} ({{ inicio.ausencia_activa.dias_restantes|add:1 }} día(s)).</p>
+    {% if inicio.ausencia_activa.observaciones %}
+    <p class="inicio-f-ausencia-detalle">Detalle: {{ inicio.ausencia_activa.observaciones }}</p>
+    {% endif %}
+  </div>
   {% endif %}
-  <div class="grid g4">
-    <div class="card kpi"><div class="n">{{ total|entero }}%</div><div class="l">Cumplimiento ponderado</div></div>
-    <div class="card kpi"><div class="n">{% include "agenda/partials/semaforo.html" with pct=total %}</div><div class="l">Semáforo de hoy</div></div>
-    <div class="card kpi"><div class="n">{{ conteos.pendientes }}</div><div class="l">Actividades por validar</div></div>
-    <div class="card kpi"><div class="n">{{ conteos.rechazadas }}</div><div class="l">Evidencias a corregir</div></div>
+
+  <div class="inicio-f-acciones" aria-label="Acciones del día">
+    {% for accion in inicio.acciones %}
+      {% if accion.clave == 'corregir' and accion.cantidad > 0 %}
+      <a class="card inicio-f-accion inicio-f-accion-alerta" href="{{ accion.url }}">
+        <span class="inicio-f-accion-cantidad">{{ accion.cantidad }}</span>
+        <span class="inicio-f-accion-etiqueta">{{ accion.etiqueta }}</span>
+        <span class="inicio-f-badge">Requiere acción</span>
+      </a>
+      {% else %}
+      <a class="card inicio-f-accion{% if not accion.cantidad %} inicio-f-accion-cero{% endif %}" href="{{ accion.url }}">
+        <span class="inicio-f-accion-cantidad{% if not accion.cantidad %} inicio-f-cero{% endif %}">{{ accion.cantidad }}</span>
+        <span class="inicio-f-accion-etiqueta">{{ accion.etiqueta }}</span>
+      </a>
+      {% endif %}
+    {% endfor %}
   </div>
-  <div class="card">
-    <div class="sec-h"><h3>Mis metas del trimestre</h3><a href="{% url 'agenda:perfil' %}">Ver mi perfil completo</a></div>
-    <div class="tw"><table>
-      <thead><tr><th>Ítem</th><th class="r">Ponderador</th><th class="r">Meta</th><th class="r">Avance validado</th><th>Cumplimiento</th></tr></thead>
-      <tbody>
-        {% for f in filas %}
-        <tr><td>{{ f.item.nombre }}</td><td class="r">{{ f.peso }}%</td><td class="r">{{ f.meta|floatformat:"-1" }}</td><td class="r">{{ f.avance }}</td>
-          <td>{% include "agenda/partials/semaforo.html" with pct=f.porcentaje %}</td></tr>
-        {% empty %}
-        <tr><td colspan="5" class="vacio">Todavía no hay metas definidas para tu cargo en este período.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table></div>
-  </div>
+
+  <section class="card inicio-f-progreso" aria-labelledby="inicio-f-progreso-titulo">
+    <div class="inicio-f-progreso-resumen">
+      <h2 id="inicio-f-progreso-titulo" class="inicio-f-progreso-titulo">Cumplimiento ponderado</h2>
+      {% with valor=inicio.progreso.total|entero %}
+      <div class="inicio-f-progreso-medidor" role="meter" aria-label="Cumplimiento ponderado del período" aria-valuemin="0" aria-valuemax="120" aria-valuenow="{{ valor }}">
+        <span class="inicio-f-progreso-valor">{{ valor }}%</span>
+        {% with extra=valor|excedente %}{% if extra %}<span class="inicio-f-extra">{{ extra }}</span>{% endif %}{% endwith %}
+        <span class="inicio-f-progreso-pista" aria-hidden="true">
+          <i class="inicio-f-progreso-lleno {{ valor|semaforo }}" style="width:{{ valor|ancho_barra }}%"></i>
+          <b class="inicio-f-progreso-marca" style="left:80%"></b>
+        </span>
+        <span class="inicio-f-progreso-ref">Referencia 80%</span>
+      </div>
+      {% endwith %}
+    </div>
+    <p class="inicio-f-progreso-periodo">{% if inicio.periodo %}{{ inicio.periodo.nombre }} · {{ inicio.periodo.fecha_inicio|date:"d-m-Y" }} al {{ inicio.periodo.fecha_fin|date:"d-m-Y" }}{% else %}Sin período activo{% endif %}</p>
+    <a class="inicio-f-progreso-enlace" href="{{ inicio.progreso.url }}">Ver mi progreso completo →</a>
+  </section>
+
+  <section class="inicio-f-pendientes" aria-labelledby="inicio-f-pendientes-titulo">
+    <h2 id="inicio-f-pendientes-titulo" class="inicio-f-pendientes-titulo">Pendientes prioritarios</h2>
+    <ul class="inicio-f-lista">
+      {% for item in inicio.urgentes|slice:":5" %}
+      <li class="inicio-f-pendiente inicio-f-pendiente-{{ item.urgencia }}">
+        <div class="inicio-f-pendiente-datos">
+          <span class="inicio-f-pendiente-codigo mono">{{ item.codigo }}</span>
+          {% if item.texto_plazo %}<span class="inicio-f-pendiente-plazo">{{ item.texto_plazo }}</span>{% endif %}
+          <strong class="inicio-f-pendiente-titulo">{{ item.titulo }}</strong>
+          <span class="inicio-f-pendiente-meta">{% if item.fecha %}Fecha: {{ item.fecha|date:"d-m-Y" }}{% endif %}{% if item.texto %} · {{ item.texto }}{% endif %}</span>
+        </div>
+        <a class="btn sec sm inicio-f-pendiente-accion" href="{{ item.url }}">{{ item.accion }}</a>
+      </li>
+      {% empty %}
+      <li class="inicio-f-vacio">No registra pendientes prioritarios para hoy.</li>
+      {% endfor %}
+    </ul>
+  </section>
+</section>
+{% endwith %}
 {% endblock %}

@@ -37,15 +37,21 @@ class InicioConDatosTests(BaseActividades):
                     self.assertContains(respuesta, '<b>25%</b>')
                     self.assertEqual(
                         respuesta.context['inicio_operativo']['equipo']['total'], 25)
+                elif usuario.rol == 'Coordinador':
+                    self.assertContains(respuesta, '<dt>Resultado global</dt><dd>25 %</dd>', html=True)
                 else:
-                    self.assertContains(respuesta, '<div class="n">25%</div>')
+                    self.assertContains(respuesta,
+                                        '<span class="inicio-f-progreso-valor">25%</span>',
+                                        html=True)
 
     def test_pendientes_y_rechazadas(self):
         self.crear_evidencia()
         self.crear_evidencia().rechazar(self.delegado, 'Foto borrosa')
         r = self.inicio(self.funcionario)
-        self.assertContains(r, '<div class="n">1</div><div class="l">Actividades por validar</div>', html=True)
-        self.assertContains(r, '<div class="n">1</div><div class="l">Evidencias a corregir</div>', html=True)
+        self.assertContains(r, '<span class="inicio-f-accion-cantidad">1</span>',
+                            count=2, html=True)
+        self.assertContains(r, 'Por validar')
+        self.assertContains(r, 'Evidencias a corregir')
         # El delegado ya no tiene la fila de KPIs: la cifra vive en la
         # pestaña «Por verificar» de la bandeja compacta.
         self.assertContains(self.inicio(self.delegado),
@@ -57,7 +63,10 @@ class InicioConDatosTests(BaseActividades):
         self.assertIn((destino, 'Funcionarios'), EnlacesNavbar(inicio.content.decode()).enlaces)
         self.assertContains(self.client.get(destino), self.funcionario.get_full_name())
         self.assertContains(self.inicio(self.coordinador), self.delegacion.nombre)
-        self.assertContains(self.inicio(self.funcionario), self.item.nombre)
+        inicio_funcionario = self.inicio(self.funcionario)
+        self.assertContains(inicio_funcionario, 'Ver mi progreso completo →')
+        self.assertEqual(inicio_funcionario.context['filas'][0].item.nombre,
+                         self.item.nombre)
 
     def test_sin_periodo_abierto_no_falla(self):
         self.periodo.abierto = False

@@ -40,13 +40,14 @@
 {% elif request.user.rol == 'Coordinador' %}
 <div class="sidebar-group">
   <span class="sidebar-heading">PRINCIPAL</span>
-  {% url 'agenda:delegaciones' as destino %}{% include "includes/_sidebar_item.html" with url=destino label="Tablero" icono="resumen" ruta="agenda:delegaciones" ruta2="" prefijo="" %}
+  {% url 'cuentas:inicio' as destino %}{% include "includes/_sidebar_item.html" with url=destino label="Tablero" icono="resumen" ruta="cuentas:inicio" ruta2="" prefijo="" %}
+  {% url 'agenda:delegaciones' as destino %}{% include "includes/_sidebar_item.html" with url=destino label="Delegaciones" icono="delegaciones" ruta="agenda:delegaciones" ruta2="agenda:delegacion_detalle" prefijo="agenda:ficha_coordinador" %}
   {% url 'agenda:tubo' as destino %}{% include "includes/_sidebar_item.html" with url=destino label="Tubo" icono="tubo" ruta="agenda:tubo" ruta2="" prefijo="" %}
 </div>
 
 <div class="sidebar-group">
   <span class="sidebar-heading">ORGANIZACIÓN</span>
-  {% url 'organizacion:delegacion_list' as destino %}{% include "includes/_sidebar_item.html" with url=destino label="Delegaciones" icono="delegaciones" ruta="" ruta2="" prefijo="organizacion:delegacion_" %}
+  {% url 'organizacion:delegacion_list' as destino %}{% include "includes/_sidebar_item.html" with url=destino label="Catálogo de delegaciones" icono="delegaciones" ruta="" ruta2="" prefijo="organizacion:delegacion_" %}
   {% url 'organizacion:comunitaria_list' as destino %}{% include "includes/_sidebar_item.html" with url=destino label="Organizaciones comunitarias" icono="comunitaria" ruta="" ruta2="" prefijo="organizacion:comunitaria_" %}
 </div>
 
@@ -72,6 +73,7 @@
 {% elif request.user.rol == 'Funcionario' %}
 <div class="sidebar-group">
   <span class="sidebar-heading">PRINCIPAL</span>
+  {% url 'cuentas:inicio' as destino %}{% include "includes/_sidebar_item.html" with url=destino label="Inicio" icono="resumen" ruta="cuentas:inicio" ruta2="" prefijo="" %}
   {% url 'agenda:perfil' as destino %}{% include "includes/_sidebar_item.html" with url=destino label="Mi cumplimiento" icono="perfil" ruta="agenda:perfil" ruta2="" prefijo="" %}
   {% url 'agenda:tubo' as destino %}{% include "includes/_sidebar_item.html" with url=destino label="Tubo" icono="tubo" ruta="agenda:tubo" ruta2="" prefijo="" %}
 </div>
@@ -140,7 +142,7 @@
     </span>
     <span class="delegado-label">Organizaciones comunitarias</span>
   </a>
-  <a href="{% url 'cuentas:funcionarios_list' %}" class="sidebar-item" title="Funcionarios"{% if route == 'cuentas:funcionarios_list' or route == 'cuentas:ausencias_list' or route == 'cuentas:ausencia_crear' %} aria-current="page"{% endif %}>
+  <a href="{% url 'cuentas:funcionarios_list' %}" class="sidebar-item" title="Funcionarios"{% if route == 'cuentas:funcionarios_list' or route == 'cuentas:ausencias_list' or route == 'cuentas:ausencia_crear' or route == 'agenda:funcionario_detalle' %} aria-current="page"{% endif %}>
     <span class="delegado-icon" aria-hidden="true">
       <svg class="nav-icon" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
     </span>

@@ -1,0 +1,1 @@
+{% if periodo %}{{ periodo.fecha_inicio|date:"d-m-Y" }} al {{ periodo.fecha_fin|date:"d-m-Y" }}{% if not periodo.abierto %} · Período cerrado{% endif %}{% else %}No hay un período abierto. Seleccione uno del historial.{% endif %}

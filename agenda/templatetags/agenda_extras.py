@@ -43,4 +43,4 @@ def meta(valor):
 
 @register.filter
 def iniciales(usuario):
-    return ''.join(parte[:1] for parte in (usuario.first_name, usuario.last_name)).upper()
+    return usuario.iniciales

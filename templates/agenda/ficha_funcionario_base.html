@@ -1,0 +1,41 @@
+{% extends "agenda/base_agenda.html" %}
+{% load static agenda_extras coordinator_dashboard ficha_coordinador %}
+{% block title %}Ficha resumen · {{ persona.get_full_name }} · SGR{% endblock %}
+{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'agenda/ficha_coordinador.css' %}?v=ficha-3">{% endblock %}
+{% block agenda_content %}
+<article class="ficha" aria-labelledby="ficha-titulo">
+<header class="ficha-cabecera">
+  <div class="ficha-cabecera-identidad">
+    {% block ficha_ruta %}{% endblock %}
+    <div class="ficha-identidad">
+      <span class="avatar lg" aria-hidden="true">{{ persona|iniciales }}</span>
+      <div class="ficha-identidad-datos">
+        <h1 id="ficha-titulo">{{ persona.get_full_name|default:persona.email }}</h1>
+        <p class="ficha-identidad-badges">
+          <span class="ficha-badge">Cargo en pauta: {{ persona.cargo.nombre|default:'Sin cargo' }}</span>
+          {% if delegacion %}<span class="ficha-badge">{{ delegacion.nombre }}</span>{% endif %}
+        </p>
+      </div>
+    </div>
+  </div>
+  <div class="ficha-cabecera-periodo">
+    {% include "agenda/partials/ficha_funcionario_periodo.html" %}
+  </div>
+</header>
+
+{% block ficha_navegacion %}{% endblock %}
+
+<div class="grid g2 ficha-resumen">
+  {% include "agenda/partials/ficha_funcionario_cumplimiento.html" %}
+  {% include "agenda/partials/ficha_funcionario_kpis.html" %}
+</div>
+
+{% include "agenda/partials/ficha_funcionario_metas.html" %}
+
+<div class="grid g2 ficha-secciones">
+  {% include "agenda/partials/ficha_funcionario_ausencias.html" %}
+  {% include "agenda/partials/ficha_funcionario_reconocimientos.html" %}
+</div>
+</article>
+{% endblock %}
+{% block extra_scripts %}<script src="{% static 'agenda/ficha_coordinador.js' %}?v=ficha-3" defer></script>{% endblock %}

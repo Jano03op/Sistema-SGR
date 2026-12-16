@@ -1,24 +1,29 @@
 {% extends "agenda/base_agenda.html" %}
-{% load agenda_extras %}
+{% load static agenda_extras coordinator_dashboard ficha_coordinador %}
 {% block title %}Mi cumplimiento · SGR{% endblock %}
+{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'agenda/ficha_coordinador.css' %}?v=ficha-3"><link rel="stylesheet" href="{% static 'agenda/perfil_funcionario.css' %}?v=perfil-1">{% endblock %}
 {% block agenda_content %}
-{% include "agenda/partials/cabecera.html" with titulo="Mi cumplimiento" subtitulo="Tus metas y actividades del período" %}
-<div class="grid g3">
-  <div class="card center">
-    <div class="avatar lg">{{ persona|iniciales }}</div>
-    <div><b>{{ persona.get_full_name }}</b><p class="mini">{{ persona.email }}</p></div>
-    <div class="sep stack"><div class="split"><span class="muted">Delegación</span><b>{{ persona.delegacion.nombre }}</b></div><div class="split"><span class="muted">Cargo en pauta</span><b>{{ persona.cargo.nombre }}</b></div></div>
+<article class="ficha perfil-funcionario" aria-labelledby="ficha-titulo">
+<header class="ficha-cabecera">
+  <div class="ficha-cabecera-identidad">
+    <h1 id="ficha-titulo">Mi cumplimiento</h1>
   </div>
-  <div class="card center">{% include "agenda/partials/medidor.html" with pct=total %}<p class="mini">Cumplimiento ponderado</p></div>
-  <div class="card stack perfil-actividades">
-    <h3>Mis actividades</h3>
-    <a class="btn" href="{% url 'actividades:actividad_realizada' %}">Registrar actividad</a>
-    <a class="btn sec" href="{% url 'actividades:mis_actividades' %}">Consultar y entregar evidencia</a>
-    <a class="btn sec" href="{% url 'agenda:tubo' %}">El Tubo</a>
-    <a class="btn sec" href="{% url 'organizacion:felicitacion_reclamo_list' %}?funcionario={{ persona.pk }}{% if periodo %}&amp;periodo={{ periodo.pk }}{% endif %}">Mis felicitaciones y reclamos</a>
+  <div class="ficha-cabecera-periodo">
+    {% include "agenda/partials/ficha_funcionario_periodo.html" %}
   </div>
+</header>
+
+<div class="grid g2 ficha-resumen">
+  {% include "agenda/partials/ficha_funcionario_cumplimiento.html" with etiqueta_resultado="Cumplimiento ponderado" etiqueta_cargo="Cumplimiento de su cargo" etiqueta_medidor="Cumplimiento ponderado" mostrar_identidad=True %}
+  {% include "agenda/partials/ficha_funcionario_kpis.html" with kpis_enlazados=True etiqueta_pendientes="Pendientes / En revisión" %}
 </div>
-{% include "agenda/partials/conteos.html" %}
-{% include "agenda/partials/reconocimiento.html" with recon=reconocimiento %}
-{% include "agenda/partials/metas.html" %}
+
+{% include "agenda/partials/ficha_funcionario_metas.html" with titulo_metas="Metas del período" %}
+
+<div class="grid g2 ficha-secciones">
+  {% include "agenda/partials/ficha_funcionario_ausencias.html" %}
+  {% include "agenda/partials/ficha_funcionario_reconocimientos.html" with enlace_reconocimiento="ver" %}
+</div>
+</article>
 {% endblock %}
+{% block extra_scripts %}<script src="{% static 'agenda/ficha_coordinador.js' %}?v=ficha-3" defer></script>{% endblock %}

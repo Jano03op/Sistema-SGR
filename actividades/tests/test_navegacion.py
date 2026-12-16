@@ -64,8 +64,7 @@ class NavegacionActividadesTests(BaseActividades):
         self.client.force_login(self.funcionario)
         destino = reverse("actividades:actividad_realizada")
         for nombre, texto in (
-            ("cuentas:inicio", "Registrar actividad"),
-            ("agenda:perfil", "Registrar actividad"),
+            ("cuentas:inicio", "+ Registrar actividad"),
             ("actividades:mis_actividades", "+ Registrar actividad"),
             ("agenda:tubo", "Registrar actividad realizada"),
         ):
@@ -74,6 +73,11 @@ class NavegacionActividadesTests(BaseActividades):
                 self.assertContains(respuesta, f'href="{destino}">{texto}</a>')
                 self.assertNotContains(respuesta, f'href="{reverse("actividades:registrar")}"')
                 self.assertNotContains(respuesta, f'href="{reverse("actividades:solicitud_nueva")}"')
+        # Mi cumplimiento retiró la tarjeta de accesos duplicados; el menú conserva el ingreso.
+        respuesta = self.client.get(reverse('agenda:perfil'), follow=True)
+        self.assertContains(respuesta, f'href="{destino}"')
+        self.assertNotContains(respuesta, f'href="{reverse("actividades:registrar")}"')
+        self.assertNotContains(respuesta, f'href="{reverse("actividades:solicitud_nueva")}"')
 
     def test_ingreso_actual_y_legacy_marcan_la_navegacion(self) -> None:
         """Ambas entradas conservan el contexto de navegación de su rol."""
@@ -82,8 +86,7 @@ class NavegacionActividadesTests(BaseActividades):
         for nombre in ("actividades:registrar", "actividades:actividad_realizada"):
             with self.subTest(ruta=nombre):
                 self.assertContains(self.client.get(reverse(nombre)),
-                                    f'<a class="l on" href="{destino}" aria-current="page">Registrar actividad</a>',
-                                    html=True)
+                                    f'<a href="{destino}" class="sidebar-item" title="Registrar actividad" aria-current="page">')
         self.client.force_login(self.delegado)
         for nombre in ("actividades:solicitud_nueva", "actividades:compromiso_nuevo"):
             with self.subTest(ruta=nombre):

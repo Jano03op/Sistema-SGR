@@ -38,22 +38,23 @@ class CupoDiarioHTTP(BaseVistas):
         from django.urls import reverse
 
         inicio = reverse("cuentas:inicio")
-        limite = "Límite diario: 7 registros"
-        self.assertContains(self.client.get(inicio), limite)
-        self.assertContains(self.client.get(inicio), "Te quedan 7 de 7 registros hoy.")
+        self.assertContains(self.client.get(inicio), "7 de 7 disponibles hoy")
+        self.assertContains(
+            self.client.get(inicio),
+            "Límite diario compartido entre actividades y compromisos de El Tubo")
         self.crear_actividad()  # registro de hoy sin contador inicializado
-        self.assertContains(self.client.get(inicio), "Te quedan 6 de 7 registros hoy.")
+        self.assertContains(self.client.get(inicio), "6 de 7 disponibles hoy")
         self.assertEqual(self.usados(), [])  # consultar el indicador no crea el contador
 
         for n in range(6):
             self.assertEqual(self.enviar(futura=bool(n % 2)).status_code, 302)
-        self.assertContains(self.client.get(inicio), "Te quedan 0 de 7 registros hoy.")
+        self.assertContains(self.client.get(inicio), "0 de 7 disponibles hoy")
         self.assertContains(self.enviar(), MENSAJE)
 
         self.entrar(self.companero)
-        self.assertContains(self.client.get(inicio), "Te quedan 7 de 7 registros hoy.")
+        self.assertContains(self.client.get(inicio), "7 de 7 disponibles hoy")
         self.entrar(self.delegado)
-        self.assertNotContains(self.client.get(inicio), limite)
+        self.assertNotContains(self.client.get(inicio), "disponibles hoy")
 
     def test_siete_mixtos_y_octavo_sin_archivos(self):
         for n in range(7):

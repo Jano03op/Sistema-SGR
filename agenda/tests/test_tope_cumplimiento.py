@@ -73,7 +73,11 @@ class TopePublicoTests(BaseActividades):
 
     def test_sin_meta_no_aporta_a_perfil_ni_metas(self):
         self.crear_evidencia().aprobar(self.delegado)
-        self.assertContains(self.abrir(self.funcionario, '/agenda/perfil/'), '<b>0%</b>')
+        perfil = self.abrir(self.funcionario, '/agenda/perfil/')
+        self.assertEqual(perfil.context['total'], 0)
+        self.assertContains(
+            perfil, 'Sin metas personales asignadas en el período seleccionado: no cuenta como 0%')
+        self.assertNotContains(perfil, '<b>0%</b>')
         respuesta = self.abrir(self.delegado, reverse('indicadores:metas'),
                                {'cargo': self.cargo.pk, 'funcionario': self.funcionario.pk})
         self.assertContains(respuesta, 'no tiene ítems para comparar')
@@ -91,9 +95,11 @@ class TopePublicoTests(BaseActividades):
             confirmar_puntaje(evidencia.actividad, self.delegado)
         perfil = self.abrir(self.funcionario, '/agenda/perfil/')
         self.assertContains(perfil, '<b>100%</b>')
-        self.assertContains(perfil, '<dt>Base propia del funcionario</dt><dd>100%</dd>', html=True)
+        self.assertContains(perfil, '<li><span>Base propia</span><b>100%</b></li>', html=True)
         self.assertContains(
-            perfil, '<dt>Resultado individual (límite 0–120)</dt><dd><b>100%</b></dd>', html=True)
+            perfil,
+            '<li><span>Resultado individual (0–120%)</span><span class="sem v">100%</span></li>',
+            html=True)
         crear(self.delegado, {
             'tipo': 'felicitacion', 'fecha': date(2026, 10, 20), 'asunto': 'Felicitación',
             'descripcion': 'Detalle', 'procedencia': 'Vecino',
@@ -103,7 +109,9 @@ class TopePublicoTests(BaseActividades):
         # El resultado del cargo sigue en 100 %; solo cambia el ajuste individual.
         self.assertContains(perfil, '<b>100%</b>')
         self.assertContains(
-            perfil, '<dt>Resultado individual (límite 0–120)</dt><dd><b>110%</b></dd>', html=True)
+            perfil,
+            '<li><span>Resultado individual (0–120%)</span><span class="sem v">110%</span></li>',
+            html=True)
         metas = self.abrir(self.delegado, reverse('indicadores:metas'),
                             {'cargo': self.cargo.pk, 'funcionario': self.funcionario.pk})
         self.assertContains(metas, '10 / 10 · <strong>100%</strong>')

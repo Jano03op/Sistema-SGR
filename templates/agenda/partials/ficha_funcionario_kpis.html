@@ -1,0 +1,17 @@
+<div class="card" aria-labelledby="ficha-kpis-titulo">
+  <h2 id="ficha-kpis-titulo">KPIs operativos del período</h2>
+  <ul class="ficha-kpi-grid">
+    {% if kpis_enlazados %}
+    <li class="ficha-kpi-card"><a class="ficha-kpi-link" href="{% url 'actividades:mis_actividades' %}?estado=aprobada{% if periodo %}&amp;periodo={{ periodo.pk }}{% endif %}"><span class="ficha-kpi-num{% if conteos.aprobadas %} num-ok{% else %} ficha-kpi-neutro{% endif %}">{{ conteos.aprobadas }}</span><span>Aprobadas</span></a></li>
+    <li class="ficha-kpi-card"><a class="ficha-kpi-link" href="{% url 'actividades:mis_actividades' %}?estado=pendiente{% if periodo %}&amp;periodo={{ periodo.pk }}{% endif %}"><span class="ficha-kpi-num{% if conteos.pendientes %} num-warn{% else %} ficha-kpi-neutro{% endif %}">{{ conteos.pendientes }}</span><span>{{ etiqueta_pendientes|default:"En revisión" }}</span></a></li>
+    <li class="ficha-kpi-card"><a class="ficha-kpi-link" href="{% url 'actividades:mis_actividades' %}?estado=rechazada{% if periodo %}&amp;periodo={{ periodo.pk }}{% endif %}"><span class="ficha-kpi-num{% if conteos.rechazadas %} num-bad{% else %} ficha-kpi-neutro{% endif %}">{{ conteos.rechazadas }}</span><span>Rechazadas</span></a></li>
+    <li class="ficha-kpi-card"><a class="ficha-kpi-link" href="{% url 'actividades:mis_actividades' %}?estado=sin_evidencia{% if periodo %}&amp;periodo={{ periodo.pk }}{% endif %}"><span class="ficha-kpi-num{% if conteos.sin_evidencia %} num-warn{% else %} ficha-kpi-neutro{% endif %}">{{ conteos.sin_evidencia }}</span><span>Sin evidencia</span></a></li>
+    {% else %}
+    <li><span class="ficha-kpi-num{% if conteos.aprobadas %} num-ok{% else %} ficha-kpi-neutro{% endif %}">{{ conteos.aprobadas }}</span><span>Aprobadas</span></li>
+    <li><span class="ficha-kpi-num{% if conteos.pendientes %} num-warn{% else %} ficha-kpi-neutro{% endif %}">{{ conteos.pendientes }}</span><span>{{ etiqueta_pendientes|default:"En revisión" }}</span></li>
+    <li><span class="ficha-kpi-num{% if conteos.rechazadas %} num-bad{% else %} ficha-kpi-neutro{% endif %}">{{ conteos.rechazadas }}</span><span>Rechazadas</span></li>
+    <li><span class="ficha-kpi-num{% if conteos.sin_evidencia %} num-warn{% else %} ficha-kpi-neutro{% endif %}">{{ conteos.sin_evidencia }}</span><span>Sin evidencia</span></li>
+    {% endif %}
+  </ul>
+  <p class="mini"><b>{{ conteos.total }}</b> actividades registradas en el período seleccionado.</p>
+</div>

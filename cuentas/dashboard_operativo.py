@@ -520,18 +520,27 @@ def construir_contexto(parametros):
         'opciones_categorias': _opciones_categorias(categoria_id),
         'delegacion_id': delegacion_id,
         'categoria_id': categoria_id,
+        # Presentación (T1): «Limpiar» solo con filtros activos del Coordinador;
+        # el período elegido explícito también cuenta como filtro activo.
+        'filtros_activos': (delegacion_id is not None or categoria_id is not None
+                            or bool(comparar)
+                            or _identificador_acotado(parametros.get('periodo', '')) is not None),
     }
     if periodo is None:
         return contexto
     personal = selectores.personal_activo(delegacion_id)
     con_meta = set(_consultas_con_meta(periodo, personal))
+    personal_total = personal.count()
     conteos = selectores.conteos(_actividades_del_periodo(periodo, delegacion_id))
     conteos_previos = (selectores.conteos(
         _actividades_del_periodo(previo, delegacion_id)) if previo is not None else None)
     contexto.update({
         'conteos': conteos,
         'conteos_previos': conteos_previos,
-        'sin_meta': max(personal.count() - len(con_meta), 0),
+        # Presentación (T1): la franja del Coordinador muestra la dotación;
+        # se reutiliza el mismo conteo que ya usaba «sin meta».
+        'funcionarios': personal_total,
+        'sin_meta': max(personal_total - len(con_meta), 0),
         'filas_delegaciones': _filas_delegaciones(periodo, previo, delegacion_id,
                                                   categoria_id, comparar),
         'filas_evidencias': _filas_evidencias(conteos, conteos_previos, periodo,

@@ -1,0 +1,1 @@
+{% load agenda_extras coordinator_dashboard %}{% with valor=pct|entero %}{% with nivel=valor|semaforo %}<span class="sem {% if nivel == 'dos-seg-ok' %}v{% elif nivel == 'dos-seg-warn' %}a{% else %}r{% endif %}">{{ valor }}%</span>{% endwith %}{% endwith %}

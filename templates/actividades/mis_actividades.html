@@ -12,10 +12,26 @@
   <p>Para fechas futuras, usa <a href="{% url 'actividades:compromiso_nuevo' %}">Nuevo compromiso</a>. <a href="{% url 'agenda:tubo' %}">Seguir plazos en el Tubo</a>. Solo la evidencia aprobada suma a las metas.</p>
   <form method="get" class="card" action="{% url 'actividades:mis_actividades' %}">
     <label for="codigo">Código de la actividad</label>
-    <input id="codigo" name="codigo" value="{{ codigo }}" maxlength="20" placeholder="Código o fragmento de la actividad">
+    <input id="codigo" name="codigo" value="{{ codigo }}" maxlength="20" placeholder="Código o fragmento">
+    <label for="estado">Estado de la evidencia</label>
+    <select id="estado" name="estado">
+      {% for valor, etiqueta in estados_filtro %}<option value="{{ valor }}"{% if estado == valor %} selected{% endif %}>{{ etiqueta }}</option>{% endfor %}
+    </select>
+    <label for="periodo">Período</label>
+    <select id="periodo" name="periodo">
+      <option value="">Todos los períodos</option>
+      {% for p in periodos %}<option value="{{ p.pk }}"{% if periodo_filtro.pk == p.pk %} selected{% endif %}>{{ p.nombre }}</option>{% endfor %}
+    </select>
     <button class="btn" type="submit">Buscar</button>
-    {% if codigo %}<a class="btn sec" href="{% url 'actividades:mis_actividades' %}">Limpiar búsqueda</a>{% endif %}
   </form>
+  {% if codigo or estado or periodo_filtro %}
+  <div class="mis-filtros-activos">
+    {% if codigo %}<span class="chip">Código: {{ codigo }}</span>{% endif %}
+    {% if estado %}<span class="chip">Estado: {{ estado_etiqueta }}</span>{% endif %}
+    {% if periodo_filtro %}<span class="chip">Período: {{ periodo_filtro.nombre }}</span>{% endif %}
+    <a href="{% url 'actividades:mis_actividades' %}">{% if codigo and not estado and not periodo_filtro %}Limpiar búsqueda{% else %}Limpiar filtros{% endif %}</a>
+  </div>
+  {% endif %}
   <div class="card">
     <div class="mis-listado" role="region" aria-label="Mis actividades" tabindex="0">
       <div class="mis-cabecera" aria-hidden="true">
@@ -56,7 +72,7 @@
         </div>
       </details>
       {% empty %}
-      <p class="mis-vacio">{% if codigo %}No hay registros con ese código.{% else %}Sin registros todavía.{% endif %}</p>
+      <p class="mis-vacio">{% if codigo %}No hay registros con ese código.{% elif estado or periodo_filtro %}No hay registros que coincidan con estos filtros.{% else %}Sin registros todavía.{% endif %}</p>
       {% endfor %}
     </div>
     {% paginador pagina param="pagina" etiqueta="actividades" %}

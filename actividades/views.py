@@ -3,7 +3,7 @@
 from django.conf import settings
 from django.contrib import messages
 from django.core.paginator import Paginator
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import BadRequest, PermissionDenied, ValidationError
 import sqlite3
 
 from django.db import IntegrityError, OperationalError, connection
@@ -264,8 +264,19 @@ def reenviar_correccion(request, pk):
 
 # ---------------------------------------------------------------- Funcionario
 
+ESTADOS_MIS_ACTIVIDADES = (
+    ('', 'Todos los estados'),
+    ('aprobada', 'Aprobada'),
+    ('pendiente', 'Pendiente'),
+    ('rechazada', 'Rechazada'),
+    ('sin_evidencia', 'Sin evidencia'),
+)
+
+
 @exigir_roles(Rol.FUNCIONARIO)
 def mis_actividades(request):
+    from indicadores.models import Periodo
+
     flujo = bool(getattr(settings, 'BENEFICIOS_FLUJO_DELEGACION', False))
     actividades = (
         Actividad.objects.filter(funcionario=request.user)
@@ -283,6 +294,24 @@ def mis_actividades(request):
     codigo = request.GET.get("codigo", "").strip().upper()
     if codigo:
         actividades = actividades.filter(codigo__icontains=codigo)
+    # Filtros aditivos opt-in: sin parámetros se conserva el listado legado.
+    estado = request.GET.get('estado', '').strip()
+    if estado not in dict(ESTADOS_MIS_ACTIVIDADES):
+        raise BadRequest('Estado de actividad inválido.')
+    periodo_valor = request.GET.get('periodo', '').strip()
+    periodo_filtro = None
+    if periodo_valor:
+        from agenda.selectores import periodo_consulta
+
+        periodo_filtro = periodo_consulta({'periodo': periodo_valor})
+    if estado == 'sin_evidencia':
+        actividades = actividades.filter(evidencia__isnull=True)
+    elif estado:
+        actividades = actividades.filter(evidencia__estado=estado)
+    if periodo_filtro is not None:
+        actividades = actividades.filter(
+            fecha__gte=periodo_filtro.fecha_inicio,
+            fecha__lte=periodo_filtro.fecha_fin)
     pagina = _pagina(request, actividades)
     constancias = (
         {actividad.pk for actividad in pagina
@@ -290,6 +319,10 @@ def mis_actividades(request):
     return render(
         request, "actividades/mis_actividades.html",
         {"actividades": pagina, "pagina": pagina, "codigo": codigo,
+         "estado": estado, "estado_etiqueta": dict(ESTADOS_MIS_ACTIVIDADES)[estado],
+         "estados_filtro": ESTADOS_MIS_ACTIVIDADES,
+         "periodo_filtro": periodo_filtro,
+         "periodos": Periodo.objects.order_by('-fecha_inicio', '-pk'),
          "constancias": constancias})
 
 

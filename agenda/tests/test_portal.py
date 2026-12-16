@@ -428,19 +428,27 @@ class CalculoIndividualTests(BaseActividades):
         self.aprobar(4, persona=self.par)
         self.assertContains(self.abrir(self.funcionario), '<b>100%</b>', html=True)
         # Sin fila propia no hay base personal: la plantilla del cargo no la reemplaza.
-        self.assertContains(self.abrir(self.par), '<b>0%</b>', html=True)
-        self.assertContains(self.abrir(self.par), 'No hay una pauta para este cargo y período.')
+        # La ficha compartida muestra un estado vacío honesto, no un 0 % medido.
+        perfil_par = self.abrir(self.par)
+        self.assertEqual(perfil_par.context['total'], 0)
+        self.assertEqual(perfil_par.context['reconocimiento']['base'], 0)
+        self.assertContains(
+            perfil_par,
+            'Sin metas personales asignadas en el período seleccionado: no cuenta como 0%')
+        self.assertNotContains(perfil_par, '<b>0%</b>', html=True)
         tablero = self.abrir(self.delegado, '/agenda/delegado/')
         # Los resultados individuales viven en el detalle autorizado de cada
-        # funcionario: 100 % propia; el 0 % de la compañera es legítimo (tiene
-        # registros aprobados) y la pauta ausente se declara aparte.
+        # funcionario: 100 % propia. Sin asignación, el cálculo sigue en cero
+        # mientras la ficha común distingue la ausencia de pauta de un 0 % medido.
         propia = self.abrir(self.delegado,
                             reverse('agenda:funcionario_detalle', args=[self.funcionario.pk]))
         self.assertContains(propia, '<span class="sem v">100%</span>', html=True)
         companera = self.abrir(self.delegado,
                                reverse('agenda:funcionario_detalle', args=[self.par.pk]))
-        self.assertContains(companera, '<span class="sem r">0%</span>', html=True)
-        self.assertContains(companera, 'No hay una pauta para este cargo y período.')
+        self.assertEqual(companera.context['total'], 0)
+        self.assertEqual(companera.context['reconocimiento']['puntaje'], 0)
+        self.assertContains(companera, 'Sin metas personales asignadas en el período seleccionado')
+        self.assertNotContains(companera, '<span class="sem r">0%</span>', html=True)
         # El roster oficial del Dashboard distingue «Sin meta» de 0 %.
         roster = self.abrir(self.delegado, '/agenda/delegado/dashboard/?vista=funcionarios')
         self.assertContains(roster, 'Sin meta asignada')
@@ -504,6 +512,7 @@ class CalculoIndividualTests(BaseActividades):
         self.assertContains(tablero, '<b>63%</b>', html=True)
         # La base y el ajuste personal de cada resultado siguen declarados.
         self.assertContains(propia, '<dd>25%</dd>', html=True)
-        self.assertContains(propia, '<dd>0 puntos</dd>', html=True)
+        ajuste_neutro = '<p class="ficha-ajuste">Ajuste neto del período: <span class="ficha-badge">0 pts</span></p>'
+        self.assertContains(propia, ajuste_neutro, html=True)
         self.assertContains(companera, '<dd>100%</dd>', html=True)
-        self.assertContains(companera, '<dd>0 puntos</dd>', html=True)
+        self.assertContains(companera, ajuste_neutro, html=True)

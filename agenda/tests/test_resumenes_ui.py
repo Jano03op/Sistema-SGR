@@ -6,6 +6,7 @@ from pathlib import Path
 from django.test import override_settings
 
 from actividades.tests.base import BaseActividades
+from cuentas.validadores import Rol
 from indicadores.models import Periodo
 
 
@@ -22,7 +23,7 @@ class Controles(HTMLParser):
         if tag == 'form' and attrs.get('method', '').lower() == 'get':
             self.forms.append(attrs)
         if tag == 'select':
-            self.actual = attrs.get('name')
+            self.actual = attrs.get('name') or 'orden_ui'
             self.selects[self.actual] = []
         if tag == 'option' and self.actual and 'selected' in attrs:
             self.selects[self.actual].append(attrs.get('value'))
@@ -48,13 +49,20 @@ class ResumenUITests(BaseActividades):
                     html = respuesta.content.decode()
                     controles = Controles(html)
                     self.assertEqual(len(controles.forms), 1)
-                    self.assertEqual(controles.selects, {
-                        'periodo': [str(anterior.pk)], 'orden': ['total'], 'direccion': ['desc']})
-                    self.assertContains(respuesta, '>Aplicar</button>', count=1)
+                    if usuario.rol == Rol.COORDINADOR:
+                        self.assertEqual(controles.selects, {
+                            'periodo': [str(anterior.pk)], 'orden_ui': ['total:desc']})
+                        self.assertNotContains(respuesta, '>Aplicar</button>')
+                        self.assertContains(respuesta, 'data-metodologia-abrir="resumen-metodologia"')
+                        self.assertContains(respuesta, 'Metodología del resumen')
+                    else:
+                        self.assertEqual(controles.selects, {
+                            'periodo': [str(anterior.pk)], 'orden': ['total'], 'direccion': ['desc']})
+                        self.assertContains(respuesta, '>Aplicar</button>', count=1)
+                        self.assertContains(respuesta, '<details class="resumen-calculo">')
+                        self.assertContains(respuesta, '<summary>Cómo se calcula</summary>')
                     self.assertContains(respuesta, '<h1>', count=1)
                     self.assertContains(respuesta, 'agenda/resumenes.css?v=resumenes-v3')
-                    self.assertContains(respuesta, '<details class="resumen-calculo">')
-                    self.assertContains(respuesta, '<summary>Cómo se calcula</summary>')
                     self.assertContains(respuesta, 'Período cerrado')
                     self.assertContains(respuesta, 'estados actuales de evidencia, no decisiones históricas')
                     for obsoleto in ('>Consultar</button>', '>Ordenar</button>', 'class="note"',
