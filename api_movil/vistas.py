@@ -6,12 +6,17 @@ ausencias, formatos de imagen y propiedad de las actividades).
 """
 import json
 
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, OperationalError
-from django.http import HttpResponse, JsonResponse
+from django.db.models import Prefetch
+from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 
-from actividades.formularios import FormularioEntrega
-from actividades.models import Actividad, Evidencia
+from actividades import gestion_solicitudes
+from actividades.alertas import cargar_configuracion, clasificar
+from actividades.formularios import FormularioCorregir, FormularioEntrega
+from actividades.formularios_solicitudes import FormularioFoto
+from actividades.models import (Actividad, CorreccionActividad, Evidencia, MovimientoSolicitud,
+                                Solicitud, Validacion)
 from actividades.servicios import entregar_evidencia
 from cuentas.formularios import FormularioDeAcceso
 from cuentas.models import Usuario, ausencia_activa
@@ -55,9 +60,54 @@ def _evidencia_de(actividad):
         return None
 
 
+def _correccion_activa(actividad):
+    """Corrección solicitada por el Delegado que sigue abierta (usa el prefetch)."""
+    return next((c for c in actividad.correcciones.all()
+                 if c.estado in CorreccionActividad.ESTADOS_ACTIVOS), None)
+
+
+def _historial_actividad(actividad, evidencia):
+    eventos = []
+    if evidencia is not None:
+        eventos.append((evidencia.subida_en, 'Foto enviada al SGR'))
+        for v in evidencia.validaciones.all():
+            if v.resultado == Evidencia.Estado.APROBADA:
+                eventos.append((v.registrada_en, 'Evidencia aprobada por el delegado/a'))
+            else:
+                texto = 'Evidencia rechazada'
+                eventos.append((v.registrada_en, f'{texto}: {v.observacion}' if v.observacion else texto))
+    for c in actividad.correcciones.all():
+        eventos.append((c.solicitada_en, f'El delegado/a solicitó una corrección: {c.motivo}'))
+    eventos.sort(key=lambda e: e[0], reverse=True)
+    return [{'fecha': f.isoformat(), 'texto': t} for f, t in eventos]
+
+
+ESTADO_TEXTO = {
+    'sin_evidencia': 'Sin evidencia',
+    'revision': 'En revisión',
+    'aprobada': 'Aprobada',
+    'rechazada': 'Rechazada',
+}
+
+
 def actividad_json(actividad):
+    """Ficha completa de una actividad propia, con el motivo si fue rechazada.
+
+    ``tipoRechazo`` distingue lo que el Funcionario puede hacer desde la app:
+    ``foto`` (el Delegado rechazó la evidencia: se reenvía otra foto) o
+    ``datos`` (el Delegado pidió corregir la actividad: se corrige en la web).
+    """
     evidencia = _evidencia_de(actividad)
+    correccion = _correccion_activa(actividad)
     estado = ESTADO_MOVIL.get(evidencia.estado, 'revision') if evidencia else 'sin_evidencia'
+    motivo, tipo_rechazo, estado_texto = '', '', None
+    if correccion is not None and correccion.estado == CorreccionActividad.Estado.SOLICITADA:
+        estado, motivo, tipo_rechazo = 'rechazada', correccion.motivo, 'datos'
+        estado_texto = 'Corrección solicitada'
+    elif correccion is not None and correccion.estado == CorreccionActividad.Estado.ENVIADA:
+        estado = 'revision'
+    elif estado == 'rechazada':
+        motivo, tipo_rechazo = evidencia.observacion, 'foto'
     return {
         'id': str(actividad.pk),
         'codigo': actividad.codigo,
@@ -65,9 +115,103 @@ def actividad_json(actividad):
         'item': actividad.item.nombre,
         'fecha': actividad.fecha.isoformat(),
         'estado': estado,
-        'observacion': evidencia.observacion if evidencia and estado == 'rechazada' else '',
+        'estadoTexto': estado_texto or ESTADO_TEXTO[estado],
+        # ``observacion`` se mantiene por compatibilidad con versiones anteriores de la app.
+        'observacion': motivo,
+        'motivo': motivo,
+        'tipoRechazo': tipo_rechazo,
         'puedeSubirEvidencia': evidencia is None,
+        'puedeReenviarFoto': tipo_rechazo == 'foto',
+        'tieneFoto': bool(evidencia and evidencia.archivo),
+        'accion': actividad.accion,
+        'contacto': actividad.contacto,
+        'telefono': actividad.telefono,
+        'organizacion': actividad.organizacion_nombre,
+        'territorio': actividad.territorio,
+        'historial': _historial_actividad(actividad, evidencia),
     }
+
+
+def _actividades_de(usuario):
+    return (Actividad.objects.filter(funcionario=usuario)
+            .select_related('item', 'evidencia')
+            .prefetch_related('correcciones',
+                              Prefetch('evidencia__validaciones',
+                                       queryset=Validacion.objects.order_by('-registrada_en'))))
+
+
+# ─── Compromisos del Tubo ────────────────────────────────────────────────────
+
+ESTADOS_CON_FOTO_PENDIENTE = (
+    Solicitud.Estado.INGRESADO, Solicitud.Estado.PENDIENTE, Solicitud.Estado.EN_PROCESO,
+)
+PREFIJO_RECHAZO = 'Foto rechazada · '
+
+
+def _motivo_rechazo_compromiso(solicitud):
+    """Motivo del último rechazo, si la foto rechazada no se ha vuelto a enviar."""
+    if solicitud.estado not in ESTADOS_CON_FOTO_PENDIENTE:
+        return ''
+    for movimiento in solicitud.movimientos.all():  # del más reciente al más antiguo
+        if movimiento.detalle.startswith('Foto enviada'):
+            return ''
+        if movimiento.detalle.startswith(PREFIJO_RECHAZO):
+            return movimiento.detalle[len(PREFIJO_RECHAZO):]
+    return ''
+
+
+def compromiso_json(solicitud, configuracion):
+    motivo = _motivo_rechazo_compromiso(solicitud)
+    if solicitud.estado == Solicitud.Estado.REALIZADO:
+        semaforo = 'aprobada'
+    elif solicitud.estado == Solicitud.Estado.POR_VERIFICAR:
+        semaforo = 'revision'
+    elif motivo:
+        semaforo = 'rechazada'
+    else:
+        semaforo = 'sin_evidencia'
+    return {
+        'id': str(solicitud.pk),
+        'codigo': solicitud.codigo,
+        'nombre': solicitud.descripcion,
+        'item': solicitud.item.nombre,
+        'fechaLimite': solicitud.fecha_limite.isoformat(),
+        'estado': solicitud.estado,
+        'estadoTexto': solicitud.get_estado_display(),
+        'semaforo': semaforo,
+        'plazo': clasificar(solicitud.fecha_limite, solicitud.estado, configuracion=configuracion),
+        'motivo': motivo,
+        'puedeSubirFoto': solicitud.estado in ESTADOS_CON_FOTO_PENDIENTE,
+        'revision': solicitud.revision,
+        'tieneFoto': bool(solicitud.foto),
+        'contacto': solicitud.contacto,
+        'telefono': solicitud.telefono,
+        'organizacion': solicitud.organizacion_nombre or solicitud.junta_vecinos,
+        'territorio': solicitud.territorio,
+        'dependencia': solicitud.dependencia,
+        'actividadCodigo': solicitud.actividad.codigo if solicitud.actividad_id else '',
+        'historial': [{'fecha': m.creada_en.isoformat(), 'texto': m.detalle}
+                      for m in solicitud.movimientos.all()[:30]],
+    }
+
+
+def _compromisos_de(usuario):
+    return (Solicitud.objects.filter(funcionario=usuario)
+            .select_related('item', 'actividad')
+            .prefetch_related(Prefetch('movimientos',
+                                       queryset=MovimientoSolicitud.objects.order_by('-creada_en', '-pk'))))
+
+
+def _archivo(campo):
+    """Entrega una foto privada: solo la ve su dueño, sin caché compartida."""
+    if not campo:
+        return error('La foto no existe.', 404, codigo='no_encontrado')
+    try:
+        respuesta = FileResponse(campo.open('rb'))
+    except (FileNotFoundError, OSError):
+        return error('La foto no existe.', 404, codigo='no_encontrado')
+    respuesta['Cache-Control'] = 'private, no-store'
+    return respuesta
 
 
 def _errores_formulario(formulario):
@@ -134,36 +278,82 @@ def perfil(request):
 @endpoint('GET')
 def actividades(request):
     """Solo lectura: la app sube evidencias; las actividades se crean en la web."""
-    consulta = (Actividad.objects.filter(funcionario=request.usuario_movil)
-                .select_related('item', 'evidencia').order_by('-fecha', '-pk')[:200])
+    consulta = _actividades_de(request.usuario_movil).order_by('-fecha', '-pk')[:200]
     return JsonResponse({'actividades': [actividad_json(a) for a in consulta]})
 
 
-@endpoint('POST')
+@endpoint('GET', 'POST')
 def evidencia(request, pk):
+    """GET: la foto enviada. POST: primera foto, o una nueva si el Delegado la rechazó."""
     usuario = request.usuario_movil
+    actividad = _actividades_de(usuario).filter(pk=pk).first()
+    if actividad is None:
+        return error('La actividad no existe.', 404, codigo='no_encontrado')
+    actual = _evidencia_de(actividad)
+    if request.method == 'GET':
+        return _archivo(actual.archivo if actual else None)
+
     bloqueo = _bloqueo_por_ausencia(usuario)
     if bloqueo:
         return bloqueo
-    actividad = (Actividad.objects.filter(pk=pk, funcionario=usuario, evidencia__isnull=True)
-                 .select_related('item').first())
-    if actividad is None:
-        return error('La actividad no existe o ya tiene evidencia.', 404)
-    formulario = FormularioEntrega(request.POST, request.FILES)
+    reenvio = actual is not None
+    if reenvio and not actividad_json(actividad)['puedeReenviarFoto']:
+        return error('La actividad ya tiene evidencia en revisión o aprobada.', 404, codigo='no_encontrado')
+    formulario = (FormularioCorregir if reenvio else FormularioEntrega)(request.POST, request.FILES)
     if not formulario.is_valid():
         return error('Revise la foto de evidencia.', 400, campos=_errores_formulario(formulario))
     try:
-        entregar_evidencia(
-            usuario, actividad, formulario.cleaned_data['foto'],
-            organizacion_id=formulario.cleaned_data.get('organizacion_id'),
-            contacto_persona_id=formulario.cleaned_data.get('contacto_persona_id'))
+        if reenvio:
+            actual.corregir(usuario, formulario.cleaned_data['foto'])
+        else:
+            entregar_evidencia(
+                usuario, actividad, formulario.cleaned_data['foto'],
+                organizacion_id=formulario.cleaned_data.get('organizacion_id'),
+                contacto_persona_id=formulario.cleaned_data.get('contacto_persona_id'))
     except ValidationError as excepcion:
-        estado = 409 if Evidencia.objects.filter(actividad=actividad).exists() else 400
-        return error(' '.join(excepcion.messages), estado)
+        estado = 409 if reenvio or Evidencia.objects.filter(actividad=actividad).exists() else 400
+        return error(' '.join(excepcion.messages), estado, codigo='conflicto' if estado == 409 else None)
+    except PermissionDenied:
+        return error('La actividad no existe.', 404, codigo='no_encontrado')
     except (IntegrityError, OperationalError):
-        return error('La entrega cambió. Recargue antes de reintentar.', 409)
-    actividad = Actividad.objects.select_related('item', 'evidencia').get(pk=actividad.pk)
+        return error('La entrega cambió. Recargue antes de reintentar.', 409, codigo='conflicto')
+    actividad = _actividades_de(usuario).get(pk=actividad.pk)
     return JsonResponse(actividad_json(actividad), status=201)
+
+
+@endpoint('GET')
+def compromisos(request):
+    """Compromisos del Tubo que tienen al Funcionario como responsable."""
+    configuracion = cargar_configuracion()
+    consulta = _compromisos_de(request.usuario_movil).order_by('fecha_limite', 'pk')[:200]
+    return JsonResponse({'compromisos': [compromiso_json(s, configuracion) for s in consulta]})
+
+
+@endpoint('GET', 'POST')
+def foto_compromiso(request, pk):
+    """GET: la foto enviada. POST: foto del resultado, también tras un rechazo."""
+    usuario = request.usuario_movil
+    solicitud = _compromisos_de(usuario).filter(pk=pk).first()
+    if solicitud is None:
+        return error('El compromiso no existe.', 404, codigo='no_encontrado')
+    if request.method == 'GET':
+        return _archivo(solicitud.foto)
+    if solicitud.estado not in ESTADOS_CON_FOTO_PENDIENTE:
+        return error('Este compromiso no espera una foto.', 409, codigo='conflicto')
+    formulario = FormularioFoto(request.POST, request.FILES)
+    if not formulario.is_valid():
+        return error('Revise la foto del resultado.', 400, campos=_errores_formulario(formulario))
+    try:
+        gestion_solicitudes.enviar_foto(usuario, pk, formulario.cleaned_data['revision'],
+                                        formulario.cleaned_data['foto'])
+    except ValidationError as excepcion:
+        return error(' '.join(excepcion.messages), 409, codigo='conflicto')
+    except (PermissionDenied, Http404):
+        return error('El compromiso no existe.', 404, codigo='no_encontrado')
+    except (IntegrityError, OperationalError):
+        return error(gestion_solicitudes.CONFLICTO, 409, codigo='conflicto')
+    solicitud = _compromisos_de(usuario).get(pk=pk)
+    return JsonResponse(compromiso_json(solicitud, cargar_configuracion()), status=201)
 
 
 # ─── Catálogos ───────────────────────────────────────────────────────────────

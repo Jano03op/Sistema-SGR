@@ -9,6 +9,8 @@ urlpatterns = [
     path('perfil/', vistas.perfil, name='perfil'),
     path('actividades/', vistas.actividades, name='actividades'),
     path('actividades/<int:pk>/evidencia/', vistas.evidencia, name='evidencia'),
+    path('compromisos/', vistas.compromisos, name='compromisos'),
+    path('compromisos/<int:pk>/foto/', vistas.foto_compromiso, name='foto_compromiso'),
     path('items/', vistas.items, name='items'),
     path('cabecera/', vistas.cabecera, name='cabecera'),
 ]

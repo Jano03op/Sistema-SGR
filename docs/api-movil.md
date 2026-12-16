@@ -22,8 +22,12 @@ de las actividades.
 | `POST sesion/` `{"correo", "clave"}` | Inicia sesión → `201 {token, expira, funcionario}`. `401 credenciales`; `403 cuenta_inactiva / rol_no_permitido / contrasena_temporal / sin_capacidad`. |
 | `DELETE sesion/` | Cierra sesión (revoca el token). `204`. |
 | `GET perfil/` | Datos de la persona. |
-| `GET actividades/` | Últimas 200 actividades propias con estado `sin_evidencia / revision / aprobada / rechazada` y motivo de rechazo. Solo lectura: la app no crea actividades (`POST` → `405`); se registran en la web. |
-| `POST actividades/<id>/evidencia/` (multipart: `foto`) | Sube la foto de una actividad propia sin evidencia. `404` si no corresponde. |
+| `GET actividades/` | Últimas 200 actividades propias, con su ficha completa (acción, contacto, organización, territorio), estado `sin_evidencia / revision / aprobada / rechazada`, `motivo`, `tipoRechazo` (`foto`: el Delegado rechazó la evidencia; `datos`: pidió corregir la actividad, lo que se hace en la web) e `historial`. Solo lectura: la app no crea actividades (`POST` → `405`); se registran en la web. |
+| `GET actividades/<id>/evidencia/` | Foto enviada de una actividad propia (`Cache-Control: private, no-store`). `404` si no existe o es ajena. |
+| `POST actividades/<id>/evidencia/` (multipart: `foto`) | Sube la primera foto de una actividad propia o, si el Delegado la rechazó, una nueva (vuelve a revisión). `404` si está en revisión, aprobada o tiene una corrección de datos pendiente; `403 ausencia` durante una ausencia. |
+| `GET compromisos/` | Compromisos del Tubo que tienen al Funcionario como responsable: estado, semáforo, plazo, fecha límite, motivo del último rechazo de la foto, `revision` e historial de movimientos. |
+| `GET compromisos/<id>/foto/` | Foto enviada de un compromiso propio. |
+| `POST compromisos/<id>/foto/` (multipart: `revision`, `foto`) | Envía la foto del resultado (también tras un rechazo); queda «Por verificar». `409 conflicto` si la `revision` no es la vigente o el compromiso no espera foto. |
 | `GET items/` | Ítems activos del cargo y la delegación. |
 | `GET cabecera/` | Delegados activos de la delegación. |
 
